@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hãng Bảo Hiểm 1:1 (Ser_Insurance) — MiniService</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background: #f4f6fb; font-size: 13px; }
+    .card { border: none; box-shadow: 0 2px 8px rgba(15,23,42,.06); border-radius: 10px; }
+    .table th { font-size: 11px; text-transform: uppercase; color: #64748b; background: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-dark bg-dark px-3 py-2">
+  <div class="container-fluid d-flex justify-content-between align-items-center">
+    <a class="navbar-brand fs-6 mb-0" href="/">MiniService · <span class="text-info">Wave 3 1:1</span></a>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-light" href="/ser-order-part.html">Đặt hàng NCC</a>
+      <a class="btn btn-sm btn-outline-light" href="/ser-ro-warranty-report.html">Báo cáo BH</a>
+      <a class="btn btn-sm btn-outline-light" href="/">← Dashboard</a>
+    </div>
+  </div>
+</nav>
+
+<main class="container-fluid py-3 px-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="h5 mb-0 fw-bold">Quản lý Hãng Bảo Hiểm <span class="badge bg-primary">port 1:1 SerInsuranceController.cs — Ser_Insurance</span></h1>
+      <div class="text-muted small">16 cột canonical · Chuẩn hóa mã UPPER, MST ≤ 20 ký tự, anti-wipe Update, khóa IsActive='0'</div>
+    </div>
+    <div class="d-flex gap-2">
+      <button class="btn btn-sm btn-success" onclick="openForm()">+ Thêm hãng BH</button>
+      <a class="btn btn-sm btn-outline-secondary" href="/api/v1/ser-insurance/export-dl" target="_blank">Xuất CSV (DL)</a>
+    </div>
+  </div>
+
+  <div id="alertBox" class="alert d-none py-2 mb-3"></div>
+
+  <div class="card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small mb-0">Mã hãng BH (InsNo)</label>
+        <input id="fInsNo" class="form-control form-control-sm" placeholder="VD: BVIET" />
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small mb-0">Tên tiếng Việt (InsVieName)</label>
+        <input id="fInsVieName" class="form-control form-control-sm" placeholder="Bảo Việt, PVI..." />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small mb-0">Địa chỉ</label>
+        <input id="fAddress" class="form-control form-control-sm" />
+      </div>
+      <div class="col-md-2 d-flex gap-1">
+        <button class="btn btn-sm btn-primary w-100" onclick="loadList(0)">Tìm kiếm</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="card p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold">Danh sách Hãng Bảo Hiểm</span>
+          <span id="pagingInfo" class="small text-muted"></span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead><tr><th>InsNo</th><th>Tên tiếng Việt</th><th>SĐT</th><th>MST</th><th>TT</th><th></th></tr></thead>
+            <tbody id="insTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="card p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold" id="formTitle">Thêm mới Hãng Bảo Hiểm</span>
+          <button class="btn btn-sm btn-outline-secondary" onclick="openForm()">Làm mới</button>
+        </div>
+        <div class="row g-2">
+          <div class="col-md-6">
+            <label class="form-label small mb-0">Mã hãng BH (InsNo)*</label>
+            <input id="iInsNo" class="form-control form-control-sm mono" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small mb-0">Mã đại lý (DealerCode)</label>
+            <input id="iDealerCode" class="form-control form-control-sm" value="VNN054" />
+          </div>
+          <div class="col-md-12">
+            <label class="form-label small mb-0">Tên tiếng Việt (InsVieName)*</label>
+            <input id="iInsVieName" class="form-control form-control-sm" />
+          </div>
+          <div class="col-md-12">
+            <label class="form-label small mb-0">Tên tiếng Anh (InsEngName)</label>
+            <input id="iInsEngName" class="form-control form-control-sm" />
+          </div>
+          <div class="col-md-12">
+            <label class="form-label small mb-0">Địa chỉ (Address)*</label>
+            <input id="iAddress" class="form-control form-control-sm" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small mb-0">Điện thoại (TelePhone)</label>
+            <input id="iTelePhone" class="form-control form-control-sm" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small mb-0">Fax</label>
+            <input id="iFax" class="form-control form-control-sm" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small mb-0">Mã số thuế (TaxCode ≤ 20)</label>
+            <input id="iTaxCode" class="form-control form-control-sm mono" maxlength="20" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small mb-0">Trạng thái (IsActive)</label>
+            <select id="iIsActive" class="form-select form-select-sm">
+              <option value="1">1 - Hoạt động</option>
+              <option value="0">0 - Ngưng hoạt động</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small mb-0">Email</label>
+            <input id="iEmail" class="form-control form-control-sm" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small mb-0">Website</label>
+            <input id="iWebsite" class="form-control form-control-sm" />
+          </div>
+          <div class="col-md-12">
+            <label class="form-label small mb-0">Mô tả (Description)</label>
+            <textarea id="iDescription" rows="2" class="form-control form-control-sm"></textarea>
+          </div>
+        </div>
+        <div class="d-flex justify-content-end gap-2 mt-3">
+          <button class="btn btn-sm btn-primary" onclick="saveInsurance()">Lưu (Create / Update)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const API = "/api/v1/ser-insurance";
+let editMode = false;
+
+function esc(v) {
+  return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function showAlert(ok, msg) {
+  const box = document.getElementById("alertBox");
+  box.className = "alert py-2 mb-3 " + (ok ? "alert-success" : "alert-danger");
+  box.textContent = msg;
+}
+
+function openForm(item) {
+  editMode = !!item;
+  document.getElementById("formTitle").textContent = editMode ? `Cập nhật ${item.insNo}` : "Thêm mới Hãng Bảo Hiểm";
+  const insNoEl = document.getElementById("iInsNo");
+  insNoEl.value = item ? item.insNo : "";
+  insNoEl.readOnly = editMode;
+  document.getElementById("iDealerCode").value = item ? (item.dealerCode || "VNN054") : "VNN054";
+  document.getElementById("iInsVieName").value = item ? (item.insVieName || "") : "";
+  document.getElementById("iInsEngName").value = item ? (item.insEngName || "") : "";
+  document.getElementById("iAddress").value = item ? (item.address || "") : "";
+  document.getElementById("iTelePhone").value = item ? (item.telePhone || "") : "";
+  document.getElementById("iFax").value = item ? (item.fax || "") : "";
+  document.getElementById("iTaxCode").value = item ? (item.taxCode || "") : "";
+  document.getElementById("iIsActive").value = item ? (item.isActive || "1") : "1";
+  document.getElementById("iEmail").value = item ? (item.email || "") : "";
+  document.getElementById("iWebsite").value = item ? (item.website || "") : "";
+  document.getElementById("iDescription").value = item ? (item.description || "") : "";
+}
+
+async function loadList(page) {
+  const qs = new URLSearchParams({
+    insNo: document.getElementById("fInsNo").value.trim(),
+    insVieName: document.getElementById("fInsVieName").value.trim(),
+    address: document.getElementById("fAddress").value.trim(),
+    ft_PageIndex: page || 0,
+    ft_PageSize: 20
+  });
+  const res = await fetch(`${API}/search-dl?${qs}`);
+  const j = await res.json();
+  document.getElementById("pagingInfo").textContent = `Tổng ${j.itemCount || 0} bản ghi`;
+  document.getElementById("insTbody").innerHTML = (j.items || j.dataList || []).map(x => `
+    <tr>
+      <td class="mono fw-semibold">${esc(x.insNo)}</td>
+      <td>${esc(x.insVieName)}<div class="text-muted small">${esc(x.address)}</div></td>
+      <td>${esc(x.telePhone || "—")}</td>
+      <td class="mono">${esc(x.taxCode || "—")}</td>
+      <td><span class="badge ${x.isActive === "1" ? "bg-success" : "bg-secondary"}">${x.isActive === "1" ? "1" : "0"}</span></td>
+      <td class="text-end text-nowrap">
+        <button class="btn btn-xs btn-sm btn-outline-primary py-0 px-1" onclick="editByNo('${esc(x.insNo)}')">Sửa</button>
+        <button class="btn btn-xs btn-sm btn-outline-danger py-0 px-1" onclick="deleteByNo('${esc(x.insNo)}')">Xóa</button>
+      </td>
+    </tr>`).join("");
+}
+
+async function editByNo(insNo) {
+  const res = await fetch(`${API}/${encodeURIComponent(insNo)}`);
+  const j = await res.json();
+  if (!res.ok) { showAlert(false, `${j.errorCode}: ${j.error}`); return; }
+  openForm(j.data);
+}
+
+async function saveInsurance() {
+  const payload = {
+    InsNo: document.getElementById("iInsNo").value.trim(),
+    DealerCode: document.getElementById("iDealerCode").value.trim(),
+    InsVieName: document.getElementById("iInsVieName").value.trim(),
+    InsEngName: document.getElementById("iInsEngName").value.trim() || null,
+    Address: document.getElementById("iAddress").value.trim(),
+    TelePhone: document.getElementById("iTelePhone").value.trim() || null,
+    Fax: document.getElementById("iFax").value.trim() || null,
+    TaxCode: document.getElementById("iTaxCode").value.trim() || null,
+    IsActive: document.getElementById("iIsActive").value,
+    Email: document.getElementById("iEmail").value.trim() || null,
+    Website: document.getElementById("iWebsite").value.trim() || null,
+    Description: document.getElementById("iDescription").value.trim() || null
+  };
+  const url = editMode ? `${API}/update` : `${API}/create`;
+  const res = await fetch(url, {
+    method: editMode ? "PUT" : "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const j = await res.json();
+  showAlert(res.ok, res.ok ? (j.message || "Thành công") : `${j.errorCode}: ${j.error}`);
+  if (res.ok) {
+    if (!editMode) openForm();
+    await loadList(0);
+  }
+}
+
+async function deleteByNo(insNo) {
+  if (!confirm(`Xóa hãng bảo hiểm '${insNo}'?`)) return;
+  const res = await fetch(`${API}/${encodeURIComponent(insNo)}`, { method: "DELETE" });
+  const j = await res.json();
+  showAlert(res.ok, res.ok ? (j.message || "Đã xóa") : `${j.errorCode}: ${j.error}`);
+  if (res.ok) {
+    openForm();
+    await loadList(0);
+  }
+}
+
+loadList(0);
+</script>
+</body>
+</html>

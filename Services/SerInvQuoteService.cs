@@ -209,8 +209,15 @@ public class SerInvQuoteService(AppDbContext db) : ISerInvQuoteService
 
         var dealer = string.IsNullOrWhiteSpace(h.DealerCode) ? (cus.DealerCode ?? "VNN054") : h.DealerCode.Trim();
         var todayPrefix = $"BG-{dealer}-{DateTime.Now:yyMMdd}-";
-        var seq = await db.SerInvQuotes.CountAsync(x => x.QuoteNo.StartsWith(todayPrefix)) + 1;
-        var quoteNo = $"{todayPrefix}{seq:D3}";
+        var existingQuoteNos = await db.SerInvQuotes
+            .Where(x => x.QuoteNo.StartsWith(todayPrefix))
+            .Select(x => x.QuoteNo)
+            .ToListAsync();
+        var maxQuoteSeq = existingQuoteNos
+            .Select(n => n.Length > todayPrefix.Length && int.TryParse(n[todayPrefix.Length..], out var v) ? v : 0)
+            .DefaultIfEmpty(0)
+            .Max();
+        var quoteNo = $"{todayPrefix}{maxQuoteSeq + 1:D3}";
 
         var quote = new SerInvQuote
         {
@@ -261,7 +268,9 @@ public class SerInvQuoteService(AppDbContext db) : ISerInvQuoteService
         if (quote == null)
             return Fail(404, "ErridNCarService.SerInvQuote_UpdateDL_QuoteIDNotFound", "Không tìm thấy báo giá phụ tùng.");
 
-        // Canonical SerInvQuoteController.cs#L2726: chỉ được sửa khi StatusValue == '1' (Mới tạo)
+        // Canonical SerInvQuoteController.cs#L2726: chỉ được sửa khi StatusValue == '1' (Mới tạo) và chưa chuyển sang RO
+        if (quote.ROId.HasValue)
+            return Fail(400, "ErridNCarService.SerInvQuote_UpdateDL_StatusValueNotMatch", $"Báo giá '{quote.QuoteNo}' đã chuyển sang lệnh sửa chữa (RO #{quote.ROId}) — không thể sửa.");
         if (quote.Status != SerInvQuoteStatusCode.Created)
             return Fail(400, "ErridNCarService.SerInvQuote_UpdateDL_StatusValueNotMatch", $"Báo giá đang ở trạng thái '{quote.StatusText}' — chỉ được sửa khi ở trạng thái Mới tạo.");
 
@@ -339,9 +348,9 @@ public class SerInvQuoteService(AppDbContext db) : ISerInvQuoteService
         if (quote == null)
             return Fail(404, "ErridNCarService.SerInvQuote_UpdateDL_QuoteIDNotFound", "Không tìm thấy báo giá phụ tùng.");
 
-        // Canonical: không cho xóa khi đã tạo phiếu YC xuất / đã xuất kho
-        if (quote.Status != SerInvQuoteStatusCode.Created || quote.StockOutOrderID.HasValue || quote.StockOutID.HasValue)
-            return Fail(400, "ErridNCarService.Ser_Inv_Quote_SOONotDelete", $"Báo giá '{quote.QuoteNo}' đã có phiếu yêu cầu/phiếu xuất hoặc không ở trạng thái Mới tạo — không thể xóa.");
+        // Canonical: không cho xóa khi đã tạo phiếu YC xuất / đã xuất kho / đã chuyển sang RO
+        if (quote.Status != SerInvQuoteStatusCode.Created || quote.StockOutOrderID.HasValue || quote.StockOutID.HasValue || quote.ROId.HasValue)
+            return Fail(400, "ErridNCarService.Ser_Inv_Quote_SOONotDelete", $"Báo giá '{quote.QuoteNo}' đã chuyển sang RO/phiếu yêu cầu/phiếu xuất hoặc không ở trạng thái Mới tạo — không thể xóa.");
 
         db.SerInvQuotePartItems.RemoveRange(quote.Items);
         db.SerInvQuotes.Remove(quote);
@@ -356,6 +365,8 @@ public class SerInvQuoteService(AppDbContext db) : ISerInvQuoteService
         var quote = await db.SerInvQuotes.FirstOrDefaultAsync(q => q.Id == quoteId);
         if (quote == null)
             return Fail(404, "ErridNCarService.SerInvQuote_UpdateDL_QuoteIDNotFound", "Không tìm thấy báo giá phụ tùng.");
+        if (quote.ROId.HasValue)
+            return Fail(400, "ErridNCarService.SerInvQuote_UpdateDL_StatusValueNotMatch", $"Báo giá '{quote.QuoteNo}' đã chuyển sang lệnh sửa chữa (RO #{quote.ROId}) — không thể hủy.");
         if (quote.Status != SerInvQuoteStatusCode.Created)
             return Fail(400, "ErridNCarService.SerInvQuote_UpdateDL_StatusValueNotMatch", "Chỉ được hủy báo giá ở trạng thái Mới tạo.");
 
@@ -440,7 +451,16 @@ public class SerInvQuoteService(AppDbContext db) : ISerInvQuoteService
         if (car == null)
             return Fail(404, "ErridNCarService.SerInvQuote_ConvertToRO_CarNotFound", "Không tìm thấy xe hợp lệ để chuyển báo giá thành RO.");
 
-        var roCode = $"ROBG-{DateTime.Now:yyMMdd}-{await db.ROs.CountAsync() + 1:D3}";
+        var roPrefix = $"ROBG-{DateTime.Now:yyMMdd}-";
+        var existingRoCodes = await db.ROs
+            .Where(x => x.Code.StartsWith(roPrefix))
+            .Select(x => x.Code)
+            .ToListAsync();
+        var maxRoSeq = existingRoCodes
+            .Select(c => c.Length > roPrefix.Length && int.TryParse(c[roPrefix.Length..], out var v) ? v : 0)
+            .DefaultIfEmpty(0)
+            .Max();
+        var roCode = $"{roPrefix}{maxRoSeq + 1:D3}";
         var ro = new RepairOrder
         {
             Code = roCode,

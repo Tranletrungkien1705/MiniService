@@ -113,10 +113,33 @@
         </div>
       </div>
 
+      <div id="editCard" class="card p-3 mb-3 d-none">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold text-primary">Sửa Phiếu Xuất Kho (UpdateDL / UpdateServiceDL)</span>
+          <button class="btn btn-sm btn-outline-secondary" onclick="closeEditPanel()">Đóng</button>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-4"><label class="form-label small mb-0">Số PX</label><input id="eStockOutNo" class="form-control form-control-sm" readonly /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">Người nhận / Tài xế</label><input id="eDriverName" class="form-control form-control-sm" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">Biển xe vận chuyển</label><input id="eTruckNo" class="form-control form-control-sm" /></div>
+          <div class="col-md-12"><label class="form-label small mb-0">Ghi chú (Description)</label><input id="eDesc" class="form-control form-control-sm" /></div>
+        </div>
+        <div class="table-responsive mb-2">
+          <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Mã PT</th><th>Tên PT</th><th class="text-end">SL YC</th><th style="width:85px">SL xuất</th><th style="width:105px">Đơn giá</th><th style="width:65px">VAT%</th><th style="width:105px">Vị trí TT</th></tr></thead>
+            <tbody id="eLineTbody"></tbody>
+          </table>
+        </div>
+        <div class="d-flex justify-content-end gap-2">
+          <button class="btn btn-sm btn-primary" onclick="submitEdit()">Lưu cập nhật</button>
+        </div>
+      </div>
+
       <div id="detailCard" class="card p-3">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
           <span class="fw-bold" id="detailTitle">Chọn một phiếu xuất bên trái để thao tác</span>
           <div id="detailActions" class="d-none d-flex gap-1 flex-wrap">
+            <button id="btnEditSo" class="btn btn-sm btn-outline-secondary d-none" onclick="openEditPanel()">Sửa PX</button>
             <button id="btnExecSvc" class="btn btn-sm btn-outline-primary" onclick="callWorkflow('executing-service')">Tiến hành DV (2)</button>
             <button id="btnFinish" class="btn btn-sm btn-success" onclick="finishCurrent()">Kết thúc &amp; Trừ tồn (3)</button>
             <button id="btnRevert" class="btn btn-sm btn-outline-warning" onclick="callWorkflow('revert-service')">Hoàn tác DV &amp; Hoàn tồn</button>
@@ -269,8 +292,10 @@ async function selectStockOut(id) {
   document.getElementById("detailBody").classList.remove("d-none");
   document.getElementById("printBox").classList.add("d-none");
   const isSvc = h.stockOutType === "1";
+  document.getElementById("btnEditSo").classList.toggle("d-none", h.status !== "1");
   document.getElementById("btnExecSvc").classList.toggle("d-none", !isSvc);
   document.getElementById("btnRevert").classList.toggle("d-none", !isSvc);
+  document.getElementById("editCard").classList.add("d-none");
   document.getElementById("detailMeta").innerHTML = `
     <div><b>Loại xuất:</b> ${esc(h.stockOutTypeText)} · <b>YC xuất:</b> ${esc(h.stockOutOrderNo)} · <b>RO/BG:</b> ${esc(h.roNo || h.quoteNo || "—")} · <b>Biển số:</b> ${esc(h.plateNo || "—")}</div>
     <div><b>Khách hàng:</b> ${esc(h.cusName || "—")} · <b>Đã trừ tồn:</b> ${h.stockDeducted ? '<span class="badge bg-success">Có</span>' : '<span class="badge bg-secondary">Chưa</span>'} · <b>Tổng cộng:</b> <span class="fw-bold text-primary">${fmt(h.totalAmount)} đ</span></div>
@@ -282,6 +307,66 @@ async function selectStockOut(id) {
       <td class="text-end">${fmt(d.price)}</td><td class="text-end">${esc(d.vat)}%</td>
       <td>${esc(d.actualLocationID || d.planLocationID)}</td><td class="text-end">${fmt(d.amount)}</td>
     </tr>`).join("");
+}
+
+function openEditPanel() {
+  if (!selectedSo) return;
+  const h = selectedSo.ser_Inv_StockOut;
+  document.getElementById("eStockOutNo").value = h.stockOutNo || "";
+  document.getElementById("eDriverName").value = h.driverName || "";
+  document.getElementById("eTruckNo").value = h.truckNo || "";
+  document.getElementById("eDesc").value = h.description || "";
+  document.getElementById("eLineTbody").innerHTML = (selectedSo.lst_Ser_Inv_StockOutDetail || []).map(d => `
+    <tr data-partid="${esc(d.partID)}">
+      <td><b>${esc(d.partCode)}</b></td>
+      <td>${esc(d.vieName)}</td>
+      <td class="text-end">${esc(d.orderQuantity)}</td>
+      <td><input type="number" step="0.01" class="form-control form-control-sm e-qty" value="${esc(d.quantity)}" /></td>
+      <td><input type="number" class="form-control form-control-sm e-price" value="${esc(d.price)}" /></td>
+      <td><input type="number" class="form-control form-control-sm e-vat" value="${esc(d.vat)}" /></td>
+      <td><input class="form-control form-control-sm e-loc" value="${esc(d.actualLocationID || d.planLocationID || "KHO-A1")}" /></td>
+    </tr>`).join("");
+  document.getElementById("editCard").classList.remove("d-none");
+}
+
+function closeEditPanel() {
+  document.getElementById("editCard").classList.add("d-none");
+}
+
+async function submitEdit() {
+  if (!selectedSo) return;
+  const h = selectedSo.ser_Inv_StockOut;
+  const details = [];
+  document.querySelectorAll("#eLineTbody tr").forEach(tr => {
+    details.push({
+      PartID: Number(tr.dataset.partid),
+      Quantity: Number(tr.querySelector(".e-qty").value),
+      Price: Number(tr.querySelector(".e-price").value),
+      VAT: Number(tr.querySelector(".e-vat").value),
+      ActualLocationID: tr.querySelector(".e-loc").value.trim()
+    });
+  });
+  const endpoint = h.stockOutType === "1" ? "update-service" : "update";
+  const res = await fetch(`${API}/${endpoint}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      Ser_Inv_StockOut: {
+        StockOutID: h.stockOutID,
+        Description: document.getElementById("eDesc").value.trim(),
+        DriverName: document.getElementById("eDriverName").value.trim(),
+        TruckNo: document.getElementById("eTruckNo").value.trim()
+      },
+      Lst_Ser_Inv_StockOutDetail: details
+    })
+  });
+  const j = await res.json();
+  showAlert(res.ok, res.ok ? j.message : `${j.errorCode}: ${j.error}`);
+  if (res.ok) {
+    closeEditPanel();
+    await loadStockOuts(0);
+    await selectStockOut(h.stockOutID);
+  }
 }
 
 async function callWorkflow(endpoint) {

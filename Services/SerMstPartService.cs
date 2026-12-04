@@ -106,7 +106,9 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
     private static SerApiResult<object> Ok(object data, string? msg = null)
         => new(true, 200, "0", msg, data);
 
-    public static object ProjectPart(Part p) => new
+    public static object ProjectPart(Part p) => ProjectPart(p, null, null);
+
+    public static object ProjectPart(Part p, string? cusTypeId, decimal? cusTypeFactor) => new
     {
         partID = p.Id,
         partGroupID = p.PartGroupID,
@@ -132,8 +134,9 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
         isActive = p.IsActive,
         freqUsed = p.FreqUsed,
         cusDebt = p.CusDebt,
+        cusTypeID = cusTypeId,
         flagInTST = p.FlagInTST,
-        factor = p.Factor,
+        factor = cusTypeFactor ?? p.Factor,
         onHand = p.OnHand,
         inStockQuantity = p.OnHand,
         inShipmentQuantity = p.InShipmentQuantity,
@@ -202,10 +205,29 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
             q = q.Where(p => EF.Functions.Like(p.EngName ?? "", pat, "\\"));
         }
 
+        // Xử lý CusTypeID giống Ser_MST_Part_GetX (BizCarSv.Master.cs:22262-22278): tính hệ số giá theo loại KH
+        string? normCusTypeId = string.IsNullOrWhiteSpace(cusTypeId) ? null : cusTypeId.Trim().ToUpperInvariant();
+        decimal? cusTypeFactor = normCusTypeId switch
+        {
+            "VIP" or "CT_VIP" => 0.90m,
+            "NOIBO" or "INTERNAL" or "NB" => 0.85m,
+            "BH" or "BAOHIEM" or "INS" or "CT_BAOHIEM" => 1.00m,
+            not null => 1.00m,
+            _ => null
+        };
+        if (normCusTypeId != null)
+        {
+            // Tham chiếu khách hàng theo CusTypeID để bảo đảm dữ liệu khớp danh mục loại KH
+            var hasCus = await db.Customers.AnyAsync(c => c.CusTypeID != null && c.CusTypeID.ToUpper() == normCusTypeId);
+            if (hasCus && normCusTypeId is "VIP" or "CT_VIP") cusTypeFactor = 0.90m;
+        }
+
         var total = await q.CountAsync();
         var items = await q.OrderBy(p => p.Code).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
         var pageCount = (int)Math.Ceiling(total / (double)pageSize);
-        return new SerPagedData<object>(items.Select(ProjectPart).ToList(), pageIndex, pageSize, total, pageCount);
+        return new SerPagedData<object>(
+            items.Select(p => ProjectPart(p, normCusTypeId, cusTypeFactor.HasValue && p.Factor == 1m ? cusTypeFactor.Value : p.Factor)).ToList(),
+            pageIndex, pageSize, total, pageCount);
     }
 
     public async Task<List<object>> GetAllActiveAsync(string? dealerCode = null)
@@ -244,7 +266,7 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
     {
         if (partId <= 0) return Fail(400, "ErrCarSv.Ser_MST_Part_Get_InvalidPartID", "Thiếu PartID.");
         var p = await db.Parts.FirstOrDefaultAsync(x => x.Id == partId);
-        if (p == null) return Fail(404, "ErrCarSv.Ser_MST_Part_NotFound", "Không tìm thấy phụ tùng.");
+        if (p == null) return Fail(404, "ErrCarSv.Ser_PartCode_NotFound", "Không tìm thấy phụ tùng.");
         return Ok(ProjectPart(p));
     }
 
@@ -252,7 +274,7 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
     {
         if (dto == null) return Fail(400, "ErrCarSv.Ser_MST_Part_Create", "Dữ liệu phụ tùng rỗng.");
 
-        var partCode = dto.PartCode?.Trim() ?? "";
+        var partCode = (dto.PartCode?.Trim() ?? "").ToUpperInvariant();
         var vieName = dto.VieName?.Trim() ?? "";
         var unit = dto.Unit?.Trim() ?? "";
         var partTypeId = dto.PartTypeID?.Trim() ?? "";
@@ -285,8 +307,8 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
         if (string.IsNullOrWhiteSpace(partGroupId))
             return Fail(400, "ErrCarSv.Ser_MST_Part_Create_PartGroupIDNotEmpty", "Nhóm phụ tùng (PartGroupID) không được bỏ trống.");
 
-        if (await db.Parts.AnyAsync(x => x.Code == partCode))
-            return Fail(400, "ErrCarSv.Ser_MST_Part_Create_PartCodeExists", $"Mã phụ tùng '{partCode}' đã tồn tại.");
+        if (await db.Parts.AnyAsync(x => x.Code.ToUpper() == partCode))
+            return Fail(400, "ErrCarSv.Ser_PartCode_Exist", $"Mã phụ tùng '{partCode}' đã tồn tại.");
 
         var pt = await db.SerMstPartTypes.FirstOrDefaultAsync(x => x.PartTypeID == partTypeId);
         if (pt == null)
@@ -356,16 +378,19 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
 
         var part = await db.Parts.FirstOrDefaultAsync(x => x.Id == dto.PartID.Value);
         if (part == null)
-            return Fail(404, "ErrCarSv.Ser_MST_Part_Update_NotFound", "Không tìm thấy phụ tùng.");
+            return Fail(404, "ErrCarSv.Ser_PartCode_NotFound", "Không tìm thấy phụ tùng.");
+        if (part.IsActive != "1")
+            return Fail(400, "ErrCarSv.Ser_Part_NotActive", $"Phụ tùng '{part.Code}' đang ngừng hoạt động (IsActive != '1') — không thể cập nhật.");
 
         // Validate các trường có truyền vào (partial-safe: null sẽ giữ nguyên cột cũ trong DB!)
         if (dto.PartCode != null)
         {
-            var code = dto.PartCode.Trim();
+            var code = dto.PartCode.Trim().ToUpperInvariant();
             if (string.IsNullOrWhiteSpace(code))
                 return Fail(400, "ErrCarSv.Ser_MST_Part_Update_InvalidPartCode", "Mã phụ tùng không được rỗng.");
-            if (code != part.Code && await db.Parts.AnyAsync(x => x.Code == code && x.Id != part.Id))
-                return Fail(400, "ErrCarSv.Ser_MST_Part_Update_PartCodeExists", $"Mã phụ tùng '{code}' đã tồn tại.");
+            if (!string.Equals(code, part.Code, StringComparison.OrdinalIgnoreCase)
+                && await db.Parts.AnyAsync(x => x.Code.ToUpper() == code && x.Id != part.Id))
+                return Fail(400, "ErrCarSv.Ser_PartCode_Exist", $"Mã phụ tùng '{code}' đã tồn tại.");
             part.Code = code;
         }
         if (dto.VieName != null)
@@ -473,7 +498,7 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
 
         var part = await db.Parts.FirstOrDefaultAsync(x => x.Id == dto.PartID.Value);
         if (part == null)
-            return Fail(404, "ErrCarSv.Ser_MST_Part_NotFound", "Không tìm thấy phụ tùng.");
+            return Fail(404, "ErrCarSv.Ser_PartCode_NotFound", "Không tìm thấy phụ tùng.");
 
         part.IsActive = active;
         part.LogLUDateTime = DateTime.Now;
@@ -490,7 +515,7 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
 
         var part = await db.Parts.FirstOrDefaultAsync(x => x.Id == partId);
         if (part == null)
-            return Fail(404, "ErrCarSv.Ser_MST_Part_NotFound", "Không tìm thấy phụ tùng.");
+            return Fail(404, "ErrCarSv.Ser_PartCode_NotFound", "Không tìm thấy phụ tùng.");
 
         // Canonical Error.CarSv.cs#L501: Không cho xóa với phụ tùng TST
         if (part.FlagInTST == "1")
@@ -502,7 +527,7 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
             || await db.StockOuts.AnyAsync(x => x.PartId == partId)
             || await db.Lines.AnyAsync(x => x.PartId == partId);
         if (inUse)
-            return Fail(400, "ErrCarSv.Ser_MST_Part_Delete_PartInUse", "Phụ tùng đã phát sinh giao dịch báo giá/xuất kho/RO — không thể xóa.");
+            return Fail(400, "ErrCarSv.Ser_Part_NotDelete", "Phụ tùng đã phát sinh giao dịch báo giá/xuất kho/RO — không thể xóa.");
 
         db.Parts.Remove(part);
         await db.SaveChangesAsync();

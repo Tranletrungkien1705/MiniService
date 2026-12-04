@@ -325,7 +325,7 @@ public class Wave1AndWave2CanonicalTests
 
         var delInUse = await partSvc.DeleteAsync(part.Id);
         Assert.False(delInUse.Ok);
-        Assert.Equal("ErrCarSv.Ser_MST_Part_Delete_PartInUse", delInUse.ErrorCode);
+        Assert.Equal("ErrCarSv.Ser_Part_NotDelete", delInUse.ErrorCode);
     }
 
     // ==================== WAVE 2: SerInvQuote ====================

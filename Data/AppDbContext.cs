@@ -30,6 +30,18 @@ public class AppDbContext : DbContext
     public DbSet<SerInvQuotePartItem> SerInvQuotePartItems => Set<SerInvQuotePartItem>();
     public DbSet<SerInvStockOut> SerInvStockOuts => Set<SerInvStockOut>();
     public DbSet<SerInvStockOutDetail> SerInvStockOutDetails => Set<SerInvStockOutDetail>();
+    // Bảng 1:1 Wave 3 từ SerInsuranceController.cs, SerOrderPartController.cs, SerROWarrantyReportDealerController.cs
+    public DbSet<SerInsurance> SerInsurances => Set<SerInsurance>();
+    public DbSet<SerMstSupplier> SerMstSuppliers => Set<SerMstSupplier>();
+    public DbSet<SerOrderPart> SerOrderParts => Set<SerOrderPart>();
+    public DbSet<SerOrderPartDtl> SerOrderPartDtls => Set<SerOrderPartDtl>();
+    public DbSet<SerMstROWarrantyType> SerMstROWarrantyTypes => Set<SerMstROWarrantyType>();
+    public DbSet<SerMstROComplaintDiagnosticError> SerMstROComplaintDiagnosticErrors => Set<SerMstROComplaintDiagnosticError>();
+    public DbSet<SerMstService> SerMstServices => Set<SerMstService>();
+    public DbSet<SerROWarrantyReport> SerROWarrantyReports => Set<SerROWarrantyReport>();
+    public DbSet<SerROWarrantyReportServiceItem> SerROWarrantyReportServiceItems => Set<SerROWarrantyReportServiceItem>();
+    public DbSet<SerROWarrantyReportPartItem> SerROWarrantyReportPartItems => Set<SerROWarrantyReportPartItem>();
+    public DbSet<SerROWarrantyReportTransaction> SerROWarrantyReportTransactions => Set<SerROWarrantyReportTransaction>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -204,6 +216,98 @@ public class AppDbContext : DbContext
             e.Property(x => x.PartVAT).HasPrecision(18, 2);
             e.Property(x => x.Amount).HasPrecision(18, 2);
             e.HasOne(x => x.StockOut).WithMany(x => x.Details).HasForeignKey(x => x.StockOutId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerInsurance>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.InsNo }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerMstSupplier>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.SupplierID }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerOrderPart>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.OrderPartNo }).IsUnique();
+            e.Property(x => x.TotalValOrderBeforeDc).HasPrecision(18, 2);
+            e.Property(x => x.TotalValOrderAfterDc).HasPrecision(18, 2);
+            e.Property(x => x.TotalValOrderAfterVAT).HasPrecision(18, 2);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerOrderPartDtl>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.OrderPartId, x.PartId }).IsUnique();
+            e.Property(x => x.QtyOrd).HasPrecision(18, 2);
+            e.Property(x => x.QtyAppr).HasPrecision(18, 2);
+            e.Property(x => x.Price).HasPrecision(18, 2);
+            e.Property(x => x.UPBeforeDc).HasPrecision(18, 2);
+            e.Property(x => x.TPBeforeDc).HasPrecision(18, 2);
+            e.Property(x => x.DiscountRate).HasPrecision(18, 2);
+            e.Property(x => x.UPAfterDc).HasPrecision(18, 2);
+            e.Property(x => x.TPAfterDc).HasPrecision(18, 2);
+            e.Property(x => x.VAT).HasPrecision(18, 2);
+            e.Property(x => x.ValVAT).HasPrecision(18, 2);
+            e.Property(x => x.TPAfterVAT).HasPrecision(18, 2);
+            e.Property(x => x.TotalQuantityIn).HasPrecision(18, 2);
+            e.Property(x => x.ExchangeRate).HasPrecision(18, 4);
+            e.HasOne(x => x.OrderPart).WithMany(x => x.Details).HasForeignKey(x => x.OrderPartId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerMstROWarrantyType>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ROWTID }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerMstROComplaintDiagnosticError>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ErrorTypeCode, x.ErrorCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerMstService>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.SerId }).IsUnique();
+            e.Property(x => x.StdManHour).HasPrecision(18, 2);
+            e.Property(x => x.Price).HasPrecision(18, 2);
+            e.Property(x => x.VAT).HasPrecision(18, 2);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerROWarrantyReport>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ROId }).IsUnique();
+            e.Property(x => x.TotalAmount).HasPrecision(18, 2);
+            e.Ignore(x => x.WarrantyStatusText);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerROWarrantyReportServiceItem>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ROWId });
+            e.Property(x => x.StdManHour).HasPrecision(18, 2);
+            e.Property(x => x.ActManHour).HasPrecision(18, 2);
+            e.Property(x => x.Factor).HasPrecision(18, 4);
+            e.Property(x => x.Price).HasPrecision(18, 2);
+            e.Property(x => x.VAT).HasPrecision(18, 2);
+            e.Property(x => x.Amount).HasPrecision(18, 2);
+            e.HasOne(x => x.Report).WithMany(x => x.ServiceItems).HasForeignKey(x => x.ROWId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerROWarrantyReportPartItem>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ROWId });
+            e.Property(x => x.Quantity).HasPrecision(18, 2);
+            e.Property(x => x.Need).HasPrecision(18, 2);
+            e.Property(x => x.Factor).HasPrecision(18, 4);
+            e.Property(x => x.Price).HasPrecision(18, 2);
+            e.Property(x => x.VAT).HasPrecision(18, 2);
+            e.Property(x => x.Amount).HasPrecision(18, 2);
+            e.HasOne(x => x.Report).WithMany(x => x.PartItems).HasForeignKey(x => x.ROWId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerROWarrantyReportTransaction>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ROWId });
+            e.HasOne(x => x.Report).WithMany(x => x.Transactions).HasForeignKey(x => x.ROWId).OnDelete(DeleteBehavior.Cascade);
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
     }

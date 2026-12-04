@@ -169,6 +169,80 @@ public static class Seeder
                 });
             await db.SaveChangesAsync();
         }
+        // Wave 3: Danh mục Hãng bảo hiểm (Ser_Insurance)
+        if (!await db.SerInsurances.AnyAsync())
+        {
+            db.SerInsurances.AddRange(
+                new SerInsurance
+                {
+                    InsNo = "BAOVIET", DealerCode = "VNN054", InsVieName = "Tổng Công ty Bảo hiểm Bảo Việt",
+                    InsEngName = "Bao Viet Insurance", Address = "7 Lý Thường Kiệt, Hoàn Kiếm, Hà Nội",
+                    TelePhone = "1900558899", Email = "contact@baoviet.com.vn", TaxCode = "0101500001",
+                    IsActive = "1", Description = "Hãng bảo hiểm liên kết chính hãng", CreatedBy = "seed"
+                },
+                new SerInsurance
+                {
+                    InsNo = "PVI", DealerCode = "VNN054", InsVieName = "Tổng Công ty Bảo hiểm PVI",
+                    InsEngName = "PVI Insurance", Address = "1 Phạm Văn Bạch, Cầu Giấy, Hà Nội",
+                    TelePhone = "1900545458", Email = "cskh@pvi.com.vn", TaxCode = "0105390002",
+                    IsActive = "1", Description = "Bảo hiểm vật chất xe cơ giới PVI", CreatedBy = "seed"
+                },
+                new SerInsurance
+                {
+                    InsNo = "PTI", DealerCode = "VNN054", InsVieName = "Tổng Công ty Cổ phần Bảo hiểm Bưu điện",
+                    InsEngName = "PTI Insurance", Address = "95 Trần Thái Tông, Cầu Giấy, Hà Nội",
+                    TelePhone = "1900545475", Email = "hotro@pti.com.vn", TaxCode = "0100774631",
+                    IsActive = "1", Description = "Bảo hiểm PTI liên kết sửa chữa", CreatedBy = "seed"
+                });
+            await db.SaveChangesAsync();
+        }
+        // Wave 3: Danh mục Nhà cung cấp phụ tùng (Ser_Mst_Supplier)
+        if (!await db.SerMstSuppliers.AnyAsync())
+        {
+            db.SerMstSuppliers.AddRange(
+                new SerMstSupplier { SupplierID = "SUP01", SupplierCode = "HTV", SupplierName = "Hyundai Thành Công Việt Nam (HTV)", DealerCode = "VNN054", Address = "KCN Gián Khẩu, Ninh Bình", Phone = "1900561212", IsActive = "1", CreatedBy = "seed" },
+                new SerMstSupplier { SupplierID = "SUP02", SupplierCode = "TST", SupplierName = "Kho Phụ tùng Chính hãng TST", DealerCode = "VNN054", Address = "KCN Phố Nối A, Hưng Yên", Phone = "02439998888", IsActive = "1", CreatedBy = "seed" },
+                new SerMstSupplier { SupplierID = "SUP03", SupplierCode = "NCC_NGOAI", SupplierName = "Nhà cung cấp Vật tư Phụ ngoài", DealerCode = "VNN054", Address = "Hà Nội", Phone = "02437776666", IsActive = "1", CreatedBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 3: Danh mục Loại Báo cáo bảo hành (Ser_MST_ROWarrantyType)
+        if (!await db.SerMstROWarrantyTypes.AnyAsync())
+        {
+            db.SerMstROWarrantyTypes.AddRange(
+                new SerMstROWarrantyType { ROWTID = "1", ROWTypeCode = "XM", ROWTypeName = "Bảo hành xe mới chưa bán", ROWTypeDtlCode = "A", ROWTypeDtlName = "Báo cáo bảo hành AVN", FlagActive = "1" },
+                new SerMstROWarrantyType { ROWTID = "2", ROWTypeCode = "XM", ROWTypeName = "Bảo hành xe mới chưa bán", ROWTypeDtlCode = "B", ROWTypeDtlName = "Báo cáo bảo hành bình ắc quy", FlagActive = "1" },
+                new SerMstROWarrantyType { ROWTID = "3", ROWTypeCode = "XM", ROWTypeName = "Bảo hành xe mới chưa bán", ROWTypeDtlCode = "P", ROWTypeDtlName = "Báo cáo bảo hành sơn", FlagActive = "1" },
+                new SerMstROWarrantyType { ROWTID = "4", ROWTypeCode = "XM", ROWTypeName = "Bảo hành xe mới chưa bán", ROWTypeDtlCode = "W", ROWTypeDtlName = "Báo cáo bảo hành thông thường", FlagActive = "1" },
+                new SerMstROWarrantyType { ROWTID = "5", ROWTypeCode = "SB", ROWTypeName = "Bảo hành xe sau bán", ROWTypeDtlCode = "A", ROWTypeDtlName = "Báo cáo bảo hành AVN", FlagActive = "1" },
+                new SerMstROWarrantyType { ROWTID = "6", ROWTypeCode = "SB", ROWTypeName = "Bảo hành xe sau bán", ROWTypeDtlCode = "B", ROWTypeDtlName = "Báo cáo bảo hành bình ắc quy", FlagActive = "1" },
+                new SerMstROWarrantyType { ROWTID = "7", ROWTypeCode = "SB", ROWTypeName = "Bảo hành xe sau bán", ROWTypeDtlCode = "P", ROWTypeDtlName = "Báo cáo bảo hành sơn", FlagActive = "1" },
+                new SerMstROWarrantyType { ROWTID = "8", ROWTypeCode = "SB", ROWTypeName = "Bảo hành xe sau bán", ROWTypeDtlCode = "W", ROWTypeDtlName = "Báo cáo bảo hành thông thường", FlagActive = "1" },
+                new SerMstROWarrantyType { ROWTID = "9", ROWTypeCode = "PT", ROWTypeName = "Bảo hành phụ tùng", ROWTypeDtlCode = "S", ROWTypeDtlName = "Bảo hành phụ tùng", FlagActive = "1" },
+                new SerMstROWarrantyType { ROWTID = "10", ROWTypeCode = "BT", ROWTypeName = "Báo cáo bản tin, chiến dịch", ROWTypeDtlCode = "C", ROWTypeDtlName = "Bản tin kỹ thuật / Chiến dịch", FlagActive = "1" },
+                new SerMstROWarrantyType { ROWTID = "11", ROWTypeCode = "TC", ROWTypeName = "Bảo hành thiện chí", ROWTypeDtlCode = "R", ROWTypeDtlName = "Bảo hành thiện chí", FlagActive = "1" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 3: Danh mục Mã lỗi Phàn nàn / Chẩn đoán (Ser_MST_ROComplaintDiagnosticError)
+        if (!await db.SerMstROComplaintDiagnosticErrors.AnyAsync())
+        {
+            db.SerMstROComplaintDiagnosticErrors.AddRange(
+                new SerMstROComplaintDiagnosticError { ErrorCode = "PN01", ErrorName = "Động cơ rung giật / khó nổ", ErrorTypeCode = "PN", FlagActive = "1" },
+                new SerMstROComplaintDiagnosticError { ErrorCode = "PN02", ErrorName = "Hệ thống điều hòa không mát", ErrorTypeCode = "PN", FlagActive = "1" },
+                new SerMstROComplaintDiagnosticError { ErrorCode = "PN03", ErrorName = "Tiếng ồn bất thường gầm / phanh", ErrorTypeCode = "PN", FlagActive = "1" },
+                new SerMstROComplaintDiagnosticError { ErrorCode = "CD01", ErrorName = "Lỗi cảm biến / lọc dầu tắc", ErrorTypeCode = "CD", FlagActive = "1" },
+                new SerMstROComplaintDiagnosticError { ErrorCode = "CD02", ErrorName = "Rò rỉ van / hở gioăng làm kín", ErrorTypeCode = "CD", FlagActive = "1" },
+                new SerMstROComplaintDiagnosticError { ErrorCode = "CD03", ErrorName = "Hỏng má phanh / mòn cơ khí bất thường", ErrorTypeCode = "CD", FlagActive = "1" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 3: Danh mục Công việc bảo hành (Ser_MST_Service)
+        if (!await db.SerMstServices.AnyAsync())
+        {
+            db.SerMstServices.AddRange(
+                new SerMstService { SerId = "SV01", SerCode = "SCBH01", SerName = "Kiểm tra & thay thế phụ tùng bảo hành", StdManHour = 1.5m, Price = 550000, VAT = 10, FlagWarranty = "1", FlagActive = "1" },
+                new SerMstService { SerId = "SV02", SerCode = "CVPSN01", SerName = "Công kiểm tra phát sinh ngoài bảo hành", StdManHour = 0.5m, Price = 200000, VAT = 10, FlagWarranty = "1", FlagActive = "1" },
+                new SerMstService { SerId = "SV03", SerCode = "BD20K", SerName = "Công bảo dưỡng cấp 20.000km", StdManHour = 1.5m, Price = 500000, VAT = 10, FlagWarranty = "0", FlagActive = "1" });
+            await db.SaveChangesAsync();
+        }
     }
 
     /// <summary>
@@ -270,7 +344,92 @@ public static class Seeder
                 ""Price"" TEXT NOT NULL DEFAULT '0', ""PartPriceId"" TEXT, ""PartPrice"" TEXT NOT NULL DEFAULT '0',
                 ""VAT"" TEXT NOT NULL DEFAULT '10', ""PartVAT"" TEXT NOT NULL DEFAULT '10',
                 ""PlanLocationID"" TEXT, ""BalanceLocationID"" TEXT, ""ActualLocationID"" TEXT,
-                ""Amount"" TEXT NOT NULL DEFAULT '0', ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)"
+                ""Amount"" TEXT NOT NULL DEFAULT '0', ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            $@"CREATE TABLE IF NOT EXISTS ""SerInsurances"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""InsNo"" TEXT NOT NULL DEFAULT '', ""DealerCode"" TEXT, ""InsVieName"" TEXT NOT NULL DEFAULT '', ""InsEngName"" TEXT,
+                ""Address"" TEXT NOT NULL DEFAULT '', ""TelePhone"" TEXT, ""Fax"" TEXT, ""Email"" TEXT, ""Website"" TEXT, ""TaxCode"" TEXT,
+                ""IsActive"" TEXT NOT NULL DEFAULT '1', ""Description"" TEXT, ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ""CreatedBy"" TEXT, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerInsurances_OrgId_InsNo"" ON ""SerInsurances"" (""OrgId"", ""InsNo"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerMstSuppliers"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""SupplierID"" TEXT NOT NULL DEFAULT '', ""SupplierCode"" TEXT NOT NULL DEFAULT '', ""SupplierName"" TEXT NOT NULL DEFAULT '',
+                ""DealerCode"" TEXT, ""Address"" TEXT, ""Phone"" TEXT, ""IsActive"" TEXT NOT NULL DEFAULT '1',
+                ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstSuppliers_OrgId_SupplierID"" ON ""SerMstSuppliers"" (""OrgId"", ""SupplierID"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerOrderParts"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""OrderPartNo"" TEXT NOT NULL DEFAULT '', ""OrderPartType"" TEXT NOT NULL DEFAULT 'OTHER', ""FlagTST"" TEXT NOT NULL DEFAULT '0',
+                ""DealerCode"" TEXT, ""SupplierID"" TEXT NOT NULL DEFAULT '', ""PartGroupID"" TEXT NOT NULL DEFAULT '',
+                ""DeliveryFormCode"" TEXT NOT NULL DEFAULT '', ""DeliveryLocationCode"" TEXT NOT NULL DEFAULT '',
+                ""EstimatedDeliverDate"" TEXT, ""RequestSuppierDate"" TEXT, ""ResponseSuppierDate"" TEXT, ""OrderSuppierNo"" TEXT,
+                ""TotalValOrderBeforeDc"" TEXT NOT NULL DEFAULT '0', ""TotalValOrderAfterDc"" TEXT NOT NULL DEFAULT '0', ""TotalValOrderAfterVAT"" TEXT NOT NULL DEFAULT '0',
+                ""TSTID"" TEXT, ""VIN"" TEXT, ""SupplierLUDTime"" TEXT, ""CreateDTime"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ""CreateBy"" TEXT, ""LUDTime"" TEXT, ""LUBy"" TEXT, ""ApprDTime"" TEXT, ""ApprBy"" TEXT, ""FinishDTime"" TEXT, ""FinishBy"" TEXT,
+                ""OrderPartStatus"" TEXT NOT NULL DEFAULT 'P', ""SupplierStatus"" TEXT NOT NULL DEFAULT '1', ""Remark"" TEXT,
+                ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerOrderParts_OrgId_OrderPartNo"" ON ""SerOrderParts"" (""OrgId"", ""OrderPartNo"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerOrderPartDtls"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""OrderPartId"" INTEGER NOT NULL DEFAULT 0, ""OrderPartNo"" TEXT NOT NULL DEFAULT '', ""PartId"" INTEGER NOT NULL DEFAULT 0,
+                ""QtyOrd"" TEXT NOT NULL DEFAULT '0', ""QtyAppr"" TEXT NOT NULL DEFAULT '0', ""Price"" TEXT NOT NULL DEFAULT '0',
+                ""UPBeforeDc"" TEXT NOT NULL DEFAULT '0', ""TPBeforeDc"" TEXT NOT NULL DEFAULT '0', ""DiscountRate"" TEXT NOT NULL DEFAULT '0',
+                ""UPAfterDc"" TEXT NOT NULL DEFAULT '0', ""TPAfterDc"" TEXT NOT NULL DEFAULT '0', ""VAT"" TEXT NOT NULL DEFAULT '0',
+                ""ValVAT"" TEXT NOT NULL DEFAULT '0', ""TPAfterVAT"" TEXT NOT NULL DEFAULT '0', ""OrderPartStatusDtl"" TEXT NOT NULL DEFAULT 'P',
+                ""Remark"" TEXT, ""OrderSuppierNo"" TEXT, ""TSTID"" TEXT, ""TotalQuantityIn"" TEXT NOT NULL DEFAULT '0',
+                ""ExchangeRate"" TEXT NOT NULL DEFAULT '1', ""StockInDateLastest"" TEXT, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerOrderPartDtls_OrgId_OrderPartId_PartId"" ON ""SerOrderPartDtls"" (""OrgId"", ""OrderPartId"", ""PartId"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerMstROWarrantyTypes"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""ROWTID"" TEXT NOT NULL DEFAULT '', ""ROWTypeCode"" TEXT NOT NULL DEFAULT '', ""ROWTypeName"" TEXT NOT NULL DEFAULT '',
+                ""ROWTypeDtlCode"" TEXT NOT NULL DEFAULT '', ""ROWTypeDtlName"" TEXT NOT NULL DEFAULT '', ""FlagActive"" TEXT NOT NULL DEFAULT '1')",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstROWarrantyTypes_OrgId_ROWTID"" ON ""SerMstROWarrantyTypes"" (""OrgId"", ""ROWTID"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerMstROComplaintDiagnosticErrors"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""ErrorCode"" TEXT NOT NULL DEFAULT '', ""ErrorName"" TEXT NOT NULL DEFAULT '', ""ErrorTypeCode"" TEXT NOT NULL DEFAULT '',
+                ""FlagActive"" TEXT NOT NULL DEFAULT '1')",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstROComplaintDiagnosticErrors_OrgId_ErrorTypeCode_ErrorCode"" ON ""SerMstROComplaintDiagnosticErrors"" (""OrgId"", ""ErrorTypeCode"", ""ErrorCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerMstServices"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""SerId"" TEXT NOT NULL DEFAULT '', ""SerCode"" TEXT NOT NULL DEFAULT '', ""SerName"" TEXT NOT NULL DEFAULT '',
+                ""StdManHour"" TEXT NOT NULL DEFAULT '1', ""Price"" TEXT NOT NULL DEFAULT '0', ""VAT"" TEXT NOT NULL DEFAULT '10',
+                ""FlagWarranty"" TEXT NOT NULL DEFAULT '1', ""FlagActive"" TEXT NOT NULL DEFAULT '1')",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstServices_OrgId_SerId"" ON ""SerMstServices"" (""OrgId"", ""SerId"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerROWarrantyReports"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""ROWNo"" TEXT NOT NULL DEFAULT '', ""DealerCode"" TEXT, ""ROId"" INTEGER NOT NULL DEFAULT 0, ""RONo"" TEXT,
+                ""Creator"" TEXT, ""CreatorName"" TEXT, ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT, ""Assistant"" TEXT,
+                ""CusId"" INTEGER NOT NULL DEFAULT 0, ""CusName"" TEXT, ""CusAddress"" TEXT, ""CusTel"" TEXT, ""CusPhone"" TEXT,
+                ""CarId"" INTEGER NOT NULL DEFAULT 0, ""FrameNo"" TEXT, ""PlateNo"" TEXT, ""ModelName"" TEXT, ""BatteryNo"" TEXT, ""SerialNo"" TEXT,
+                ""WarrantyRegistrationDate"" TEXT, ""WarrantyExpiresDate"" TEXT, ""CusConfirmedWarrantyDate"" TEXT,
+                ""CheckInDate"" TEXT, ""StartDate"" TEXT, ""FinishedDate"" TEXT, ""CusRequest"" TEXT NOT NULL DEFAULT '', ""CarStatus"" TEXT NOT NULL DEFAULT '',
+                ""Km"" INTEGER NOT NULL DEFAULT 0, ""NaturalCode"" TEXT, ""CauseCode"" TEXT, ""WarrantyStatus"" TEXT NOT NULL DEFAULT 'PEND',
+                ""ROWTID"" TEXT NOT NULL DEFAULT '', ""ROWTypeCode"" TEXT NOT NULL DEFAULT '', ""ROWTypeName"" TEXT,
+                ""ROWTypeDtlCode"" TEXT NOT NULL DEFAULT '', ""ROWTypeDtlName"" TEXT,
+                ""ErrorCodePN"" TEXT NOT NULL DEFAULT '', ""ErrorNamePN"" TEXT, ""ErrorCodeCD"" TEXT NOT NULL DEFAULT '', ""ErrorNameCD"" TEXT,
+                ""PartIDError"" INTEGER, ""PartCodeError"" TEXT, ""PartNameError"" TEXT, ""FlagReadySend"" TEXT NOT NULL DEFAULT '0', ""Note"" TEXT,
+                ""ApprovedDate"" TEXT, ""ApprovedBy"" TEXT, ""SyncHMCDateTime"" TEXT, ""HMCApiStatus"" TEXT, ""ClmRcptNo"" TEXT, ""HTCROWNo"" TEXT,
+                ""UserCode"" TEXT, ""UserName"" TEXT, ""UserPhone"" TEXT, ""SerIDCVC"" TEXT, ""SerCodeCVC"" TEXT, ""PartIDPTC"" INTEGER,
+                ""PartCodePTC"" TEXT, ""BulletinIDCVC"" TEXT, ""BulletinNoCVC"" TEXT, ""WarrantyStaffInCharge"" TEXT,
+                ""TotalAmount"" TEXT NOT NULL DEFAULT '0', ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerROWarrantyReports_OrgId_ROId"" ON ""SerROWarrantyReports"" (""OrgId"", ""ROId"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerROWarrantyReportServiceItems"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""ROWId"" INTEGER NOT NULL DEFAULT 0, ""ROWNo"" TEXT, ""ROId"" INTEGER NOT NULL DEFAULT 0, ""SerId"" TEXT NOT NULL DEFAULT '',
+                ""SerCode"" TEXT, ""SerName"" TEXT, ""StdManHour"" TEXT NOT NULL DEFAULT '1', ""ActManHour"" TEXT NOT NULL DEFAULT '1',
+                ""Factor"" TEXT NOT NULL DEFAULT '1', ""Price"" TEXT NOT NULL DEFAULT '0', ""VAT"" TEXT NOT NULL DEFAULT '0',
+                ""Amount"" TEXT NOT NULL DEFAULT '0', ""WarrantyStatus"" TEXT NOT NULL DEFAULT 'PEND', ""BulletinID"" TEXT,
+                ""BulletinNo"" TEXT, ""BulletinNoHMC"" TEXT, ""Note"" TEXT, ""ExpenseType"" TEXT NOT NULL DEFAULT 'ROWARRANTY',
+                ""ROWSerType"" TEXT NOT NULL DEFAULT 'CVC', ""FlagAdd"" TEXT NOT NULL DEFAULT '0', ""FlagWarranty"" TEXT NOT NULL DEFAULT '1',
+                ""ApprovedDate"" TEXT, ""ApprovedBy"" TEXT, ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT,
+                ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE INDEX IF NOT EXISTS ""IX_SerROWarrantyReportServiceItems_OrgId_ROWId"" ON ""SerROWarrantyReportServiceItems"" (""OrgId"", ""ROWId"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerROWarrantyReportPartItems"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""ROWId"" INTEGER NOT NULL DEFAULT 0, ""ROWNo"" TEXT, ""ROId"" INTEGER NOT NULL DEFAULT 0, ""PartId"" INTEGER NOT NULL DEFAULT 0,
+                ""PartCode"" TEXT, ""VieName"" TEXT, ""Unit"" TEXT, ""Quantity"" TEXT NOT NULL DEFAULT '0', ""Need"" TEXT NOT NULL DEFAULT '0',
+                ""Factor"" TEXT NOT NULL DEFAULT '1', ""Price"" TEXT NOT NULL DEFAULT '0', ""VAT"" TEXT NOT NULL DEFAULT '0',
+                ""Amount"" TEXT NOT NULL DEFAULT '0', ""FlagMainPart"" TEXT NOT NULL DEFAULT '0', ""WarrantyStatus"" TEXT NOT NULL DEFAULT 'PEND',
+                ""Note"" TEXT, ""ExpenseType"" TEXT NOT NULL DEFAULT 'ROWARRANTY', ""ROWPartType"" TEXT NOT NULL DEFAULT 'PTTT',
+                ""FlagInTST"" TEXT NOT NULL DEFAULT '0', ""FlagAdd"" TEXT NOT NULL DEFAULT '0', ""PartOrderType"" TEXT NOT NULL DEFAULT 'OTHER',
+                ""PartOrderNo"" TEXT, ""ApprovedDate"" TEXT, ""ApprovedBy"" TEXT, ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ""CreatedBy"" TEXT, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE INDEX IF NOT EXISTS ""IX_SerROWarrantyReportPartItems_OrgId_ROWId"" ON ""SerROWarrantyReportPartItems"" (""OrgId"", ""ROWId"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerROWarrantyReportTransactions"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""ROWId"" INTEGER NOT NULL DEFAULT 0, ""ROWNo"" TEXT, ""Creator"" TEXT, ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ""CurrentStatus"" TEXT NOT NULL DEFAULT '', ""Note"" TEXT, ""CreatedBy"" TEXT)",
+            @"CREATE INDEX IF NOT EXISTS ""IX_SerROWarrantyReportTransactions_OrgId_ROWId"" ON ""SerROWarrantyReportTransactions"" (""OrgId"", ""ROWId"")"
         };
         foreach (var s in createSql)
             await db.Database.ExecuteSqlRawAsync(s);
@@ -482,9 +641,11 @@ public static class Seeder
             ""PartGroupID"" text NOT NULL DEFAULT '', ""DealerCode"" text, ""GroupCode"" text NOT NULL DEFAULT '',
             ""GroupName"" text NOT NULL DEFAULT '', ""IsActive"" text NOT NULL DEFAULT '1',
             ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstPartGroups_OrgId_PartGroupID"" ON miniservice.""SerMstPartGroups"" (""OrgId"", ""PartGroupID"")");
         sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerMstPartTypes"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
             ""PartTypeID"" text NOT NULL DEFAULT '', ""DealerCode"" text, ""TypeName"" text NOT NULL DEFAULT '',
             ""IsActive"" text NOT NULL DEFAULT '1', ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstPartTypes_OrgId_PartTypeID"" ON miniservice.""SerMstPartTypes"" (""OrgId"", ""PartTypeID"")");
         sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerInvQuotes"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
             ""QuoteNo"" text NOT NULL DEFAULT '', ""DealerCode"" text, ""Creator"" text, ""CreatedBy"" text, ""CreatedByName"" text,
             ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""Remark"" text, ""Status"" text NOT NULL DEFAULT '1',
@@ -494,12 +655,14 @@ public static class Seeder
             ""TotalVat"" numeric(18,2) NOT NULL DEFAULT 0, ""SumAmount"" numeric(18,2) NOT NULL DEFAULT 0,
             ""StockOutOrderID"" integer, ""StockOutOrderNo"" text, ""StockOutID"" integer, ""SOStatus"" text,
             ""ROId"" integer, ""RONo"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerInvQuotes_OrgId_QuoteNo"" ON miniservice.""SerInvQuotes"" (""OrgId"", ""QuoteNo"")");
         sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerInvQuotePartItems"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
             ""QuoteId"" integer NOT NULL DEFAULT 0, ""PartId"" integer NOT NULL DEFAULT 0, ""PartCode"" text, ""VieName"" text,
             ""Unit"" text, ""PartPriceId"" text, ""Quantity"" numeric(18,2) NOT NULL DEFAULT 1, ""Price"" numeric(18,2) NOT NULL DEFAULT 0,
             ""Factor"" numeric(18,4) NOT NULL DEFAULT 1, ""DiscountRate"" numeric(18,2) NOT NULL DEFAULT 0, ""VAT"" numeric(18,2) NOT NULL DEFAULT 10,
             ""Amount"" numeric(18,2) NOT NULL DEFAULT 0, ""Note"" text, ""FlagInTST"" text NOT NULL DEFAULT '0',
             ""InventoryQuantity"" numeric(18,2) NOT NULL DEFAULT 0)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerInvQuotePartItems_OrgId_QuoteId_PartId"" ON miniservice.""SerInvQuotePartItems"" (""OrgId"", ""QuoteId"", ""PartId"")");
         sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerInvStockOuts"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
             ""DealerCode"" text, ""StockOutNo"" text NOT NULL DEFAULT '', ""StockOutOrderID"" integer, ""StockOutOrderNo"" text,
             ""QuoteId"" integer, ""QuoteNo"" text, ""ROId"" integer, ""RONo"" text, ""PlateNo"" text,
@@ -511,6 +674,7 @@ public static class Seeder
             ""RejectDescription"" text, ""RejectDate"" timestamp, ""RejectBy"" text, ""StockDeducted"" boolean NOT NULL DEFAULT false,
             ""TotalAmount"" numeric(18,2) NOT NULL DEFAULT 0, ""CreatedDate"" timestamp NOT NULL DEFAULT now(),
             ""LogLUDateTime"" timestamp, ""LogLUBy"" text, ""LogLUByName"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerInvStockOuts_OrgId_StockOutNo"" ON miniservice.""SerInvStockOuts"" (""OrgId"", ""StockOutNo"")");
         sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerInvStockOutDetails"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
             ""StockOutId"" integer NOT NULL DEFAULT 0, ""StockOutDetailIndex"" integer NOT NULL DEFAULT 0, ""DealerCode"" text,
             ""StockOutOrderID"" integer, ""StockOutOrderNo"" text, ""PartId"" integer NOT NULL DEFAULT 0,
@@ -520,6 +684,88 @@ public static class Seeder
             ""VAT"" numeric(18,2) NOT NULL DEFAULT 10, ""PartVAT"" numeric(18,2) NOT NULL DEFAULT 10,
             ""PlanLocationID"" text, ""BalanceLocationID"" text, ""ActualLocationID"" text,
             ""Amount"" numeric(18,2) NOT NULL DEFAULT 0, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerInsurances"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""InsNo"" text NOT NULL DEFAULT '', ""DealerCode"" text, ""InsVieName"" text NOT NULL DEFAULT '', ""InsEngName"" text,
+            ""Address"" text NOT NULL DEFAULT '', ""TelePhone"" text, ""Fax"" text, ""Email"" text, ""Website"" text, ""TaxCode"" text,
+            ""IsActive"" text NOT NULL DEFAULT '1', ""Description"" text, ""CreatedDate"" timestamp NOT NULL DEFAULT now(),
+            ""CreatedBy"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerInsurances_OrgId_InsNo"" ON miniservice.""SerInsurances"" (""OrgId"", ""InsNo"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerMstSuppliers"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""SupplierID"" text NOT NULL DEFAULT '', ""SupplierCode"" text NOT NULL DEFAULT '', ""SupplierName"" text NOT NULL DEFAULT '',
+            ""DealerCode"" text, ""Address"" text, ""Phone"" text, ""IsActive"" text NOT NULL DEFAULT '1',
+            ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstSuppliers_OrgId_SupplierID"" ON miniservice.""SerMstSuppliers"" (""OrgId"", ""SupplierID"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerOrderParts"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""OrderPartNo"" text NOT NULL DEFAULT '', ""OrderPartType"" text NOT NULL DEFAULT 'OTHER', ""FlagTST"" text NOT NULL DEFAULT '0',
+            ""DealerCode"" text, ""SupplierID"" text NOT NULL DEFAULT '', ""PartGroupID"" text NOT NULL DEFAULT '',
+            ""DeliveryFormCode"" text NOT NULL DEFAULT '', ""DeliveryLocationCode"" text NOT NULL DEFAULT '',
+            ""EstimatedDeliverDate"" timestamp, ""RequestSuppierDate"" timestamp, ""ResponseSuppierDate"" timestamp, ""OrderSuppierNo"" text,
+            ""TotalValOrderBeforeDc"" numeric(18,2) NOT NULL DEFAULT 0, ""TotalValOrderAfterDc"" numeric(18,2) NOT NULL DEFAULT 0, ""TotalValOrderAfterVAT"" numeric(18,2) NOT NULL DEFAULT 0,
+            ""TSTID"" text, ""VIN"" text, ""SupplierLUDTime"" timestamp, ""CreateDTime"" timestamp NOT NULL DEFAULT now(),
+            ""CreateBy"" text, ""LUDTime"" timestamp, ""LUBy"" text, ""ApprDTime"" timestamp, ""ApprBy"" text, ""FinishDTime"" timestamp, ""FinishBy"" text,
+            ""OrderPartStatus"" text NOT NULL DEFAULT 'P', ""SupplierStatus"" text NOT NULL DEFAULT '1', ""Remark"" text,
+            ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerOrderParts_OrgId_OrderPartNo"" ON miniservice.""SerOrderParts"" (""OrgId"", ""OrderPartNo"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerOrderPartDtls"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""OrderPartId"" integer NOT NULL DEFAULT 0, ""OrderPartNo"" text NOT NULL DEFAULT '', ""PartId"" integer NOT NULL DEFAULT 0,
+            ""QtyOrd"" numeric(18,2) NOT NULL DEFAULT 0, ""QtyAppr"" numeric(18,2) NOT NULL DEFAULT 0, ""Price"" numeric(18,2) NOT NULL DEFAULT 0,
+            ""UPBeforeDc"" numeric(18,2) NOT NULL DEFAULT 0, ""TPBeforeDc"" numeric(18,2) NOT NULL DEFAULT 0, ""DiscountRate"" numeric(18,2) NOT NULL DEFAULT 0,
+            ""UPAfterDc"" numeric(18,2) NOT NULL DEFAULT 0, ""TPAfterDc"" numeric(18,2) NOT NULL DEFAULT 0, ""VAT"" numeric(18,2) NOT NULL DEFAULT 0,
+            ""ValVAT"" numeric(18,2) NOT NULL DEFAULT 0, ""TPAfterVAT"" numeric(18,2) NOT NULL DEFAULT 0, ""OrderPartStatusDtl"" text NOT NULL DEFAULT 'P',
+            ""Remark"" text, ""OrderSuppierNo"" text, ""TSTID"" text, ""TotalQuantityIn"" numeric(18,2) NOT NULL DEFAULT 0,
+            ""ExchangeRate"" numeric(18,4) NOT NULL DEFAULT 1, ""StockInDateLastest"" timestamp, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerOrderPartDtls_OrgId_OrderPartId_PartId"" ON miniservice.""SerOrderPartDtls"" (""OrgId"", ""OrderPartId"", ""PartId"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerMstROWarrantyTypes"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""ROWTID"" text NOT NULL DEFAULT '', ""ROWTypeCode"" text NOT NULL DEFAULT '', ""ROWTypeName"" text NOT NULL DEFAULT '',
+            ""ROWTypeDtlCode"" text NOT NULL DEFAULT '', ""ROWTypeDtlName"" text NOT NULL DEFAULT '', ""FlagActive"" text NOT NULL DEFAULT '1')");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstROWarrantyTypes_OrgId_ROWTID"" ON miniservice.""SerMstROWarrantyTypes"" (""OrgId"", ""ROWTID"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerMstROComplaintDiagnosticErrors"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""ErrorCode"" text NOT NULL DEFAULT '', ""ErrorName"" text NOT NULL DEFAULT '', ""ErrorTypeCode"" text NOT NULL DEFAULT '',
+            ""FlagActive"" text NOT NULL DEFAULT '1')");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstROComplaintDiagnosticErrors_OrgId_ErrorTypeCode_ErrorCode"" ON miniservice.""SerMstROComplaintDiagnosticErrors"" (""OrgId"", ""ErrorTypeCode"", ""ErrorCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerMstServices"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""SerId"" text NOT NULL DEFAULT '', ""SerCode"" text NOT NULL DEFAULT '', ""SerName"" text NOT NULL DEFAULT '',
+            ""StdManHour"" numeric(18,2) NOT NULL DEFAULT 1, ""Price"" numeric(18,2) NOT NULL DEFAULT 0, ""VAT"" numeric(18,2) NOT NULL DEFAULT 10,
+            ""FlagWarranty"" text NOT NULL DEFAULT '1', ""FlagActive"" text NOT NULL DEFAULT '1')");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstServices_OrgId_SerId"" ON miniservice.""SerMstServices"" (""OrgId"", ""SerId"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerROWarrantyReports"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""ROWNo"" text NOT NULL DEFAULT '', ""DealerCode"" text, ""ROId"" integer NOT NULL DEFAULT 0, ""RONo"" text,
+            ""Creator"" text, ""CreatorName"" text, ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text, ""Assistant"" text,
+            ""CusId"" integer NOT NULL DEFAULT 0, ""CusName"" text, ""CusAddress"" text, ""CusTel"" text, ""CusPhone"" text,
+            ""CarId"" integer NOT NULL DEFAULT 0, ""FrameNo"" text, ""PlateNo"" text, ""ModelName"" text, ""BatteryNo"" text, ""SerialNo"" text,
+            ""WarrantyRegistrationDate"" timestamp, ""WarrantyExpiresDate"" timestamp, ""CusConfirmedWarrantyDate"" timestamp,
+            ""CheckInDate"" timestamp, ""StartDate"" timestamp, ""FinishedDate"" timestamp, ""CusRequest"" text NOT NULL DEFAULT '', ""CarStatus"" text NOT NULL DEFAULT '',
+            ""Km"" integer NOT NULL DEFAULT 0, ""NaturalCode"" text, ""CauseCode"" text, ""WarrantyStatus"" text NOT NULL DEFAULT 'PEND',
+            ""ROWTID"" text NOT NULL DEFAULT '', ""ROWTypeCode"" text NOT NULL DEFAULT '', ""ROWTypeName"" text,
+            ""ROWTypeDtlCode"" text NOT NULL DEFAULT '', ""ROWTypeDtlName"" text,
+            ""ErrorCodePN"" text NOT NULL DEFAULT '', ""ErrorNamePN"" text, ""ErrorCodeCD"" text NOT NULL DEFAULT '', ""ErrorNameCD"" text,
+            ""PartIDError"" integer, ""PartCodeError"" text, ""PartNameError"" text, ""FlagReadySend"" text NOT NULL DEFAULT '0', ""Note"" text,
+            ""ApprovedDate"" timestamp, ""ApprovedBy"" text, ""SyncHMCDateTime"" timestamp, ""HMCApiStatus"" text, ""ClmRcptNo"" text, ""HTCROWNo"" text,
+            ""UserCode"" text, ""UserName"" text, ""UserPhone"" text, ""SerIDCVC"" text, ""SerCodeCVC"" text, ""PartIDPTC"" integer,
+            ""PartCodePTC"" text, ""BulletinIDCVC"" text, ""BulletinNoCVC"" text, ""WarrantyStaffInCharge"" text,
+            ""TotalAmount"" numeric(18,2) NOT NULL DEFAULT 0, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerROWarrantyReports_OrgId_ROId"" ON miniservice.""SerROWarrantyReports"" (""OrgId"", ""ROId"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerROWarrantyReportServiceItems"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""ROWId"" integer NOT NULL DEFAULT 0, ""ROWNo"" text, ""ROId"" integer NOT NULL DEFAULT 0, ""SerId"" text NOT NULL DEFAULT '',
+            ""SerCode"" text, ""SerName"" text, ""StdManHour"" numeric(18,2) NOT NULL DEFAULT 1, ""ActManHour"" numeric(18,2) NOT NULL DEFAULT 1,
+            ""Factor"" numeric(18,4) NOT NULL DEFAULT 1, ""Price"" numeric(18,2) NOT NULL DEFAULT 0, ""VAT"" numeric(18,2) NOT NULL DEFAULT 0,
+            ""Amount"" numeric(18,2) NOT NULL DEFAULT 0, ""WarrantyStatus"" text NOT NULL DEFAULT 'PEND', ""BulletinID"" text,
+            ""BulletinNo"" text, ""BulletinNoHMC"" text, ""Note"" text, ""ExpenseType"" text NOT NULL DEFAULT 'ROWARRANTY',
+            ""ROWSerType"" text NOT NULL DEFAULT 'CVC', ""FlagAdd"" text NOT NULL DEFAULT '0', ""FlagWarranty"" text NOT NULL DEFAULT '1',
+            ""ApprovedDate"" timestamp, ""ApprovedBy"" text, ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text,
+            ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerROWarrantyReportPartItems"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""ROWId"" integer NOT NULL DEFAULT 0, ""ROWNo"" text, ""ROId"" integer NOT NULL DEFAULT 0, ""PartId"" integer NOT NULL DEFAULT 0,
+            ""PartCode"" text, ""VieName"" text, ""Unit"" text, ""Quantity"" numeric(18,2) NOT NULL DEFAULT 0, ""Need"" numeric(18,2) NOT NULL DEFAULT 0,
+            ""Factor"" numeric(18,4) NOT NULL DEFAULT 1, ""Price"" numeric(18,2) NOT NULL DEFAULT 0, ""VAT"" numeric(18,2) NOT NULL DEFAULT 0,
+            ""Amount"" numeric(18,2) NOT NULL DEFAULT 0, ""FlagMainPart"" text NOT NULL DEFAULT '0', ""WarrantyStatus"" text NOT NULL DEFAULT 'PEND',
+            ""Note"" text, ""ExpenseType"" text NOT NULL DEFAULT 'ROWARRANTY', ""ROWPartType"" text NOT NULL DEFAULT 'PTTT',
+            ""FlagInTST"" text NOT NULL DEFAULT '0', ""FlagAdd"" text NOT NULL DEFAULT '0', ""PartOrderType"" text NOT NULL DEFAULT 'OTHER',
+            ""PartOrderNo"" text, ""ApprovedDate"" timestamp, ""ApprovedBy"" text, ""CreatedDate"" timestamp NOT NULL DEFAULT now(),
+            ""CreatedBy"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerROWarrantyReportTransactions"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""ROWId"" integer NOT NULL DEFAULT 0, ""ROWNo"" text, ""Creator"" text, ""CreatedDate"" timestamp NOT NULL DEFAULT now(),
+            ""CurrentStatus"" text NOT NULL DEFAULT '', ""Note"" text, ""CreatedBy"" text)");
 
         // Cột bổ sung Postgres (Customers / Cars / ROs / Lines)
         var pgAlters = new (string tbl, string col, string typ)[]

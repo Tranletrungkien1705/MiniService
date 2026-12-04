@@ -564,13 +564,15 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
 
     public async Task<SerApiResult<object>> UpdateCarAsync(SerCarDto dto, string actor)
     {
-        var err = ValidateCarInput(dto, isUpdate: true, out var flagPlate);
-        if (err != null) return err;
+        if (dto == null || dto.CarID is null or <= 0)
+            return Fail(400, "Ser_Car_Update_InvalidCarID", "Thiếu mã xe (CarID).");
 
-        var car = await db.Cars.FirstOrDefaultAsync(x => x.Id == dto.CarID!.Value);
+        var car = await db.Cars.FirstOrDefaultAsync(x => x.Id == dto.CarID.Value);
         if (car == null) return Fail(404, "Ser_Car_Update_NotFound", "Không tìm thấy xe.");
 
-        if (string.IsNullOrWhiteSpace(dto.FlagPlateNo)) flagPlate = car.FlagPlateNo;
+        if (string.IsNullOrWhiteSpace(dto.FlagPlateNo)) dto.FlagPlateNo = car.FlagPlateNo;
+        var err = ValidateCarInput(dto, isUpdate: true, out var flagPlate);
+        if (err != null) return err;
         var dealer = dto.DealerCode?.Trim() ?? car.DealerCode ?? "VNN054";
         // Canonical SerCustomerController.cs:6221: FlagPlateNo='0' => DealerCode + FrameNo (KHÔNG có dấu '-')
         string plate = flagPlate == "0"

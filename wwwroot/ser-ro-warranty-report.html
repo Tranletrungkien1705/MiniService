@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Báo Cáo Bảo Hành 1:1 (Ser_ROWarrantyReport) — MiniService</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background: #f4f6fb; font-size: 13px; }
+    .card { border: none; box-shadow: 0 2px 8px rgba(15,23,42,.06); border-radius: 10px; }
+    .table th { font-size: 11px; text-transform: uppercase; color: #64748b; background: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-dark bg-dark px-3 py-2">
+  <div class="container-fluid d-flex justify-content-between align-items-center">
+    <a class="navbar-brand fs-6 mb-0" href="/">MiniService · <span class="text-info">Wave 3 1:1</span></a>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-light" href="/ser-insurance.html">Bảo hiểm</a>
+      <a class="btn btn-sm btn-outline-light" href="/ser-order-part.html">Đặt hàng NCC</a>
+      <a class="btn btn-sm btn-outline-light" href="/">← Dashboard</a>
+    </div>
+  </div>
+</nav>
+
+<main class="container-fluid py-3 px-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="h5 mb-0 fw-bold">Báo Cáo Bảo Hành Đại Lý <span class="badge bg-primary">port 1:1 SerROWarrantyReportDealerController.cs — Ser_ROWarrantyReport</span></h1>
+      <div class="text-muted small">Ser_ROWarrantyReport + ServiceItems + PartItems + Transaction · PEND → SENT → CONFIRMED → ACCEPT / REVERT (FNS→CEND) / REJECT</div>
+    </div>
+    <div class="d-flex gap-2">
+      <button class="btn btn-sm btn-success" onclick="openCreate()">+ Lập báo cáo BH từ RO</button>
+      <a class="btn btn-sm btn-outline-secondary" href="/api/v1/ser-ro-warranty-report/export-dl" target="_blank">Xuất CSV (DL)</a>
+    </div>
+  </div>
+
+  <div id="alertBox" class="alert d-none py-2 mb-3"></div>
+
+  <div class="card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small mb-0">Số khung (FrameNo)</label>
+        <input id="fFrameNo" class="form-control form-control-sm mono" />
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small mb-0">Biển số (PlateNo)</label>
+        <input id="fPlateNo" class="form-control form-control-sm" />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small mb-0">Loại BH (ROWTypeCode)</label>
+        <select id="fTypeCode" class="form-select form-select-sm"><option value="">Tất cả</option></select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small mb-0">Chỉ hiện Chờ gửi (PEND)</label>
+        <select id="fPending" class="form-select form-select-sm">
+          <option value="">Tất cả</option>
+          <option value="1">1 - Chỉ PEND</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <button class="btn btn-sm btn-primary w-100" onclick="loadReports(0)">Tìm kiếm</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-5">
+      <div class="card p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold">Danh sách Báo cáo Bảo hành</span>
+          <span id="pagingInfo" class="small text-muted"></span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead><tr><th>ROWNo</th><th>RO / Xe</th><th>Loại BH</th><th class="text-end">Tổng tiền</th><th>TT</th></tr></thead>
+            <tbody id="rowTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div id="createCard" class="card p-3 mb-3 d-none">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold text-success">Lập Báo Cáo Bảo Hành (CreateDL)</span>
+          <button class="btn btn-sm btn-outline-secondary" onclick="closeCreate()">Đóng</button>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-3"><label class="form-label small mb-0">ROID (FNS/RPRD/CEND)*</label><input id="cRoId" type="number" class="form-control form-control-sm" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Loại BH (ROWTID)*</label><select id="cRowtId" class="form-select form-select-sm"></select></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Lỗi phàn nàn (PN)*</label><select id="cErrorPn" class="form-select form-select-sm"></select></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Lỗi chẩn đoán (CD)*</label><select id="cErrorCd" class="form-select form-select-sm"></select></div>
+          <div class="col-md-6"><label class="form-label small mb-0">Yêu cầu KH (CusRequest)*</label><input id="cCusReq" class="form-control form-control-sm" value="Xe có tiếng kêu bất thường cần BH" /></div>
+          <div class="col-md-6"><label class="form-label small mb-0">Tình trạng xe (CarStatus)*</label><input id="cCarStatus" class="form-control form-control-sm" value="Đã kiểm tra đạt điều kiện BH" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Km*</label><input id="cKm" type="number" class="form-control form-control-sm" value="15000" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">PartID lỗi (tuỳ chọn)</label><input id="cPartIdErr" type="number" class="form-control form-control-sm" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">SerId CVC*</label><input id="cSerId" class="form-control form-control-sm" value="SV01" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Ngày KH xác nhận</label><input id="cConfDate" type="date" class="form-control form-control-sm" /></div>
+        </div>
+        <div class="d-flex justify-content-end">
+          <button class="btn btn-sm btn-success" onclick="submitCreate()">Tạo báo cáo BH</button>
+        </div>
+      </div>
+
+      <div id="detailCard" class="card p-3">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+          <span class="fw-bold" id="detailTitle">Chọn báo cáo bảo hành bên trái để thao tác</span>
+          <div id="detailActions" class="d-none d-flex gap-1 flex-wrap">
+            <button class="btn btn-sm btn-primary" onclick="sendNpp()">Gửi NPP (SentNPPDL)</button>
+            <button class="btn btn-sm btn-outline-success" onclick="nppAction('confirm')">NPP Confirm</button>
+            <button class="btn btn-sm btn-success" onclick="nppAcceptRevert('ACCE')">NPP Accept</button>
+            <button class="btn btn-sm btn-warning" onclick="nppAcceptRevert('REVERT')">NPP Revert (FNS→CEND)</button>
+            <button class="btn btn-sm btn-outline-danger" onclick="nppAction('reject')">NPP Reject</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteReport()">Xóa (DeleteDL)</button>
+          </div>
+        </div>
+        <div id="detailBody" class="d-none">
+          <div id="detailMeta" class="small p-2 bg-light rounded mb-2"></div>
+          <div class="fw-semibold small mb-1">Công việc BH (ServiceItems)</div>
+          <div class="table-responsive mb-2">
+            <table class="table table-sm table-bordered mb-0">
+              <thead><tr><th>Mã CV</th><th>Tên công việc</th><th>Loại</th><th class="text-end">Giờ TC</th><th class="text-end">Đơn giá</th><th class="text-end">Thành tiền</th></tr></thead>
+              <tbody id="svcTbody"></tbody>
+            </table>
+          </div>
+          <div class="fw-semibold small mb-1">Phụ tùng BH (PartItems)</div>
+          <div class="table-responsive mb-2">
+            <table class="table table-sm table-bordered mb-0">
+              <thead><tr><th>Mã PT</th><th>Tên phụ tùng</th><th>Loại</th><th class="text-end">SL</th><th class="text-end">Đơn giá</th><th class="text-end">Thành tiền</th></tr></thead>
+              <tbody id="partTbody"></tbody>
+            </table>
+          </div>
+          <div class="fw-semibold small mb-1">Lịch sử trạng thái (Transactions)</div>
+          <ul id="txList" class="small mb-0 ps-3"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const API = "/api/v1/ser-ro-warranty-report";
+let meta = { warrantyTypes: [], errorCodesPN: [], errorCodesCD: [] };
+let selectedRow = null;
+
+function esc(v) {
+  return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function fmt(n) { return Number(n || 0).toLocaleString("vi-VN"); }
+function showAlert(ok, msg) {
+  const box = document.getElementById("alertBox");
+  box.className = "alert py-2 mb-3 " + (ok ? "alert-success" : "alert-danger");
+  box.textContent = msg;
+}
+
+async function initMeta() {
+  const res = await fetch(`${API}/meta`);
+  const j = await res.json();
+  if (j && j.data) meta = j.data;
+  const typeCodes = [...new Set((meta.warrantyTypes || []).map(x => x.rowTypeCode))];
+  document.getElementById("fTypeCode").innerHTML = `<option value="">Tất cả</option>` + typeCodes.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  document.getElementById("cRowtId").innerHTML = (meta.warrantyTypes || []).map(x => `<option value="${esc(x.rowTypeCode)}|${esc(x.rowTypeDtlCode)}">${esc(x.rowtid)} - ${esc(x.rowTypeDtlName)}</option>`).join("");
+  document.getElementById("cErrorPn").innerHTML = (meta.errorCodesPN || []).map(x => `<option value="${esc(x.errorCode)}">${esc(x.errorCode)} - ${esc(x.errorName)}</option>`).join("");
+  document.getElementById("cErrorCd").innerHTML = (meta.errorCodesCD || []).map(x => `<option value="${esc(x.errorCode)}">${esc(x.errorCode)} - ${esc(x.errorName)}</option>`).join("");
+  document.getElementById("cConfDate").value = new Date().toISOString().slice(0, 10);
+}
+
+function openCreate() { document.getElementById("createCard").classList.remove("d-none"); }
+function closeCreate() { document.getElementById("createCard").classList.add("d-none"); }
+
+async function loadReports(page) {
+  const qs = new URLSearchParams({
+    frameNo: document.getElementById("fFrameNo").value.trim(),
+    plateNo: document.getElementById("fPlateNo").value.trim(),
+    rowTypeCode: document.getElementById("fTypeCode").value,
+    isPending: document.getElementById("fPending").value,
+    ft_PageIndex: page || 0,
+    ft_PageSize: 20
+  });
+  const res = await fetch(`${API}/search-dl?${qs}`);
+  const j = await res.json();
+  document.getElementById("pagingInfo").textContent = `Tổng ${j.itemCount || 0} BC`;
+  document.getElementById("rowTbody").innerHTML = (j.items || j.dataList || []).map(x => `
+    <tr style="cursor:pointer" onclick="selectReport(${x.rowID || x.rowId})">
+      <td class="mono fw-semibold text-primary">${esc(x.rowNo)}</td>
+      <td><b>${esc(x.roNo)}</b><div class="text-muted small">${esc(x.plateNo)} · ${esc(x.frameNo)}</div></td>
+      <td>${esc(x.rowTypeCode)}/${esc(x.rowTypeDtlCode)}</td>
+      <td class="text-end">${fmt(x.totalAmount)}</td>
+      <td><span class="badge bg-info text-dark">${esc(x.warrantyStatus)}</span></td>
+    </tr>`).join("");
+}
+
+async function selectReport(rowId) {
+  const res = await fetch(`${API}/${rowId}`);
+  const j = await res.json();
+  if (!res.ok) { showAlert(false, `${j.errorCode}: ${j.error}`); return; }
+  selectedRow = j.data;
+  const h = selectedRow.header || selectedRow.ser_ROWarrantyReport;
+  document.getElementById("detailTitle").textContent = `Báo cáo #${h.rowID} (${h.rowNo}) — ${h.warrantyStatus}`;
+  document.getElementById("detailActions").classList.remove("d-none");
+  document.getElementById("detailBody").classList.remove("d-none");
+  document.getElementById("detailMeta").innerHTML = `
+    <div><b>RO:</b> ${esc(h.roNo)} (ID=${h.roID}) · <b>KH:</b> ${esc(h.cusName)} · <b>Xe:</b> ${esc(h.plateNo)} / <span class="mono">${esc(h.frameNo)}</span></div>
+    <div><b>Loại BH:</b> ${esc(h.rowTypeName)} - ${esc(h.rowTypeDtlName)} · <b>Lỗi:</b> ${esc(h.errorCodePN)} / ${esc(h.errorCodeCD)} · <b>Tổng tiền:</b> <span class="fw-bold text-primary">${fmt(h.totalAmount)} đ</span></div>`;
+  document.getElementById("svcTbody").innerHTML = (selectedRow.lst_Ser_ROWarrantyReportServiceItems || []).map(s => `
+    <tr><td class="mono">${esc(s.serCode)}</td><td>${esc(s.serName)}</td><td>${esc(s.rowSerType)}</td><td class="text-end">${esc(s.stdManHour)}</td><td class="text-end">${fmt(s.price)}</td><td class="text-end">${fmt(s.amount)}</td></tr>`).join("");
+  document.getElementById("partTbody").innerHTML = (selectedRow.lst_Ser_ROWarrantyReportPartItems || []).map(p => `
+    <tr><td class="mono">${esc(p.partCode)}</td><td>${esc(p.vieName)}</td><td>${esc(p.rowPartType)}</td><td class="text-end">${esc(p.quantity)}</td><td class="text-end">${fmt(p.price)}</td><td class="text-end">${fmt(p.amount)}</td></tr>`).join("");
+  document.getElementById("txList").innerHTML = (selectedRow.lst_Ser_ROWarrantyReportTransaction || []).map(t => `
+    <li><b>${esc(t.currentStatus)}</b> (${esc(t.createdDate)}) — ${esc(t.creator)}: ${esc(t.note)}</li>`).join("");
+}
+
+async function submitCreate() {
+  const roId = Number(document.getElementById("cRoId").value);
+  const partErr = Number(document.getElementById("cPartIdErr").value || 0);
+  const serId = document.getElementById("cSerId").value.trim() || "SRV01";
+  const [rowTypeCode, rowTypeDtlCode] = (document.getElementById("cRowtId").value || "BH|A").split("|");
+  const payload = {
+    Ser_ROWarrantyReport: {
+      ROID: roId,
+      ROWTypeCode: rowTypeCode,
+      ROWTypeDtlCode: rowTypeDtlCode,
+      ErrorCodePN: document.getElementById("cErrorPn").value,
+      ErrorCodeCD: document.getElementById("cErrorCd").value,
+      CusRequest: document.getElementById("cCusReq").value.trim(),
+      CarStatus: document.getElementById("cCarStatus").value.trim(),
+      PartIDError: partErr > 0 ? partErr : null
+    },
+    Lst_Ser_ROWarrantyReportServiceItems: [{ SerID: serId, ROWSerType: "CVC", StdManHour: 1, ActManHour: 1, Factor: 1, Price: 250000, VAT: 10 }],
+    Lst_Ser_ROWarrantyReportPartItems: partErr > 0 ? [{ PartID: partErr, Quantity: 1, Need: 1, Price: 120000, VAT: 10, ROWPartType: "PTTT", PartOrderType: "OTHER" }] : []
+  };
+  const res = await fetch(`${API}/create`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  const j = await res.json();
+  showAlert(res.ok, res.ok ? (j.message || "Tạo thành công") : `${j.errorCode}: ${j.error}`);
+  if (res.ok) {
+    closeCreate();
+    await loadReports(0);
+    if (j.data && (j.data.header || j.data.ser_ROWarrantyReport)) await selectReport((j.data.header || j.data.ser_ROWarrantyReport).rowID);
+  }
+}
+
+async function sendNpp() {
+  if (!selectedRow) return;
+  const h = selectedRow.header || selectedRow.ser_ROWarrantyReport;
+  const nowIso = new Date().toISOString();
+  const phone = prompt("Số điện thoại người lập BCBH (UserPhone)*:", h.userPhone || "0901234567");
+  if (!phone) return;
+  const res = await fetch(`${API}/sent-npp`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      Ser_ROWarrantyReport: {
+        ROWID: h.rowID,
+        ROID: h.roID,
+        ROWTypeCode: h.rowTypeCode,
+        ROWTypeDtlCode: h.rowTypeDtlCode,
+        PartIDError: h.partIDError,
+        ErrorCodePN: h.errorCodePN,
+        ErrorCodeCD: h.errorCodeCD,
+        CusRequest: h.cusRequest,
+        CarStatus: h.carStatus,
+        StartDate: h.startDate || nowIso,
+        FinishedDate: h.finishedDate || nowIso,
+        UserPhone: phone.trim(),
+        FlagReadySend: "1",
+        Note: "Gửi NPP từ UI"
+      },
+      Lst_Ser_ROWarrantyReportServiceItems: (selectedRow.lst_Ser_ROWarrantyReportServiceItems || []).map(s => ({
+        ItemID: s.itemID, SerID: s.serID, SerCode: s.serCode, SerName: s.serName,
+        StdManHour: s.stdManHour, ActManHour: s.actManHour, Factor: s.factor, Price: s.price, VAT: s.vat, ROWSerType: s.rowSerType
+      })),
+      Lst_Ser_ROWarrantyReportPartItems: (selectedRow.lst_Ser_ROWarrantyReportPartItems || []).map(p => ({
+        ItemID: p.itemID, PartID: p.partID, Need: p.need, Quantity: p.quantity, Factor: p.factor,
+        Price: p.price, VAT: p.vat, ROWPartType: p.rowPartType, PartOrderType: p.partOrderType, PartOrderNo: p.partOrderNo
+      }))
+    })
+  });
+  const j = await res.json();
+  showAlert(res.ok, res.ok ? (j.message || "OK") : `${j.errorCode}: ${j.error}`);
+  if (res.ok) { await loadReports(0); await selectReport(h.rowID); }
+}
+
+async function nppAction(action) {
+  if (!selectedRow) return;
+  const h = selectedRow.header || selectedRow.ser_ROWarrantyReport;
+  const note = action === "reject" ? (prompt("Lý do từ chối:") || "Từ chối") : "Xác nhận NPP";
+  const res = await fetch(`${API}/${h.rowID}/npp/${action}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ Note: note })
+  });
+  const j = await res.json();
+  showAlert(res.ok, res.ok ? (j.message || "OK") : `${j.errorCode}: ${j.error}`);
+  if (res.ok) { await loadReports(0); await selectReport(h.rowID); }
+}
+
+async function nppAcceptRevert(status) {
+  if (!selectedRow) return;
+  const h = selectedRow.header || selectedRow.ser_ROWarrantyReport;
+  const res = await fetch(`${API}/npp/accept-revert`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      Ser_ROWarrantyReport: { ROWID: h.rowID, WarrantyStatus: status, Note: status === "REVERT" ? "Trả lại đại lý" : "NPP chấp nhận" }
+    })
+  });
+  const j = await res.json();
+  showAlert(res.ok, res.ok ? (j.message || "OK") : `${j.errorCode}: ${j.error}`);
+  if (res.ok) { await loadReports(0); await selectReport(h.rowID); }
+}
+
+async function deleteReport() {
+  if (!selectedRow) return;
+  const id = (selectedRow.header || selectedRow.ser_ROWarrantyReport).rowID;
+  if (!confirm(`Xóa báo cáo bảo hành #${id}?`)) return;
+  const res = await fetch(`${API}/${id}`, { method: "DELETE" });
+  const j = await res.json();
+  showAlert(res.ok, res.ok ? (j.message || "Đã xóa") : `${j.errorCode}: ${j.error}`);
+  if (res.ok) {
+    selectedRow = null;
+    document.getElementById("detailActions").classList.add("d-none");
+    document.getElementById("detailBody").classList.add("d-none");
+    await loadReports(0);
+  }
+}
+
+initMeta().then(() => loadReports(0));
+</script>
+</body>
+</html>

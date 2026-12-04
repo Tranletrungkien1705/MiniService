@@ -75,16 +75,24 @@ public class SerMstPartApiController(ISerMstPartService svc) : ControllerBase
     // 7. SearchForSerOrderPartDL
     [HttpGet("search-order-part-dl")]
     public async Task<IActionResult> SearchForSerOrderPartDL(
-        [FromQuery] string? partCode, [FromQuery] string? vieName, [FromQuery] string? partGroupID,
+        [FromQuery] string? partCode, [FromQuery] string? vieName, [FromQuery] string? partGroupID, [FromQuery] string? partTypeID,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.SearchAsync(null, null, partCode, null, vieName, null, null, "1", partGroupID, null, true, false, ft_PageIndex, ft_PageSize));
+    {
+        if (string.IsNullOrWhiteSpace(partTypeID))
+            return BadRequest(new { ok = false, errorCode = "SerMstPart_SearchForSerOrderPartDL_PartTypeIDNullOrEmpty", error = "Thiếu mã loại hàng (PartTypeID)." });
+        return Ok(await svc.SearchAsync(null, null, partCode, null, vieName, null, null, "1", partGroupID, partTypeID, true, false, ft_PageIndex, ft_PageSize));
+    }
 
     // 8. GetForSerROWarrantyReport
     [HttpGet("warranty-report")]
     public async Task<IActionResult> GetForSerROWarrantyReport(
         [FromQuery] string? partCode, [FromQuery] string? vieName,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.SearchAsync(null, null, partCode, null, vieName, null, null, "1", null, null, true, false, ft_PageIndex, ft_PageSize));
+    {
+        if (string.IsNullOrWhiteSpace(partCode))
+            return BadRequest(new { ok = false, errorCode = "SerMSTPartGetForSerROWarrantyReport_InvalidPartCode", error = "Thiếu mã phụ tùng (PartCode)." });
+        return Ok(await svc.SearchAsync(null, null, partCode, null, vieName, null, null, "1", null, null, true, false, ft_PageIndex, ft_PageSize));
+    }
 
     // 9. SearchForSupplierPaymentDL
     [HttpGet("search-supplier-payment-dl")]
