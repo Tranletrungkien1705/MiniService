@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using MiniService.Models;
 
@@ -5,9 +6,12 @@ namespace MiniService.Data;
 
 public static class Seeder
 {
+    private static readonly Regex SafeIdent = new(@"^[A-Za-z_][A-Za-z0-9_]*$", RegexOptions.Compiled);
+
     public static async Task SeedAsync(AppDbContext db)
     {
         await db.Database.EnsureCreatedAsync();
+        await MigrateSqliteAsync(db);
         await MigratePostgresAsync(db);
 
         if (!await db.Orgs.AnyAsync(o => o.Id == TenantContext.DefaultOrgId))
@@ -17,22 +21,77 @@ public static class Seeder
         }
         if (!await db.Customers.AnyAsync())
         {
-            var c1 = new Customer { Code = "KH0001", Name = "Nguyễn Văn An", Phone = "0901111111", Email = "an@gmail.com",
-                Cars = [ new Car { Plate = "30A-123.45", Model = "Hyundai Accent 2022", Year = 2022, Vin = "RLHXXAC001" } ] };
-            var c2 = new Customer { Code = "KH0002", Name = "Trần Thị Bình", Phone = "0902222222",
-                Cars = [ new Car { Plate = "51G-678.90", Model = "Hyundai Tucson 2023", Year = 2023, Vin = "RLHXXTC002" } ] };
+            var c1 = new Customer
+            {
+                Code = "KH0001", Name = "Nguyễn Văn An", Phone = "0901111111", Mobile = "0901111111",
+                Email = "an@gmail.com", Address = "12 Láng Hạ, Đống Đa, Hà Nội", DealerCode = "VNN054",
+                Sex = "1", ProvinceCode = "01", ProvinceName = "Hà Nội", DistrictCode = "006", DistrictName = "Đống Đa",
+                IDCardNo = "001090001234", CusPersonType = "1", IsContact = "1", IsActive = "1", CreatedBy = "seed",
+                Cars =
+                [
+                    new Car
+                    {
+                        Plate = "30A-123.45", Model = "Hyundai Accent 2022", ModelID = "ACCENT22", ModelCode = "ACC22",
+                        TradeMarkCode = "HYUNDAI", TradeMarkName = "Hyundai", Year = 2022, Vin = "RLHXXAC001",
+                        EngineNo = "G4LC123456", Color = "WHT", CurrentKm = 25400, DealerCode = "VNN054",
+                        FlagPlateNo = "1", IsActive = "1", CreatedBy = "seed"
+                    }
+                ]
+            };
+            var c2 = new Customer
+            {
+                Code = "KH0002", Name = "Trần Thị Bình", Phone = "0902222222", Mobile = "0902222222",
+                Address = "45 Nguyễn Huệ, Quận 1, TP.HCM", DealerCode = "VNN054",
+                Sex = "0", ProvinceCode = "79", ProvinceName = "TP. Hồ Chí Minh", DistrictCode = "760", DistrictName = "Quận 1",
+                IDCardNo = "079192005678", CusPersonType = "1", IsContact = "1", IsActive = "1", CreatedBy = "seed",
+                Cars =
+                [
+                    new Car
+                    {
+                        Plate = "51G-678.90", Model = "Hyundai Tucson 2023", ModelID = "TUCSON23", ModelCode = "TUC23",
+                        TradeMarkCode = "HYUNDAI", TradeMarkName = "Hyundai", Year = 2023, Vin = "RLHXXTC002",
+                        EngineNo = "G4NA789012", Color = "BLK", CurrentKm = 15200, DealerCode = "VNN054",
+                        FlagPlateNo = "1", IsActive = "1", CreatedBy = "seed"
+                    }
+                ]
+            };
             db.Customers.AddRange(c1, c2);
             await db.SaveChangesAsync();
 
             // 1 RO đang sửa để demo
             var car = await db.Cars.FirstAsync();
-            var ro = new RepairOrder { Code = "ROSEED-001", CarId = car.Id, CustomerId = car.CustomerId, Status = ROStatus.InGarage,
-                Odometer = 25400, IntakeNote = "Bảo dưỡng 20.000km + thay dầu", Technician = "Thợ Hùng", CreatedBy = "seed", IntakeAt = DateTime.Now.AddHours(-3),
-                Lines = [
-                    new RepairLine { Type = LineType.Labor, Name = "Công bảo dưỡng cấp 20.000km", Quantity = 1, UnitPrice = 500000 },
-                    new RepairLine { Type = LineType.Part, Name = "Dầu động cơ Hyundai 5W-30 (4L)", Quantity = 1, UnitPrice = 650000 },
-                    new RepairLine { Type = LineType.Part, Name = "Lọc dầu", Quantity = 1, UnitPrice = 180000 },
-                ] };
+            var ro = new RepairOrder
+            {
+                Code = "ROSEED-001", DealerCode = "VNN054", CarId = car.Id, CustomerId = car.CustomerId,
+                Status = ROStatus.InGarage, Odometer = 25400,
+                IntakeNote = "Bảo dưỡng 20.000km + thay dầu", CustomerRequest = "Bảo dưỡng định kỳ 20.000km, kiểm tra phanh",
+                ServiceAdvisor = "CVDV Nam", Technician = "Thợ Hùng", CreatedBy = "seed",
+                IntakeAt = DateTime.Now.AddHours(-3), ExpectedDelivery = DateTime.Now.AddHours(4),
+                CusName = c1.Name, CusAddress = c1.Address, CusMobile = c1.Mobile,
+                PlateNo = car.Plate, FrameNo = car.Vin, EngineNo = car.EngineNo,
+                ColorCode = car.Color, TradeMarkCode = car.TradeMarkCode, TradeMarkName = car.TradeMarkName,
+                ModelID = car.ModelID, ModelCode = car.ModelCode, ModelName = car.Model,
+                LevelOfInspection = "L2", StartDate = DateTime.Now.AddHours(-2), TotalActHours = 1.5m,
+                Lines =
+                [
+                    new RepairLine
+                    {
+                        Type = LineType.Labor, ItemCode = "BD20K", Name = "Công bảo dưỡng cấp 20.000km",
+                        Quantity = 1, UnitPrice = 500000, Factor = 1, VAT = 10, StdManHour = 1.5m, ActManHour = 1.5m,
+                        ROType = "BDD", ExpenseType = "ROREPAIR", Status = "0"
+                    },
+                    new RepairLine
+                    {
+                        Type = LineType.Part, ItemCode = "PT001", Name = "Dầu động cơ Hyundai 5W-30 (4L)", Unit = "bình",
+                        Quantity = 1, Need = 1, UnitPrice = 650000, Factor = 1, VAT = 10, ExpenseType = "ROREPAIR"
+                    },
+                    new RepairLine
+                    {
+                        Type = LineType.Part, ItemCode = "PT002", Name = "Lọc dầu", Unit = "cái",
+                        Quantity = 1, Need = 1, UnitPrice = 180000, Factor = 1, VAT = 10, ExpenseType = "ROREPAIR"
+                    },
+                ]
+            };
             db.ROs.Add(ro);
             await db.SaveChangesAsync();
         }
@@ -49,6 +108,173 @@ public static class Seeder
         }
     }
 
+    /// <summary>
+    /// Bẫy #28: EnsureCreated() là NO-OP khi DB SQLite cũ đã tồn tại.
+    /// Tự động CREATE TABLE IF NOT EXISTS và ALTER TABLE ADD COLUMN idempotent dựa trên pragma_table_info.
+    /// </summary>
+    private static async Task MigrateSqliteAsync(AppDbContext db)
+    {
+        if (!db.Database.IsSqlite()) return;
+        var def = TenantContext.DefaultOrgId.ToString();
+
+        var createSql = new[]
+        {
+            $@"CREATE TABLE IF NOT EXISTS ""Parts"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""Code"" TEXT NOT NULL DEFAULT '', ""Name"" TEXT NOT NULL DEFAULT '', ""Unit"" TEXT NOT NULL DEFAULT 'cái',
+                ""Price"" TEXT NOT NULL DEFAULT '0', ""OnHand"" INTEGER NOT NULL DEFAULT 0, ""MinStock"" INTEGER NOT NULL DEFAULT 5)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_Parts_OrgId_Code"" ON ""Parts"" (""OrgId"", ""Code"")",
+            $@"CREATE TABLE IF NOT EXISTS ""StockOuts"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""Code"" TEXT NOT NULL DEFAULT '', ""PartId"" INTEGER NOT NULL DEFAULT 0, ""PartName"" TEXT NOT NULL DEFAULT '',
+                ""Quantity"" INTEGER NOT NULL DEFAULT 0, ""UnitPrice"" TEXT NOT NULL DEFAULT '0',
+                ""ROId"" INTEGER, ""ROCode"" TEXT, ""Reason"" TEXT, ""CreatedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+            $@"CREATE TABLE IF NOT EXISTS ""Payments"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""ROId"" INTEGER NOT NULL DEFAULT 0, ""ROCode"" TEXT NOT NULL DEFAULT '', ""Amount"" TEXT NOT NULL DEFAULT '0',
+                ""Method"" INTEGER NOT NULL DEFAULT 0, ""Note"" TEXT, ""PaidAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+            $@"CREATE TABLE IF NOT EXISTS ""SerROAttachments"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""ROId"" INTEGER NOT NULL DEFAULT 0, ""RONo"" TEXT, ""AttachmentType"" TEXT, ""ImagePath"" TEXT,
+                ""ImageName"" TEXT NOT NULL DEFAULT '', ""ROWPTCode"" TEXT, ""Remark"" TEXT, ""FlagHMC"" TEXT NOT NULL DEFAULT '0',
+                ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT)",
+            $@"CREATE TABLE IF NOT EXISTS ""SerInsuranceAttachments"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""DealerCode"" TEXT, ""Code"" TEXT NOT NULL DEFAULT '', ""Name"" TEXT, ""Note"" TEXT,
+                ""MstAttachmentID"" TEXT NOT NULL DEFAULT '', ""ROId"" INTEGER NOT NULL DEFAULT 0,
+                ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT)",
+            $@"CREATE TABLE IF NOT EXISTS ""SerROMemberVouchers"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""Check"" TEXT NOT NULL DEFAULT '0', ""ROId"" INTEGER NOT NULL DEFAULT 0, ""MemberNo"" TEXT NOT NULL DEFAULT '',
+                ""VoucherNo"" TEXT NOT NULL DEFAULT '', ""PointVCTotal"" TEXT NOT NULL DEFAULT '0', ""PointVCRemain"" TEXT NOT NULL DEFAULT '0',
+                ""PointVCLimit"" TEXT NOT NULL DEFAULT '0', ""PointExpireDate"" TEXT, ""PointVCUse"" TEXT NOT NULL DEFAULT '0',
+                ""FlagActive"" TEXT NOT NULL DEFAULT '1', ""FlagEdit"" TEXT NOT NULL DEFAULT '1')",
+            $@"CREATE TABLE IF NOT EXISTS ""SerCusDebits"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""DealerCode"" TEXT, ""CusId"" INTEGER NOT NULL DEFAULT 0, ""ROId"" INTEGER,
+                ""DebitAmount"" TEXT NOT NULL DEFAULT '0', ""DebitDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""Note"" TEXT,
+                ""InsNo"" TEXT, ""StockInID"" INTEGER, ""SupplierID"" INTEGER, ""DebitType"" TEXT NOT NULL DEFAULT '1',
+                ""RONo"" TEXT, ""PlateNo"" TEXT, ""StockInNo"" TEXT, ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ""CreatedBy"" TEXT, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            $@"CREATE TABLE IF NOT EXISTS ""SerStockOutOrders"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""OrderNo"" TEXT NOT NULL DEFAULT '', ""DealerCode"" TEXT, ""ROId"" INTEGER NOT NULL DEFAULT 0,
+                ""RONo"" TEXT NOT NULL DEFAULT '', ""Status"" TEXT NOT NULL DEFAULT 'CRE', ""Note"" TEXT,
+                ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerStockOutOrders_OrgId_ROId"" ON ""SerStockOutOrders"" (""OrgId"", ""ROId"")"
+        };
+        foreach (var s in createSql)
+            await db.Database.ExecuteSqlRawAsync(s);
+
+        // Customers — bổ sung cột Ser_Customer 1:1
+        var cusCols = new (string col, string ddl)[]
+        {
+            ("Address", "TEXT"), ("TaxCode", "TEXT"), ("DealerCode", "TEXT"),
+            ("Sex", "TEXT"), ("Tel", "TEXT"), ("Mobile", "TEXT"), ("Fax", "TEXT"),
+            ("Website", "TEXT"), ("Bank", "TEXT"), ("BankAccountNo", "TEXT"),
+            ("IsContact", "TEXT DEFAULT '0'"), ("Note", "TEXT"),
+            ("ContName", "TEXT"), ("ContSex", "TEXT"), ("ContAddress", "TEXT"),
+            ("ContTel", "TEXT"), ("ContMobile", "TEXT"), ("ContFax", "TEXT"), ("ContEmail", "TEXT"),
+            ("CusTypeID", "TEXT"), ("CusTypeName", "TEXT"), ("OrgTypeID", "TEXT"), ("CusPersonType", "TEXT"),
+            ("IsActive", "TEXT NOT NULL DEFAULT '1'"), ("DOB", "TEXT"), ("SalesCusID", "TEXT"),
+            ("ProvinceCode", "TEXT"), ("ProvinceName", "TEXT"), ("DistrictCode", "TEXT"), ("DistrictName", "TEXT"),
+            ("IDCardNo", "TEXT"), ("IsNormal", "TEXT DEFAULT '0'"),
+            ("CreatedDate", "TEXT NOT NULL DEFAULT '2026-01-01 00:00:00'"), ("CreatedBy", "TEXT"),
+            ("LogLUDateTime", "TEXT"), ("LogLUBy", "TEXT")
+        };
+        foreach (var (col, ddl) in cusCols)
+            await AddSqliteColumnIfMissingAsync(db, "Customers", col, ddl);
+
+        // Cars — bổ sung cột Ser_Car 1:1
+        var carCols = new (string col, string ddl)[]
+        {
+            ("EngineNo", "TEXT"), ("Color", "TEXT"), ("CurrentKm", "INTEGER NOT NULL DEFAULT 0"),
+            ("DealerCode", "TEXT"), ("Note", "TEXT"), ("ModelID", "TEXT"), ("ModelCode", "TEXT"),
+            ("TradeMarkCode", "TEXT"), ("TradeMarkName", "TEXT"),
+            ("WarrantyRegistrationDate", "TEXT"), ("WarrantyExpiresDate", "TEXT"),
+            ("CusConfirmedWarrantyDate", "TEXT"), ("WarrantyKM", "INTEGER"), ("DateBuyCar", "TEXT"),
+            ("SalesCarID", "TEXT"), ("InsNo", "TEXT"), ("InsName", "TEXT"), ("InsAddress", "TEXT"),
+            ("InsPhone", "TEXT"), ("InsTaxCode", "TEXT"), ("InsStartDate", "TEXT"),
+            ("InsFinishedDate", "TEXT"), ("InsContractNo", "TEXT"),
+            ("IsActive", "TEXT NOT NULL DEFAULT '1'"), ("MemberCarID", "TEXT"),
+            ("BatteryNo", "TEXT"), ("SerialNo", "TEXT"), ("CurrentServiceDate", "TEXT"),
+            ("PlateColorCode", "TEXT"), ("FlagPlateNo", "TEXT NOT NULL DEFAULT '1'"),
+            ("CreatedDate", "TEXT NOT NULL DEFAULT '2026-01-01 00:00:00'"), ("CreatedBy", "TEXT"),
+            ("LogLUDateTime", "TEXT"), ("LogLUBy", "TEXT")
+        };
+        foreach (var (col, ddl) in carCols)
+            await AddSqliteColumnIfMissingAsync(db, "Cars", col, ddl);
+
+        // ROs — bổ sung cột Ser_RO 1:1
+        var roCols = new (string col, string ddl)[]
+        {
+            ("CustomerRequest", "TEXT"), ("ServiceAdvisor", "TEXT"), ("ExpectedDelivery", "TEXT"),
+            ("EInvoiceCode", "TEXT"), ("EInvoiceStatus", "TEXT"), ("EInvoiceError", "TEXT"), ("EInvoiceAt", "TEXT"),
+            ("InsuranceClaimCode", "TEXT"), ("InsuranceClaimStatus", "TEXT"), ("LoyaltyInfo", "TEXT"),
+            ("DealerCode", "TEXT"), ("FlagPause", "TEXT NOT NULL DEFAULT '0'"),
+            ("Remark", "TEXT"), ("SRPDDHRemark", "TEXT"),
+            ("QA", "TEXT"), ("Operator", "TEXT"), ("QuanDoc", "TEXT"),
+            ("CusName", "TEXT"), ("CusAddress", "TEXT"), ("CusTel", "TEXT"), ("CusMobile", "TEXT"),
+            ("CusTaxCode", "TEXT"), ("CusTypeID", "TEXT"), ("IDCardNo", "TEXT"),
+            ("PlateNo", "TEXT"), ("FrameNo", "TEXT"), ("EngineNo", "TEXT"), ("ColorCode", "TEXT"),
+            ("TradeMarkCode", "TEXT"), ("TradeMarkName", "TEXT"), ("ModelID", "TEXT"),
+            ("ModelCode", "TEXT"), ("ModelName", "TEXT"), ("BatteryNo", "TEXT"), ("SerialNo", "TEXT"),
+            ("ScheduleDate", "TEXT"), ("StartDate", "TEXT"), ("FinishedDate", "TEXT"), ("CheckEndDate", "TEXT"),
+            ("PlanedDuration", "TEXT"), ("TotalActHours", "TEXT"),
+            ("CusWaiting", "TEXT NOT NULL DEFAULT '0'"), ("CarWashRequested", "TEXT NOT NULL DEFAULT '0'"),
+            ("UseSHPart", "TEXT NOT NULL DEFAULT '0'"), ("PayByCard", "TEXT NOT NULL DEFAULT '0'"),
+            ("IsReRepair", "TEXT NOT NULL DEFAULT '0'"), ("IsCusPaymentAll", "TEXT NOT NULL DEFAULT '0'"),
+            ("FlagOnlyPoint", "TEXT NOT NULL DEFAULT '0'"), ("FlagBackLSC", "TEXT NOT NULL DEFAULT '0'"),
+            ("ReminderMaintanceDate", "TEXT"), ("ReminderMaintanceKm", "INTEGER"), ("WorkDoneSoon", "TEXT"),
+            ("ROType", "TEXT"), ("TermsOfRepair", "TEXT"), ("LevelOfInspection", "TEXT"),
+            ("InsNo", "TEXT"), ("InsName", "TEXT"), ("InsAddress", "TEXT"), ("InsPhone", "TEXT"), ("InsTaxCode", "TEXT"),
+            ("InsuranceMienThuong", "TEXT NOT NULL DEFAULT '0'"), ("InsuranceCheTai", "TEXT NOT NULL DEFAULT '0'"),
+            ("InsuranceDeductible", "TEXT NOT NULL DEFAULT '0'"),
+            ("InvoiceBy", "TEXT"), ("AdvisoryCode", "TEXT"), ("AdvisoryPhone", "TEXT"),
+            ("StockOutOrderID", "TEXT"), ("ROWID", "TEXT"), ("AppId", "TEXT"),
+            ("ReceptionFNo", "TEXT"), ("DlrPDIReqNo", "TEXT"),
+            ("ModifyDate", "TEXT"), ("ModifyBy", "TEXT"), ("ROCreateBy", "TEXT"), ("ROCreateDate", "TEXT"),
+            ("PaidCreatedDate", "TEXT"), ("RejectDate", "TEXT"), ("RejectNote", "TEXT"),
+            ("AmountFromMC", "TEXT NOT NULL DEFAULT '0'"), ("AmountDiscountOther", "TEXT NOT NULL DEFAULT '0'"),
+            ("CardNo", "TEXT"), ("MemberNo", "TEXT"), ("CardNoInv", "TEXT"),
+            ("CardTypeInv", "TEXT"), ("CardTypeExpectInv", "TEXT"),
+            ("PointTotal", "TEXT NOT NULL DEFAULT '0'"), ("PointEndInv", "TEXT NOT NULL DEFAULT '0'"),
+            ("AmountEndInv", "TEXT NOT NULL DEFAULT '0'"), ("PointRankTotalInv", "TEXT NOT NULL DEFAULT '0'"),
+            ("PointConsumptionPrm", "TEXT NOT NULL DEFAULT '0'"), ("PointVoucher", "TEXT NOT NULL DEFAULT '0'")
+        };
+        foreach (var (col, ddl) in roCols)
+            await AddSqliteColumnIfMissingAsync(db, "ROs", col, ddl);
+
+        // Lines — bổ sung cột Ser_ROServiceItems & Ser_ROPartItems 1:1
+        var lineCols = new (string col, string ddl)[]
+        {
+            ("PartId", "INTEGER"), ("ItemCode", "TEXT"), ("EngName", "TEXT"), ("Unit", "TEXT"), ("SerId", "TEXT"),
+            ("StdManHour", "TEXT NOT NULL DEFAULT '1'"), ("ActManHour", "TEXT NOT NULL DEFAULT '1'"),
+            ("Factor", "TEXT NOT NULL DEFAULT '1'"), ("VAT", "TEXT NOT NULL DEFAULT '0'"),
+            ("Need", "TEXT NOT NULL DEFAULT '1'"), ("Note", "TEXT"), ("Remark", "TEXT"), ("ROType", "TEXT"),
+            ("ExpenseType", "TEXT NOT NULL DEFAULT 'ROREPAIR'"), ("WarrantyStatus", "TEXT"),
+            ("InsurancePrice", "TEXT NOT NULL DEFAULT '0'"), ("CamMarketingNo", "TEXT"), ("CamId", "TEXT"),
+            ("PartPriceId", "TEXT"), ("SIPPPrice", "TEXT NOT NULL DEFAULT '0'"),
+            ("InventoryQuantity", "TEXT NOT NULL DEFAULT '0'"),
+            ("EngineerId", "TEXT"), ("EngineerName", "TEXT"), ("GroupRId", "TEXT"), ("GroupRName", "TEXT"),
+            ("Status", "TEXT NOT NULL DEFAULT '0'"), ("FlagAccrual", "TEXT NOT NULL DEFAULT '0'"),
+            ("FlagInTST", "TEXT NOT NULL DEFAULT '0'"), ("FlagAccessory", "TEXT NOT NULL DEFAULT '0'"),
+            ("FlagPTC", "TEXT NOT NULL DEFAULT '0'"), ("FlagWarranty", "TEXT NOT NULL DEFAULT '0'"),
+            ("TypeName", "TEXT"), ("NguyenNhan", "TEXT"), ("Result", "TEXT")
+        };
+        foreach (var (col, ddl) in lineCols)
+            await AddSqliteColumnIfMissingAsync(db, "Lines", col, ddl);
+    }
+
+    private static async Task AddSqliteColumnIfMissingAsync(AppDbContext db, string table, string column, string ddlType)
+    {
+        if (!SafeIdent.IsMatch(table) || !SafeIdent.IsMatch(column))
+            throw new InvalidOperationException($"Tên bảng/cột không hợp lệ: {table}.{column}");
+        var conn = db.Database.GetDbConnection();
+        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync();
+        using var checkCmd = conn.CreateCommand();
+        checkCmd.CommandText = $"SELECT COUNT(1) FROM pragma_table_info('{table}') WHERE name='{column}'";
+        var exists = Convert.ToInt32(await checkCmd.ExecuteScalarAsync());
+        if (exists == 0)
+        {
+            using var alterCmd = conn.CreateCommand();
+            alterCmd.CommandText = $"ALTER TABLE \"{table}\" ADD COLUMN \"{column}\" {ddlType}";
+            await alterCmd.ExecuteNonQueryAsync();
+        }
+    }
+
     private static async Task MigratePostgresAsync(AppDbContext db)
     {
         if (!db.Database.IsNpgsql()) return;
@@ -60,22 +286,8 @@ public static class Seeder
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_Orgs_ApiKey\" ON miniservice.\"Orgs\" (\"ApiKey\")",
         };
         foreach (var t in tables) sql.Add($"ALTER TABLE miniservice.\"{t}\" ADD COLUMN IF NOT EXISTS \"OrgId\" uuid NOT NULL DEFAULT '{def}'");
-        // cột tích hợp HĐĐT (thêm mới)
-        sql.Add("ALTER TABLE miniservice.\"ROs\" ADD COLUMN IF NOT EXISTS \"EInvoiceCode\" text");
-        sql.Add("ALTER TABLE miniservice.\"ROs\" ADD COLUMN IF NOT EXISTS \"EInvoiceStatus\" text");
-        sql.Add("ALTER TABLE miniservice.\"ROs\" ADD COLUMN IF NOT EXISTS \"EInvoiceError\" text");
-        sql.Add("ALTER TABLE miniservice.\"ROs\" ADD COLUMN IF NOT EXISTS \"EInvoiceAt\" timestamp");
-        sql.Add("ALTER TABLE miniservice.\"Customers\" ADD COLUMN IF NOT EXISTS \"Address\" text");
-        sql.Add("ALTER TABLE miniservice.\"Customers\" ADD COLUMN IF NOT EXISTS \"TaxCode\" text");
-        sql.Add("ALTER TABLE miniservice.\"Customers\" ADD COLUMN IF NOT EXISTS \"DealerCode\" text");
-        sql.Add("ALTER TABLE miniservice.\"Cars\" ADD COLUMN IF NOT EXISTS \"EngineNo\" text");
-        sql.Add("ALTER TABLE miniservice.\"Cars\" ADD COLUMN IF NOT EXISTS \"Color\" text");
-        sql.Add("ALTER TABLE miniservice.\"Cars\" ADD COLUMN IF NOT EXISTS \"CurrentKm\" integer NOT NULL DEFAULT 0");
-        sql.Add("ALTER TABLE miniservice.\"Lines\" ADD COLUMN IF NOT EXISTS \"PartId\" integer");
-        sql.Add("ALTER TABLE miniservice.\"ROs\" ADD COLUMN IF NOT EXISTS \"CustomerRequest\" text");
-        sql.Add("ALTER TABLE miniservice.\"ROs\" ADD COLUMN IF NOT EXISTS \"ServiceAdvisor\" text");
-        sql.Add("ALTER TABLE miniservice.\"ROs\" ADD COLUMN IF NOT EXISTS \"ExpectedDelivery\" timestamp");
-        // Bảng MỚI tồn kho/xuất kho/thanh toán — EnsureCreated không tạo trên DB đã tồn tại → CREATE tường minh.
+
+        // Bảng mới tồn kho/thanh toán + 5 bảng con SerRO/SerCustomer
         sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""Parts"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
             ""Code"" text NOT NULL DEFAULT '', ""Name"" text NOT NULL DEFAULT '', ""Unit"" text NOT NULL DEFAULT 'cái',
             ""Price"" numeric(18,2) NOT NULL DEFAULT 0, ""OnHand"" integer NOT NULL DEFAULT 0, ""MinStock"" integer NOT NULL DEFAULT 5)");
@@ -86,6 +298,105 @@ public static class Seeder
         sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""Payments"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
             ""ROId"" integer NOT NULL DEFAULT 0, ""ROCode"" text NOT NULL DEFAULT '', ""Amount"" numeric(18,2) NOT NULL DEFAULT 0,
             ""Method"" integer NOT NULL DEFAULT 0, ""Note"" text, ""PaidAt"" timestamp NOT NULL DEFAULT now())");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerROAttachments"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""ROId"" integer NOT NULL DEFAULT 0, ""RONo"" text, ""AttachmentType"" text, ""ImagePath"" text,
+            ""ImageName"" text NOT NULL DEFAULT '', ""ROWPTCode"" text, ""Remark"" text, ""FlagHMC"" text NOT NULL DEFAULT '0',
+            ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text)");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerInsuranceAttachments"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""DealerCode"" text, ""Code"" text NOT NULL DEFAULT '', ""Name"" text, ""Note"" text,
+            ""MstAttachmentID"" text NOT NULL DEFAULT '', ""ROId"" integer NOT NULL DEFAULT 0,
+            ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text)");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerROMemberVouchers"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""Check"" text NOT NULL DEFAULT '0', ""ROId"" integer NOT NULL DEFAULT 0, ""MemberNo"" text NOT NULL DEFAULT '',
+            ""VoucherNo"" text NOT NULL DEFAULT '', ""PointVCTotal"" numeric(18,2) NOT NULL DEFAULT 0, ""PointVCRemain"" numeric(18,2) NOT NULL DEFAULT 0,
+            ""PointVCLimit"" numeric(18,2) NOT NULL DEFAULT 0, ""PointExpireDate"" timestamp, ""PointVCUse"" numeric(18,2) NOT NULL DEFAULT 0,
+            ""FlagActive"" text NOT NULL DEFAULT '1', ""FlagEdit"" text NOT NULL DEFAULT '1')");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerCusDebits"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""DealerCode"" text, ""CusId"" integer NOT NULL DEFAULT 0, ""ROId"" integer,
+            ""DebitAmount"" numeric(18,2) NOT NULL DEFAULT 0, ""DebitDate"" timestamp NOT NULL DEFAULT now(), ""Note"" text,
+            ""InsNo"" text, ""StockInID"" integer, ""SupplierID"" integer, ""DebitType"" text NOT NULL DEFAULT '1',
+            ""RONo"" text, ""PlateNo"" text, ""StockInNo"" text, ""CreatedDate"" timestamp NOT NULL DEFAULT now(),
+            ""CreatedBy"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerStockOutOrders"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""OrderNo"" text NOT NULL DEFAULT '', ""DealerCode"" text, ""ROId"" integer NOT NULL DEFAULT 0,
+            ""RONo"" text NOT NULL DEFAULT '', ""Status"" text NOT NULL DEFAULT 'CRE', ""Note"" text,
+            ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text)");
+
+        // Cột bổ sung Postgres (Customers / Cars / ROs / Lines)
+        var pgAlters = new (string tbl, string col, string typ)[]
+        {
+            ("Customers","Address","text"),("Customers","TaxCode","text"),("Customers","DealerCode","text"),
+            ("Customers","Sex","text"),("Customers","Tel","text"),("Customers","Mobile","text"),("Customers","Fax","text"),
+            ("Customers","Website","text"),("Customers","Bank","text"),("Customers","BankAccountNo","text"),
+            ("Customers","IsContact","text DEFAULT '0'"),("Customers","Note","text"),
+            ("Customers","ContName","text"),("Customers","ContSex","text"),("Customers","ContAddress","text"),
+            ("Customers","ContTel","text"),("Customers","ContMobile","text"),("Customers","ContFax","text"),("Customers","ContEmail","text"),
+            ("Customers","CusTypeID","text"),("Customers","CusTypeName","text"),("Customers","OrgTypeID","text"),("Customers","CusPersonType","text"),
+            ("Customers","IsActive","text NOT NULL DEFAULT '1'"),("Customers","DOB","timestamp"),("Customers","SalesCusID","text"),
+            ("Customers","ProvinceCode","text"),("Customers","ProvinceName","text"),("Customers","DistrictCode","text"),("Customers","DistrictName","text"),
+            ("Customers","IDCardNo","text"),("Customers","IsNormal","text DEFAULT '0'"),
+            ("Customers","CreatedDate","timestamp NOT NULL DEFAULT now()"),("Customers","CreatedBy","text"),
+            ("Customers","LogLUDateTime","timestamp"),("Customers","LogLUBy","text"),
+            ("Cars","EngineNo","text"),("Cars","Color","text"),("Cars","CurrentKm","integer NOT NULL DEFAULT 0"),
+            ("Cars","DealerCode","text"),("Cars","Note","text"),("Cars","ModelID","text"),("Cars","ModelCode","text"),
+            ("Cars","TradeMarkCode","text"),("Cars","TradeMarkName","text"),
+            ("Cars","WarrantyRegistrationDate","timestamp"),("Cars","WarrantyExpiresDate","timestamp"),
+            ("Cars","CusConfirmedWarrantyDate","timestamp"),("Cars","WarrantyKM","integer"),("Cars","DateBuyCar","timestamp"),
+            ("Cars","SalesCarID","text"),("Cars","InsNo","text"),("Cars","InsName","text"),("Cars","InsAddress","text"),
+            ("Cars","InsPhone","text"),("Cars","InsTaxCode","text"),("Cars","InsStartDate","timestamp"),
+            ("Cars","InsFinishedDate","timestamp"),("Cars","InsContractNo","text"),
+            ("Cars","IsActive","text NOT NULL DEFAULT '1'"),("Cars","MemberCarID","text"),
+            ("Cars","BatteryNo","text"),("Cars","SerialNo","text"),("Cars","CurrentServiceDate","timestamp"),
+            ("Cars","PlateColorCode","text"),("Cars","FlagPlateNo","text NOT NULL DEFAULT '1'"),
+            ("Cars","CreatedDate","timestamp NOT NULL DEFAULT now()"),("Cars","CreatedBy","text"),
+            ("Cars","LogLUDateTime","timestamp"),("Cars","LogLUBy","text"),
+            ("ROs","EInvoiceCode","text"),("ROs","EInvoiceStatus","text"),("ROs","EInvoiceError","text"),("ROs","EInvoiceAt","timestamp"),
+            ("ROs","CustomerRequest","text"),("ROs","ServiceAdvisor","text"),("ROs","ExpectedDelivery","timestamp"),
+            ("ROs","InsuranceClaimCode","text"),("ROs","InsuranceClaimStatus","text"),("ROs","LoyaltyInfo","text"),
+            ("ROs","DealerCode","text"),("ROs","FlagPause","text NOT NULL DEFAULT '0'"),("ROs","Remark","text"),("ROs","SRPDDHRemark","text"),
+            ("ROs","QA","text"),("ROs","Operator","text"),("ROs","QuanDoc","text"),
+            ("ROs","CusName","text"),("ROs","CusAddress","text"),("ROs","CusTel","text"),("ROs","CusMobile","text"),
+            ("ROs","CusTaxCode","text"),("ROs","CusTypeID","text"),("ROs","IDCardNo","text"),
+            ("ROs","PlateNo","text"),("ROs","FrameNo","text"),("ROs","EngineNo","text"),("ROs","ColorCode","text"),
+            ("ROs","TradeMarkCode","text"),("ROs","TradeMarkName","text"),("ROs","ModelID","text"),("ROs","ModelCode","text"),
+            ("ROs","ModelName","text"),("ROs","BatteryNo","text"),("ROs","SerialNo","text"),
+            ("ROs","ScheduleDate","timestamp"),("ROs","StartDate","timestamp"),("ROs","FinishedDate","timestamp"),("ROs","CheckEndDate","timestamp"),
+            ("ROs","PlanedDuration","numeric(18,2)"),("ROs","TotalActHours","numeric(18,2)"),
+            ("ROs","CusWaiting","text NOT NULL DEFAULT '0'"),("ROs","CarWashRequested","text NOT NULL DEFAULT '0'"),
+            ("ROs","UseSHPart","text NOT NULL DEFAULT '0'"),("ROs","PayByCard","text NOT NULL DEFAULT '0'"),
+            ("ROs","IsReRepair","text NOT NULL DEFAULT '0'"),("ROs","IsCusPaymentAll","text NOT NULL DEFAULT '0'"),
+            ("ROs","FlagOnlyPoint","text NOT NULL DEFAULT '0'"),("ROs","FlagBackLSC","text NOT NULL DEFAULT '0'"),
+            ("ROs","ReminderMaintanceDate","timestamp"),("ROs","ReminderMaintanceKm","integer"),("ROs","WorkDoneSoon","text"),
+            ("ROs","ROType","text"),("ROs","TermsOfRepair","text"),("ROs","LevelOfInspection","text"),
+            ("ROs","InsNo","text"),("ROs","InsName","text"),("ROs","InsAddress","text"),("ROs","InsPhone","text"),("ROs","InsTaxCode","text"),
+            ("ROs","InsuranceMienThuong","numeric(18,2) NOT NULL DEFAULT 0"),("ROs","InsuranceCheTai","numeric(18,2) NOT NULL DEFAULT 0"),
+            ("ROs","InsuranceDeductible","numeric(18,2) NOT NULL DEFAULT 0"),
+            ("ROs","InvoiceBy","text"),("ROs","AdvisoryCode","text"),("ROs","AdvisoryPhone","text"),
+            ("ROs","StockOutOrderID","text"),("ROs","ROWID","text"),("ROs","AppId","text"),("ROs","ReceptionFNo","text"),("ROs","DlrPDIReqNo","text"),
+            ("ROs","ModifyDate","timestamp"),("ROs","ModifyBy","text"),("ROs","ROCreateBy","text"),("ROs","ROCreateDate","timestamp"),
+            ("ROs","PaidCreatedDate","timestamp"),("ROs","RejectDate","timestamp"),("ROs","RejectNote","text"),
+            ("ROs","AmountFromMC","numeric(18,2) NOT NULL DEFAULT 0"),("ROs","AmountDiscountOther","numeric(18,2) NOT NULL DEFAULT 0"),
+            ("ROs","CardNo","text"),("ROs","MemberNo","text"),("ROs","CardNoInv","text"),("ROs","CardTypeInv","text"),("ROs","CardTypeExpectInv","text"),
+            ("ROs","PointTotal","numeric(18,2) NOT NULL DEFAULT 0"),("ROs","PointEndInv","numeric(18,2) NOT NULL DEFAULT 0"),
+            ("ROs","AmountEndInv","numeric(18,2) NOT NULL DEFAULT 0"),("ROs","PointRankTotalInv","numeric(18,2) NOT NULL DEFAULT 0"),
+            ("ROs","PointConsumptionPrm","numeric(18,2) NOT NULL DEFAULT 0"),("ROs","PointVoucher","numeric(18,2) NOT NULL DEFAULT 0"),
+            ("Lines","PartId","integer"),("Lines","ItemCode","text"),("Lines","EngName","text"),("Lines","Unit","text"),("Lines","SerId","text"),
+            ("Lines","StdManHour","numeric(18,2) NOT NULL DEFAULT 1"),("Lines","ActManHour","numeric(18,2) NOT NULL DEFAULT 1"),
+            ("Lines","Factor","numeric(18,4) NOT NULL DEFAULT 1"),("Lines","VAT","numeric(18,2) NOT NULL DEFAULT 0"),
+            ("Lines","Need","numeric(18,2) NOT NULL DEFAULT 1"),("Lines","Note","text"),("Lines","Remark","text"),("Lines","ROType","text"),
+            ("Lines","ExpenseType","text NOT NULL DEFAULT 'ROREPAIR'"),("Lines","WarrantyStatus","text"),
+            ("Lines","InsurancePrice","numeric(18,2) NOT NULL DEFAULT 0"),("Lines","CamMarketingNo","text"),("Lines","CamId","text"),
+            ("Lines","PartPriceId","text"),("Lines","SIPPPrice","numeric(18,2) NOT NULL DEFAULT 0"),
+            ("Lines","InventoryQuantity","numeric(18,2) NOT NULL DEFAULT 0"),
+            ("Lines","EngineerId","text"),("Lines","EngineerName","text"),("Lines","GroupRId","text"),("Lines","GroupRName","text"),
+            ("Lines","Status","text NOT NULL DEFAULT '0'"),("Lines","FlagAccrual","text NOT NULL DEFAULT '0'"),
+            ("Lines","FlagInTST","text NOT NULL DEFAULT '0'"),("Lines","FlagAccessory","text NOT NULL DEFAULT '0'"),
+            ("Lines","FlagPTC","text NOT NULL DEFAULT '0'"),("Lines","FlagWarranty","text NOT NULL DEFAULT '0'"),
+            ("Lines","TypeName","text"),("Lines","NguyenNhan","text"),("Lines","Result","text")
+        };
+        foreach (var (tbl, col, typ) in pgAlters)
+            sql.Add($"ALTER TABLE miniservice.\"{tbl}\" ADD COLUMN IF NOT EXISTS \"{col}\" {typ}");
+
         foreach (var s in sql) try { await db.Database.ExecuteSqlRawAsync(s); } catch { }
     }
 }

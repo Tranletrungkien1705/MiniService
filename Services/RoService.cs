@@ -46,22 +46,40 @@ public class RoService(AppDbContext db, IIntegrationService integ) : IRoService
         _ => []
     };
 
+    private static string LikePat(string q)
+        => "%" + q.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+
     public Task<List<Customer>> CustomersAsync(string? q)
     {
         var query = db.Customers.Include(c => c.Cars).AsQueryable();
-        if (!string.IsNullOrWhiteSpace(q)) query = query.Where(c => c.Name.Contains(q) || c.Code.Contains(q) || (c.Phone ?? "").Contains(q));
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var pat = LikePat(q);
+            query = query.Where(c => EF.Functions.Like(c.Name, pat, "\\")
+                || EF.Functions.Like(c.Code, pat, "\\")
+                || EF.Functions.Like(c.Phone ?? "", pat, "\\")
+                || EF.Functions.Like(c.Mobile ?? "", pat, "\\"));
+        }
         return query.OrderBy(c => c.Name).ToListAsync();
     }
     public async Task<int> CreateCustomerAsync(Customer c)
     {
         if (string.IsNullOrWhiteSpace(c.Code)) c.Code = $"KH{await db.Customers.CountAsync() + 1:D4}";
+        if (string.IsNullOrWhiteSpace(c.Mobile) && !string.IsNullOrWhiteSpace(c.Phone)) c.Mobile = c.Phone;
+        if (string.IsNullOrWhiteSpace(c.Phone) && !string.IsNullOrWhiteSpace(c.Mobile)) c.Phone = c.Mobile;
         db.Customers.Add(c); await db.SaveChangesAsync(); return c.Id;
     }
 
     public Task<List<Car>> CarsAsync(string? q)
     {
         var query = db.Cars.Include(c => c.Customer).AsQueryable();
-        if (!string.IsNullOrWhiteSpace(q)) query = query.Where(c => c.Plate.Contains(q) || c.Model.Contains(q) || (c.Vin ?? "").Contains(q));
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var pat = LikePat(q);
+            query = query.Where(c => EF.Functions.Like(c.Plate, pat, "\\")
+                || EF.Functions.Like(c.Model, pat, "\\")
+                || EF.Functions.Like(c.Vin ?? "", pat, "\\"));
+        }
         return query.OrderBy(c => c.Plate).ToListAsync();
     }
     public Task<List<Car>> CarsForSelectAsync() => db.Cars.Include(c => c.Customer).OrderBy(c => c.Plate).ToListAsync();
@@ -71,7 +89,13 @@ public class RoService(AppDbContext db, IIntegrationService integ) : IRoService
     {
         var query = db.ROs.Include(r => r.Car).Include(r => r.Customer).Include(r => r.Lines).AsQueryable();
         if (status.HasValue) query = query.Where(r => r.Status == status.Value);
-        if (!string.IsNullOrWhiteSpace(q)) query = query.Where(r => r.Code.Contains(q) || r.Car.Plate.Contains(q));
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var pat = LikePat(q);
+            query = query.Where(r => EF.Functions.Like(r.Code, pat, "\\")
+                || EF.Functions.Like(r.Car.Plate, pat, "\\")
+                || EF.Functions.Like(r.Customer.Name, pat, "\\"));
+        }
         var list = await query.ToListAsync();
         return list.OrderByDescending(r => r.CreatedAt).ToList();
     }

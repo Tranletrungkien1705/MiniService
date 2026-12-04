@@ -38,7 +38,12 @@ public class ApiV1Controller(IRoService svc, ICache cache, ILogger<ApiV1Controll
     // ---- Khách hàng ----
     [HttpGet("customers")]
     public async Task<IActionResult> Customers([FromQuery] string? q)
-        => Ok((await svc.CustomersAsync(q)).Select(c => new { c.Id, c.Code, c.Name, c.Phone, c.Email, c.Address, c.TaxCode, c.DealerCode }));
+        => Ok((await svc.CustomersAsync(q)).Select(c => new
+        {
+            c.Id, c.Code, c.Name, c.Phone, c.Mobile, c.Tel, c.Email, c.Address, c.TaxCode, c.DealerCode,
+            c.Sex, c.IDCardNo, c.ProvinceCode, c.DistrictCode, c.IsContact, c.ContName, c.ContMobile,
+            c.CusPersonType, c.IsActive, c.DOB
+        }));
 
     [HttpPost("customers")]
     public async Task<IActionResult> CreateCustomer([FromBody] Customer c)
@@ -53,7 +58,13 @@ public class ApiV1Controller(IRoService svc, ICache cache, ILogger<ApiV1Controll
     // ---- Xe ----
     [HttpGet("cars")]
     public async Task<IActionResult> Cars([FromQuery] string? q)
-        => Ok((await svc.CarsAsync(q)).Select(c => new { c.Id, c.Plate, c.Model, c.Year, c.Vin, c.EngineNo, c.Color, c.CurrentKm, c.CustomerId, customerName = c.Customer != null ? c.Customer.Name : null }));
+        => Ok((await svc.CarsAsync(q)).Select(c => new
+        {
+            c.Id, c.Plate, c.Model, c.ModelID, c.TradeMarkCode, c.TradeMarkName, c.Year, c.Vin,
+            c.EngineNo, c.Color, c.CurrentKm, c.DealerCode, c.FlagPlateNo, c.IsActive,
+            c.InsNo, c.InsName, c.WarrantyRegistrationDate, c.WarrantyExpiresDate,
+            c.CustomerId, customerName = c.Customer != null ? c.Customer.Name : null
+        }));
 
     [HttpPost("cars")]
     public async Task<IActionResult> CreateCar([FromBody] CreateCarReq req)
@@ -63,7 +74,9 @@ public class ApiV1Controller(IRoService svc, ICache cache, ILogger<ApiV1Controll
         var id = await svc.CreateCarAsync(new Car
         {
             Plate = req.Plate.Trim(), Vin = req.Vin, Model = req.Model ?? "", Year = req.Year,
-            EngineNo = req.EngineNo, Color = req.Color, CurrentKm = req.CurrentKm, CustomerId = req.CustomerId
+            EngineNo = req.EngineNo, Color = req.Color, CurrentKm = req.CurrentKm, CustomerId = req.CustomerId,
+            ModelID = req.ModelID, TradeMarkCode = req.TradeMarkCode, TradeMarkName = req.TradeMarkName,
+            DealerCode = req.DealerCode, FlagPlateNo = string.IsNullOrWhiteSpace(req.FlagPlateNo) ? "1" : req.FlagPlateNo
         });
         return Ok(new { id });
     }
@@ -75,8 +88,10 @@ public class ApiV1Controller(IRoService svc, ICache cache, ILogger<ApiV1Controll
         var ros = await svc.ROsAsync(status, q);
         return Ok(ros.Select(r => new
         {
-            r.Id, r.Code, plate = r.Car.Plate, model = r.Car.Model, customer = r.Customer.Name,
-            status = (int)r.Status, statusText = Ui.Status(r.Status).text, total = r.Total,
+            r.Id, r.Code, r.DealerCode, plate = r.PlateNo ?? r.Car.Plate, model = r.ModelName ?? r.Car.Model,
+            customer = r.CusName ?? r.Customer.Name, status = (int)r.Status,
+            statusCode = SerRoStageCode.ToCode(r.Status), statusText = Ui.Status(r.Status).text,
+            total = r.Total, totalAfterVat = r.TotalAfterVat, r.InsuranceDeductible,
             eInvoice = r.EInvoiceCode, createdAt = r.CreatedAt
         }));
     }
@@ -90,12 +105,21 @@ public class ApiV1Controller(IRoService svc, ICache cache, ILogger<ApiV1Controll
         var vs = await integ.LookupVehicleAsync(r.Car.Plate, r.Car.Vin);
         return Ok(new
         {
-            r.Id, r.Code, status = (int)r.Status, statusText = Ui.Status(r.Status).text,
-            r.Odometer, r.Technician, r.IntakeNote, r.CustomerRequest, r.ServiceAdvisor, r.ExpectedDelivery, r.CreatedAt,
-            car = new { r.Car.Plate, r.Car.Model, r.Car.Year, r.Car.Vin, r.Car.EngineNo, r.Car.Color, r.Car.CurrentKm },
-            customer = new { r.Customer.Name, r.Customer.Phone, r.Customer.Address, r.Customer.TaxCode },
-            lines = r.Lines.Select(l => new { l.Id, type = (int)l.Type, l.Name, l.Quantity, l.UnitPrice, l.Amount }),
-            r.LaborTotal, r.PartTotal, r.Total,
+            r.Id, r.Code, r.DealerCode, status = (int)r.Status, statusCode = SerRoStageCode.ToCode(r.Status),
+            statusText = Ui.Status(r.Status).text,
+            r.Odometer, r.Technician, r.QA, r.QuanDoc, r.IntakeNote, r.CustomerRequest, r.ServiceAdvisor,
+            r.ExpectedDelivery, r.CheckEndDate, r.PaidCreatedDate, r.CreatedAt,
+            r.LevelOfInspection, r.TotalActHours, r.ReminderMaintanceDate, r.ReminderMaintanceKm, r.WorkDoneSoon,
+            r.InsuranceMienThuong, r.InsuranceCheTai, r.InsuranceDeductible,
+            r.AmountFromMC, r.AmountDiscountOther, r.MemberNo, r.StockOutOrderID, r.RejectDate, r.RejectNote,
+            car = new { r.Car.Plate, r.Car.Model, r.Car.ModelID, r.Car.TradeMarkCode, r.Car.Year, r.Car.Vin, r.Car.EngineNo, r.Car.Color, r.Car.CurrentKm },
+            customer = new { r.Customer.Name, r.Customer.Phone, r.Customer.Mobile, r.Customer.Address, r.Customer.TaxCode, r.Customer.IDCardNo },
+            lines = r.Lines.Select(l => new
+            {
+                l.Id, type = (int)l.Type, l.ItemCode, l.Name, l.Quantity, l.UnitPrice, l.Factor, l.VAT,
+                l.ExpenseType, l.InsurancePrice, l.Status, l.FlagPTC, l.Amount, l.AfterVatAmount
+            }),
+            r.LaborTotal, r.PartTotal, r.Total, r.TotalAfterVat,
             eInvoice = new { code = r.EInvoiceCode, status = r.EInvoiceStatus, error = r.EInvoiceError, at = r.EInvoiceAt },
             insuranceClaim = new { code = r.InsuranceClaimCode, status = r.InsuranceClaimStatus },
             loyaltyInfo = r.LoyaltyInfo,
@@ -163,7 +187,7 @@ public class ApiV1Controller(IRoService svc, ICache cache, ILogger<ApiV1Controll
     }
 }
 
-public record CreateCarReq(string Plate, string? Vin, string? Model, int Year, string? EngineNo, string? Color, int CurrentKm, int CustomerId);
+public record CreateCarReq(string Plate, string? Vin, string? Model, int Year, string? EngineNo, string? Color, int CurrentKm, int CustomerId, string? ModelID = null, string? TradeMarkCode = null, string? TradeMarkName = null, string? DealerCode = null, string? FlagPlateNo = null);
 public record CreateRoReq(int CarId, int Odometer, string? IntakeNote, string? Technician, string? CustomerRequest, string? ServiceAdvisor, DateTime? ExpectedDelivery);
 public record AddLineReq(LineType Type, string Name, decimal Quantity, decimal UnitPrice);
 public record TransitionReq(ROStatus To);

@@ -1,0 +1,893 @@
+using System.Text;
+using Microsoft.EntityFrameworkCore;
+using MiniService.Data;
+using MiniService.Models;
+
+namespace MiniService.Services;
+
+public record SerApiResult<T>(bool Ok, int HttpStatus, string ErrorCode, string? Message, T? Data);
+
+public record SerPagedData<T>(List<T> Items, int PageIndex, int PageSize, int ItemCount, int PageCount);
+
+public class SerCustomerDto
+{
+    public int? CusID { get; set; }
+    public string? DealerCode { get; set; }
+    public string? CusName { get; set; }
+    public string? Sex { get; set; }
+    public string? Address { get; set; }
+    public string? Tel { get; set; }
+    public string? Mobile { get; set; }
+    public string? Fax { get; set; }
+    public string? Email { get; set; }
+    public string? Website { get; set; }
+    public string? Bank { get; set; }
+    public string? BankAccountNo { get; set; }
+    public string? TaxCode { get; set; }
+    public string? IsContact { get; set; }
+    public string? Note { get; set; }
+    public string? ContName { get; set; }
+    public string? ContSex { get; set; }
+    public string? ContAddress { get; set; }
+    public string? ContTel { get; set; }
+    public string? ContMobile { get; set; }
+    public string? ContFax { get; set; }
+    public string? ContEmail { get; set; }
+    public string? CusTypeID { get; set; }
+    public string? CusTypeName { get; set; }
+    public string? OrgTypeID { get; set; }
+    public string? CusPersonType { get; set; }
+    public string? IsActive { get; set; }
+    public DateTime? DOB { get; set; }
+    public string? SalesCusID { get; set; }
+    public string? ProvinceCode { get; set; }
+    public string? ProvinceName { get; set; }
+    public string? DistrictCode { get; set; }
+    public string? DistrictName { get; set; }
+    public string? IDCardNo { get; set; }
+    public string? IsNormal { get; set; }
+    public string? CreatedBy { get; set; }
+}
+
+public class SerCarDto
+{
+    public int? CarID { get; set; }
+    public int? CusID { get; set; }
+    public string? DealerCode { get; set; }
+    public string? Note { get; set; }
+    public string? ModelID { get; set; }
+    public string? ModelCode { get; set; }
+    public string? ModelName { get; set; }
+    public string? PlateNo { get; set; }
+    public string? FrameNo { get; set; }
+    public string? EngineNo { get; set; }
+    public int? ProductYear { get; set; }
+    public string? ColorCode { get; set; }
+    public int? CurrentKm { get; set; }
+    public string? TradeMarkCode { get; set; }
+    public string? TradeMarkName { get; set; }
+    public DateTime? WarrantyRegistrationDate { get; set; }
+    public DateTime? WarrantyExpiresDate { get; set; }
+    public DateTime? CusConfirmedWarrantyDate { get; set; }
+    public int? WarrantyKM { get; set; }
+    public DateTime? DateBuyCar { get; set; }
+    public string? SalesCarID { get; set; }
+    public string? InsNo { get; set; }
+    public string? InsName { get; set; }
+    public string? InsAddress { get; set; }
+    public string? InsPhone { get; set; }
+    public string? InsTaxCode { get; set; }
+    public DateTime? InsStartDate { get; set; }
+    public DateTime? InsFinishedDate { get; set; }
+    public string? InsContractNo { get; set; }
+    public string? IsActive { get; set; }
+    public string? MemberCarID { get; set; }
+    public string? BatteryNo { get; set; }
+    public string? SerialNo { get; set; }
+    public DateTime? CurrentServiceDate { get; set; }
+    public string? PlateColorCode { get; set; }
+    public string? FlagPlateNo { get; set; }
+    public string? CreatedBy { get; set; }
+}
+
+public class SerCustomerImportRowDto
+{
+    public string? CusName { get; set; }
+    public string? Sex { get; set; }
+    public string? IsContact { get; set; }
+    public string? ContName { get; set; }
+    public string? ContSex { get; set; }
+    public string? ContAddress { get; set; }
+    public string? ContTel { get; set; }
+    public string? ContMobile { get; set; }
+    public string? Address { get; set; }
+    public string? Tel { get; set; }
+    public string? Mobile { get; set; }
+    public string? Email { get; set; }
+    public string? TaxCode { get; set; }
+    public string? IDCardNo { get; set; }
+    public string? ProvinceCode { get; set; }
+    public string? DistrictCode { get; set; }
+    public string? CusTypeName { get; set; }
+    public string? DealerCode { get; set; }
+    public string? TradeMarkCode { get; set; }
+    public string? ModelName { get; set; }
+    public string? ModelID { get; set; }
+    public string? PlateNo { get; set; }
+    public string? FrameNo { get; set; }
+    public string? EngineNo { get; set; }
+    public int? ProductYear { get; set; }
+    public string? ColorCode { get; set; }
+}
+
+public interface ISerCustomerCarService
+{
+    Task<SerPagedData<object>> SearchCustomerCarAsync(string? cusId, string? cusName, string? dealerCode, string? address, string? phone, string? plateNo, string? frameNo, string? engineNo, string? tradeMarkCode, string? modelId, string? idCardNo, string? taxCode, string? isActive, bool includeInactive, int pageIndex, int pageSize);
+    Task<SerPagedData<object>> SearchCustomerAsync(string? cusId, string? cusName, string? dealerCode, string? address, string? phone, bool includeInactive, int pageIndex, int pageSize);
+    Task<SerPagedData<object>> SearchCarAsync(string? carId, string? cusId, string? plateNo, string? frameNo, string? engineNo, string? modelId, string? tradeMarkCode, string? dealerCode, string? salesCarId, string? insNo, string? isActive, int pageIndex, int pageSize);
+    Task<SerApiResult<object>> GetByCusIdAsync(string? dealerCode, int cusId);
+    Task<SerApiResult<object>> SaveForCusNormalAsync(SerCustomerDto dto, string actor);
+    Task<SerApiResult<object>> CreateCustomerAsync(SerCustomerDto dto, string actor);
+    Task<SerApiResult<object>> UpdateCustomerAsync(SerCustomerDto dto, string actor);
+    Task<SerApiResult<object>> SetCustomerActiveAsync(int cusId, string isActive, string actor);
+    Task<SerApiResult<object>> CreateCarAsync(SerCarDto dto, string actor);
+    Task<SerApiResult<object>> UpdateCarAsync(SerCarDto dto, string actor);
+    Task<SerApiResult<object>> DeleteCarAsync(int carId, int? cusId, string actor);
+    Task<string> ExportCustomerCarCsvAsync(string? cusId, string? cusName, string? dealerCode, string? address, string? phone, string? plateNo, string? frameNo, string? engineNo, string? tradeMarkCode, string? modelId);
+    string ExportTemplateCsv();
+    Task<SerApiResult<object>> ImportCustomersAsync(List<SerCustomerImportRowDto> rows, string actor);
+    Task<SerPagedData<object>> GetRoClaimHistoryAsync(string? callerDealerCode, string? checkInDate, string? dealerCode, string? status, string? frameNo, string? plateNo, string? quotationNo, string? cusName, bool includeParts, bool includeServices, int pageIndex, int pageSize);
+    Task<SerApiResult<object>> GetCusDebitDetailAsync(string? dealerCode, int cusId, int pageIndex, int pageSize);
+}
+
+public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
+{
+    internal static string LikePat(string q)
+        => "%" + q.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+
+    internal static string NormPlate(string? p)
+        => (p ?? "").Replace(" ", "").Replace(".", "").Replace("-", "").Replace("_", "").Trim().ToUpperInvariant();
+
+    private static SerApiResult<object> Fail(int httpStatus, string errCode, string msg)
+        => new(false, httpStatus, errCode, msg, null);
+
+    private static SerApiResult<object> Ok(object data, string? msg = null)
+        => new(true, 200, "0", msg, data);
+
+    private static object ProjectCustomer(Customer c) => new
+    {
+        cusID = c.Id, code = c.Code, dealerCode = c.DealerCode, cusName = c.Name,
+        sex = c.Sex, sexText = c.Sex == "1" ? "Nam" : c.Sex == "0" ? "Nữ" : "",
+        address = c.Address, tel = c.Tel, mobile = c.Mobile ?? c.Phone, phone = c.Phone ?? c.Mobile ?? c.Tel,
+        fax = c.Fax, email = c.Email, website = c.Website, bank = c.Bank, bankAccountNo = c.BankAccountNo,
+        taxCode = c.TaxCode, isContact = c.IsContact, note = c.Note,
+        contName = c.ContName, contSex = c.ContSex, contAddress = c.ContAddress,
+        contTel = c.ContTel, contMobile = c.ContMobile, contFax = c.ContFax, contEmail = c.ContEmail,
+        cusTypeID = c.CusTypeID, cusTypeName = c.CusTypeName, orgTypeID = c.OrgTypeID,
+        cusPersonType = c.CusPersonType, isActive = c.IsActive, dob = c.DOB,
+        salesCusID = c.SalesCusID, provinceCode = c.ProvinceCode, provinceName = c.ProvinceName,
+        districtCode = c.DistrictCode, districtName = c.DistrictName, idCardNo = c.IDCardNo,
+        isNormal = c.IsNormal, createdDate = c.CreatedDate, createdBy = c.CreatedBy,
+        logLUDateTime = c.LogLUDateTime, logLUBy = c.LogLUBy,
+        cars = c.Cars.Where(x => x.IsActive != "0").Select(ProjectCar).ToList()
+    };
+
+    private static object ProjectCar(Car x)
+    {
+        var flagPlateNo = !string.IsNullOrWhiteSpace(x.FlagPlateNo)
+            ? x.FlagPlateNo
+            : (string.IsNullOrWhiteSpace(x.Plate) || (!string.IsNullOrWhiteSpace(x.DealerCode) && !string.IsNullOrWhiteSpace(x.Vin) && x.Plate.Contains(x.Vin, StringComparison.OrdinalIgnoreCase)) ? "0" : "1");
+        return new
+        {
+            carID = x.Id, cusID = x.CustomerId, dealerCode = x.DealerCode, note = x.Note,
+            modelID = x.ModelID, modelCode = x.ModelCode, modelName = x.Model,
+            plateNo = x.Plate, frameNo = x.Vin, engineNo = x.EngineNo,
+            productYear = x.Year, colorCode = x.Color, currentKm = x.CurrentKm,
+            tradeMarkCode = x.TradeMarkCode, tradeMarkName = x.TradeMarkName,
+            warrantyRegistrationDate = x.WarrantyRegistrationDate, warrantyExpiresDate = x.WarrantyExpiresDate,
+            cusConfirmedWarrantyDate = x.CusConfirmedWarrantyDate, warrantyKM = x.WarrantyKM,
+            dateBuyCar = x.DateBuyCar, salesCarID = x.SalesCarID,
+            insNo = x.InsNo, insName = x.InsName, insAddress = x.InsAddress, insPhone = x.InsPhone,
+            insTaxCode = x.InsTaxCode, insStartDate = x.InsStartDate, insFinishedDate = x.InsFinishedDate,
+            insContractNo = x.InsContractNo, isActive = x.IsActive, memberCarID = x.MemberCarID,
+            batteryNo = x.BatteryNo, serialNo = x.SerialNo, currentServiceDate = x.CurrentServiceDate,
+            plateColorCode = x.PlateColorCode, flagPlateNo,
+            createdDate = x.CreatedDate, createdBy = x.CreatedBy, logLUDateTime = x.LogLUDateTime, logLUBy = x.LogLUBy
+        };
+    }
+
+    public async Task<SerPagedData<object>> SearchCustomerCarAsync(
+        string? cusId, string? cusName, string? dealerCode, string? address, string? phone,
+        string? plateNo, string? frameNo, string? engineNo, string? tradeMarkCode, string? modelId,
+        string? idCardNo, string? taxCode, string? isActive, bool includeInactive, int pageIndex, int pageSize)
+    {
+        pageIndex = Math.Max(0, pageIndex);
+        pageSize = pageSize <= 0 ? 10 : Math.Min(pageSize, 500);
+
+        var q = db.Customers.Include(c => c.Cars).AsQueryable();
+        if (!includeInactive && string.IsNullOrWhiteSpace(isActive))
+            q = q.Where(c => c.IsActive == "1");
+        else if (!string.IsNullOrWhiteSpace(isActive))
+            q = q.Where(c => c.IsActive == isActive.Trim());
+
+        if (!string.IsNullOrWhiteSpace(cusId) && int.TryParse(cusId.Trim(), out var cid))
+            q = q.Where(c => c.Id == cid);
+        if (!string.IsNullOrWhiteSpace(cusName))
+        {
+            var pat = LikePat(cusName);
+            q = q.Where(c => EF.Functions.Like(c.Name, pat, "\\"));
+        }
+        if (!string.IsNullOrWhiteSpace(dealerCode))
+            q = q.Where(c => c.DealerCode == dealerCode.Trim());
+        if (!string.IsNullOrWhiteSpace(address))
+        {
+            var pat = LikePat(address);
+            q = q.Where(c => EF.Functions.Like(c.Address ?? "", pat, "\\"));
+        }
+        if (!string.IsNullOrWhiteSpace(phone))
+        {
+            var pat = LikePat(phone);
+            q = q.Where(c => EF.Functions.Like(c.Phone ?? "", pat, "\\")
+                || EF.Functions.Like(c.Mobile ?? "", pat, "\\")
+                || EF.Functions.Like(c.Tel ?? "", pat, "\\"));
+        }
+        if (!string.IsNullOrWhiteSpace(idCardNo))
+        {
+            var pat = LikePat(idCardNo);
+            q = q.Where(c => EF.Functions.Like(c.IDCardNo ?? "", pat, "\\"));
+        }
+        if (!string.IsNullOrWhiteSpace(taxCode))
+        {
+            var pat = LikePat(taxCode);
+            q = q.Where(c => EF.Functions.Like(c.TaxCode ?? "", pat, "\\"));
+        }
+
+        var list = await q.OrderByDescending(c => c.Id).ToListAsync();
+        var normPlate = NormPlate(plateNo);
+        var rows = new List<object>();
+
+        foreach (var c in list)
+        {
+            var cars = c.Cars.Where(x => includeInactive || x.IsActive == "1").ToList();
+            if (!string.IsNullOrWhiteSpace(normPlate))
+                cars = cars.Where(x => NormPlate(x.Plate).Contains(normPlate, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (!string.IsNullOrWhiteSpace(frameNo))
+                cars = cars.Where(x => (x.Vin ?? "").Contains(frameNo.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+            if (!string.IsNullOrWhiteSpace(engineNo))
+                cars = cars.Where(x => (x.EngineNo ?? "").Contains(engineNo.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+            if (!string.IsNullOrWhiteSpace(tradeMarkCode))
+                cars = cars.Where(x => string.Equals(x.TradeMarkCode, tradeMarkCode.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+            if (!string.IsNullOrWhiteSpace(modelId))
+                cars = cars.Where(x => string.Equals(x.ModelID, modelId.Trim(), StringComparison.OrdinalIgnoreCase)
+                    || (x.Model ?? "").Contains(modelId.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+
+            bool hasCarFilter = !string.IsNullOrWhiteSpace(normPlate) || !string.IsNullOrWhiteSpace(frameNo)
+                || !string.IsNullOrWhiteSpace(engineNo) || !string.IsNullOrWhiteSpace(tradeMarkCode)
+                || !string.IsNullOrWhiteSpace(modelId);
+
+            if (cars.Count == 0 && !hasCarFilter)
+            {
+                rows.Add(new
+                {
+                    cusID = c.Id, code = c.Code, dealerCode = c.DealerCode, cusName = c.Name,
+                    sex = c.Sex, sexText = c.Sex == "1" ? "Nam" : c.Sex == "0" ? "Nữ" : "",
+                    cusAddress = c.Address, address = c.Address, cusTel = c.Tel, tel = c.Tel,
+                    cusMobile = c.Mobile ?? c.Phone, mobile = c.Mobile ?? c.Phone, email = c.Email,
+                    taxCode = c.TaxCode, idCardNo = c.IDCardNo, isActive = c.IsActive, isContact = c.IsContact,
+                    contName = c.ContName, contMobile = c.ContMobile,
+                    provinceCode = c.ProvinceCode, provinceName = c.ProvinceName,
+                    districtCode = c.DistrictCode, districtName = c.DistrictName,
+                    cusPersonType = c.CusPersonType, dob = c.DOB,
+                    carID = (int?)null, plateNo = (string?)null, frameNo = (string?)null, engineNo = (string?)null,
+                    tradeMarkCode = (string?)null, tradeMarkName = (string?)null, modelID = (string?)null,
+                    modelName = (string?)null, productYear = (int?)null, colorCode = (string?)null,
+                    currentKm = (int?)null, flagPlateNo = (string?)null
+                });
+            }
+            else
+            {
+                foreach (var car in cars)
+                {
+                    rows.Add(new
+                    {
+                        cusID = c.Id, code = c.Code, dealerCode = c.DealerCode, cusName = c.Name,
+                        sex = c.Sex, sexText = c.Sex == "1" ? "Nam" : c.Sex == "0" ? "Nữ" : "",
+                        cusAddress = c.Address, address = c.Address, cusTel = c.Tel, tel = c.Tel,
+                        cusMobile = c.Mobile ?? c.Phone, mobile = c.Mobile ?? c.Phone, email = c.Email,
+                        taxCode = c.TaxCode, idCardNo = c.IDCardNo, isActive = c.IsActive, isContact = c.IsContact,
+                        contName = c.ContName, contMobile = c.ContMobile,
+                        provinceCode = c.ProvinceCode, provinceName = c.ProvinceName,
+                        districtCode = c.DistrictCode, districtName = c.DistrictName,
+                        cusPersonType = c.CusPersonType, dob = c.DOB,
+                        carID = car.Id, plateNo = car.Plate, frameNo = car.Vin, engineNo = car.EngineNo,
+                        tradeMarkCode = car.TradeMarkCode, tradeMarkName = car.TradeMarkName, modelID = car.ModelID,
+                        modelName = car.Model, productYear = car.Year, colorCode = car.Color,
+                        currentKm = car.CurrentKm, flagPlateNo = car.FlagPlateNo,
+                        warrantyRegistrationDate = car.WarrantyRegistrationDate, warrantyExpiresDate = car.WarrantyExpiresDate,
+                        insNo = car.InsNo, insName = car.InsName
+                    });
+                }
+            }
+        }
+
+        var total = rows.Count;
+        var pageCount = (int)Math.Ceiling(total / (double)pageSize);
+        var paged = rows.Skip(pageIndex * pageSize).Take(pageSize).ToList();
+        return new SerPagedData<object>(paged, pageIndex, pageSize, total, pageCount);
+    }
+
+    public async Task<SerPagedData<object>> SearchCustomerAsync(
+        string? cusId, string? cusName, string? dealerCode, string? address, string? phone,
+        bool includeInactive, int pageIndex, int pageSize)
+    {
+        pageIndex = Math.Max(0, pageIndex);
+        pageSize = pageSize <= 0 ? 10 : Math.Min(pageSize, 500);
+
+        var q = db.Customers.Include(c => c.Cars).AsQueryable();
+        if (!includeInactive) q = q.Where(c => c.IsActive == "1");
+        if (!string.IsNullOrWhiteSpace(cusId) && int.TryParse(cusId.Trim(), out var cid)) q = q.Where(c => c.Id == cid);
+        if (!string.IsNullOrWhiteSpace(cusName))
+        {
+            var pat = LikePat(cusName);
+            q = q.Where(c => EF.Functions.Like(c.Name, pat, "\\"));
+        }
+        if (!string.IsNullOrWhiteSpace(dealerCode)) q = q.Where(c => c.DealerCode == dealerCode.Trim());
+        if (!string.IsNullOrWhiteSpace(address))
+        {
+            var pat = LikePat(address);
+            q = q.Where(c => EF.Functions.Like(c.Address ?? "", pat, "\\"));
+        }
+        if (!string.IsNullOrWhiteSpace(phone))
+        {
+            var pat = LikePat(phone);
+            q = q.Where(c => EF.Functions.Like(c.Phone ?? "", pat, "\\")
+                || EF.Functions.Like(c.Mobile ?? "", pat, "\\")
+                || EF.Functions.Like(c.Tel ?? "", pat, "\\"));
+        }
+
+        var total = await q.CountAsync();
+        var items = await q.OrderByDescending(c => c.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var pageCount = (int)Math.Ceiling(total / (double)pageSize);
+        return new SerPagedData<object>(items.Select(ProjectCustomer).ToList(), pageIndex, pageSize, total, pageCount);
+    }
+
+    public async Task<SerPagedData<object>> SearchCarAsync(
+        string? carId, string? cusId, string? plateNo, string? frameNo, string? engineNo,
+        string? modelId, string? tradeMarkCode, string? dealerCode, string? salesCarId,
+        string? insNo, string? isActive, int pageIndex, int pageSize)
+    {
+        pageIndex = Math.Max(0, pageIndex);
+        pageSize = pageSize <= 0 ? 10 : Math.Min(pageSize, 500);
+
+        var q = db.Cars.Include(x => x.Customer).AsQueryable();
+        if (!string.IsNullOrWhiteSpace(carId) && int.TryParse(carId.Trim(), out var id)) q = q.Where(x => x.Id == id);
+        if (!string.IsNullOrWhiteSpace(cusId) && int.TryParse(cusId.Trim(), out var cid)) q = q.Where(x => x.CustomerId == cid);
+        if (!string.IsNullOrWhiteSpace(frameNo))
+        {
+            var pat = LikePat(frameNo);
+            q = q.Where(x => EF.Functions.Like(x.Vin ?? "", pat, "\\"));
+        }
+        if (!string.IsNullOrWhiteSpace(engineNo))
+        {
+            var pat = LikePat(engineNo);
+            q = q.Where(x => EF.Functions.Like(x.EngineNo ?? "", pat, "\\"));
+        }
+        if (!string.IsNullOrWhiteSpace(modelId)) q = q.Where(x => x.ModelID == modelId.Trim());
+        if (!string.IsNullOrWhiteSpace(tradeMarkCode)) q = q.Where(x => x.TradeMarkCode == tradeMarkCode.Trim());
+        if (!string.IsNullOrWhiteSpace(dealerCode)) q = q.Where(x => x.DealerCode == dealerCode.Trim());
+        if (!string.IsNullOrWhiteSpace(salesCarId)) q = q.Where(x => x.SalesCarID == salesCarId.Trim());
+        if (!string.IsNullOrWhiteSpace(insNo)) q = q.Where(x => x.InsNo == insNo.Trim());
+        if (!string.IsNullOrWhiteSpace(isActive)) q = q.Where(x => x.IsActive == isActive.Trim());
+
+        var list = await q.OrderByDescending(x => x.Id).ToListAsync();
+        var normPlate = NormPlate(plateNo);
+        if (!string.IsNullOrWhiteSpace(normPlate))
+            list = list.Where(x => NormPlate(x.Plate).Contains(normPlate, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        var total = list.Count;
+        var pageCount = (int)Math.Ceiling(total / (double)pageSize);
+        var paged = list.Skip(pageIndex * pageSize).Take(pageSize).Select(x => new
+        {
+            car = ProjectCar(x),
+            cusName = x.Customer?.Name,
+            cusPhone = x.Customer?.Mobile ?? x.Customer?.Phone,
+            cusAddress = x.Customer?.Address
+        }).Cast<object>().ToList();
+
+        return new SerPagedData<object>(paged, pageIndex, pageSize, total, pageCount);
+    }
+
+    public async Task<SerApiResult<object>> GetByCusIdAsync(string? dealerCode, int cusId)
+    {
+        if (cusId <= 0) return Fail(400, "SerCustomer_GetByCusIDDL_InvalidCusID", "Thiếu mã khách hàng (CusID).");
+        var q = db.Customers.Include(c => c.Cars).Where(c => c.Id == cusId);
+        if (!string.IsNullOrWhiteSpace(dealerCode)) q = q.Where(c => c.DealerCode == dealerCode.Trim());
+        var c = await q.FirstOrDefaultAsync();
+        if (c == null) return Fail(404, "SerCustomer_GetByCusIDDL_NotFound", "Không tìm thấy khách hàng.");
+        return Ok(ProjectCustomer(c));
+    }
+
+    public async Task<SerApiResult<object>> SaveForCusNormalAsync(SerCustomerDto dto, string actor)
+    {
+        if (dto == null) return Fail(400, "SerCustomer_SaveForCusNormal_InvalidInput", "Dữ liệu đầu vào rỗng.");
+        if (string.IsNullOrWhiteSpace(dto.CusName)) return Fail(400, "SerCustomer_SaveForCusNormal_InvalidCusName", "Cần tên khách hàng (CusName).");
+        if (string.IsNullOrWhiteSpace(dto.Sex)) return Fail(400, "SerCustomer_SaveForCusNormal_InvalidSex", "Cần giới tính (Sex).");
+        if (string.IsNullOrWhiteSpace(dto.Address)) return Fail(400, "SerCustomer_SaveForCusNormal_InvalidAddress", "Cần địa chỉ (Address).");
+        if (string.IsNullOrWhiteSpace(dto.Mobile)) return Fail(400, "SerCustomer_SaveForCusNormal_InvalidMobile", "Cần số di động (Mobile).");
+        if (string.IsNullOrWhiteSpace(dto.IDCardNo)) return Fail(400, "SerCustomer_SaveForCusNormal_InvalidIDCardNo", "Cần số CMND/CCCD (IDCardNo).");
+
+        dto.IsContact = "1";
+        dto.IsActive = "1";
+        dto.IsNormal = "1";
+
+        if (dto.CusID is > 0)
+        {
+            var existing = await db.Customers.Include(x => x.Cars).FirstOrDefaultAsync(x => x.Id == dto.CusID.Value);
+            if (existing == null) return Fail(404, "SerCustomer_SaveForCusNormal_NotFound", "Không tìm thấy khách hàng.");
+            ApplyCustomerFields(existing, dto, actor, isUpdate: true);
+            await db.SaveChangesAsync();
+            return Ok(ProjectCustomer(existing), "Đã cập nhật khách hàng vãng lai.");
+        }
+        else
+        {
+            var c = new Customer { Code = $"KH{await db.Customers.CountAsync() + 1:D5}" };
+            ApplyCustomerFields(c, dto, actor, isUpdate: false);
+            db.Customers.Add(c);
+            await db.SaveChangesAsync();
+            return Ok(ProjectCustomer(c), "Đã tạo khách hàng vãng lai.");
+        }
+    }
+
+    public async Task<SerApiResult<object>> CreateCustomerAsync(SerCustomerDto dto, string actor)
+    {
+        if (dto == null) return Fail(400, "SerCustomer_Create_InvalidInput", "Dữ liệu đầu vào rỗng.");
+        if (string.IsNullOrWhiteSpace(dto.CusName)) return Fail(400, "SerCustomer_Create_InvalidCusName", "Cần tên khách hàng (CusName).");
+        if (string.IsNullOrWhiteSpace(dto.Sex)) return Fail(400, "SerCustomer_Create_InvalidSex", "Cần giới tính (Sex).");
+        if (string.IsNullOrWhiteSpace(dto.Address)) return Fail(400, "SerCustomer_Create_InvalidAddress", "Cần địa chỉ (Address).");
+        if (string.IsNullOrWhiteSpace(dto.Mobile)) return Fail(400, "SerCustomer_Create_InvalidMobile", "Cần số di động (Mobile).");
+        if (string.IsNullOrWhiteSpace(dto.ProvinceCode)) return Fail(400, "SerCustomer_Create_InvalidProvinceCode", "Cần mã Tỉnh/TP (ProvinceCode).");
+        if (string.IsNullOrWhiteSpace(dto.DistrictCode)) return Fail(400, "SerCustomer_Create_InvalidDistrictCode", "Cần mã Quận/Huyện (DistrictCode).");
+
+        var c = new Customer { Code = $"KH{await db.Customers.CountAsync() + 1:D5}" };
+        ApplyCustomerFields(c, dto, actor, isUpdate: false);
+        db.Customers.Add(c);
+        await db.SaveChangesAsync();
+        return Ok(ProjectCustomer(c), "Đã tạo khách hàng.");
+    }
+
+    public async Task<SerApiResult<object>> UpdateCustomerAsync(SerCustomerDto dto, string actor)
+    {
+        if (dto == null || dto.CusID is null or <= 0)
+            return Fail(400, "SerCustomer_Update_InvalidCusID", "Thiếu mã khách hàng (CusID).");
+        if (string.IsNullOrWhiteSpace(dto.CusName)) return Fail(400, "SerCustomer_Update_InvalidCusName", "Cần tên khách hàng (CusName).");
+        if (string.IsNullOrWhiteSpace(dto.Sex)) return Fail(400, "SerCustomer_Update_InvalidSex", "Cần giới tính (Sex).");
+        if (string.IsNullOrWhiteSpace(dto.Address)) return Fail(400, "SerCustomer_Update_InvalidAddress", "Cần địa chỉ (Address).");
+        if (string.IsNullOrWhiteSpace(dto.Mobile)) return Fail(400, "SerCustomer_Update_InvalidMobile", "Cần số di động (Mobile).");
+        if (string.IsNullOrWhiteSpace(dto.ProvinceCode)) return Fail(400, "SerCustomer_Update_InvalidProvinceCode", "Cần mã Tỉnh/TP (ProvinceCode).");
+        if (string.IsNullOrWhiteSpace(dto.DistrictCode)) return Fail(400, "SerCustomer_Update_InvalidDistrictCode", "Cần mã Quận/Huyện (DistrictCode).");
+
+        var c = await db.Customers.Include(x => x.Cars).FirstOrDefaultAsync(x => x.Id == dto.CusID.Value);
+        if (c == null) return Fail(404, "SerCustomer_Update_NotFound", "Không tìm thấy khách hàng.");
+        ApplyCustomerFields(c, dto, actor, isUpdate: true);
+        await db.SaveChangesAsync();
+        return Ok(ProjectCustomer(c), "Đã cập nhật khách hàng.");
+    }
+
+    public async Task<SerApiResult<object>> SetCustomerActiveAsync(int cusId, string isActive, string actor)
+    {
+        if (cusId <= 0) return Fail(400, "SerCustomer_InvalidCusID", "Thiếu mã khách hàng (CusID).");
+        var c = await db.Customers.FirstOrDefaultAsync(x => x.Id == cusId);
+        if (c == null) return Fail(404, "SerCustomer_NotFound", "Không tìm thấy khách hàng.");
+        c.IsActive = isActive == "1" ? "1" : "0";
+        c.LogLUDateTime = DateTime.Now;
+        c.LogLUBy = actor;
+        await db.SaveChangesAsync();
+        return Ok(new { cusID = c.Id, isActive = c.IsActive }, c.IsActive == "1" ? "Đã kích hoạt khách hàng." : "Đã ngừng hoạt động khách hàng.");
+    }
+
+    public async Task<SerApiResult<object>> CreateCarAsync(SerCarDto dto, string actor)
+    {
+        if (dto == null) return Fail(400, "SerCar_Create_InvalidInput", "Dữ liệu xe rỗng.");
+        if (dto.CusID is null or <= 0) return Fail(400, "SerCar_Create_InvalidCusID", "Thiếu mã khách hàng (CusID).");
+        if (string.IsNullOrWhiteSpace(dto.ModelID)) return Fail(400, "SerCar_Create_InvalidModelID", "Thiếu mã model (ModelID).");
+        if (string.IsNullOrWhiteSpace(dto.FrameNo)) return Fail(400, "SerCar_Create_InvalidFrameNo", "Thiếu số khung VIN (FrameNo).");
+        if (!string.IsNullOrWhiteSpace(dto.ColorCode) && dto.ColorCode.Trim().Length > 50)
+            return Fail(400, "SerCar_Create_ColorCodeMaxLength", "Mã màu vượt quá 50 ký tự.");
+
+        var cus = await db.Customers.FirstOrDefaultAsync(x => x.Id == dto.CusID.Value);
+        if (cus == null) return Fail(404, "SerCar_Create_CusNotFound", "Không tìm thấy khách hàng.");
+
+        var flagPlate = string.IsNullOrWhiteSpace(dto.FlagPlateNo) ? "1" : dto.FlagPlateNo.Trim();
+        var dealer = dto.DealerCode?.Trim() ?? cus.DealerCode ?? "VNN054";
+        string plate;
+        if (flagPlate == "0")
+        {
+            // Canonical SerCustomerController L5617: Cờ biển số 0 = Không có biển => Mã ĐL + VIN
+            plate = $"{dealer}-{dto.FrameNo.Trim().ToUpperInvariant()}";
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(dto.PlateNo))
+                return Fail(400, "SerCar_Create_InvalidPlateNo", "Xe có biển số (FlagPlateNo=1) bắt buộc nhập biển số (PlateNo).");
+            plate = dto.PlateNo.Trim();
+        }
+
+        if (await db.Cars.AnyAsync(x => x.Plate == plate))
+            return Fail(400, "SerCar_Create_DuplicatePlateNo", $"Biển số {plate} đã tồn tại.");
+
+        var car = new Car
+        {
+            CustomerId = cus.Id,
+            Plate = plate,
+            FlagPlateNo = flagPlate,
+            DealerCode = dealer
+        };
+        ApplyCarFields(car, dto, actor, isUpdate: false);
+        db.Cars.Add(car);
+        await db.SaveChangesAsync();
+        return Ok(ProjectCar(car), "Đã thêm xe.");
+    }
+
+    public async Task<SerApiResult<object>> UpdateCarAsync(SerCarDto dto, string actor)
+    {
+        if (dto == null || dto.CarID is null or <= 0) return Fail(400, "SerCar_Update_InvalidCarID", "Thiếu mã xe (CarID).");
+        if (dto.CusID is null or <= 0) return Fail(400, "SerCar_Update_InvalidCusID", "Thiếu mã khách hàng (CusID).");
+        if (string.IsNullOrWhiteSpace(dto.ModelID)) return Fail(400, "SerCar_Update_InvalidModelID", "Thiếu mã model (ModelID).");
+        if (string.IsNullOrWhiteSpace(dto.FrameNo)) return Fail(400, "SerCar_Update_InvalidFrameNo", "Thiếu số khung VIN (FrameNo).");
+        if (!string.IsNullOrWhiteSpace(dto.ColorCode) && dto.ColorCode.Trim().Length > 50)
+            return Fail(400, "SerCar_Update_ColorCodeMaxLength", "Mã màu vượt quá 50 ký tự.");
+
+        var car = await db.Cars.FirstOrDefaultAsync(x => x.Id == dto.CarID.Value);
+        if (car == null) return Fail(404, "SerCar_Update_NotFound", "Không tìm thấy xe.");
+
+        var flagPlate = string.IsNullOrWhiteSpace(dto.FlagPlateNo) ? car.FlagPlateNo : dto.FlagPlateNo.Trim();
+        var dealer = dto.DealerCode?.Trim() ?? car.DealerCode ?? "VNN054";
+        string plate = flagPlate == "0"
+            ? $"{dealer}-{dto.FrameNo.Trim().ToUpperInvariant()}"
+            : (string.IsNullOrWhiteSpace(dto.PlateNo) ? "" : dto.PlateNo.Trim());
+
+        if (string.IsNullOrWhiteSpace(plate))
+            return Fail(400, "SerCar_Update_InvalidPlateNo", "Thiếu biển số xe (PlateNo).");
+        if (await db.Cars.AnyAsync(x => x.Plate == plate && x.Id != car.Id))
+            return Fail(400, "SerCar_Update_DuplicatePlateNo", $"Biển số {plate} đã thuộc xe khác.");
+
+        car.CustomerId = dto.CusID.Value;
+        car.Plate = plate;
+        car.FlagPlateNo = flagPlate;
+        car.DealerCode = dealer;
+        ApplyCarFields(car, dto, actor, isUpdate: true);
+        await db.SaveChangesAsync();
+        return Ok(ProjectCar(car), "Đã cập nhật xe.");
+    }
+
+    public async Task<SerApiResult<object>> DeleteCarAsync(int carId, int? cusId, string actor)
+    {
+        if (carId <= 0) return Fail(400, "SerCar_Delete_InvalidCarID", "Thiếu mã xe (CarID).");
+        var car = await db.Cars.FirstOrDefaultAsync(x => x.Id == carId);
+        if (car == null) return Fail(404, "SerCar_Delete_NotFound", "Không tìm thấy xe.");
+        if (cusId is > 0 && car.CustomerId != cusId.Value)
+            return Fail(400, "SerCar_Delete_CusIDNotMatch", "Xe không thuộc khách hàng này.");
+
+        var hasRo = await db.ROs.AnyAsync(r => r.CarId == carId);
+        if (hasRo)
+        {
+            car.IsActive = "0";
+            car.LogLUDateTime = DateTime.Now;
+            car.LogLUBy = actor;
+            await db.SaveChangesAsync();
+            return Ok(new { carID = car.Id, isActive = car.IsActive, softDeleted = true }, "Xe đã phát sinh RO — đã chuyển sang ngừng hoạt động (IsActive=0).");
+        }
+        db.Cars.Remove(car);
+        await db.SaveChangesAsync();
+        return Ok(new { carID = carId, deleted = true }, "Đã xóa xe.");
+    }
+
+    public async Task<string> ExportCustomerCarCsvAsync(
+        string? cusId, string? cusName, string? dealerCode, string? address, string? phone,
+        string? plateNo, string? frameNo, string? engineNo, string? tradeMarkCode, string? modelId)
+    {
+        var data = await SearchCustomerCarAsync(cusId, cusName, dealerCode, address, phone, plateNo, frameNo, engineNo, tradeMarkCode, modelId, null, null, null, false, 0, 500);
+        var sb = new StringBuilder();
+        sb.AppendLine("CusID,DealerCode,CusName,Sex,Address,Mobile,Email,TaxCode,IDCardNo,ProvinceCode,DistrictCode,PlateNo,FrameNo,EngineNo,TradeMarkCode,ModelID,ModelName,ProductYear,ColorCode,CurrentKm,IsActive");
+        foreach (dynamic r in data.Items)
+        {
+            sb.AppendLine(string.Join(",", new[]
+            {
+                Csv(r.cusID), Csv(r.dealerCode), Csv(r.cusName), Csv(r.sex), Csv(r.address), Csv(r.mobile),
+                Csv(r.email), Csv(r.taxCode), Csv(r.idCardNo), Csv(r.provinceCode), Csv(r.districtCode),
+                Csv(r.plateNo), Csv(r.frameNo), Csv(r.engineNo), Csv(r.tradeMarkCode), Csv(r.modelID),
+                Csv(r.modelName), Csv(r.productYear), Csv(r.colorCode), Csv(r.currentKm), Csv(r.isActive)
+            }));
+        }
+        return sb.ToString();
+    }
+
+    public string ExportTemplateCsv()
+        => "CusName,Sex,IsContact,ContName,ContSex,Address,Tel,Mobile,Email,TaxCode,IDCardNo,ProvinceCode,DistrictCode,CusTypeName,TradeMarkCode,ModelName,PlateNo,FrameNo,EngineNo,ProductYear,ColorCode\r\n"
+         + "\"Nguyễn Văn Mẫu\",1,1,\"Nguyễn Văn Mẫu\",1,\"12 Láng Hạ, Hà Nội\",0243123456,0909123456,mau@demo.vn,0101234567,001090009999,01,006,\"Cá nhân\",HYUNDAI,\"Hyundai Accent 2024\",30K-999.99,RLHXXDEMO999,G4LC999999,2024,WHT\r\n";
+
+    public async Task<SerApiResult<object>> ImportCustomersAsync(List<SerCustomerImportRowDto> rows, string actor)
+    {
+        if (rows == null || rows.Count == 0)
+            return Fail(400, "Ser_Customer_Import_Empty", "Danh sách import rỗng.");
+
+        int addedCus = 0, addedCar = 0;
+        var errors = new List<object>();
+
+        for (int i = 0; i < rows.Count; i++)
+        {
+            var r = rows[i];
+            int rowNo = i + 1;
+            var isContact = string.IsNullOrWhiteSpace(r.IsContact) ? "0" : r.IsContact.Trim();
+            if (isContact is not ("0" or "1"))
+            {
+                errors.Add(new { row = rowNo, errorCode = "Ser_Customer_Import_InvalidIsContact", error = "IsContact chỉ nhận 0 hoặc 1." });
+                continue;
+            }
+            if (string.IsNullOrWhiteSpace(r.CusName) || string.IsNullOrWhiteSpace(r.Sex)
+                || string.IsNullOrWhiteSpace(r.Address) || string.IsNullOrWhiteSpace(r.Mobile)
+                || string.IsNullOrWhiteSpace(r.PlateNo) || string.IsNullOrWhiteSpace(r.FrameNo)
+                || string.IsNullOrWhiteSpace(r.TradeMarkCode) || string.IsNullOrWhiteSpace(r.ModelName))
+            {
+                errors.Add(new { row = rowNo, errorCode = "Ser_Customer_Import_MissingRequired", error = "Thiếu trường bắt buộc (CusName/Sex/Address/Mobile/TradeMarkCode/ModelName/PlateNo/FrameNo)." });
+                continue;
+            }
+
+            var cus = await db.Customers.FirstOrDefaultAsync(c => c.Mobile == r.Mobile.Trim() || c.Phone == r.Mobile.Trim());
+            if (cus == null)
+            {
+                cus = new Customer
+                {
+                    Code = $"KH{await db.Customers.CountAsync() + 1:D5}",
+                    Name = r.CusName.Trim(),
+                    Sex = r.Sex.Trim(),
+                    IsContact = isContact,
+                    ContName = r.ContName,
+                    ContSex = r.ContSex,
+                    ContAddress = r.ContAddress,
+                    ContTel = r.ContTel,
+                    ContMobile = r.ContMobile,
+                    Address = r.Address.Trim(),
+                    Tel = r.Tel,
+                    Mobile = r.Mobile.Trim(),
+                    Phone = r.Mobile.Trim(),
+                    Email = r.Email,
+                    TaxCode = r.TaxCode,
+                    IDCardNo = r.IDCardNo,
+                    ProvinceCode = r.ProvinceCode ?? "01",
+                    DistrictCode = r.DistrictCode ?? "001",
+                    CusTypeName = r.CusTypeName ?? "Cá nhân",
+                    DealerCode = r.DealerCode ?? "VNN054",
+                    IsActive = "1",
+                    CreatedBy = actor
+                };
+                db.Customers.Add(cus);
+                await db.SaveChangesAsync();
+                addedCus++;
+            }
+
+            if (!await db.Cars.AnyAsync(x => x.Plate == r.PlateNo.Trim()))
+            {
+                db.Cars.Add(new Car
+                {
+                    CustomerId = cus.Id,
+                    Plate = r.PlateNo.Trim(),
+                    Vin = r.FrameNo.Trim(),
+                    EngineNo = r.EngineNo,
+                    TradeMarkCode = r.TradeMarkCode.Trim(),
+                    Model = r.ModelName.Trim(),
+                    ModelID = r.ModelID ?? r.ModelName.Trim(),
+                    Year = r.ProductYear ?? DateTime.Now.Year,
+                    Color = r.ColorCode,
+                    DealerCode = cus.DealerCode,
+                    FlagPlateNo = "1",
+                    IsActive = "1",
+                    CreatedBy = actor
+                });
+                await db.SaveChangesAsync();
+                addedCar++;
+            }
+        }
+
+        return Ok(new { total = rows.Count, addedCustomers = addedCus, addedCars = addedCar, errors });
+    }
+
+    public async Task<SerPagedData<object>> GetRoClaimHistoryAsync(
+        string? callerDealerCode, string? checkInDate, string? dealerCode, string? status,
+        string? frameNo, string? plateNo, string? quotationNo, string? cusName,
+        bool includeParts, bool includeServices, int pageIndex, int pageSize)
+    {
+        pageIndex = Math.Max(0, pageIndex);
+        pageSize = pageSize <= 0 ? 10 : Math.Min(pageSize, 500);
+
+        var q = db.ROs.Include(r => r.Car).Include(r => r.Customer).Include(r => r.Lines).AsQueryable();
+        if (!string.IsNullOrWhiteSpace(dealerCode)) q = q.Where(r => r.DealerCode == dealerCode.Trim());
+        if (!string.IsNullOrWhiteSpace(checkInDate) && DateTime.TryParse(checkInDate, out var dt))
+        {
+            var d0 = dt.Date;
+            var d1 = d0.AddDays(1);
+            q = q.Where(r => (r.IntakeAt ?? r.CreatedAt) >= d0 && (r.IntakeAt ?? r.CreatedAt) < d1);
+        }
+        if (!string.IsNullOrWhiteSpace(frameNo))
+        {
+            var pat = LikePat(frameNo);
+            q = q.Where(r => EF.Functions.Like(r.FrameNo ?? r.Car.Vin ?? "", pat, "\\"));
+        }
+        if (!string.IsNullOrWhiteSpace(cusName))
+        {
+            var pat = LikePat(cusName);
+            q = q.Where(r => EF.Functions.Like(r.CusName ?? r.Customer.Name, pat, "\\"));
+        }
+        if (!string.IsNullOrWhiteSpace(quotationNo))
+        {
+            var clean = quotationNo.Trim();
+            if (clean.StartsWith("BG-", StringComparison.OrdinalIgnoreCase)) clean = clean[3..];
+            if (clean.StartsWith("LS-", StringComparison.OrdinalIgnoreCase)) clean = clean[3..];
+            q = q.Where(r => r.Code == clean);
+        }
+
+        var list = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).ToListAsync();
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var codes = status.Split([',', '|', ';'], StringSplitOptions.RemoveEmptyEntries)
+                .Select(SerRoStageCode.FromCode).Where(s => s.HasValue).Select(s => s!.Value).ToHashSet();
+            list = codes.Count == 0 ? [] : list.Where(r => codes.Contains(r.Status)).ToList();
+        }
+        var normPlate = NormPlate(plateNo);
+        if (!string.IsNullOrWhiteSpace(normPlate))
+            list = list.Where(r => NormPlate(r.PlateNo ?? r.Car.Plate).Contains(normPlate, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        var total = list.Count;
+        var pageCount = (int)Math.Ceiling(total / (double)pageSize);
+        var paged = list.Skip(pageIndex * pageSize).Take(pageSize).Select(r =>
+        {
+            bool sameDealer = string.IsNullOrWhiteSpace(callerDealerCode) || string.Equals(r.DealerCode, callerDealerCode.Trim(), StringComparison.OrdinalIgnoreCase);
+            return (object)new
+            {
+                roID = r.Id, roNo = r.Code, roRoNo = "BG-" + r.Code,
+                normalizedRONo = sameDealer ? "LS-" + r.Code : "******",
+                normalizedCreator = sameDealer ? r.CreatedBy : "******",
+                dealerCode = r.DealerCode,
+                plateNo = r.PlateNo ?? r.Car.Plate,
+                frameNo = r.FrameNo ?? r.Car.Vin,
+                cusName = r.CusName ?? r.Customer.Name,
+                checkInDate = r.IntakeAt ?? r.CreatedAt,
+                actualDeliveryDate = r.FinishedAt,
+                status = SerRoStageCode.ToCode(r.Status),
+                statusName = SerRoStageCode.StatusNameVi(r.Status),
+                cusRequest = r.CustomerRequest,
+                total = r.Total,
+                totalAfterVat = r.TotalAfterVat,
+                serviceItems = includeServices ? r.Lines.Where(l => l.Type == LineType.Labor).Select(l => new { l.Id, l.ItemCode, l.Name, l.UnitPrice, l.Factor, l.VAT, l.ExpenseType, l.Status, l.AfterVatAmount }).ToList() : null,
+                partItems = includeParts ? r.Lines.Where(l => l.Type == LineType.Part).Select(l => new { l.Id, l.PartId, l.ItemCode, l.Name, l.Quantity, l.UnitPrice, l.Factor, l.VAT, l.ExpenseType, l.AfterVatAmount }).ToList() : null
+            };
+        }).ToList();
+
+        return new SerPagedData<object>(paged, pageIndex, pageSize, total, pageCount);
+    }
+
+    public async Task<SerApiResult<object>> GetCusDebitDetailAsync(string? dealerCode, int cusId, int pageIndex, int pageSize)
+    {
+        if (cusId <= 0) return Fail(400, "SerCusDebitDetailGet_InvalidCusID", "Thiếu mã khách hàng (CusID).");
+        var cus = await db.Customers.Include(c => c.Cars).FirstOrDefaultAsync(c => c.Id == cusId);
+        if (cus == null) return Fail(404, "SerCusDebitDetailGet_CusNotFound", "Không tìm thấy khách hàng.");
+
+        var dq = db.SerCusDebits.Where(d => d.CusId == cusId);
+        if (!string.IsNullOrWhiteSpace(dealerCode)) dq = dq.Where(d => d.DealerCode == dealerCode.Trim());
+        var debits = await dq.OrderByDescending(d => d.DebitDate).ToListAsync();
+
+        var roIds = await db.ROs.Where(r => r.CustomerId == cusId).Select(r => r.Id).ToListAsync();
+        var payments = await db.Payments.Where(p => roIds.Contains(p.ROId)).OrderByDescending(p => p.PaidAt).ToListAsync();
+
+        pageIndex = Math.Max(0, pageIndex);
+        pageSize = pageSize <= 0 ? 10 : Math.Min(pageSize, 500);
+        var pagedDebits = debits.Skip(pageIndex * pageSize).Take(pageSize).Select(d => new
+        {
+            cusDebitID = d.Id, dealerCode = d.DealerCode, cusID = d.CusId, roID = d.ROId,
+            debitAmount = d.DebitAmount, debitDate = d.DebitDate, note = d.Note,
+            insNo = d.InsNo, stockInID = d.StockInID, supplierID = d.SupplierID,
+            debitType = d.DebitType, roNo = d.RONo, plateNo = d.PlateNo, stockInNo = d.StockInNo,
+            createdDate = d.CreatedDate, createdBy = d.CreatedBy
+        }).ToList();
+
+        var sumDebit = debits.Sum(d => d.DebitAmount);
+        var sumPaid = payments.Sum(p => p.Amount);
+        return Ok(new
+        {
+            customer = new { cusID = cus.Id, cusName = cus.Name, address = cus.Address, contName = cus.ContName, plateNo = cus.Cars.FirstOrDefault()?.Plate },
+            summary = new { debitAmount = sumDebit, paymentAmount = sumPaid, balance = sumDebit - sumPaid },
+            debits = pagedDebits,
+            payments = payments.Select(p => new { paymentID = p.Id, roID = p.ROId, roCode = p.ROCode, paymentAmount = p.Amount, payDate = p.PaidAt, note = p.Note }).ToList(),
+            pageIndex, pageSize, itemCount = debits.Count, pageCount = (int)Math.Ceiling(debits.Count / (double)pageSize)
+        });
+    }
+
+    private static void ApplyCustomerFields(Customer c, SerCustomerDto d, string actor, bool isUpdate)
+    {
+        c.Name = d.CusName!.Trim();
+        if (!string.IsNullOrWhiteSpace(d.DealerCode)) c.DealerCode = d.DealerCode.Trim();
+        else c.DealerCode ??= "VNN054";
+        c.Sex = d.Sex?.Trim();
+        c.Address = d.Address?.Trim();
+        c.Tel = d.Tel?.Trim();
+        c.Mobile = d.Mobile?.Trim();
+        c.Phone = d.Mobile?.Trim() ?? d.Tel?.Trim() ?? c.Phone;
+        c.Fax = d.Fax?.Trim();
+        c.Email = d.Email?.Trim();
+        c.Website = d.Website?.Trim();
+        c.Bank = d.Bank?.Trim();
+        c.BankAccountNo = d.BankAccountNo?.Trim();
+        c.TaxCode = d.TaxCode?.Trim();
+        c.IsContact = string.IsNullOrWhiteSpace(d.IsContact) ? (c.IsContact ?? "0") : d.IsContact.Trim();
+        c.Note = d.Note?.Trim();
+        c.ContName = d.ContName?.Trim();
+        c.ContSex = d.ContSex?.Trim();
+        c.ContAddress = d.ContAddress?.Trim();
+        c.ContTel = d.ContTel?.Trim();
+        c.ContMobile = d.ContMobile?.Trim();
+        c.ContFax = d.ContFax?.Trim();
+        c.ContEmail = d.ContEmail?.Trim();
+        c.CusTypeID = d.CusTypeID?.Trim();
+        c.CusTypeName = d.CusTypeName?.Trim();
+        c.OrgTypeID = d.OrgTypeID?.Trim();
+        c.CusPersonType = d.CusPersonType?.Trim();
+        if (!string.IsNullOrWhiteSpace(d.IsActive)) c.IsActive = d.IsActive.Trim();
+        c.DOB = d.DOB;
+        c.SalesCusID = d.SalesCusID?.Trim();
+        c.ProvinceCode = d.ProvinceCode?.Trim() ?? c.ProvinceCode;
+        c.ProvinceName = d.ProvinceName?.Trim() ?? c.ProvinceName;
+        c.DistrictCode = d.DistrictCode?.Trim() ?? c.DistrictCode;
+        c.DistrictName = d.DistrictName?.Trim() ?? c.DistrictName;
+        c.IDCardNo = d.IDCardNo?.Trim() ?? c.IDCardNo;
+        if (!string.IsNullOrWhiteSpace(d.IsNormal)) c.IsNormal = d.IsNormal.Trim();
+        if (!isUpdate) { c.CreatedDate = DateTime.Now; c.CreatedBy = d.CreatedBy ?? actor; }
+        c.LogLUDateTime = DateTime.Now;
+        c.LogLUBy = actor;
+    }
+
+    private static void ApplyCarFields(Car car, SerCarDto d, string actor, bool isUpdate)
+    {
+        car.Vin = d.FrameNo?.Trim();
+        car.EngineNo = d.EngineNo?.Trim();
+        car.ModelID = d.ModelID?.Trim();
+        car.ModelCode = d.ModelCode?.Trim();
+        car.Model = !string.IsNullOrWhiteSpace(d.ModelName) ? d.ModelName.Trim() : (d.ModelID?.Trim() ?? car.Model);
+        car.Year = d.ProductYear ?? (car.Year == 0 ? DateTime.Now.Year : car.Year);
+        car.Color = d.ColorCode?.Trim();
+        car.CurrentKm = d.CurrentKm ?? car.CurrentKm;
+        car.TradeMarkCode = d.TradeMarkCode?.Trim();
+        car.TradeMarkName = d.TradeMarkName?.Trim();
+        car.Note = d.Note?.Trim();
+        car.WarrantyRegistrationDate = d.WarrantyRegistrationDate;
+        car.WarrantyExpiresDate = d.WarrantyExpiresDate;
+        car.CusConfirmedWarrantyDate = d.CusConfirmedWarrantyDate;
+        car.WarrantyKM = d.WarrantyKM;
+        car.DateBuyCar = d.DateBuyCar;
+        car.SalesCarID = d.SalesCarID?.Trim();
+        car.InsNo = d.InsNo?.Trim();
+        car.InsName = d.InsName?.Trim();
+        car.InsAddress = d.InsAddress?.Trim();
+        car.InsPhone = d.InsPhone?.Trim();
+        car.InsTaxCode = d.InsTaxCode?.Trim();
+        car.InsStartDate = d.InsStartDate;
+        car.InsFinishedDate = d.InsFinishedDate;
+        car.InsContractNo = d.InsContractNo?.Trim();
+        if (!string.IsNullOrWhiteSpace(d.IsActive)) car.IsActive = d.IsActive.Trim();
+        car.MemberCarID = d.MemberCarID?.Trim();
+        car.BatteryNo = d.BatteryNo?.Trim();
+        car.SerialNo = d.SerialNo?.Trim();
+        car.CurrentServiceDate = d.CurrentServiceDate;
+        car.PlateColorCode = d.PlateColorCode?.Trim();
+        if (!isUpdate) { car.CreatedDate = DateTime.Now; car.CreatedBy = d.CreatedBy ?? actor; }
+        car.LogLUDateTime = DateTime.Now;
+        car.LogLUBy = actor;
+    }
+
+    private static string Csv(object? v)
+    {
+        var s = v?.ToString() ?? "";
+        if (s.Contains(',') || s.Contains('"') || s.Contains('\n'))
+            return "\"" + s.Replace("\"", "\"\"") + "\"";
+        return s;
+    }
+}

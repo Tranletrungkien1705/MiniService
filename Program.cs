@@ -55,6 +55,8 @@ builder.Services.AddSingleton<ICache, RedisCache>();          // Redis cache (má
 builder.Services.AddScoped<IIntegrationService, IntegrationService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IRoService, RoService>();
+builder.Services.AddScoped<ISerCustomerCarService, SerCustomerCarService>();
+builder.Services.AddScoped<ISerRoCanonicalService, SerRoCanonicalService>();
 // SSO chung: tin token MiniSSO (OIDC RS256).
 var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>

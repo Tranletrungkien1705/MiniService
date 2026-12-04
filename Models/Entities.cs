@@ -33,13 +33,46 @@ public class Customer : IOrgOwned
     public int Id { get; set; }
     public Guid OrgId { get; set; }
     public string Code { get; set; } = "";
-    public string Name { get; set; } = "";
-    public string? Phone { get; set; }
-    public string? Email { get; set; }
-    // Bổ sung theo cột thật của Ser_Customer (CarService.Main): địa chỉ, MST, mã đại lý quản lý.
-    public string? Address { get; set; }
-    public string? TaxCode { get; set; }        // TaxCode
-    public string? DealerCode { get; set; }     // DealerCode — đại lý quản lý KH
+    public string Name { get; set; } = "";        // CusName — Tên khách hàng
+    public string? Phone { get; set; }            // SĐT chính (đồng bộ Mobile/Tel)
+    public string? Email { get; set; }            // Email
+    // Bổ sung 1:1 theo Ser_Customer (idn.CarService.Common.Models.Ser_Customer)
+    public string? Address { get; set; }          // Address — Số nhà, xã phường
+    public string? TaxCode { get; set; }          // TaxCode — Mã số thuế
+    public string? DealerCode { get; set; }       // DealerCode — Mã đại lý quản lý KH
+    public string? Sex { get; set; }              // Sex — Giới tính ("0": Nữ, "1": Nam)
+    public string? Tel { get; set; }              // Tel — Điện thoại cố định
+    public string? Mobile { get; set; }           // Mobile — Di động
+    public string? Fax { get; set; }              // Fax
+    public string? Website { get; set; }          // Website
+    public string? Bank { get; set; }             // Bank — Ngân hàng
+    public string? BankAccountNo { get; set; }    // BankAccountNo — Số tài khoản
+    public string? IsContact { get; set; } = "0"; // IsContact — Cờ KH là người liên lạc ("0"/"1")
+    public string? Note { get; set; }             // Note — Ghi chú
+    public string? ContName { get; set; }         // ContName — Người liên lạc
+    public string? ContSex { get; set; }          // ContSex — Giới tính người liên lạc
+    public string? ContAddress { get; set; }      // ContAddress — Địa chỉ người liên lạc
+    public string? ContTel { get; set; }          // ContTel — ĐT người liên lạc
+    public string? ContMobile { get; set; }       // ContMobile — Di động người liên lạc
+    public string? ContFax { get; set; }          // ContFax — Fax người liên lạc
+    public string? ContEmail { get; set; }        // ContEmail — Email người liên lạc
+    public string? CusTypeID { get; set; }        // CusTypeID — Mã loại KH
+    public string? CusTypeName { get; set; }      // CusTypeName — Tên loại KH
+    public string? OrgTypeID { get; set; }        // OrgTypeID — Mã loại tổ chức
+    public string? CusPersonType { get; set; }    // CusPersonType — Cá nhân / Tổ chức ("1"/"2")
+    public string IsActive { get; set; } = "1";   // IsActive — Trạng thái hoạt động ("1"/"0")
+    public DateTime? DOB { get; set; }            // DOB — Ngày sinh
+    public string? SalesCusID { get; set; }       // SalesCusID — ID KH bên bán hàng
+    public string? ProvinceCode { get; set; }     // ProvinceCode — Mã tỉnh/TP
+    public string? ProvinceName { get; set; }     // ProvinceName — Tên tỉnh/TP
+    public string? DistrictCode { get; set; }     // DistrictCode — Mã quận/huyện
+    public string? DistrictName { get; set; }     // DistrictName — Tên quận/huyện
+    public string? IDCardNo { get; set; }         // IDCardNo — CMND/CCCD
+    public string? IsNormal { get; set; } = "0";  // IsNormal — Cờ KH vãng lai ("0"/"1")
+    public DateTime CreatedDate { get; set; } = DateTime.Now; // CreatedDate — Ngày tạo
+    public string? CreatedBy { get; set; }        // CreatedBy — Người tạo
+    public DateTime? LogLUDateTime { get; set; }  // LogLUDateTime — Ngày cập nhật cuối
+    public string? LogLUBy { get; set; }          // LogLUBy — Người cập nhật cuối
     public List<Car> Cars { get; set; } = [];
 }
 
@@ -47,37 +80,158 @@ public class Car : IOrgOwned
 {
     public int Id { get; set; }
     public Guid OrgId { get; set; }
-    public string Plate { get; set; } = "";      // biển số (PlateNo)
-    public string? Vin { get; set; }             // FrameNo
-    public string Model { get; set; } = "";
-    public int Year { get; set; }                // ProductYear
-    // Bổ sung theo cột thật Ser_Car
-    public string? EngineNo { get; set; }
-    public string? Color { get; set; }           // ColorCode
-    public int CurrentKm { get; set; }
-    public int CustomerId { get; set; }
+    public string Plate { get; set; } = "";       // PlateNo — Biển số xe
+    public string? Vin { get; set; }              // FrameNo — Số khung (VIN)
+    public string Model { get; set; } = "";       // ModelName — Tên model
+    public int Year { get; set; }                 // ProductYear — Đời xe
+    // Bổ sung 1:1 theo Ser_Car (idn.CarService.Common.Models.Ser_Car)
+    public string? EngineNo { get; set; }         // EngineNo — Số máy
+    public string? Color { get; set; }            // ColorCode — Mã màu xe
+    public int CurrentKm { get; set; }            // CurrentKm — Số km hiện tại
+    public int CustomerId { get; set; }           // CusID — FK khách hàng
+    public string? DealerCode { get; set; }       // DealerCode — Mã đại lý
+    public string? Note { get; set; }             // Note — Ghi chú
+    public string? ModelID { get; set; }          // ModelID — ID model
+    public string? ModelCode { get; set; }        // ModelCode — Mã model
+    public string? TradeMarkCode { get; set; }    // TradeMarkCode — Mã hiệu xe
+    public string? TradeMarkName { get; set; }    // TradeMarkName — Tên hiệu xe
+    public DateTime? WarrantyRegistrationDate { get; set; } // Ngày đăng ký bảo hành
+    public DateTime? WarrantyExpiresDate { get; set; }      // Ngày hết hạn bảo hành
+    public DateTime? CusConfirmedWarrantyDate { get; set; } // Ngày KH xác nhận bảo hành
+    public int? WarrantyKM { get; set; }          // WarrantyKM — Số KM giới hạn bảo hành
+    public DateTime? DateBuyCar { get; set; }     // DateBuyCar — Ngày mua xe
+    public string? SalesCarID { get; set; }       // SalesCarID — ID xe bên bán hàng
+    public string? InsNo { get; set; }            // InsNo — Mã hãng bảo hiểm gắn xe
+    public string? InsName { get; set; }          // InsName — Tên hãng bảo hiểm
+    public string? InsAddress { get; set; }       // InsAddress — Địa chỉ hãng bảo hiểm
+    public string? InsPhone { get; set; }         // InsPhone — SĐT hãng bảo hiểm
+    public string? InsTaxCode { get; set; }       // InsTaxCode — MST hãng bảo hiểm
+    public DateTime? InsStartDate { get; set; }   // InsStartDate — Ngày bắt đầu BH
+    public DateTime? InsFinishedDate { get; set; }// InsFinishedDate — Ngày hết hạn BH
+    public string? InsContractNo { get; set; }    // InsContractNo — Số hợp đồng BH
+    public string IsActive { get; set; } = "1";   // IsActive — Trạng thái xe ("1"/"0")
+    public string? MemberCarID { get; set; }      // MemberCarID — ID xe hội viên MBS
+    public string? BatteryNo { get; set; }        // BatteryNo — Mã bình ắc quy
+    public string? SerialNo { get; set; }         // SerialNo — Số serial
+    public DateTime? CurrentServiceDate { get; set; } // Ngày bảo dưỡng gần nhất
+    public string? PlateColorCode { get; set; }   // PlateColorCode — Mã màu biển số
+    public string FlagPlateNo { get; set; } = "1";// FlagPlateNo — 0: Không biển (ĐL+VIN), 1: Có biển
+    public DateTime CreatedDate { get; set; } = DateTime.Now;
+    public string? CreatedBy { get; set; }
+    public DateTime? LogLUDateTime { get; set; }
+    public string? LogLUBy { get; set; }
     public Customer Customer { get; set; } = null!;
 }
 
-/// <summary>Lệnh sửa chữa (Repair Order) — chứng từ trung tâm.</summary>
+/// <summary>Lệnh sửa chữa (Repair Order — Ser_RO) — chứng từ trung tâm.</summary>
 public class RepairOrder : IOrgOwned
 {
-    public int Id { get; set; }
+    public int Id { get; set; }                   // ROID — ID báo giá/lệnh SC
     public Guid OrgId { get; set; }
-    public string Code { get; set; } = "";
-    public int CarId { get; set; }
-    public int CustomerId { get; set; }
-    public ROStatus Status { get; set; } = ROStatus.Created;
-    public int Odometer { get; set; }             // số km
-    public string? IntakeNote { get; set; }       // ghi nhận tình trạng khi nhận xe
-    public string? CustomerRequest { get; set; }  // yêu cầu của khách hàng
-    public string? ServiceAdvisor { get; set; }   // cố vấn dịch vụ tiếp nhận
-    public string? Technician { get; set; }       // thợ phụ trách
-    public DateTime? ExpectedDelivery { get; set; } // ngày hẹn trả xe
-    public string CreatedBy { get; set; } = "";
-    public DateTime CreatedAt { get; set; } = DateTime.Now;
-    public DateTime? IntakeAt { get; set; }        // xe vào xưởng (INGA)
-    public DateTime? FinishedAt { get; set; }      // giao xe (FNS)
+    public string Code { get; set; } = "";        // RONo — Số báo giá/lệnh SC
+    public int CarId { get; set; }                // CarID — FK xe
+    public int CustomerId { get; set; }           // CusID — FK khách hàng
+    public ROStatus Status { get; set; } = ROStatus.Created; // Status — Trạng thái RO
+    public int Odometer { get; set; }             // Km — Số km vào xưởng
+    public string? IntakeNote { get; set; }       // CarStatus — Tình trạng xe khi nhận
+    public string? CustomerRequest { get; set; }  // CusRequest — Yêu cầu của khách hàng
+    public string? ServiceAdvisor { get; set; }   // Assistant — Cố vấn dịch vụ tiếp nhận
+    public string? Technician { get; set; }       // Engineer — Kỹ thuật viên phụ trách
+    public DateTime? ExpectedDelivery { get; set; } // PlanedDeliveryDate — Ngày hẹn trả xe
+    public string CreatedBy { get; set; } = "";   // Creator — CVDV lập phiếu
+    public DateTime CreatedAt { get; set; } = DateTime.Now; // CreatedDate — Thời gian tạo
+    public DateTime? IntakeAt { get; set; }       // CheckInDate — Thời điểm xe vào xưởng
+    public DateTime? FinishedAt { get; set; }     // ActualDeliveryDate — Ngày giao xe thực tế
+
+    // ===== Bổ sung 1:1 cột nghiệp vụ từ idn.CarService.Common.Models.Ser_RO =====
+    public string? DealerCode { get; set; }       // DealerCode — Mã đại lý
+    public string FlagPause { get; set; } = "0";  // FlagPause — Cờ tạm dừng ("0"/"1")
+    public string? Remark { get; set; }           // Remark — Ghi chú chung
+    public string? SRPDDHRemark { get; set; }     // SRPDDHRemark — Ghi chú thay đổi ngày dự kiến GX
+    public string? QA { get; set; }               // QA — Nhân viên KCS kiểm tra chất lượng
+    public string? Operator { get; set; }         // Operator — Nhân viên điều phối
+    public string? QuanDoc { get; set; }          // QuanDoc — Quản đốc xưởng
+    // Snapshot khách hàng & xe trên chứng từ RO
+    public string? CusName { get; set; }          // CusName — Tên KH trên RO
+    public string? CusAddress { get; set; }       // CusAddress — Địa chỉ KH trên RO
+    public string? CusTel { get; set; }           // CusTel — SĐT cố định KH trên RO
+    public string? CusMobile { get; set; }        // CusMobile — Di động KH trên RO
+    public string? CusTaxCode { get; set; }       // CusTaxCode — MST KH trên RO
+    public string? CusTypeID { get; set; }        // CusTypeID — Loại KH
+    public string? IDCardNo { get; set; }         // IDCardNo — CCCD/CMND
+    public string? PlateNo { get; set; }          // PlateNo — Biển số snapshot trên RO
+    public string? FrameNo { get; set; }          // FrameNo — Số khung snapshot trên RO
+    public string? EngineNo { get; set; }         // EngineNo — Số máy snapshot trên RO
+    public string? ColorCode { get; set; }        // ColorCode — Màu xe snapshot
+    public string? TradeMarkCode { get; set; }    // TradeMarkCode — Hiệu xe snapshot
+    public string? TradeMarkName { get; set; }    // TradeMarkName — Tên hiệu xe snapshot
+    public string? ModelID { get; set; }          // ModelID — ID model snapshot
+    public string? ModelCode { get; set; }        // ModelCode — Mã model snapshot
+    public string? ModelName { get; set; }        // ModelName — Tên model snapshot
+    public string? BatteryNo { get; set; }        // BatteryNo — Mã bình ắc quy
+    public string? SerialNo { get; set; }         // SerialNo — Số serial
+    // Mốc thời gian & tiến độ sửa chữa
+    public DateTime? ScheduleDate { get; set; }   // ScheduleDate — Ngày hẹn
+    public DateTime? StartDate { get; set; }      // StartDate — Bắt đầu sửa chữa
+    public DateTime? FinishedDate { get; set; }   // FinishedDate — Kết thúc sửa chữa (RPRD)
+    public DateTime? CheckEndDate { get; set; }   // CheckEndDate — Kiểm tra cuối cùng (CEND)
+    public decimal? PlanedDuration { get; set; }  // PlanedDuration — Thời gian SC dự kiến (giờ)
+    public decimal? TotalActHours { get; set; }   // TotalActHours — Tổng giờ công thực tế
+    // Các cờ nghiệp vụ RO
+    public string CusWaiting { get; set; } = "0";       // Cờ KH chờ tại xưởng
+    public string CarWashRequested { get; set; } = "0"; // Cờ yêu cầu rửa xe
+    public string UseSHPart { get; set; } = "0";        // Cờ KH lấy phụ tùng cũ
+    public string PayByCard { get; set; } = "0";        // Cờ thanh toán bằng thẻ
+    public string IsReRepair { get; set; } = "0";       // Cờ phản tu
+    public string IsCusPaymentAll { get; set; } = "0";  // Cờ KH thanh toán hết
+    public string FlagOnlyPoint { get; set; } = "0";    // Cờ chỉ tích điểm
+    public string FlagBackLSC { get; set; } = "0";      // Cờ lùi LSC
+    // Nhắc bảo dưỡng (bắt buộc trước khi PAID trong SerROController.UpdateStatusToPaidDL)
+    public DateTime? ReminderMaintanceDate { get; set; }// Ngày nhắc bảo dưỡng kế tiếp
+    public int? ReminderMaintanceKm { get; set; }       // Số KM nhắc bảo dưỡng kế tiếp
+    public string? WorkDoneSoon { get; set; }           // Công việc cần làm sớm
+    public string? ROType { get; set; }                 // Loại BG (null hoặc "PDI")
+    public string? TermsOfRepair { get; set; }          // Điều khoản sửa chữa
+    public string? LevelOfInspection { get; set; }      // Phân cấp kiểm tra (bắt buộc ở UpdateRODL)
+    // Bảo hiểm trên RO
+    public string? InsNo { get; set; }                  // Mã hãng bảo hiểm
+    public string? InsName { get; set; }                // Tên hãng bảo hiểm
+    public string? InsAddress { get; set; }             // Địa chỉ hãng bảo hiểm
+    public string? InsPhone { get; set; }               // SĐT hãng bảo hiểm
+    public string? InsTaxCode { get; set; }             // MST hãng bảo hiểm
+    public decimal InsuranceMienThuong { get; set; }    // Miễn thường (>=0)
+    public decimal InsuranceCheTai { get; set; }        // Chế tài (>=0)
+    public decimal InsuranceDeductible { get; set; }    // Tổng Miễn thường + Chế tài
+    // Chứng từ liên kết & Audit
+    public string? InvoiceBy { get; set; }              // Người lập quyết toán
+    public string? AdvisoryCode { get; set; }           // Mã tư vấn
+    public string? AdvisoryPhone { get; set; }          // SĐT tư vấn
+    public string? StockOutOrderID { get; set; }        // ID phiếu yêu cầu xuất kho
+    public string? ROWID { get; set; }                  // ID báo cáo bảo hành
+    public string? AppId { get; set; }                  // ID cuộc hẹn
+    public string? ReceptionFNo { get; set; }           // Số phiếu tiếp nhận
+    public string? DlrPDIReqNo { get; set; }            // Số yêu cầu PDI
+    public DateTime? ModifyDate { get; set; }           // Ngày sửa cuối
+    public string? ModifyBy { get; set; }               // Người sửa cuối
+    public string? ROCreateBy { get; set; }             // Người lập lệnh SC (HRO)
+    public DateTime? ROCreateDate { get; set; }         // Ngày lập lệnh SC (HRO)
+    public DateTime? PaidCreatedDate { get; set; }      // Ngày thanh toán/quyết toán
+    public DateTime? RejectDate { get; set; }           // Ngày hủy lệnh SC
+    public string? RejectNote { get; set; }             // Lý do hủy lệnh SC
+    // Giảm giá, thẻ hội viên MBS & điểm
+    public decimal AmountFromMC { get; set; }           // Tiền sử dụng từ thẻ hội viên
+    public decimal AmountDiscountOther { get; set; }    // Giảm giá khác
+    public string? CardNo { get; set; }                 // Số thẻ
+    public string? MemberNo { get; set; }               // Mã hội viên MBS
+    public string? CardNoInv { get; set; }              // Số thẻ trên quyết toán
+    public string? CardTypeInv { get; set; }            // Hạng thẻ hiện tại
+    public string? CardTypeExpectInv { get; set; }      // Hạng thẻ dự kiến sau tích
+    public decimal PointTotal { get; set; }             // Tổng điểm tích
+    public decimal PointEndInv { get; set; }            // Điểm cuối kỳ quyết toán
+    public decimal AmountEndInv { get; set; }           // Giá trị tiêu dùng còn lại
+    public decimal PointRankTotalInv { get; set; }      // Tổng điểm xét hạng
+    public decimal PointConsumptionPrm { get; set; }    // Điểm tiêu dùng KMDV
+    public decimal PointVoucher { get; set; }           // Điểm sử dụng Voucher
 
     // Tích hợp HĐĐT: khi quyết toán (PAID) tự đẩy hóa đơn sang MiniTVAN → lên cơ quan thuế.
     public string? EInvoiceCode { get; set; }      // mã tra cứu CQT cấp
@@ -97,19 +251,60 @@ public class RepairOrder : IOrgOwned
     public decimal Total => Lines.Sum(l => l.Amount);
     public decimal LaborTotal => Lines.Where(l => l.Type == LineType.Labor).Sum(l => l.Amount);
     public decimal PartTotal => Lines.Where(l => l.Type == LineType.Part).Sum(l => l.Amount);
+    public decimal TotalAfterVat => Lines.Sum(l => l.AfterVatAmount);
 }
 
 public class RepairLine : IOrgOwned
 {
-    public int Id { get; set; }
+    public int Id { get; set; }                   // ItemID — ID bản ghi dòng công việc/phụ tùng
     public Guid OrgId { get; set; }
-    public int ROId { get; set; }
-    public LineType Type { get; set; }
-    public string Name { get; set; } = "";
-    public decimal Quantity { get; set; } = 1;
-    public decimal UnitPrice { get; set; }
-    public int? PartId { get; set; }              // dòng phụ tùng gắn mã kho → xuất kho
+    public int ROId { get; set; }                 // ROID — FK RO
+    public LineType Type { get; set; }            // Labor (Ser_ROServiceItems) / Part (Ser_ROPartItems)
+    public string Name { get; set; } = "";        // SerName / VieName — Tên công việc / phụ tùng
+    public decimal Quantity { get; set; } = 1;    // Quantity — Số lượng (Part) / SL (Labor)
+    public decimal UnitPrice { get; set; }        // Price — Đơn giá trước VAT
+    public int? PartId { get; set; }              // PartID — FK kho phụ tùng
+    // Bổ sung 1:1 theo Ser_ROServiceItems & Ser_ROPartItems
+    public string? ItemCode { get; set; }         // SerCode / PartCode — Mã công việc / Mã phụ tùng
+    public string? EngName { get; set; }          // EngName — Tên tiếng Anh phụ tùng
+    public string? Unit { get; set; }             // Unit — Đơn vị tính
+    public string? SerId { get; set; }            // SerID — ID công việc master
+    public decimal StdManHour { get; set; } = 1;  // StdManHour — Giờ định mức master
+    public decimal ActManHour { get; set; } = 1;  // ActManHour — Giờ định mức theo BG
+    public decimal Factor { get; set; } = 1;      // Factor — Hệ số giá (mặc định 1)
+    public decimal VAT { get; set; } = 0;         // VAT — Thuế suất VAT (%)
+    public decimal Need { get; set; } = 1;        // Need — Số lượng cần (= Quantity)
+    public string? Note { get; set; }             // Note — Ghi chú
+    public string? Remark { get; set; }           // Remark — Diễn giải
+    public string? ROType { get; set; }           // ROType — SCC/BDD/SCD/SCS/PDI/SPK
+    public string ExpenseType { get; set; } = "ROREPAIR"; // ROREPAIR/ROWARRANTY/ROINSURANCE/LOCAL
+    public string? WarrantyStatus { get; set; }   // WarrantyStatus — Trạng thái bảo hành
+    public decimal InsurancePrice { get; set; }   // InsurancePrice — Giá bảo hiểm chi trả
+    public string? CamMarketingNo { get; set; }   // CamMarketingNo — Mã chiến dịch HTC
+    public string? CamId { get; set; }            // CamID — ID chiến dịch đại lý
+    public string? PartPriceId { get; set; }      // PartPriceID — ID bảng giá phụ tùng
+    public decimal SIPPPrice { get; set; }        // SIPPPrice — Giá theo bảng giá
+    public decimal InventoryQuantity { get; set; }// InventoryQuantity — Số lượng tồn kho
+    public string? EngineerId { get; set; }       // EngineerID — ID kỹ thuật viên
+    public string? EngineerName { get; set; }     // EngineerName — Tên kỹ thuật viên
+    public string? GroupRId { get; set; }         // GroupRID — ID tổ kỹ thuật
+    public string? GroupRName { get; set; }       // GroupRName — Tên tổ kỹ thuật
+    public string Status { get; set; } = "0";     // Status — Trạng thái công việc ("0": chưa xong, "1": OK)
+    public string FlagAccrual { get; set; } = "0";// FlagAccrual — Cờ phát sinh
+    public string FlagInTST { get; set; } = "0";  // FlagInTST — Cờ phụ tùng TST
+    public string FlagAccessory { get; set; } = "0"; // FlagAccessory — Cờ phụ kiện (chỉ "1" khi có CV SPK)
+    public string FlagPTC { get; set; } = "0";    // FlagPTC — Cờ phụ tùng chính (bắt buộc đúng 1 khi ROWARRANTY)
+    public string FlagWarranty { get; set; } = "0"; // FlagWarranty — Cờ công việc bảo hành
+    public string? TypeName { get; set; }         // TypeName — Tên loại
+    public string? NguyenNhan { get; set; }       // NguyenNhan — Nguyên nhân hư hỏng
+    public string? Result { get; set; }           // Result — Kết quả kiểm tra/sửa chữa
+
     public decimal Amount => Quantity * UnitPrice;
+    public decimal BeforeVatAmount => Type == LineType.Labor
+        ? UnitPrice * Factor
+        : Quantity * UnitPrice * Factor;
+    public decimal VatAmount => BeforeVatAmount * (VAT / 100m);
+    public decimal AfterVatAmount => BeforeVatAmount + VatAmount;
     public RepairOrder RO { get; set; } = null!;
 }
 

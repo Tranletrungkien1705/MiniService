@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lệnh sửa chữa (Ser_RO) — MiniService</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" />
+  <style>
+    body { background:#f3f6fb; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size:14px; }
+    .topbar { background:#0b1531; color:#fff; padding:12px 20px; }
+    .topbar h1 { font-size:18px; margin:0; font-weight:700; }
+    .card { border:none; border-radius:10px; box-shadow:0 1px 4px rgba(2,10,40,.08); }
+    .badge-stage { font-size:11px; letter-spacing:.3px; }
+    pre.json-box { max-height:260px; overflow:auto; background:#0f172a; color:#e2e8f0; padding:10px; border-radius:8px; font-size:12px; }
+  </style>
+</head>
+<body>
+<!-- port 1:1 SerROController.cs — Ser_RO -->
+<header class="topbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <h1>Quản lý Lệnh sửa chữa — (port 1:1 SerROController.cs — Ser_RO)</h1>
+  <div class="d-flex gap-2">
+    <a href="/ser-customer.html" class="btn btn-sm btn-outline-light">Khách hàng &amp; Xe (Ser_CustomerCar)</a>
+    <a href="/RO" class="btn btn-sm btn-outline-light">MVC RO</a>
+    <a href="/swagger" class="btn btn-sm btn-primary">Swagger API</a>
+  </div>
+</header>
+
+<main class="container-fluid p-3">
+  <div id="alertBox" class="d-none alert py-2 mb-3"></div>
+
+  <div class="row g-3">
+    <!-- Cột trái: Tra cứu & Danh sách RO -->
+    <div class="col-lg-5">
+      <div class="card p-3 mb-3">
+        <div class="fw-bold mb-2">Tra cứu báo giá / Lệnh sửa chữa (SearchForStockOutOrderDL)</div>
+        <div class="row g-2 mb-2">
+          <div class="col-6"><input id="fPlate" class="form-control form-control-sm" placeholder="Biển số (bỏ dấu . -)" /></div>
+          <div class="col-6"><input id="fRoNo" class="form-control form-control-sm" placeholder="Số RO / BG-..." /></div>
+          <div class="col-6"><input id="fCus" class="form-control form-control-sm" placeholder="Tên khách hàng" /></div>
+          <div class="col-6"><input id="fDealer" class="form-control form-control-sm" placeholder="Mã đại lý (VD: VNN054)" /></div>
+          <div class="col-6"><input id="fFrom" type="date" class="form-control form-control-sm" /></div>
+          <div class="col-6"><input id="fTo" type="date" class="form-control form-control-sm" /></div>
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-sm btn-primary" onclick="loadList(0)">Tìm kiếm</button>
+          <button class="btn btn-sm btn-outline-secondary" onclick="resetFilter()">Đặt lại</button>
+          <button class="btn btn-sm btn-success ms-auto" onclick="openCreateForm()">+ Tạo báo giá (CreateDL)</button>
+        </div>
+      </div>
+
+      <div class="card p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold">Danh sách RO</span>
+          <span id="pagingInfo" class="small text-muted"></span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead><tr><th>ID</th><th>Số RO</th><th>Biển số</th><th>Khách hàng</th><th>Trạng thái</th><th class="text-end">Sau VAT</th></tr></thead>
+            <tbody id="roTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cột phải: Tạo mới / Chi tiết & Quy trình trạng thái RO -->
+    <div class="col-lg-7">
+      <div id="createCard" class="card p-3 mb-3 d-none">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold text-success">Tạo báo giá mới (SerROController.CreateDL)</span>
+          <button class="btn btn-sm btn-outline-secondary" onclick="closeCreateForm()">Đóng</button>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-4"><label class="form-label small mb-0">Xe (CarID)*</label><select id="cCar" class="form-select form-select-sm" onchange="syncCarFields()"></select></div>
+          <div class="col-md-2"><label class="form-label small mb-0">Số KM*</label><input id="cKm" type="number" class="form-control form-control-sm" value="25000" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Ngày vào xưởng*</label><input id="cCheckIn" type="datetime-local" class="form-control form-control-sm" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Dự kiến giao xe*</label><input id="cDelivery" type="datetime-local" class="form-control form-control-sm" /></div>
+          <div class="col-md-6"><label class="form-label small mb-0">Yêu cầu KH (CusRequest)</label><input id="cReq" class="form-control form-control-sm" value="Bảo dưỡng định kỳ + kiểm tra gầm" /></div>
+          <div class="col-md-6"><label class="form-label small mb-0">Tình trạng xe (CarStatus)</label><input id="cStatus" class="form-control form-control-sm" value="Bình thường, không trầy xước" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Miễn thường BH</label><input id="cMienThuong" type="number" class="form-control form-control-sm" value="0" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Chế tài BH</label><input id="cCheTai" type="number" class="form-control form-control-sm" value="0" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Đối tượng TT</label>
+            <select id="cExpType" class="form-select form-select-sm"><option value="ROREPAIR">ROREPAIR (KH)</option><option value="ROINSURANCE">ROINSURANCE (BH)</option><option value="ROWARRANTY">ROWARRANTY (Bảo hành)</option><option value="LOCAL">LOCAL (Nội bộ)</option></select>
+          </div>
+          <div class="col-md-3"><label class="form-label small mb-0">Loại BG (ROType)</label>
+            <select id="cRoType" class="form-select form-select-sm"><option value="">Thường</option><option value="PDI">PDI</option></select>
+          </div>
+        </div>
+        <div class="row g-2 mb-2 border-top pt-2">
+          <div class="col-md-4"><input id="cSvcName" class="form-control form-control-sm" value="Công bảo dưỡng định kỳ" placeholder="Tên công việc*" /></div>
+          <div class="col-md-2"><input id="cSvcPrice" type="number" class="form-control form-control-sm" value="500000" placeholder="Giá công" /></div>
+          <div class="col-md-2"><input id="cSvcVat" type="number" class="form-control form-control-sm" value="10" placeholder="VAT %" /></div>
+          <div class="col-md-4"><input id="cPartName" class="form-control form-control-sm" value="Lọc dầu động cơ" placeholder="Tên phụ tùng" /></div>
+          <div class="col-md-2"><input id="cPartQty" type="number" class="form-control form-control-sm" value="1" placeholder="SL" /></div>
+          <div class="col-md-2"><input id="cPartPrice" type="number" class="form-control form-control-sm" value="200000" placeholder="Giá PT" /></div>
+          <div class="col-md-2"><input id="cPartVat" type="number" class="form-control form-control-sm" value="10" placeholder="VAT %" /></div>
+          <div class="col-md-3 form-check mt-1 ms-2"><input id="cFlagPtc" type="checkbox" class="form-check-input" /><label class="form-check-label small" for="cFlagPtc">FlagPTC (PT chính BH)</label></div>
+          <div class="col-md-2 ms-auto"><button class="btn btn-sm btn-success w-100" onclick="submitCreateRo()">Lưu RO</button></div>
+        </div>
+      </div>
+
+      <div id="detailCard" class="card p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold" id="detailTitle">Chọn một RO bên trái để thao tác 1:1</span>
+          <div id="exportBtns" class="d-none d-flex gap-1 flex-wrap">
+            <button class="btn btn-sm btn-outline-primary" onclick="doCopy()">Copy RO</button>
+            <button class="btn btn-sm btn-outline-secondary" onclick="doStockOut()">Phiếu XK</button>
+            <a id="lnkExport" class="btn btn-sm btn-outline-success" target="_blank">Export CSV</a>
+            <a id="lnkPrint" class="btn btn-sm btn-outline-dark" target="_blank">Print JSON</a>
+          </div>
+        </div>
+
+        <div id="detailBody" class="d-none">
+          <div id="roMeta" class="small mb-2 p-2 bg-light rounded"></div>
+
+          <!-- Thanh trạng thái 1:1 -->
+          <div class="d-flex flex-wrap gap-1 mb-3">
+            <button class="btn btn-sm btn-outline-info" onclick="postAction('create-ro')">Lập LSC (HRO)</button>
+            <button class="btn btn-sm btn-outline-primary" onclick="doUpdateRo()">Cập nhật LSC (INGA/RPRD)</button>
+            <button class="btn btn-sm btn-outline-success" onclick="doAllSvcOk()">Đánh dấu CV OK</button>
+            <button class="btn btn-sm btn-outline-success" onclick="postAction('status/check-end')">K.Tra C.Cùng (CEND)</button>
+            <button class="btn btn-sm btn-outline-warning" onclick="doUpdateMaintance()">Nhắc bảo dưỡng</button>
+            <button class="btn btn-sm btn-primary" onclick="doPaid()">Quyết toán (PAID)</button>
+            <button class="btn btn-sm btn-success" onclick="postAction('status/finished')">Giao xe (FNS)</button>
+            <button class="btn btn-sm btn-outline-secondary" onclick="postAction('status/wait4part')">Đợi PT (W4P)</button>
+            <button class="btn btn-sm btn-outline-danger" onclick="doReject()">Hủy lệnh (REJ)</button>
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-md-6">
+              <div class="fw-semibold small mb-1">Công việc (Ser_ROServiceItems)</div>
+              <table class="table table-sm table-bordered mb-0">
+                <thead><tr><th>ID</th><th>Tên</th><th>Đối tượng</th><th>TT</th><th class="text-end">Sau VAT</th></tr></thead>
+                <tbody id="svcTbody"></tbody>
+              </table>
+            </div>
+            <div class="col-md-6">
+              <div class="fw-semibold small mb-1">Phụ tùng (Ser_ROPartItems)</div>
+              <table class="table table-sm table-bordered mb-0">
+                <thead><tr><th>ID</th><th>Tên</th><th>SL</th><th>PTC</th><th class="text-end">Sau VAT</th></tr></thead>
+                <tbody id="partTbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="row g-2 mb-2">
+            <div class="col-md-6">
+              <div class="fw-semibold small mb-1">Công nợ (Ser_CusDebit)</div>
+              <div class="input-group input-group-sm mb-1">
+                <input id="dAmount" type="number" class="form-control" placeholder="Số tiền công nợ" />
+                <input id="dNote" class="form-control" placeholder="Ghi chú" />
+                <button class="btn btn-outline-primary" onclick="doCreateDebit()">Tạo nợ</button>
+              </div>
+              <div id="debitInfo" class="small text-muted"></div>
+            </div>
+            <div class="col-md-6">
+              <div class="fw-semibold small mb-1">Đính kèm (Ser_ROAttachment)</div>
+              <div class="input-group input-group-sm mb-1">
+                <input id="aName" class="form-control" placeholder="Tên ảnh (vd: truoc-xe.jpg)" />
+                <button class="btn btn-outline-primary" onclick="doUploadAtt()">Thêm ảnh</button>
+              </div>
+              <div id="attInfo" class="small text-muted"></div>
+            </div>
+          </div>
+          <pre id="rawJson" class="json-box mt-2"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+let currentRo = null;
+let carCache = [];
+
+function showAlert(msg, ok) {
+  const el = document.getElementById('alertBox');
+  el.className = 'alert py-2 mb-3 ' + (ok ? 'alert-success' : 'alert-danger');
+  el.textContent = msg;
+}
+
+async function apiFetch(url, opts) {
+  const res = await fetch(url, opts);
+  const data = await res.json().catch(() => ({}));
+  return { status: res.status, ok: res.ok, data };
+}
+
+async function loadList(page = 0) {
+  const qs = new URLSearchParams({ ft_PageIndex: page, ft_PageSize: 20 });
+  const plate = document.getElementById('fPlate').value.trim();
+  const roNo = document.getElementById('fRoNo').value.trim();
+  const cus = document.getElementById('fCus').value.trim();
+  const dealer = document.getElementById('fDealer').value.trim();
+  const fFrom = document.getElementById('fFrom').value;
+  const fTo = document.getElementById('fTo').value;
+  if (plate) qs.set('plateNo', plate);
+  if (roNo) qs.set('roNo', roNo);
+  if (cus) qs.set('cusName', cus);
+  if (dealer) qs.set('dealerCode', dealer);
+  if (fFrom) qs.set('checkInDateFrom', fFrom);
+  if (fTo) qs.set('checkInDateTo', fTo);
+
+  const r = await apiFetch('/api/v1/ser-ro/search-stockout-dl?' + qs.toString());
+  const d = r.data || {};
+  document.getElementById('pagingInfo').textContent = `Tổng ${d.itemCount || 0} RO`;
+  const tb = document.getElementById('roTbody');
+  tb.innerHTML = '';
+  (d.items || []).forEach(it => {
+    const tr = document.createElement('tr');
+    tr.style.cursor = 'pointer';
+    tr.onclick = () => loadDetail(it.roID);
+    tr.innerHTML = `<td>${it.roID}</td><td class="fw-semibold">${it.roNo}</td><td>${it.plateNo || ''}</td><td>${it.cusName || ''}</td>`
+      + `<td><span class="badge bg-primary badge-stage">${it.status}</span> ${it.statusName || ''}</td>`
+      + `<td class="text-end">${Number(it.totalAfterVat || 0).toLocaleString('vi-VN')}</td>`;
+    tb.appendChild(tr);
+  });
+}
+
+function resetFilter() {
+  ['fPlate','fRoNo','fCus','fDealer','fFrom','fTo'].forEach(id => document.getElementById(id).value = '');
+  loadList(0);
+}
+
+async function openCreateForm() {
+  document.getElementById('createCard').classList.remove('d-none');
+  const now = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const fmt = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  document.getElementById('cCheckIn').value = fmt(now);
+  document.getElementById('cDelivery').value = fmt(new Date(now.getTime() + 4 * 3600000));
+
+  const r = await apiFetch('/api/v1/ser-customer/cars/search-dl?ft_PageSize=100');
+  carCache = (r.data && r.data.items) || [];
+  const sel = document.getElementById('cCar');
+  sel.innerHTML = '';
+  carCache.forEach(item => {
+    const c = item.car;
+    const opt = document.createElement('option');
+    opt.value = c.carID;
+    opt.textContent = `${c.plateNo} — ${c.modelName} (${item.cusName || ''})`;
+    sel.appendChild(opt);
+  });
+}
+
+function closeCreateForm() { document.getElementById('createCard').classList.add('d-none'); }
+function syncCarFields() {}
+
+async function submitCreateRo() {
+  const carId = Number(document.getElementById('cCar').value);
+  const entry = carCache.find(x => x.car.carID === carId);
+  if (!entry) return showAlert('Vui lòng chọn xe.', false);
+  const c = entry.car;
+  const expType = document.getElementById('cExpType').value;
+  const payload = {
+    ser_RO: {
+      carID: c.carID, cusID: c.cusID, cusName: entry.cusName || 'Khách hàng',
+      dealerCode: c.dealerCode || 'VNN054', plateNo: c.plateNo, frameNo: c.frameNo || 'VIN-DEMO',
+      modelID: c.modelID || c.modelName || 'MODEL', modelName: c.modelName,
+      km: Number(document.getElementById('cKm').value || 0),
+      checkInDate: document.getElementById('cCheckIn').value,
+      planedDeliveryDate: document.getElementById('cDelivery').value,
+      cusRequest: document.getElementById('cReq').value,
+      carStatus: document.getElementById('cStatus').value,
+      roType: document.getElementById('cRoType').value || null,
+      insuranceMienThuong: Number(document.getElementById('cMienThuong').value || 0),
+      insuranceCheTai: Number(document.getElementById('cCheTai').value || 0)
+    },
+    lst_Ser_ROServiceItems: [{
+      serCode: 'SV01', serName: document.getElementById('cSvcName').value,
+      price: Number(document.getElementById('cSvcPrice').value || 0),
+      factor: 1, vat: Number(document.getElementById('cSvcVat').value || 0),
+      roType: 'BDD', expenseType: expType
+    }],
+    lst_Ser_ROPartItems: [{
+      partCode: 'PT01', vieName: document.getElementById('cPartName').value,
+      quantity: Number(document.getElementById('cPartQty').value || 1),
+      price: Number(document.getElementById('cPartPrice').value || 0),
+      factor: 1, vat: Number(document.getElementById('cPartVat').value || 0),
+      expenseType: expType, flagPTC: document.getElementById('cFlagPtc').checked ? '1' : '0'
+    }]
+  };
+  const r = await apiFetch('/api/v1/ser-ro/create', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+  });
+  if (!r.ok) return showAlert(`[${r.data.errorCode}] ${r.data.error}`, false);
+  showAlert(r.data.message || 'Đã tạo RO.', true);
+  closeCreateForm();
+  await loadList(0);
+  await loadDetail(r.data.data.ser_RO.roID);
+}
+
+async function loadDetail(roId) {
+  const r = await apiFetch(`/api/v1/ser-ro/${roId}`);
+  if (!r.ok) return showAlert(r.data.error || 'Lỗi tải RO', false);
+  currentRo = r.data.data;
+  const h = currentRo.ser_RO;
+  const s = currentRo.summary;
+  document.getElementById('detailTitle').textContent = `RO #${h.roID} — ${h.roNo} [${h.status} · ${h.statusName}]`;
+  document.getElementById('exportBtns').classList.remove('d-none');
+  document.getElementById('detailBody').classList.remove('d-none');
+  document.getElementById('lnkExport').href = `/api/v1/ser-ro/${h.roID}/export`;
+  document.getElementById('lnkPrint').href = `/api/v1/ser-ro/${h.roID}/print/general`;
+  document.getElementById('roMeta').innerHTML =
+    `<b>Biển số:</b> ${h.plateNo || ''} · <b>VIN:</b> ${h.frameNo || ''} · <b>KH:</b> ${h.cusName || ''} · <b>KM:</b> ${h.km}<br/>`
+    + `<b>Tổng sau VAT:</b> ${Number(s.totalAfterVat).toLocaleString('vi-VN')}đ · <b>KH trả:</b> ${Number(s.customerPayment).toLocaleString('vi-VN')}đ · <b>Miễn thường+Chế tài:</b> ${Number(h.insuranceDeductible).toLocaleString('vi-VN')}đ · <b>Cấp KT:</b> ${h.levelOfInspection || '—'}`;
+
+  const svcTb = document.getElementById('svcTbody');
+  svcTb.innerHTML = '';
+  (currentRo.lst_Ser_ROServiceItems || []).forEach(it => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${it.itemID}</td><td>${it.serName}</td><td>${it.expenseType}</td><td>${it.status === '1' ? 'OK' : 'Chưa'}</td><td class="text-end">${Number(it.afterVat).toLocaleString('vi-VN')}</td>`;
+    svcTb.appendChild(tr);
+  });
+
+  const prtTb = document.getElementById('partTbody');
+  prtTb.innerHTML = '';
+  (currentRo.lst_Ser_ROPartItems || []).forEach(it => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${it.itemID}</td><td>${it.vieName}</td><td>${it.quantity}</td><td>${it.flagPTC}</td><td class="text-end">${Number(it.afterVat).toLocaleString('vi-VN')}</td>`;
+    prtTb.appendChild(tr);
+  });
+
+  document.getElementById('rawJson').textContent = JSON.stringify(currentRo, null, 2);
+  loadExtras(h.roID);
+}
+
+async function loadExtras(roId) {
+  const att = await apiFetch(`/api/v1/ser-ro/${roId}/attachments`);
+  document.getElementById('attInfo').textContent = att.ok ? `Số ảnh: ${(att.data.data || []).length}` : '';
+  const deb = await apiFetch(`/api/v1/ser-ro/${roId}/debit`);
+  document.getElementById('debitInfo').textContent = deb.ok
+    ? `Hạn mức nợ: ${Number(deb.data.data.defaultDebitAmount).toLocaleString('vi-VN')}đ | Đã tạo: ${(deb.data.data.debits || []).length}`
+    : (deb.data.error || '');
+}
+
+async function postAction(path) {
+  if (!currentRo) return;
+  const r = await apiFetch(`/api/v1/ser-ro/${currentRo.ser_RO.roID}/${path}`, { method: 'POST' });
+  showAlert(r.ok ? (r.data.message || 'Thành công') : `[${r.data.errorCode}] ${r.data.error}`, r.ok);
+  await loadList(0);
+  await loadDetail(currentRo.ser_RO.roID);
+}
+
+async function doCopy() {
+  if (!currentRo) return;
+  const r = await apiFetch(`/api/v1/ser-ro/${currentRo.ser_RO.roID}/copy`, { method: 'POST' });
+  showAlert(r.ok ? `Đã copy sang RO #${r.data.data.ser_RO.roID}` : r.data.error, r.ok);
+  await loadList(0);
+}
+
+async function doStockOut() {
+  if (!currentRo) return;
+  const r = await apiFetch(`/api/v1/ser-ro/${currentRo.ser_RO.roID}/stockout-order`, { method: 'POST' });
+  showAlert(r.ok ? `Phiếu xuất kho: ${r.data.data.orderNo}` : `[${r.data.errorCode}] ${r.data.error}`, r.ok);
+  await loadDetail(currentRo.ser_RO.roID);
+}
+
+async function doUpdateRo() {
+  if (!currentRo) return;
+  const r = await apiFetch('/api/v1/ser-ro/update-ro', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ roID: currentRo.ser_RO.roID, levelOfInspection: 'L2', startDate: new Date().toISOString(), totalActHours: 1.5 })
+  });
+  showAlert(r.ok ? r.data.message : `[${r.data.errorCode}] ${r.data.error}`, r.ok);
+  await loadDetail(currentRo.ser_RO.roID);
+}
+
+async function doAllSvcOk() {
+  if (!currentRo) return;
+  const items = (currentRo.lst_Ser_ROServiceItems || []).map(x => ({ itemID: x.itemID, status: '1', result: 'OK' }));
+  const r = await apiFetch(`/api/v1/ser-ro/${currentRo.ser_RO.roID}/service-items-status`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(items)
+  });
+  showAlert(r.ok ? r.data.message : `[${r.data.errorCode}] ${r.data.error}`, r.ok);
+  await loadDetail(currentRo.ser_RO.roID);
+}
+
+async function doUpdateMaintance() {
+  if (!currentRo) return;
+  const nextDate = new Date(Date.now() + 90 * 86400000).toISOString();
+  const r = await apiFetch('/api/v1/ser-ro/update-maintance', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ roID: currentRo.ser_RO.roID, reminderMaintanceDate: nextDate, reminderMaintanceKm: (currentRo.ser_RO.km || 0) + 5000, workDoneSoon: 'Thay dầu định kỳ cấp tiếp theo' })
+  });
+  showAlert(r.ok ? r.data.message : `[${r.data.errorCode}] ${r.data.error}`, r.ok);
+  await loadDetail(currentRo.ser_RO.roID);
+}
+
+async function doPaid() {
+  if (!currentRo) return;
+  const r = await apiFetch('/api/v1/ser-ro/status/paid', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ roID: currentRo.ser_RO.roID, amountDiscountOther: 0, amountFromMC: 0, insuranceMienThuong: 0, insuranceCheTai: 0 })
+  });
+  showAlert(r.ok ? r.data.message : `[${r.data.errorCode}] ${r.data.error}`, r.ok);
+  await loadDetail(currentRo.ser_RO.roID);
+}
+
+async function doReject() {
+  if (!currentRo) return;
+  const note = prompt('Lý do hủy lệnh (RejectNote):', 'Khách hàng đổi lịch');
+  if (!note) return;
+  const r = await apiFetch(`/api/v1/ser-ro/${currentRo.ser_RO.roID}/status/reject`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rejectDate: new Date().toISOString(), rejectNote: note })
+  });
+  showAlert(r.ok ? r.data.message : `[${r.data.errorCode}] ${r.data.error}`, r.ok);
+  await loadDetail(currentRo.ser_RO.roID);
+}
+
+async function doCreateDebit() {
+  if (!currentRo) return;
+  const r = await apiFetch('/api/v1/ser-ro/debit/create', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      roID: currentRo.ser_RO.roID, cusID: currentRo.ser_RO.cusID,
+      debitAmount: Number(document.getElementById('dAmount').value || 0),
+      debitDate: new Date().toISOString(), note: document.getElementById('dNote').value
+    })
+  });
+  showAlert(r.ok ? r.data.message : `[${r.data.errorCode}] ${r.data.error}`, r.ok);
+  await loadExtras(currentRo.ser_RO.roID);
+}
+
+async function doUploadAtt() {
+  if (!currentRo) return;
+  const name = document.getElementById('aName').value.trim();
+  const r = await apiFetch('/api/v1/ser-ro/attachments/upload', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ roID: currentRo.ser_RO.roID, lst_Ser_ROAttachment: [{ imageName: name, attachmentType: 'RO', flagHMC: '0' }] })
+  });
+  showAlert(r.ok ? r.data.message : `[${r.data.errorCode}] ${r.data.error}`, r.ok);
+  await loadExtras(currentRo.ser_RO.roID);
+}
+
+loadList(0);
+</script>
+</body>
+</html>

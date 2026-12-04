@@ -16,6 +16,12 @@ public class AppDbContext : DbContext
     public DbSet<Part> Parts => Set<Part>();
     public DbSet<StockOut> StockOuts => Set<StockOut>();
     public DbSet<Payment> Payments => Set<Payment>();
+    // Bảng con 1:1 từ SerROController.cs & SerCustomerController.cs
+    public DbSet<SerROAttachment> SerROAttachments => Set<SerROAttachment>();
+    public DbSet<SerInsuranceAttachment> SerInsuranceAttachments => Set<SerInsuranceAttachment>();
+    public DbSet<SerROMemberVoucher> SerROMemberVouchers => Set<SerROMemberVoucher>();
+    public DbSet<SerCusDebit> SerCusDebits => Set<SerCusDebit>();
+    public DbSet<SerStockOutOrder> SerStockOutOrders => Set<SerStockOutOrder>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -31,16 +37,37 @@ public class AppDbContext : DbContext
         b.Entity<RepairOrder>(e =>
         {
             e.HasIndex(x => new { x.OrgId, x.Code }).IsUnique();
-            e.Ignore(x => x.Total); e.Ignore(x => x.LaborTotal); e.Ignore(x => x.PartTotal);
+            e.Ignore(x => x.Total); e.Ignore(x => x.LaborTotal); e.Ignore(x => x.PartTotal); e.Ignore(x => x.TotalAfterVat);
+            e.Property(x => x.PlanedDuration).HasPrecision(18, 2);
+            e.Property(x => x.TotalActHours).HasPrecision(18, 2);
+            e.Property(x => x.InsuranceMienThuong).HasPrecision(18, 2);
+            e.Property(x => x.InsuranceCheTai).HasPrecision(18, 2);
+            e.Property(x => x.InsuranceDeductible).HasPrecision(18, 2);
+            e.Property(x => x.AmountFromMC).HasPrecision(18, 2);
+            e.Property(x => x.AmountDiscountOther).HasPrecision(18, 2);
+            e.Property(x => x.PointTotal).HasPrecision(18, 2);
+            e.Property(x => x.PointEndInv).HasPrecision(18, 2);
+            e.Property(x => x.AmountEndInv).HasPrecision(18, 2);
+            e.Property(x => x.PointRankTotalInv).HasPrecision(18, 2);
+            e.Property(x => x.PointConsumptionPrm).HasPrecision(18, 2);
+            e.Property(x => x.PointVoucher).HasPrecision(18, 2);
             e.HasOne(x => x.Car).WithMany().HasForeignKey(x => x.CarId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
         b.Entity<RepairLine>(e =>
         {
-            e.Ignore(x => x.Amount);
+            e.Ignore(x => x.Amount); e.Ignore(x => x.BeforeVatAmount); e.Ignore(x => x.VatAmount); e.Ignore(x => x.AfterVatAmount);
             e.Property(x => x.Quantity).HasPrecision(18, 2);
             e.Property(x => x.UnitPrice).HasPrecision(18, 2);
+            e.Property(x => x.StdManHour).HasPrecision(18, 2);
+            e.Property(x => x.ActManHour).HasPrecision(18, 2);
+            e.Property(x => x.Factor).HasPrecision(18, 4);
+            e.Property(x => x.VAT).HasPrecision(18, 2);
+            e.Property(x => x.Need).HasPrecision(18, 2);
+            e.Property(x => x.InsurancePrice).HasPrecision(18, 2);
+            e.Property(x => x.SIPPPrice).HasPrecision(18, 2);
+            e.Property(x => x.InventoryQuantity).HasPrecision(18, 2);
             e.HasOne(x => x.RO).WithMany(x => x.Lines).HasForeignKey(x => x.ROId);
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
@@ -62,6 +89,37 @@ public class AppDbContext : DbContext
         {
             e.Property(x => x.Amount).HasPrecision(18, 2);
             e.HasIndex(x => new { x.OrgId, x.ROId });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerROAttachment>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ROId });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerInsuranceAttachment>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ROId });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerROMemberVoucher>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ROId });
+            e.Property(x => x.PointVCTotal).HasPrecision(18, 2);
+            e.Property(x => x.PointVCRemain).HasPrecision(18, 2);
+            e.Property(x => x.PointVCLimit).HasPrecision(18, 2);
+            e.Property(x => x.PointVCUse).HasPrecision(18, 2);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerCusDebit>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.CusId });
+            e.HasIndex(x => new { x.OrgId, x.ROId });
+            e.Property(x => x.DebitAmount).HasPrecision(18, 2);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerStockOutOrder>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ROId }).IsUnique();
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
     }
