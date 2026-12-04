@@ -95,15 +95,78 @@ public static class Seeder
             db.ROs.Add(ro);
             await db.SaveChangesAsync();
         }
-        // Tồn kho phụ tùng
+        // Danh mục Nhóm phụ tùng & Loại hàng (Ser_MST_PartGroup / Ser_MST_PartType)
+        if (!await db.SerMstPartGroups.AnyAsync())
+        {
+            db.SerMstPartGroups.AddRange(
+                new SerMstPartGroup { PartGroupID = "PG01", DealerCode = "VNN054", GroupCode = "PT_CHINHHANG", GroupName = "Phụ tùng chính hãng", IsActive = "1", CreatedBy = "seed" },
+                new SerMstPartGroup { PartGroupID = "PG02", DealerCode = "VNN054", GroupCode = "DAU_NHOT", GroupName = "Dầu nhớt & Hóa chất", IsActive = "1", CreatedBy = "seed" },
+                new SerMstPartGroup { PartGroupID = "PG03", DealerCode = "VNN054", GroupCode = "PHU_KIEN", GroupName = "Phụ kiện & Đồ chơi", IsActive = "1", CreatedBy = "seed" },
+                new SerMstPartGroup { PartGroupID = "PG04", DealerCode = "VNN054", GroupCode = "VAT_TU_SON", GroupName = "Vật tư sơn & Đồng sơn", IsActive = "1", CreatedBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        if (!await db.SerMstPartTypes.AnyAsync())
+        {
+            db.SerMstPartTypes.AddRange(
+                new SerMstPartType { PartTypeID = "PT01", DealerCode = "VNN054", TypeName = "Phụ tùng bảo dưỡng", IsActive = "1", CreatedBy = "seed" },
+                new SerMstPartType { PartTypeID = "PT02", DealerCode = "VNN054", TypeName = "Phụ tùng sửa chữa chung", IsActive = "1", CreatedBy = "seed" },
+                new SerMstPartType { PartTypeID = "PT03", DealerCode = "VNN054", TypeName = "Phụ kiện chính hãng", IsActive = "1", CreatedBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        // Tồn kho phụ tùng (đủ cột chuẩn Ser_MST_Part)
         if (!await db.Parts.AnyAsync())
         {
             db.Parts.AddRange(
-                new Part { Code = "PT001", Name = "Dầu động cơ Hyundai 5W-30 (4L)", Unit = "bình", Price = 650000, OnHand = 40, MinStock = 10 },
-                new Part { Code = "PT002", Name = "Lọc dầu", Unit = "cái", Price = 180000, OnHand = 60, MinStock = 15 },
-                new Part { Code = "PT003", Name = "Lọc gió động cơ", Unit = "cái", Price = 220000, OnHand = 8, MinStock = 10 },
-                new Part { Code = "PT004", Name = "Má phanh trước", Unit = "bộ", Price = 850000, OnHand = 12, MinStock = 6 },
-                new Part { Code = "PT005", Name = "Bugi", Unit = "cái", Price = 120000, OnHand = 3, MinStock = 20 });
+                new Part
+                {
+                    Code = "PT001", Name = "Dầu động cơ Hyundai 5W-30 (4L)", EngName = "Hyundai Engine Oil 5W-30 4L",
+                    Unit = "bình", Price = 650000, Cost = 480000, VAT = 10, OnHand = 40, Quantity = 40, InStockQuantity = 40,
+                    InventoryQuantity = 40, CouldUseQuantity = 40, MinStock = 10, MinQuantity = 10,
+                    DealerCode = "VNN054", PartGroupID = "PG02", PartGroupName = "Dầu nhớt & Hóa chất", GroupName = "Dầu nhớt & Hóa chất",
+                    PartTypeID = "PT01", PartTypeName = "Phụ tùng bảo dưỡng", TypeName = "Phụ tùng bảo dưỡng",
+                    Location = "K1-A01", LocationId = "LOC01", LocationCode = "K1-A01", BalanceLocationId = "LOC01", BalanceLocationCode = "K1-A01",
+                    Model = "Accent/Tucson/SantaFe", FreqUsed = "1", FlagInTST = "0", IsActive = "1", CreatedBy = "seed"
+                },
+                new Part
+                {
+                    Code = "PT002", Name = "Lọc dầu động cơ", EngName = "Oil Filter Genuine",
+                    Unit = "cái", Price = 180000, Cost = 120000, VAT = 10, OnHand = 60, Quantity = 60, InStockQuantity = 60,
+                    InventoryQuantity = 60, CouldUseQuantity = 60, MinStock = 15, MinQuantity = 15,
+                    DealerCode = "VNN054", PartGroupID = "PG01", PartGroupName = "Phụ tùng chính hãng", GroupName = "Phụ tùng chính hãng",
+                    PartTypeID = "PT01", PartTypeName = "Phụ tùng bảo dưỡng", TypeName = "Phụ tùng bảo dưỡng",
+                    Location = "K1-A02", LocationId = "LOC02", LocationCode = "K1-A02", BalanceLocationId = "LOC02", BalanceLocationCode = "K1-A02",
+                    Model = "Accent/Elantra", FreqUsed = "1", FlagInTST = "1", TSTPartCode = "26300-35505", TSTPrice = 180000, IsActive = "1", CreatedBy = "seed"
+                },
+                new Part
+                {
+                    Code = "PT003", Name = "Lọc gió động cơ", EngName = "Air Filter",
+                    Unit = "cái", Price = 220000, Cost = 150000, VAT = 10, OnHand = 8, Quantity = 8, InStockQuantity = 8,
+                    InventoryQuantity = 8, CouldUseQuantity = 8, MinStock = 10, MinQuantity = 10,
+                    DealerCode = "VNN054", PartGroupID = "PG01", PartGroupName = "Phụ tùng chính hãng", GroupName = "Phụ tùng chính hãng",
+                    PartTypeID = "PT01", PartTypeName = "Phụ tùng bảo dưỡng", TypeName = "Phụ tùng bảo dưỡng",
+                    Location = "K1-B01", LocationId = "LOC03", LocationCode = "K1-B01", BalanceLocationId = "LOC03", BalanceLocationCode = "K1-B01",
+                    Model = "Accent", FreqUsed = "1", FlagInTST = "0", IsActive = "1", CreatedBy = "seed"
+                },
+                new Part
+                {
+                    Code = "PT004", Name = "Má phanh trước", EngName = "Front Brake Pad Set",
+                    Unit = "bộ", Price = 850000, Cost = 620000, VAT = 8, OnHand = 12, Quantity = 12, InStockQuantity = 12,
+                    InventoryQuantity = 12, CouldUseQuantity = 12, MinStock = 6, MinQuantity = 6,
+                    DealerCode = "VNN054", PartGroupID = "PG01", PartGroupName = "Phụ tùng chính hãng", GroupName = "Phụ tùng chính hãng",
+                    PartTypeID = "PT02", PartTypeName = "Phụ tùng sửa chữa chung", TypeName = "Phụ tùng sửa chữa chung",
+                    Location = "K2-A01", LocationId = "LOC04", LocationCode = "K2-A01", BalanceLocationId = "LOC04", BalanceLocationCode = "K2-A01",
+                    Model = "Tucson/SantaFe", FreqUsed = "0", FlagInTST = "1", TSTPartCode = "58101-D3A11", TSTPrice = 850000, IsActive = "1", CreatedBy = "seed"
+                },
+                new Part
+                {
+                    Code = "PT005", Name = "Bugi Iridium", EngName = "Spark Plug Iridium",
+                    Unit = "cái", Price = 120000, Cost = 80000, VAT = 10, OnHand = 3, Quantity = 3, InStockQuantity = 3,
+                    InventoryQuantity = 3, CouldUseQuantity = 3, MinStock = 20, MinQuantity = 20,
+                    DealerCode = "VNN054", PartGroupID = "PG01", PartGroupName = "Phụ tùng chính hãng", GroupName = "Phụ tùng chính hãng",
+                    PartTypeID = "PT01", PartTypeName = "Phụ tùng bảo dưỡng", TypeName = "Phụ tùng bảo dưỡng",
+                    Location = "K1-C01", LocationId = "LOC05", LocationCode = "K1-C01", BalanceLocationId = "LOC05", BalanceLocationCode = "K1-C01",
+                    Model = "All", FreqUsed = "1", FlagInTST = "0", IsActive = "1", CreatedBy = "seed"
+                });
             await db.SaveChangesAsync();
         }
     }
@@ -151,9 +214,63 @@ public static class Seeder
                 ""CreatedBy"" TEXT, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
             $@"CREATE TABLE IF NOT EXISTS ""SerStockOutOrders"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
                 ""OrderNo"" TEXT NOT NULL DEFAULT '', ""DealerCode"" TEXT, ""ROId"" INTEGER NOT NULL DEFAULT 0,
-                ""RONo"" TEXT NOT NULL DEFAULT '', ""Status"" TEXT NOT NULL DEFAULT 'CRE', ""Note"" TEXT,
+                ""RONo"" TEXT NOT NULL DEFAULT '', ""QuoteId"" INTEGER, ""QuoteNo"" TEXT, ""StockOutType"" TEXT NOT NULL DEFAULT '1',
+                ""CusId"" INTEGER, ""CusName"" TEXT, ""Status"" TEXT NOT NULL DEFAULT 'CRE', ""Note"" TEXT,
                 ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT)",
-            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerStockOutOrders_OrgId_ROId"" ON ""SerStockOutOrders"" (""OrgId"", ""ROId"")"
+            @"DROP INDEX IF EXISTS ""IX_SerStockOutOrders_OrgId_ROId""",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerStockOutOrders_OrgId_ROId"" ON ""SerStockOutOrders"" (""OrgId"", ""ROId"") WHERE ""ROId"" > 0",
+            $@"CREATE TABLE IF NOT EXISTS ""SerROServiceItemEngineers"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""ROId"" INTEGER NOT NULL DEFAULT 0, ""ItemId"" INTEGER NOT NULL DEFAULT 0, ""DealerCode"" TEXT,
+                ""EngineerId"" TEXT NOT NULL DEFAULT '', ""EngineerName"" TEXT, ""GroupRId"" TEXT, ""GroupRName"" TEXT,
+                ""ActManHour"" TEXT NOT NULL DEFAULT '0', ""Status"" TEXT NOT NULL DEFAULT '0',
+                ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT)",
+            $@"CREATE TABLE IF NOT EXISTS ""SerMstPartGroups"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""PartGroupID"" TEXT NOT NULL DEFAULT '', ""DealerCode"" TEXT, ""GroupCode"" TEXT NOT NULL DEFAULT '',
+                ""GroupName"" TEXT NOT NULL DEFAULT '', ""IsActive"" TEXT NOT NULL DEFAULT '1',
+                ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstPartGroups_OrgId_PartGroupID"" ON ""SerMstPartGroups"" (""OrgId"", ""PartGroupID"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerMstPartTypes"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""PartTypeID"" TEXT NOT NULL DEFAULT '', ""DealerCode"" TEXT, ""TypeName"" TEXT NOT NULL DEFAULT '',
+                ""IsActive"" TEXT NOT NULL DEFAULT '1', ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstPartTypes_OrgId_PartTypeID"" ON ""SerMstPartTypes"" (""OrgId"", ""PartTypeID"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerInvQuotes"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""QuoteNo"" TEXT NOT NULL DEFAULT '', ""DealerCode"" TEXT, ""Creator"" TEXT, ""CreatedBy"" TEXT, ""CreatedByName"" TEXT,
+                ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""Remark"" TEXT, ""Status"" TEXT NOT NULL DEFAULT '1',
+                ""IsActive"" TEXT NOT NULL DEFAULT '1', ""Note"" TEXT, ""CusId"" INTEGER NOT NULL DEFAULT 0,
+                ""PaymentMethod"" TEXT, ""ReceiveName"" TEXT, ""CusName"" TEXT, ""Address"" TEXT, ""Phone"" TEXT, ""Tel"" TEXT,
+                ""Mobile"" TEXT, ""Fax"" TEXT, ""IDCardNo"" TEXT, ""TotalBeforeVat"" TEXT NOT NULL DEFAULT '0',
+                ""TotalVat"" TEXT NOT NULL DEFAULT '0', ""SumAmount"" TEXT NOT NULL DEFAULT '0',
+                ""StockOutOrderID"" INTEGER, ""StockOutOrderNo"" TEXT, ""StockOutID"" INTEGER, ""SOStatus"" TEXT,
+                ""ROId"" INTEGER, ""RONo"" TEXT, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerInvQuotes_OrgId_QuoteNo"" ON ""SerInvQuotes"" (""OrgId"", ""QuoteNo"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerInvQuotePartItems"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""QuoteId"" INTEGER NOT NULL DEFAULT 0, ""PartId"" INTEGER NOT NULL DEFAULT 0, ""PartCode"" TEXT, ""VieName"" TEXT,
+                ""Unit"" TEXT, ""PartPriceId"" TEXT, ""Quantity"" TEXT NOT NULL DEFAULT '1', ""Price"" TEXT NOT NULL DEFAULT '0',
+                ""Factor"" TEXT NOT NULL DEFAULT '1', ""DiscountRate"" TEXT NOT NULL DEFAULT '0', ""VAT"" TEXT NOT NULL DEFAULT '10',
+                ""Amount"" TEXT NOT NULL DEFAULT '0', ""Note"" TEXT, ""FlagInTST"" TEXT NOT NULL DEFAULT '0',
+                ""InventoryQuantity"" TEXT NOT NULL DEFAULT '0')",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerInvQuotePartItems_OrgId_QuoteId_PartId"" ON ""SerInvQuotePartItems"" (""OrgId"", ""QuoteId"", ""PartId"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerInvStockOuts"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""DealerCode"" TEXT, ""StockOutNo"" TEXT NOT NULL DEFAULT '', ""StockOutOrderID"" INTEGER, ""StockOutOrderNo"" TEXT,
+                ""QuoteId"" INTEGER, ""QuoteNo"" TEXT, ""ROId"" INTEGER, ""RONo"" TEXT, ""PlateNo"" TEXT,
+                ""CusId"" INTEGER, ""CusName"" TEXT, ""Address"" TEXT, ""Tel"" TEXT, ""Mobile"" TEXT,
+                ""StockOutType"" TEXT NOT NULL DEFAULT '2', ""StockOutTime"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ""Status"" TEXT NOT NULL DEFAULT '1', ""Description"" TEXT, ""StaffID"" TEXT, ""UserCode"" TEXT, ""UserName"" TEXT,
+                ""StockName"" TEXT, ""DriverName"" TEXT, ""DrivingLicense"" TEXT, ""DriverID"" TEXT, ""TruckNo"" TEXT,
+                ""AdjustmentBy"" TEXT, ""AdjustmentDate"" TEXT, ""AdjustmentNote"" TEXT, ""OldStockOutID"" INTEGER, ""OldStockOutNo"" TEXT,
+                ""RejectDescription"" TEXT, ""RejectDate"" TEXT, ""RejectBy"" TEXT, ""StockDeducted"" INTEGER NOT NULL DEFAULT 0,
+                ""TotalAmount"" TEXT NOT NULL DEFAULT '0', ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT, ""LogLUByName"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerInvStockOuts_OrgId_StockOutNo"" ON ""SerInvStockOuts"" (""OrgId"", ""StockOutNo"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerInvStockOutDetails"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""StockOutId"" INTEGER NOT NULL DEFAULT 0, ""StockOutDetailIndex"" INTEGER NOT NULL DEFAULT 0, ""DealerCode"" TEXT,
+                ""StockOutOrderID"" INTEGER, ""StockOutOrderNo"" TEXT, ""PartId"" INTEGER NOT NULL DEFAULT 0,
+                ""PartCode"" TEXT, ""VieName"" TEXT, ""Unit"" TEXT, ""FlagInTST"" TEXT NOT NULL DEFAULT '0',
+                ""Quantity"" TEXT NOT NULL DEFAULT '0', ""OrderQuantity"" TEXT NOT NULL DEFAULT '0', ""InStockQuantity"" TEXT NOT NULL DEFAULT '0',
+                ""Price"" TEXT NOT NULL DEFAULT '0', ""PartPriceId"" TEXT, ""PartPrice"" TEXT NOT NULL DEFAULT '0',
+                ""VAT"" TEXT NOT NULL DEFAULT '10', ""PartVAT"" TEXT NOT NULL DEFAULT '10',
+                ""PlanLocationID"" TEXT, ""BalanceLocationID"" TEXT, ""ActualLocationID"" TEXT,
+                ""Amount"" TEXT NOT NULL DEFAULT '0', ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)"
         };
         foreach (var s in createSql)
             await db.Database.ExecuteSqlRawAsync(s);
@@ -256,6 +373,38 @@ public static class Seeder
         };
         foreach (var (col, ddl) in lineCols)
             await AddSqliteColumnIfMissingAsync(db, "Lines", col, ddl);
+
+        // Parts — bổ sung cột Ser_MST_Part 1:1 (43 cột nghiệp vụ)
+        var partCols = new (string col, string ddl)[]
+        {
+            ("DealerCode", "TEXT"), ("PartGroupID", "TEXT"), ("PartGroupName", "TEXT"), ("GroupName", "TEXT"),
+            ("PartTypeID", "TEXT"), ("PartTypeName", "TEXT"), ("TypeName", "TEXT"),
+            ("EngName", "TEXT"), ("Note", "TEXT"), ("Location", "TEXT"),
+            ("VAT", "TEXT NOT NULL DEFAULT '10'"), ("Quantity", "TEXT NOT NULL DEFAULT '0'"),
+            ("MinQuantity", "TEXT NOT NULL DEFAULT '5'"), ("Cost", "TEXT NOT NULL DEFAULT '0'"),
+            ("Model", "TEXT"), ("IsActive", "TEXT NOT NULL DEFAULT '1'"), ("FreqUsed", "TEXT NOT NULL DEFAULT '0'"),
+            ("CusDebt", "TEXT"), ("FlagInTST", "TEXT NOT NULL DEFAULT '0'"), ("Factor", "TEXT NOT NULL DEFAULT '1'"),
+            ("InStockQuantity", "TEXT NOT NULL DEFAULT '0'"), ("InShipmentQuantity", "TEXT NOT NULL DEFAULT '0'"),
+            ("CouldUseQuantity", "TEXT NOT NULL DEFAULT '0'"), ("InventoryQuantity", "TEXT NOT NULL DEFAULT '0'"),
+            ("BalanceLocationId", "TEXT"), ("BalanceLocationCode", "TEXT"),
+            ("LocationId", "TEXT"), ("LocationCode", "TEXT"),
+            ("PartPriceID", "TEXT"), ("PriceEffect", "TEXT NOT NULL DEFAULT '0'"), ("PriceEffectTmp", "TEXT NOT NULL DEFAULT '0'"),
+            ("TSTPartCode", "TEXT"), ("TSTPrice", "TEXT NOT NULL DEFAULT '0'"), ("TSTPriceBefore", "TEXT NOT NULL DEFAULT '0'"),
+            ("CreatedDate", "TEXT NOT NULL DEFAULT '2026-01-01 00:00:00'"), ("CreatedBy", "TEXT"),
+            ("LogLUDateTime", "TEXT"), ("LogLUBy", "TEXT")
+        };
+        foreach (var (col, ddl) in partCols)
+            await AddSqliteColumnIfMissingAsync(db, "Parts", col, ddl);
+
+        // SerStockOutOrders — bổ sung cột liên kết Quote & Loại xuất
+        var sooCols = new (string col, string ddl)[]
+        {
+            ("QuoteId", "INTEGER"), ("QuoteNo", "TEXT"),
+            ("StockOutType", "TEXT NOT NULL DEFAULT '1'"),
+            ("CusId", "INTEGER"), ("CusName", "TEXT")
+        };
+        foreach (var (col, ddl) in sooCols)
+            await AddSqliteColumnIfMissingAsync(db, "SerStockOutOrders", col, ddl);
     }
 
     private static async Task AddSqliteColumnIfMissingAsync(AppDbContext db, string table, string column, string ddlType)
@@ -319,8 +468,58 @@ public static class Seeder
             ""CreatedBy"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
         sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerStockOutOrders"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
             ""OrderNo"" text NOT NULL DEFAULT '', ""DealerCode"" text, ""ROId"" integer NOT NULL DEFAULT 0,
-            ""RONo"" text NOT NULL DEFAULT '', ""Status"" text NOT NULL DEFAULT 'CRE', ""Note"" text,
+            ""RONo"" text NOT NULL DEFAULT '', ""QuoteId"" integer, ""QuoteNo"" text, ""StockOutType"" text NOT NULL DEFAULT '1',
+            ""CusId"" integer, ""CusName"" text, ""Status"" text NOT NULL DEFAULT 'CRE', ""Note"" text,
             ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text)");
+        sql.Add(@"DROP INDEX IF EXISTS miniservice.""IX_SerStockOutOrders_OrgId_ROId""");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerStockOutOrders_OrgId_ROId"" ON miniservice.""SerStockOutOrders"" (""OrgId"", ""ROId"") WHERE ""ROId"" > 0");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerROServiceItemEngineers"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""ROId"" integer NOT NULL DEFAULT 0, ""ItemId"" integer NOT NULL DEFAULT 0, ""DealerCode"" text,
+            ""EngineerId"" text NOT NULL DEFAULT '', ""EngineerName"" text, ""GroupRId"" text, ""GroupRName"" text,
+            ""ActManHour"" numeric(18,2) NOT NULL DEFAULT 0, ""Status"" text NOT NULL DEFAULT '0',
+            ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text)");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerMstPartGroups"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""PartGroupID"" text NOT NULL DEFAULT '', ""DealerCode"" text, ""GroupCode"" text NOT NULL DEFAULT '',
+            ""GroupName"" text NOT NULL DEFAULT '', ""IsActive"" text NOT NULL DEFAULT '1',
+            ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text)");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerMstPartTypes"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""PartTypeID"" text NOT NULL DEFAULT '', ""DealerCode"" text, ""TypeName"" text NOT NULL DEFAULT '',
+            ""IsActive"" text NOT NULL DEFAULT '1', ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text)");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerInvQuotes"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""QuoteNo"" text NOT NULL DEFAULT '', ""DealerCode"" text, ""Creator"" text, ""CreatedBy"" text, ""CreatedByName"" text,
+            ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""Remark"" text, ""Status"" text NOT NULL DEFAULT '1',
+            ""IsActive"" text NOT NULL DEFAULT '1', ""Note"" text, ""CusId"" integer NOT NULL DEFAULT 0,
+            ""PaymentMethod"" text, ""ReceiveName"" text, ""CusName"" text, ""Address"" text, ""Phone"" text, ""Tel"" text,
+            ""Mobile"" text, ""Fax"" text, ""IDCardNo"" text, ""TotalBeforeVat"" numeric(18,2) NOT NULL DEFAULT 0,
+            ""TotalVat"" numeric(18,2) NOT NULL DEFAULT 0, ""SumAmount"" numeric(18,2) NOT NULL DEFAULT 0,
+            ""StockOutOrderID"" integer, ""StockOutOrderNo"" text, ""StockOutID"" integer, ""SOStatus"" text,
+            ""ROId"" integer, ""RONo"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerInvQuotePartItems"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""QuoteId"" integer NOT NULL DEFAULT 0, ""PartId"" integer NOT NULL DEFAULT 0, ""PartCode"" text, ""VieName"" text,
+            ""Unit"" text, ""PartPriceId"" text, ""Quantity"" numeric(18,2) NOT NULL DEFAULT 1, ""Price"" numeric(18,2) NOT NULL DEFAULT 0,
+            ""Factor"" numeric(18,4) NOT NULL DEFAULT 1, ""DiscountRate"" numeric(18,2) NOT NULL DEFAULT 0, ""VAT"" numeric(18,2) NOT NULL DEFAULT 10,
+            ""Amount"" numeric(18,2) NOT NULL DEFAULT 0, ""Note"" text, ""FlagInTST"" text NOT NULL DEFAULT '0',
+            ""InventoryQuantity"" numeric(18,2) NOT NULL DEFAULT 0)");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerInvStockOuts"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""DealerCode"" text, ""StockOutNo"" text NOT NULL DEFAULT '', ""StockOutOrderID"" integer, ""StockOutOrderNo"" text,
+            ""QuoteId"" integer, ""QuoteNo"" text, ""ROId"" integer, ""RONo"" text, ""PlateNo"" text,
+            ""CusId"" integer, ""CusName"" text, ""Address"" text, ""Tel"" text, ""Mobile"" text,
+            ""StockOutType"" text NOT NULL DEFAULT '2', ""StockOutTime"" timestamp NOT NULL DEFAULT now(),
+            ""Status"" text NOT NULL DEFAULT '1', ""Description"" text, ""StaffID"" text, ""UserCode"" text, ""UserName"" text,
+            ""StockName"" text, ""DriverName"" text, ""DrivingLicense"" text, ""DriverID"" text, ""TruckNo"" text,
+            ""AdjustmentBy"" text, ""AdjustmentDate"" timestamp, ""AdjustmentNote"" text, ""OldStockOutID"" integer, ""OldStockOutNo"" text,
+            ""RejectDescription"" text, ""RejectDate"" timestamp, ""RejectBy"" text, ""StockDeducted"" boolean NOT NULL DEFAULT false,
+            ""TotalAmount"" numeric(18,2) NOT NULL DEFAULT 0, ""CreatedDate"" timestamp NOT NULL DEFAULT now(),
+            ""LogLUDateTime"" timestamp, ""LogLUBy"" text, ""LogLUByName"" text)");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerInvStockOutDetails"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""StockOutId"" integer NOT NULL DEFAULT 0, ""StockOutDetailIndex"" integer NOT NULL DEFAULT 0, ""DealerCode"" text,
+            ""StockOutOrderID"" integer, ""StockOutOrderNo"" text, ""PartId"" integer NOT NULL DEFAULT 0,
+            ""PartCode"" text, ""VieName"" text, ""Unit"" text, ""FlagInTST"" text NOT NULL DEFAULT '0',
+            ""Quantity"" numeric(18,2) NOT NULL DEFAULT 0, ""OrderQuantity"" numeric(18,2) NOT NULL DEFAULT 0, ""InStockQuantity"" numeric(18,2) NOT NULL DEFAULT 0,
+            ""Price"" numeric(18,2) NOT NULL DEFAULT 0, ""PartPriceId"" text, ""PartPrice"" numeric(18,2) NOT NULL DEFAULT 0,
+            ""VAT"" numeric(18,2) NOT NULL DEFAULT 10, ""PartVAT"" numeric(18,2) NOT NULL DEFAULT 10,
+            ""PlanLocationID"" text, ""BalanceLocationID"" text, ""ActualLocationID"" text,
+            ""Amount"" numeric(18,2) NOT NULL DEFAULT 0, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
 
         // Cột bổ sung Postgres (Customers / Cars / ROs / Lines)
         var pgAlters = new (string tbl, string col, string typ)[]
@@ -392,7 +591,25 @@ public static class Seeder
             ("Lines","Status","text NOT NULL DEFAULT '0'"),("Lines","FlagAccrual","text NOT NULL DEFAULT '0'"),
             ("Lines","FlagInTST","text NOT NULL DEFAULT '0'"),("Lines","FlagAccessory","text NOT NULL DEFAULT '0'"),
             ("Lines","FlagPTC","text NOT NULL DEFAULT '0'"),("Lines","FlagWarranty","text NOT NULL DEFAULT '0'"),
-            ("Lines","TypeName","text"),("Lines","NguyenNhan","text"),("Lines","Result","text")
+            ("Lines","TypeName","text"),("Lines","NguyenNhan","text"),("Lines","Result","text"),
+            ("Parts","DealerCode","text"),("Parts","PartGroupID","text"),("Parts","PartGroupName","text"),("Parts","GroupName","text"),
+            ("Parts","PartTypeID","text"),("Parts","PartTypeName","text"),("Parts","TypeName","text"),
+            ("Parts","EngName","text"),("Parts","Note","text"),("Parts","Location","text"),
+            ("Parts","VAT","numeric(18,2) NOT NULL DEFAULT 10"),("Parts","Quantity","numeric(18,2) NOT NULL DEFAULT 0"),
+            ("Parts","MinQuantity","numeric(18,2) NOT NULL DEFAULT 5"),("Parts","Cost","numeric(18,2) NOT NULL DEFAULT 0"),
+            ("Parts","Model","text"),("Parts","IsActive","text NOT NULL DEFAULT '1'"),("Parts","FreqUsed","text NOT NULL DEFAULT '0'"),
+            ("Parts","CusDebt","text"),("Parts","FlagInTST","text NOT NULL DEFAULT '0'"),("Parts","Factor","numeric(18,4) NOT NULL DEFAULT 1"),
+            ("Parts","InStockQuantity","numeric(18,2) NOT NULL DEFAULT 0"),("Parts","InShipmentQuantity","numeric(18,2) NOT NULL DEFAULT 0"),
+            ("Parts","CouldUseQuantity","numeric(18,2) NOT NULL DEFAULT 0"),("Parts","InventoryQuantity","numeric(18,2) NOT NULL DEFAULT 0"),
+            ("Parts","BalanceLocationId","text"),("Parts","BalanceLocationCode","text"),
+            ("Parts","LocationId","text"),("Parts","LocationCode","text"),
+            ("Parts","PartPriceID","text"),("Parts","PriceEffect","numeric(18,2) NOT NULL DEFAULT 0"),("Parts","PriceEffectTmp","numeric(18,2) NOT NULL DEFAULT 0"),
+            ("Parts","TSTPartCode","text"),("Parts","TSTPrice","numeric(18,2) NOT NULL DEFAULT 0"),("Parts","TSTPriceBefore","numeric(18,2) NOT NULL DEFAULT 0"),
+            ("Parts","CreatedDate","timestamp NOT NULL DEFAULT now()"),("Parts","CreatedBy","text"),
+            ("Parts","LogLUDateTime","timestamp"),("Parts","LogLUBy","text"),
+            ("SerStockOutOrders","QuoteId","integer"),("SerStockOutOrders","QuoteNo","text"),
+            ("SerStockOutOrders","StockOutType","text NOT NULL DEFAULT '1'"),
+            ("SerStockOutOrders","CusId","integer"),("SerStockOutOrders","CusName","text")
         };
         foreach (var (tbl, col, typ) in pgAlters)
             sql.Add($"ALTER TABLE miniservice.\"{tbl}\" ADD COLUMN IF NOT EXISTS \"{col}\" {typ}");

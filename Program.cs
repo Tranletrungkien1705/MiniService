@@ -57,6 +57,9 @@ builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IRoService, RoService>();
 builder.Services.AddScoped<ISerCustomerCarService, SerCustomerCarService>();
 builder.Services.AddScoped<ISerRoCanonicalService, SerRoCanonicalService>();
+builder.Services.AddScoped<ISerMstPartService, SerMstPartService>();
+builder.Services.AddScoped<ISerInvQuoteService, SerInvQuoteService>();
+builder.Services.AddScoped<ISerInvStockOutService, SerInvStockOutService>();
 // SSO chung: tin token MiniSSO (OIDC RS256).
 var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>

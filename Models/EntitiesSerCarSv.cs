@@ -83,18 +83,43 @@ public class SerCusDebit : IOrgOwned
 }
 
 /// <summary>
-/// Phiếu yêu cầu xuất kho phụ tùng cho RO — sinh/tra bởi SerROController.GetOrCreateStockOutOrderDL.
+/// Phiếu yêu cầu xuất kho phụ tùng cho RO hoặc Báo giá — sinh/tra bởi SerROController.GetOrCreateStockOutOrderDL &amp; SerInvQuote/SerInvStockOut.
 /// </summary>
 public class SerStockOutOrder : IOrgOwned
 {
     public int Id { get; set; }                   // StockOutOrderID
     public Guid OrgId { get; set; }
-    public string OrderNo { get; set; } = "";     // PX-<RONo>
+    public string OrderNo { get; set; } = "";     // PX-<RONo> hoặc PXBG-<QuoteNo>
     public string? DealerCode { get; set; }
-    public int ROId { get; set; }
+    public int ROId { get; set; }                 // > 0 nếu xuất dịch vụ RO; = 0 nếu xuất thường từ Báo giá
     public string RONo { get; set; } = "";
+    public int? QuoteId { get; set; }             // QuoteID — FK báo giá phụ tùng (Xuất thường)
+    public string? QuoteNo { get; set; }          // QuoteNo — Số báo giá phụ tùng
+    public string StockOutType { get; set; } = "1"; // "1": Xuất dịch vụ (RO), "2": Xuất thường (Báo giá)
+    public int? CusId { get; set; }               // CusID — FK khách hàng
+    public string? CusName { get; set; }          // CusName — Tên khách hàng
     public string Status { get; set; } = "CRE";   // CRE / FNS
     public string? Note { get; set; }
+    public DateTime CreatedDate { get; set; } = DateTime.Now;
+    public string? CreatedBy { get; set; }
+}
+
+/// <summary>
+/// Phân công kỹ thuật viên theo từng dòng công việc RO — port 1:1 Ser_ROServiceItemsEngineer (SerROController.cs:14250-14255).
+/// </summary>
+public class SerROServiceItemEngineer : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int ROId { get; set; }                   // ROID — FK RO
+    public int ItemId { get; set; }                 // ItemID — FK dòng công việc (RepairLine.Id)
+    public string? DealerCode { get; set; }         // DealerCode — Mã đại lý
+    public string EngineerId { get; set; } = "";    // EngineerID — Mã kỹ thuật viên
+    public string? EngineerName { get; set; }       // EngineerName — Tên kỹ thuật viên
+    public string? GroupRId { get; set; }           // GroupRID — Mã tổ kỹ thuật
+    public string? GroupRName { get; set; }         // GroupRName — Tên tổ kỹ thuật
+    public decimal ActManHour { get; set; }         // ActManHour — Giờ công phân bổ
+    public string Status { get; set; } = "0";       // Status — Trạng thái ("0"/"1")
     public DateTime CreatedDate { get; set; } = DateTime.Now;
     public string? CreatedBy { get; set; }
 }

@@ -462,19 +462,18 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
             var clean = roNo.Trim();
             if (clean.StartsWith("BG-", StringComparison.OrdinalIgnoreCase) || clean.StartsWith("LS-", StringComparison.OrdinalIgnoreCase))
                 clean = clean[3..];
-            var pat = SerCustomerCarService.LikePat(clean);
-            q = q.Where(r => EF.Functions.Like(r.Code, pat, "\\"));
+            q = q.Where(r => r.Code == clean);
         }
         if (!string.IsNullOrWhiteSpace(cusName))
         {
-            var pat = SerCustomerCarService.LikePat(cusName);
-            q = q.Where(r => EF.Functions.Like(r.CusName ?? r.Customer.Name, pat, "\\"));
+            var exactCus = cusName.Trim();
+            q = q.Where(r => (r.CusName ?? r.Customer.Name) == exactCus);
         }
 
         var list = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).ToListAsync();
         var normPlate = SerCustomerCarService.NormPlate(plateNo);
         if (!string.IsNullOrWhiteSpace(normPlate))
-            list = list.Where(r => SerCustomerCarService.NormPlate(r.PlateNo ?? r.Car.Plate).Contains(normPlate, StringComparison.OrdinalIgnoreCase)).ToList();
+            list = list.Where(r => string.Equals(SerCustomerCarService.NormPlate(r.PlateNo ?? r.Car.Plate), normPlate, StringComparison.OrdinalIgnoreCase)).ToList();
 
         var total = list.Count;
         var pageCount = (int)Math.Ceiling(total / (double)pageSize);
@@ -585,6 +584,9 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         if (car.CustomerId != h.CusID!.Value)
             return Fail(400, "SerRO_Create_CarIDNotMatchCusID", "Xe (CarID) không thuộc khách hàng (CusID) đã chọn.");
 
+        var insWarErr = ValidateInsuranceAndWarranty(h, car, svcs, parts, isUpdate: false, existingRo: null);
+        if (insWarErr != null) return insWarErr;
+
         var ro = new RepairOrder
         {
             Code = string.IsNullOrWhiteSpace(h.RONo) ? $"RO{DateTime.Now:yyMMdd}-{await db.ROs.CountAsync() + 1:D3}" : h.RONo.Trim(),
@@ -597,6 +599,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
 
         db.ROs.Add(ro);
         await db.SaveChangesAsync();
+        await SyncServiceEngineersAsync(ro, actor);
         ro = await db.ROs.Include(r => r.Car).Include(r => r.Customer).Include(r => r.Lines).FirstAsync(r => r.Id == ro.Id);
         return Ok(ProjectRO(ro), "Đã tạo báo giá / lệnh sửa chữa.");
     }
@@ -617,12 +620,14 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         if (car.CustomerId != h.CusID!.Value)
             return Fail(400, "SerRO_Update_CarIDNotMatchCusID", "Xe (CarID) không thuộc khách hàng (CusID) đã chọn.");
 
+        var insWarErr = ValidateInsuranceAndWarranty(h, car, svcs, parts, isUpdate: true, existingRo: ro);
+        if (insWarErr != null) return insWarErr;
+
         ApplyRoHeader(ro, h, car, actor, isUpdate: true);
-        db.Lines.RemoveRange(ro.Lines);
-        ro.Lines.Clear();
-        ApplyRoLines(ro, svcs, parts);
+        UpsertRoLines(ro, svcs, parts);
 
         await db.SaveChangesAsync();
+        await SyncServiceEngineersAsync(ro, actor);
         ro = await db.ROs.Include(r => r.Car).Include(r => r.Customer).Include(r => r.Lines).FirstAsync(r => r.Id == ro.Id);
         return Ok(ProjectRO(ro), "Đã cập nhật báo giá / lệnh sửa chữa.");
     }
@@ -677,8 +682,15 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         if (roId <= 0) return Fail(400, "SerRO_DeleteDL_InvalidROID", "Thiếu ROID.");
         var ro = await db.ROs.Include(r => r.Lines).FirstOrDefaultAsync(r => r.Id == roId);
         if (ro == null) return Fail(404, "SerRO_DeleteDL_ROIDNotFound", "Không tìm thấy RO.");
+
+        var hasStockOut = await db.SerStockOutOrders.AnyAsync(x => x.ROId == roId)
+            || await db.SerInvStockOuts.AnyAsync(x => x.ROId == roId && x.Status != SerInvStockOutStatusCode.Reject)
+            || await db.StockOuts.AnyAsync(x => x.ROId == roId);
+        if (hasStockOut)
+            return Fail(400, "Ser_RO_Delete_ExistStockOut", "RO đã phát sinh phiếu yêu cầu/phiếu xuất kho — không thể xóa.");
+
         var (ok, msg) = await legacyRoSvc.DeleteROAsync(roId);
-        return ok ? Ok(new { roID = roId, deleted = true }, msg) : Fail(400, "SerRO_DeleteDL_ROStatusNotMatched", msg);
+        return ok ? Ok(new { roID = roId, deleted = true }, msg) : Fail(400, "Ser_RO_Not_Delete", msg);
     }
 
     public async Task<SerApiResult<object>> UpdateStatusToRespondingAsync(int roId, string actor)
@@ -731,13 +743,34 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
 
         var ro = await db.ROs.FirstOrDefaultAsync(r => r.Id == dto.ROID.Value);
         if (ro == null) return Fail(404, "SerRO_UpdateRODL_ROIDNotFound", "Không tìm thấy RO.");
+        if (ro.Status is ROStatus.Paid or ROStatus.Finished or ROStatus.Rejected)
+            return Fail(400, "SerRO_UpdateRODL_ROStatusNotMatched", $"Không thể cập nhật tiến độ RO ở trạng thái {SerRoStageCode.ToCode(ro.Status)}.");
+
+        var level = dto.LevelOfInspection.Trim();
+        var receptionFNo = dto.ReceptionFNo?.Trim() ?? ro.ReceptionFNo;
+        if (!string.IsNullOrWhiteSpace(receptionFNo) && level is not ("1" or "2" or "3"))
+            return Fail(400, "SerRO_UpdateRODL_InvalidLevelOfInspection", "Khi có phiếu tiếp nhận (ReceptionFNo), phân cấp kiểm tra (LevelOfInspection) chỉ nhận '1', '2' hoặc '3'.");
 
         var nextHours = dto.TotalActHours ?? ro.TotalActHours;
-        var targetStatus = SerRoStageCode.FromCode(dto.TargetStatus) ?? ro.Status;
-        if (ro.Status == ROStatus.HasRO && dto.StartDate.HasValue && string.IsNullOrWhiteSpace(dto.TargetStatus))
+        // Canonical: KHÔNG cho nhảy TargetStatus tự do; chỉ tiến tuần tự HRO -> INGA (StartDate) -> RPRD (FinishedDate)
+        var targetStatus = ro.Status;
+        if (ro.Status == ROStatus.HasRO && dto.StartDate.HasValue)
             targetStatus = ROStatus.InGarage;
-        if (ro.Status == ROStatus.InGarage && dto.FinishedDate.HasValue && string.IsNullOrWhiteSpace(dto.TargetStatus))
+        if ((ro.Status == ROStatus.InGarage || targetStatus == ROStatus.InGarage) && dto.FinishedDate.HasValue)
             targetStatus = ROStatus.Repaired;
+
+        if (!string.IsNullOrWhiteSpace(dto.TargetStatus))
+        {
+            var requested = SerRoStageCode.FromCode(dto.TargetStatus);
+            if (!requested.HasValue)
+                return Fail(400, "SerRO_UpdateRODL_ROStatusNotMatched", "Mã trạng thái đích không hợp lệ.");
+            bool validStep = requested.Value == ro.Status
+                || (ro.Status == ROStatus.HasRO && requested.Value == ROStatus.InGarage)
+                || (ro.Status == ROStatus.InGarage && requested.Value == ROStatus.Repaired);
+            if (!validStep)
+                return Fail(400, "SerRO_UpdateRODL_ROStatusNotMatched", $"Không được phép nhảy trạng thái từ {SerRoStageCode.ToCode(ro.Status)} sang {SerRoStageCode.ToCode(requested.Value)} qua UpdateRODL.");
+            targetStatus = requested.Value;
+        }
 
         // Canonical SerROController L14336: nếu RPRD/PAID/FNS thì TotalActHours phải > 0 và <= 999.99
         if (targetStatus is ROStatus.Repaired or ROStatus.Paid or ROStatus.Finished)
@@ -746,7 +779,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
                 return Fail(400, "SerRO_UpdateRODL_InvalidTotalActHours", "Tổng giờ công thực tế (TotalActHours) phải > 0 và <= 999.99.");
         }
 
-        ro.LevelOfInspection = dto.LevelOfInspection.Trim();
+        ro.LevelOfInspection = level;
         if (dto.StartDate.HasValue) { ro.StartDate = dto.StartDate; ro.IntakeAt ??= dto.StartDate; }
         if (dto.FinishedDate.HasValue) ro.FinishedDate = dto.FinishedDate;
         if (nextHours.HasValue) ro.TotalActHours = nextHours;
@@ -773,6 +806,9 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
             return Fail(400, "SerRO_Update_ServiceItemsStatusRODL_ROStatusNotMatched", $"Không thể cập nhật trạng thái công việc khi RO ở trạng thái {SerRoStageCode.ToCode(ro.Status)}.");
 
         var svcLines = ro.Lines.Where(l => l.Type == LineType.Labor).ToDictionary(l => l.Id);
+        // Canonical guard: RO đã RPRD và toàn bộ công việc đã hoàn thành (Status='1') thì chặn sửa trạng thái công việc
+        if (ro.Status == ROStatus.Repaired && svcLines.Count > 0 && svcLines.Values.All(x => x.Status == "1"))
+            return Fail(400, "SerRO_Update_ServiceItemsStatusRODL_ServiceStatusNotMatched", "RO đã ở trạng thái RPRD và toàn bộ công việc đã hoàn thành (Status='1').");
         foreach (var it in items)
         {
             if (it.ItemID is null or <= 0)
@@ -830,14 +866,10 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         if (!string.IsNullOrWhiteSpace(dto.MemberNo) && string.IsNullOrWhiteSpace(dto.CardTypeExpectInv))
             return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidCardTypeExpectInv", "Khi có mã hội viên (MemberNo) bắt buộc truyền hạng thẻ dự kiến (CardTypeExpectInv).");
 
-        var discOther = dto.AmountDiscountOther ?? 0;
-        var amtMc = dto.AmountFromMC ?? 0;
-        var mienThuong = dto.InsuranceMienThuong ?? 0;
-        var cheTai = dto.InsuranceCheTai ?? 0;
-        if (discOther < 0) return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidAmountDiscountOther", "Giảm giá khác không được âm.");
-        if (amtMc < 0) return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidAmountFromMC", "Tiền dùng từ thẻ không được âm.");
-        if (mienThuong < 0) return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidInsuranceMienThuong", "Miễn thường không được âm.");
-        if (cheTai < 0) return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidInsuranceCheTai", "Chế tài không được âm.");
+        if (dto.AmountDiscountOther is < 0) return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidAmountDiscountOther", "Giảm giá khác không được âm.");
+        if (dto.AmountFromMC is < 0) return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidAmountFromMC", "Tiền dùng từ thẻ không được âm.");
+        if (dto.InsuranceMienThuong is < 0) return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidInsuranceMienThuong", "Miễn thường không được âm.");
+        if (dto.InsuranceCheTai is < 0) return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidInsuranceCheTai", "Chế tài không được âm.");
 
         var ro = await db.ROs.Include(r => r.Lines).Include(r => r.Car).Include(r => r.Customer)
             .FirstOrDefaultAsync(r => r.Id == dto.ROID.Value);
@@ -849,10 +881,29 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         if (!ro.ReminderMaintanceDate.HasValue || !ro.ReminderMaintanceKm.HasValue || string.IsNullOrWhiteSpace(ro.WorkDoneSoon))
             return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidReminderMaintance", "Chưa nhập đầy đủ thông tin nhắc bảo dưỡng (ReminderMaintanceDate, ReminderMaintanceKm, WorkDoneSoon)!");
 
+        // Partial-safe: giữ nguyên giá trị cũ trên RO nếu DTO không truyền (chống wipe về 0)
+        var discOther = dto.AmountDiscountOther ?? ro.AmountDiscountOther;
+        var amtMc = dto.AmountFromMC ?? ro.AmountFromMC;
+        var mienThuong = dto.InsuranceMienThuong ?? ro.InsuranceMienThuong;
+        var cheTai = dto.InsuranceCheTai ?? ro.InsuranceCheTai;
+        var deductible = mienThuong + cheTai;
+
         var totals = ComputeTotals(ro);
-        if (discOther > totals.customerPayment)
-            return Fail(400, "SerRO_UpdateStatusToPaidDL_AmountDiscountOtherOverCusPayment", "Giảm giá khác vượt quá tổng tiền khách hàng phải thanh toán.");
-        var amountFinal = totals.customerPayment - amtMc - discOther;
+        if (totals.insurancePayment > 0)
+        {
+            if (mienThuong > totals.insurancePayment)
+                return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidInsuranceMienThuong", "Miễn thường vượt quá tổng tiền bảo hiểm.");
+            if (cheTai > totals.insurancePayment)
+                return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidInsuranceCheTai", "Chế tài vượt quá tổng tiền bảo hiểm.");
+            if (deductible > totals.insurancePayment)
+                return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidInsuranceDeductible", "Tổng miễn thường + chế tài vượt quá tổng tiền bảo hiểm.");
+        }
+
+        // Canonical SerROController.cs:13084: SumAfterAmountRoRepair + InsuranceDeductible
+        var totalCusPayWithDeductible = totals.customerPayment + deductible;
+        if (discOther > totalCusPayWithDeductible)
+            return Fail(400, "SerRO_UpdateStatusToPaidDL_AmountDiscountOtherOverCusPayment", "Giảm giá khác vượt quá tổng tiền khách hàng phải thanh toán (gồm miễn thường + chế tài).");
+        var amountFinal = RoundVnd(totalCusPayWithDeductible - amtMc - discOther);
         if (amountFinal < 0)
             return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidAmountFinal", "Tổng tiền thanh toán cuối cùng không hợp lệ (< 0).");
 
@@ -860,7 +911,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         ro.AmountFromMC = amtMc;
         ro.InsuranceMienThuong = mienThuong;
         ro.InsuranceCheTai = cheTai;
-        ro.InsuranceDeductible = mienThuong + cheTai;
+        ro.InsuranceDeductible = deductible;
         ro.MemberNo = dto.MemberNo?.Trim() ?? ro.MemberNo;
         ro.CardNoInv = dto.CardNoInv?.Trim() ?? ro.CardNoInv;
         ro.CardTypeExpectInv = dto.CardTypeExpectInv?.Trim() ?? ro.CardTypeExpectInv;
@@ -1427,74 +1478,302 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         return null;
     }
 
+    private SerApiResult<object>? ValidateInsuranceAndWarranty(
+        SerRoHeaderDto h, Car car, List<SerRoServiceItemDto> svcs, List<SerRoPartItemDto> parts,
+        bool isUpdate, RepairOrder? existingRo)
+    {
+        string pfx = isUpdate ? "SerRO_Update" : "SerRO_Create";
+
+        decimal sumAfterIns = 0;
+        bool hasInsLine = false;
+        foreach (var s in svcs)
+        {
+            if (string.Equals(s.ExpenseType?.Trim(), "ROINSURANCE", StringComparison.OrdinalIgnoreCase))
+            {
+                hasInsLine = true;
+                var after = ((s.Price ?? 0) * (s.Factor ?? 1)) * (1m + (s.VAT ?? 0) / 100m);
+                sumAfterIns += (s.InsurancePrice is > 0) ? s.InsurancePrice.Value : after;
+            }
+        }
+        foreach (var p in parts)
+        {
+            if (string.Equals(p.ExpenseType?.Trim(), "ROINSURANCE", StringComparison.OrdinalIgnoreCase))
+            {
+                hasInsLine = true;
+                var after = ((p.Price ?? 0) * (p.Quantity ?? 1) * (p.Factor ?? 1)) * (1m + (p.VAT ?? 0) / 100m);
+                sumAfterIns += (p.InsurancePrice is > 0) ? p.InsurancePrice.Value : after;
+            }
+        }
+
+        if (hasInsLine)
+        {
+            var insNo = h.InsNo?.Trim() ?? existingRo?.InsNo ?? car.InsNo;
+            if (string.IsNullOrWhiteSpace(insNo))
+                return Fail(400, $"{pfx}_CarIDNotInforIns", "Xe chưa có thông tin hãng bảo hiểm (InsNo) để lập hạng mục ROINSURANCE.");
+            if (car.InsFinishedDate.HasValue && car.InsFinishedDate.Value.Date < DateTime.Today)
+                return Fail(400, $"{pfx}_InsNoIsExpired", "Hợp đồng bảo hiểm của xe đã hết hạn (InsFinishedDate < hôm nay).");
+
+            var mt = h.InsuranceMienThuong ?? (isUpdate ? existingRo?.InsuranceMienThuong ?? 0 : 0);
+            var ct = h.InsuranceCheTai ?? (isUpdate ? existingRo?.InsuranceCheTai ?? 0 : 0);
+            if (mt > sumAfterIns)
+                return Fail(400, $"{pfx}_InvalidInsuranceMienThuong", "Miễn thường vượt quá tổng tiền bảo hiểm.");
+            if (ct > sumAfterIns)
+                return Fail(400, $"{pfx}_InvalidInsuranceCheTai", "Chế tài vượt quá tổng tiền bảo hiểm.");
+            if (mt + ct > sumAfterIns)
+                return Fail(400, $"{pfx}_InvalidInsuranceDeductible", "Tổng miễn thường + chế tài vượt quá tổng tiền bảo hiểm.");
+        }
+
+        bool hasWarSvc = svcs.Any(s => string.Equals(s.ExpenseType?.Trim(), "ROWARRANTY", StringComparison.OrdinalIgnoreCase));
+        bool hasWarPart = parts.Any(p => string.Equals(p.ExpenseType?.Trim(), "ROWARRANTY", StringComparison.OrdinalIgnoreCase));
+        if (hasWarPart && !hasWarSvc)
+            return Fail(400, $"{pfx}_InvalidServiceROWarranty", "Báo giá Bảo hành có phụ tùng ROWARRANTY bắt buộc phải có công việc ROWARRANTY.");
+
+        if (isUpdate && existingRo != null)
+        {
+            var hasLockedWarranty = existingRo.Lines.Any(l =>
+                string.Equals(l.ExpenseType, "ROWARRANTY", StringComparison.OrdinalIgnoreCase)
+                && (string.Equals(l.WarrantyStatus, "APPROVED", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(l.WarrantyStatus, "2", StringComparison.OrdinalIgnoreCase)));
+            if (hasLockedWarranty)
+                return Fail(400, "SerRO_Update_WarrantyStatusNotMatched", "RO có hạng mục bảo hành đã được phê duyệt — không thể cập nhật.");
+        }
+        return null;
+    }
+
     private static void ApplyRoHeader(RepairOrder ro, SerRoHeaderDto h, Car car, string actor, bool isUpdate)
     {
-        ro.DealerCode = h.DealerCode?.Trim() ?? car.DealerCode ?? "VNN054";
+        ro.DealerCode = h.DealerCode?.Trim() ?? (isUpdate ? ro.DealerCode : null) ?? car.DealerCode ?? "VNN054";
         ro.CarId = car.Id;
         ro.CustomerId = car.CustomerId;
-        ro.Odometer = h.Km ?? 0;
-        ro.IntakeAt = h.CheckInDate;
-        ro.ExpectedDelivery = h.PlanedDeliveryDate;
-        ro.ScheduleDate = h.ScheduleDate;
-        ro.PlanedDuration = h.PlanedDuration;
-        ro.CustomerRequest = h.CusRequest?.Trim();
-        ro.IntakeNote = h.CarStatus?.Trim();
-        ro.ServiceAdvisor = string.IsNullOrWhiteSpace(h.Assistant) ? actor : h.Assistant.Trim();
-        ro.Technician = h.Engineer?.Trim();
-        ro.QA = h.QA?.Trim();
-        ro.Operator = h.Operator?.Trim();
-        ro.QuanDoc = h.QuanDoc?.Trim();
-        ro.Remark = h.Remark?.Trim();
-        ro.SRPDDHRemark = h.SRPDDHRemark?.Trim();
-        ro.FlagPause = string.IsNullOrWhiteSpace(h.FlagPause) ? "0" : h.FlagPause.Trim();
-        ro.CusName = h.CusName?.Trim() ?? car.Customer?.Name;
-        ro.CusAddress = h.CusAddress?.Trim() ?? car.Customer?.Address;
-        ro.CusTel = h.CusTel?.Trim() ?? car.Customer?.Tel ?? "";
-        ro.CusMobile = h.CusMobile?.Trim() ?? car.Customer?.Mobile ?? car.Customer?.Phone ?? "";
-        ro.CusTaxCode = h.CusTaxCode?.Trim() ?? car.Customer?.TaxCode;
-        ro.CusTypeID = h.CusTypeID?.Trim() ?? car.Customer?.CusTypeID;
-        ro.IDCardNo = h.IDCardNo?.Trim() ?? car.Customer?.IDCardNo;
-        ro.PlateNo = h.PlateNo?.Trim() ?? car.Plate;
-        ro.FrameNo = h.FrameNo?.Trim() ?? car.Vin;
-        ro.EngineNo = h.EngineNo?.Trim() ?? car.EngineNo;
-        ro.ColorCode = h.ColorCode?.Trim() ?? car.Color;
-        ro.TradeMarkCode = h.TradeMarkCode?.Trim() ?? car.TradeMarkCode;
-        ro.TradeMarkName = h.TradeMarkName?.Trim() ?? car.TradeMarkName;
-        ro.ModelID = h.ModelID?.Trim() ?? car.ModelID;
-        ro.ModelCode = h.ModelCode?.Trim() ?? car.ModelCode;
-        ro.ModelName = h.ModelName?.Trim() ?? car.Model;
-        ro.BatteryNo = h.BatteryNo?.Trim() ?? car.BatteryNo;
-        ro.SerialNo = h.SerialNo?.Trim() ?? car.SerialNo;
-        ro.CusWaiting = string.IsNullOrWhiteSpace(h.CusWaiting) ? "0" : h.CusWaiting.Trim();
-        ro.CarWashRequested = string.IsNullOrWhiteSpace(h.CarWashRequested) ? "0" : h.CarWashRequested.Trim();
-        ro.UseSHPart = string.IsNullOrWhiteSpace(h.UseSHPart) ? "0" : h.UseSHPart.Trim();
-        ro.PayByCard = string.IsNullOrWhiteSpace(h.PayByCard) ? "0" : h.PayByCard.Trim();
-        ro.IsReRepair = string.IsNullOrWhiteSpace(h.IsReRepair) ? "0" : h.IsReRepair.Trim();
-        ro.IsCusPaymentAll = string.IsNullOrWhiteSpace(h.IsCusPaymentAll) ? "0" : h.IsCusPaymentAll.Trim();
-        ro.FlagOnlyPoint = string.IsNullOrWhiteSpace(h.FlagOnlyPoint) ? "0" : h.FlagOnlyPoint.Trim();
-        ro.FlagBackLSC = string.IsNullOrWhiteSpace(h.FlagBackLSC) ? "0" : h.FlagBackLSC.Trim();
-        ro.ReminderMaintanceDate = h.ReminderMaintanceDate;
-        ro.ReminderMaintanceKm = h.ReminderMaintanceKm;
-        ro.WorkDoneSoon = h.WorkDoneSoon?.Trim();
-        ro.ROType = string.IsNullOrWhiteSpace(h.ROType) ? null : h.ROType.Trim().ToUpperInvariant();
-        ro.TermsOfRepair = h.TermsOfRepair?.Trim();
+        ro.Odometer = h.Km ?? (isUpdate ? ro.Odometer : 0);
+        ro.IntakeAt = h.CheckInDate ?? ro.IntakeAt;
+        ro.ExpectedDelivery = h.PlanedDeliveryDate ?? ro.ExpectedDelivery;
+        ro.ScheduleDate = h.ScheduleDate ?? (isUpdate ? ro.ScheduleDate : null);
+        ro.PlanedDuration = h.PlanedDuration ?? (isUpdate ? ro.PlanedDuration : null);
+        ro.CustomerRequest = h.CusRequest != null ? h.CusRequest.Trim() : (isUpdate ? ro.CustomerRequest : null);
+        ro.IntakeNote = h.CarStatus != null ? h.CarStatus.Trim() : (isUpdate ? ro.IntakeNote : null);
+        ro.ServiceAdvisor = !string.IsNullOrWhiteSpace(h.Assistant) ? h.Assistant.Trim() : (isUpdate ? ro.ServiceAdvisor : actor);
+        ro.Technician = h.Engineer != null ? h.Engineer.Trim() : (isUpdate ? ro.Technician : null);
+        ro.QA = h.QA != null ? h.QA.Trim() : (isUpdate ? ro.QA : null);
+        ro.Operator = h.Operator != null ? h.Operator.Trim() : (isUpdate ? ro.Operator : null);
+        ro.QuanDoc = h.QuanDoc != null ? h.QuanDoc.Trim() : (isUpdate ? ro.QuanDoc : null);
+        ro.Remark = h.Remark != null ? h.Remark.Trim() : (isUpdate ? ro.Remark : null);
+        ro.SRPDDHRemark = h.SRPDDHRemark != null ? h.SRPDDHRemark.Trim() : (isUpdate ? ro.SRPDDHRemark : null);
+        ro.FlagPause = !string.IsNullOrWhiteSpace(h.FlagPause) ? h.FlagPause.Trim() : (isUpdate ? ro.FlagPause : "0");
+        ro.CusName = h.CusName?.Trim() ?? (isUpdate ? ro.CusName : null) ?? car.Customer?.Name;
+        ro.CusAddress = h.CusAddress != null ? h.CusAddress.Trim() : (isUpdate ? ro.CusAddress : car.Customer?.Address);
+        ro.CusTel = h.CusTel != null ? h.CusTel.Trim() : (isUpdate ? ro.CusTel : (car.Customer?.Tel ?? ""));
+        ro.CusMobile = h.CusMobile != null ? h.CusMobile.Trim() : (isUpdate ? ro.CusMobile : (car.Customer?.Mobile ?? car.Customer?.Phone ?? ""));
+        ro.CusTaxCode = h.CusTaxCode != null ? h.CusTaxCode.Trim() : (isUpdate ? ro.CusTaxCode : car.Customer?.TaxCode);
+        ro.CusTypeID = h.CusTypeID != null ? h.CusTypeID.Trim() : (isUpdate ? ro.CusTypeID : car.Customer?.CusTypeID);
+        ro.IDCardNo = h.IDCardNo != null ? h.IDCardNo.Trim() : (isUpdate ? ro.IDCardNo : car.Customer?.IDCardNo);
+        ro.PlateNo = h.PlateNo?.Trim() ?? (isUpdate ? ro.PlateNo : null) ?? car.Plate;
+        ro.FrameNo = h.FrameNo?.Trim() ?? (isUpdate ? ro.FrameNo : null) ?? car.Vin;
+        ro.EngineNo = h.EngineNo != null ? h.EngineNo.Trim() : (isUpdate ? ro.EngineNo : car.EngineNo);
+        ro.ColorCode = h.ColorCode != null ? h.ColorCode.Trim() : (isUpdate ? ro.ColorCode : car.Color);
+        ro.TradeMarkCode = h.TradeMarkCode != null ? h.TradeMarkCode.Trim() : (isUpdate ? ro.TradeMarkCode : car.TradeMarkCode);
+        ro.TradeMarkName = h.TradeMarkName != null ? h.TradeMarkName.Trim() : (isUpdate ? ro.TradeMarkName : car.TradeMarkName);
+        ro.ModelID = h.ModelID?.Trim() ?? (isUpdate ? ro.ModelID : null) ?? car.ModelID;
+        ro.ModelCode = h.ModelCode != null ? h.ModelCode.Trim() : (isUpdate ? ro.ModelCode : car.ModelCode);
+        ro.ModelName = h.ModelName != null ? h.ModelName.Trim() : (isUpdate ? ro.ModelName : car.Model);
+        ro.BatteryNo = h.BatteryNo != null ? h.BatteryNo.Trim() : (isUpdate ? ro.BatteryNo : car.BatteryNo);
+        ro.SerialNo = h.SerialNo != null ? h.SerialNo.Trim() : (isUpdate ? ro.SerialNo : car.SerialNo);
+        ro.CusWaiting = !string.IsNullOrWhiteSpace(h.CusWaiting) ? h.CusWaiting.Trim() : (isUpdate ? ro.CusWaiting : "0");
+        ro.CarWashRequested = !string.IsNullOrWhiteSpace(h.CarWashRequested) ? h.CarWashRequested.Trim() : (isUpdate ? ro.CarWashRequested : "0");
+        ro.UseSHPart = !string.IsNullOrWhiteSpace(h.UseSHPart) ? h.UseSHPart.Trim() : (isUpdate ? ro.UseSHPart : "0");
+        ro.PayByCard = !string.IsNullOrWhiteSpace(h.PayByCard) ? h.PayByCard.Trim() : (isUpdate ? ro.PayByCard : "0");
+        ro.IsReRepair = !string.IsNullOrWhiteSpace(h.IsReRepair) ? h.IsReRepair.Trim() : (isUpdate ? ro.IsReRepair : "0");
+        ro.IsCusPaymentAll = !string.IsNullOrWhiteSpace(h.IsCusPaymentAll) ? h.IsCusPaymentAll.Trim() : (isUpdate ? ro.IsCusPaymentAll : "0");
+        ro.FlagOnlyPoint = !string.IsNullOrWhiteSpace(h.FlagOnlyPoint) ? h.FlagOnlyPoint.Trim() : (isUpdate ? ro.FlagOnlyPoint : "0");
+        ro.FlagBackLSC = !string.IsNullOrWhiteSpace(h.FlagBackLSC) ? h.FlagBackLSC.Trim() : (isUpdate ? ro.FlagBackLSC : "0");
+        ro.ReminderMaintanceDate = h.ReminderMaintanceDate ?? (isUpdate ? ro.ReminderMaintanceDate : null);
+        ro.ReminderMaintanceKm = h.ReminderMaintanceKm ?? (isUpdate ? ro.ReminderMaintanceKm : null);
+        ro.WorkDoneSoon = h.WorkDoneSoon != null ? h.WorkDoneSoon.Trim() : (isUpdate ? ro.WorkDoneSoon : null);
+        ro.ROType = h.ROType != null ? (string.IsNullOrWhiteSpace(h.ROType) ? null : h.ROType.Trim().ToUpperInvariant()) : (isUpdate ? ro.ROType : null);
+        ro.TermsOfRepair = h.TermsOfRepair != null ? h.TermsOfRepair.Trim() : (isUpdate ? ro.TermsOfRepair : null);
         ro.LevelOfInspection = h.LevelOfInspection?.Trim() ?? ro.LevelOfInspection;
-        ro.InsNo = h.InsNo?.Trim() ?? car.InsNo;
-        ro.InsName = h.InsName?.Trim() ?? car.InsName;
-        ro.InsAddress = h.InsAddress?.Trim() ?? car.InsAddress;
-        ro.InsPhone = h.InsPhone?.Trim() ?? car.InsPhone;
-        ro.InsTaxCode = h.InsTaxCode?.Trim() ?? car.InsTaxCode;
-        ro.InsuranceMienThuong = h.InsuranceMienThuong ?? 0;
-        ro.InsuranceCheTai = h.InsuranceCheTai ?? 0;
+        ro.InsNo = h.InsNo != null ? h.InsNo.Trim() : (isUpdate ? ro.InsNo : car.InsNo);
+        ro.InsName = h.InsName != null ? h.InsName.Trim() : (isUpdate ? ro.InsName : car.InsName);
+        ro.InsAddress = h.InsAddress != null ? h.InsAddress.Trim() : (isUpdate ? ro.InsAddress : car.InsAddress);
+        ro.InsPhone = h.InsPhone != null ? h.InsPhone.Trim() : (isUpdate ? ro.InsPhone : car.InsPhone);
+        ro.InsTaxCode = h.InsTaxCode != null ? h.InsTaxCode.Trim() : (isUpdate ? ro.InsTaxCode : car.InsTaxCode);
+        ro.InsuranceMienThuong = h.InsuranceMienThuong ?? (isUpdate ? ro.InsuranceMienThuong : 0);
+        ro.InsuranceCheTai = h.InsuranceCheTai ?? (isUpdate ? ro.InsuranceCheTai : 0);
         ro.InsuranceDeductible = ro.InsuranceMienThuong + ro.InsuranceCheTai;
-        ro.AdvisoryCode = h.AdvisoryCode?.Trim();
-        ro.AdvisoryPhone = h.AdvisoryPhone?.Trim();
-        ro.AppId = h.AppId?.Trim();
-        ro.ReceptionFNo = h.ReceptionFNo?.Trim();
-        ro.DlrPDIReqNo = h.DlrPDIReqNo?.Trim();
-        ro.CardNo = h.CardNo?.Trim();
-        ro.MemberNo = h.MemberNo?.Trim();
+        ro.AdvisoryCode = h.AdvisoryCode != null ? h.AdvisoryCode.Trim() : (isUpdate ? ro.AdvisoryCode : null);
+        ro.AdvisoryPhone = h.AdvisoryPhone != null ? h.AdvisoryPhone.Trim() : (isUpdate ? ro.AdvisoryPhone : null);
+        ro.AppId = h.AppId != null ? h.AppId.Trim() : (isUpdate ? ro.AppId : null);
+        ro.ReceptionFNo = h.ReceptionFNo != null ? h.ReceptionFNo.Trim() : (isUpdate ? ro.ReceptionFNo : null);
+        ro.DlrPDIReqNo = h.DlrPDIReqNo != null ? h.DlrPDIReqNo.Trim() : (isUpdate ? ro.DlrPDIReqNo : null);
+        ro.CardNo = h.CardNo != null ? h.CardNo.Trim() : (isUpdate ? ro.CardNo : null);
+        ro.MemberNo = h.MemberNo != null ? h.MemberNo.Trim() : (isUpdate ? ro.MemberNo : null);
         if (isUpdate) { ro.ModifyDate = DateTime.Now; ro.ModifyBy = actor; }
+    }
+
+    private void UpsertRoLines(RepairOrder ro, List<SerRoServiceItemDto> svcs, List<SerRoPartItemDto> parts)
+    {
+        var existingById = ro.Lines.ToDictionary(l => l.Id);
+        var keepIds = new HashSet<int>();
+
+        foreach (var s in svcs)
+        {
+            if (s.ItemID is > 0 && existingById.TryGetValue(s.ItemID.Value, out var ex) && ex.Type == LineType.Labor)
+            {
+                keepIds.Add(ex.Id);
+                ex.SerId = s.SerID?.Trim() ?? ex.SerId;
+                ex.ItemCode = s.SerCode?.Trim() ?? ex.ItemCode;
+                ex.Name = !string.IsNullOrWhiteSpace(s.SerName) ? s.SerName.Trim() : ex.Name;
+                ex.StdManHour = s.StdManHour ?? ex.StdManHour;
+                ex.ActManHour = s.ActManHour ?? ex.ActManHour;
+                ex.Factor = s.Factor ?? ex.Factor;
+                ex.UnitPrice = s.Price ?? ex.UnitPrice;
+                ex.VAT = s.VAT ?? ex.VAT;
+                ex.Note = s.Note != null ? s.Note.Trim() : ex.Note;
+                ex.Remark = s.Remark != null ? s.Remark.Trim() : ex.Remark;
+                ex.ROType = s.ROType?.Trim() ?? ex.ROType;
+                ex.ExpenseType = !string.IsNullOrWhiteSpace(s.ExpenseType) ? s.ExpenseType.Trim().ToUpperInvariant() : ex.ExpenseType;
+                ex.WarrantyStatus = s.WarrantyStatus != null ? s.WarrantyStatus.Trim() : ex.WarrantyStatus;
+                ex.InsurancePrice = s.InsurancePrice ?? ex.InsurancePrice;
+                ex.CamId = s.CamID != null ? s.CamID.Trim() : ex.CamId;
+                ex.CamMarketingNo = s.CamMarketingNo != null ? s.CamMarketingNo.Trim() : ex.CamMarketingNo;
+                ex.EngineerId = s.EngineerID != null ? s.EngineerID.Trim() : ex.EngineerId;
+                ex.EngineerName = s.EngineerName != null ? s.EngineerName.Trim() : ex.EngineerName;
+                ex.GroupRId = s.GroupRID != null ? s.GroupRID.Trim() : ex.GroupRId;
+                ex.GroupRName = s.GroupRName != null ? s.GroupRName.Trim() : ex.GroupRName;
+                ex.FlagAccrual = !string.IsNullOrWhiteSpace(s.FlagAccrual) ? s.FlagAccrual.Trim() : ex.FlagAccrual;
+                // Giữ nguyên Status='1' nếu dòng công việc đã xong và DTO không gửi status mới
+                if (!string.IsNullOrWhiteSpace(s.Status) && ex.Status != "1") ex.Status = s.Status.Trim();
+                ex.FlagWarranty = !string.IsNullOrWhiteSpace(s.FlagWarranty) ? s.FlagWarranty.Trim() : ex.FlagWarranty;
+                ex.NguyenNhan = s.NguyenNhan != null ? s.NguyenNhan.Trim() : ex.NguyenNhan;
+                ex.Result = s.Result != null ? s.Result.Trim() : ex.Result;
+            }
+            else
+            {
+                ro.Lines.Add(new RepairLine
+                {
+                    Type = LineType.Labor,
+                    SerId = s.SerID?.Trim(),
+                    ItemCode = s.SerCode?.Trim(),
+                    Name = string.IsNullOrWhiteSpace(s.SerName) ? (s.SerCode?.Trim() ?? "Công dịch vụ") : s.SerName.Trim(),
+                    Quantity = 1,
+                    StdManHour = s.StdManHour ?? 1,
+                    ActManHour = s.ActManHour ?? 1,
+                    Factor = s.Factor ?? 1,
+                    UnitPrice = s.Price ?? 0,
+                    VAT = s.VAT ?? 0,
+                    Note = s.Note?.Trim(),
+                    Remark = s.Remark?.Trim(),
+                    ROType = s.ROType?.Trim() ?? "SCC",
+                    ExpenseType = string.IsNullOrWhiteSpace(s.ExpenseType) ? "ROREPAIR" : s.ExpenseType.Trim().ToUpperInvariant(),
+                    WarrantyStatus = s.WarrantyStatus?.Trim(),
+                    InsurancePrice = s.InsurancePrice ?? 0,
+                    CamId = s.CamID?.Trim(),
+                    CamMarketingNo = s.CamMarketingNo?.Trim(),
+                    EngineerId = s.EngineerID?.Trim(),
+                    EngineerName = s.EngineerName?.Trim(),
+                    GroupRId = s.GroupRID?.Trim(),
+                    GroupRName = s.GroupRName?.Trim(),
+                    FlagAccrual = string.IsNullOrWhiteSpace(s.FlagAccrual) ? "0" : s.FlagAccrual.Trim(),
+                    Status = string.IsNullOrWhiteSpace(s.Status) ? "0" : s.Status.Trim(),
+                    FlagWarranty = string.IsNullOrWhiteSpace(s.FlagWarranty) ? "0" : s.FlagWarranty.Trim(),
+                    NguyenNhan = s.NguyenNhan?.Trim(),
+                    Result = s.Result?.Trim()
+                });
+            }
+        }
+
+        foreach (var p in parts)
+        {
+            var qty = p.Quantity ?? 1;
+            if (p.ItemID is > 0 && existingById.TryGetValue(p.ItemID.Value, out var ex) && ex.Type == LineType.Part)
+            {
+                keepIds.Add(ex.Id);
+                ex.PartId = p.PartID ?? ex.PartId;
+                ex.ItemCode = p.PartCode?.Trim() ?? ex.ItemCode;
+                ex.EngName = p.EngName != null ? p.EngName.Trim() : ex.EngName;
+                ex.Name = !string.IsNullOrWhiteSpace(p.VieName) ? p.VieName.Trim() : ex.Name;
+                ex.Unit = p.Unit?.Trim() ?? ex.Unit;
+                ex.Quantity = qty;
+                ex.Need = p.Need ?? qty;
+                ex.UnitPrice = p.Price ?? ex.UnitPrice;
+                ex.Factor = p.Factor ?? ex.Factor;
+                ex.VAT = p.VAT ?? ex.VAT;
+                ex.Note = p.Note != null ? p.Note.Trim() : ex.Note;
+                ex.Remark = p.Remark != null ? p.Remark.Trim() : ex.Remark;
+                ex.ROType = p.ROType != null ? p.ROType.Trim() : ex.ROType;
+                ex.ExpenseType = !string.IsNullOrWhiteSpace(p.ExpenseType) ? p.ExpenseType.Trim().ToUpperInvariant() : ex.ExpenseType;
+                ex.WarrantyStatus = p.WarrantyStatus != null ? p.WarrantyStatus.Trim() : ex.WarrantyStatus;
+                ex.InsurancePrice = p.InsurancePrice ?? ex.InsurancePrice;
+                ex.CamMarketingNo = p.CamMarketingNo != null ? p.CamMarketingNo.Trim() : ex.CamMarketingNo;
+                ex.InventoryQuantity = p.InventoryQuantity ?? ex.InventoryQuantity;
+                ex.CamId = p.CamID != null ? p.CamID.Trim() : ex.CamId;
+                ex.PartPriceId = p.PartPriceID != null ? p.PartPriceID.Trim() : ex.PartPriceId;
+                ex.SIPPPrice = p.SIPPPrice ?? ex.SIPPPrice;
+                ex.FlagAccrual = !string.IsNullOrWhiteSpace(p.FlagAccrual) ? p.FlagAccrual.Trim() : ex.FlagAccrual;
+                ex.FlagInTST = !string.IsNullOrWhiteSpace(p.FlagInTST) ? p.FlagInTST.Trim() : ex.FlagInTST;
+                ex.FlagAccessory = !string.IsNullOrWhiteSpace(p.FlagAccessory) ? p.FlagAccessory.Trim() : ex.FlagAccessory;
+                ex.TypeName = p.TypeName != null ? p.TypeName.Trim() : ex.TypeName;
+                ex.FlagPTC = !string.IsNullOrWhiteSpace(p.FlagPTC) ? p.FlagPTC.Trim() : ex.FlagPTC;
+            }
+            else
+            {
+                ro.Lines.Add(new RepairLine
+                {
+                    Type = LineType.Part,
+                    PartId = p.PartID,
+                    ItemCode = p.PartCode?.Trim(),
+                    EngName = p.EngName?.Trim(),
+                    Name = string.IsNullOrWhiteSpace(p.VieName) ? (p.PartCode?.Trim() ?? "Phụ tùng") : p.VieName.Trim(),
+                    Unit = p.Unit?.Trim() ?? "cái",
+                    Quantity = qty,
+                    Need = p.Need ?? qty,
+                    UnitPrice = p.Price ?? 0,
+                    Factor = p.Factor ?? 1,
+                    VAT = p.VAT ?? 0,
+                    Note = p.Note?.Trim(),
+                    Remark = p.Remark?.Trim(),
+                    ROType = p.ROType?.Trim(),
+                    ExpenseType = string.IsNullOrWhiteSpace(p.ExpenseType) ? "ROREPAIR" : p.ExpenseType.Trim().ToUpperInvariant(),
+                    WarrantyStatus = p.WarrantyStatus?.Trim(),
+                    InsurancePrice = p.InsurancePrice ?? 0,
+                    CamMarketingNo = p.CamMarketingNo?.Trim(),
+                    InventoryQuantity = p.InventoryQuantity ?? 0,
+                    CamId = p.CamID?.Trim(),
+                    PartPriceId = p.PartPriceID?.Trim(),
+                    SIPPPrice = p.SIPPPrice ?? 0,
+                    FlagAccrual = string.IsNullOrWhiteSpace(p.FlagAccrual) ? "0" : p.FlagAccrual.Trim(),
+                    FlagInTST = string.IsNullOrWhiteSpace(p.FlagInTST) ? "0" : p.FlagInTST.Trim(),
+                    FlagAccessory = string.IsNullOrWhiteSpace(p.FlagAccessory) ? "0" : p.FlagAccessory.Trim(),
+                    TypeName = p.TypeName?.Trim(),
+                    FlagPTC = string.IsNullOrWhiteSpace(p.FlagPTC) ? "0" : p.FlagPTC.Trim()
+                });
+            }
+        }
+
+        // Xóa các dòng cũ không còn trong danh sách gửi lên
+        var toRemove = existingById.Values.Where(x => !keepIds.Contains(x.Id)).ToList();
+        if (toRemove.Count > 0)
+        {
+            foreach (var r in toRemove) ro.Lines.Remove(r);
+            db.Lines.RemoveRange(toRemove);
+        }
+    }
+
+    private async Task SyncServiceEngineersAsync(RepairOrder ro, string actor)
+    {
+        var existingEngs = await db.SerROServiceItemEngineers.Where(x => x.ROId == ro.Id).ToListAsync();
+        if (existingEngs.Count > 0) db.SerROServiceItemEngineers.RemoveRange(existingEngs);
+        foreach (var l in ro.Lines.Where(x => x.Type == LineType.Labor && !string.IsNullOrWhiteSpace(x.EngineerId)))
+        {
+            db.SerROServiceItemEngineers.Add(new SerROServiceItemEngineer
+            {
+                ROId = ro.Id, ItemId = l.Id, DealerCode = ro.DealerCode,
+                EngineerId = l.EngineerId!, EngineerName = l.EngineerName,
+                GroupRId = l.GroupRId, GroupRName = l.GroupRName,
+                ActManHour = l.ActManHour, Status = l.Status, CreatedBy = actor
+            });
+        }
+        await db.SaveChangesAsync();
     }
 
     private static void ApplyRoLines(RepairOrder ro, List<SerRoServiceItemDto> svcs, List<SerRoPartItemDto> parts)

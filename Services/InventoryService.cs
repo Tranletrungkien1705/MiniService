@@ -23,7 +23,11 @@ public class InventoryService(AppDbContext db, ILogger<InventoryService> log) : 
     public Task<List<Part>> PartsAsync(string? q)
     {
         var query = db.Parts.AsQueryable();
-        if (!string.IsNullOrWhiteSpace(q)) query = query.Where(p => p.Name.Contains(q) || p.Code.Contains(q));
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var pat = SerCustomerCarService.LikePat(q);
+            query = query.Where(p => EF.Functions.Like(p.Name, pat, "\\") || EF.Functions.Like(p.Code, pat, "\\"));
+        }
         return query.OrderBy(p => p.Code).ToListAsync();
     }
 

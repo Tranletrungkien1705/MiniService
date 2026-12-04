@@ -13,10 +13,17 @@ public class InventoryApiController(IInventoryService inv) : ControllerBase
     [HttpGet("dashboard")]
     public async Task<IActionResult> Dashboard() => Ok(await inv.DashboardAsync());
 
-    /// <summary>Danh sách phụ tùng + tồn kho.</summary>
+    /// <summary>Danh sách phụ tùng + tồn kho (đủ cột chuẩn Ser_MST_Part).</summary>
     [HttpGet("parts")]
     public async Task<IActionResult> Parts([FromQuery] string? q)
-        => Ok((await inv.PartsAsync(q)).Select(p => new { p.Id, p.Code, p.Name, p.Unit, p.Price, p.OnHand, p.MinStock, lowStock = p.LowStock, stockValue = p.StockValue }));
+        => Ok((await inv.PartsAsync(q)).Select(p => new
+        {
+            p.Id, p.Code, p.Name, p.EngName, p.Unit, p.Price, p.Cost, p.VAT,
+            p.OnHand, p.Quantity, p.MinStock, p.MinQuantity, p.DealerCode,
+            p.PartGroupID, p.PartGroupName, p.PartTypeID, p.PartTypeName,
+            p.Location, p.Model, p.FreqUsed, p.FlagInTST, p.IsActive,
+            lowStock = p.LowStock, stockValue = p.StockValue
+        }));
 
     [HttpPost("parts")]
     public async Task<IActionResult> CreatePart([FromBody] Part p)

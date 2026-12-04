@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Báo giá phụ tùng (Ser_Inv_Quote) — MiniService</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" />
+  <style>
+    body { background:#f3f6fb; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size:14px; }
+    .topbar { background:#0b1531; color:#fff; padding:12px 20px; }
+    .topbar h1 { font-size:18px; margin:0; font-weight:700; }
+    .card { border:none; border-radius:10px; box-shadow:0 1px 4px rgba(2,10,40,.08); }
+    pre.json-box { max-height:220px; overflow:auto; background:#0f172a; color:#e2e8f0; padding:10px; border-radius:8px; font-size:12px; }
+  </style>
+</head>
+<body>
+<!-- port 1:1 SerInvQuoteController.cs — Ser_Inv_Quote -->
+<header class="topbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <h1>Báo giá Phụ tùng / Dịch vụ — (port 1:1 SerInvQuoteController.cs — Ser_Inv_Quote)</h1>
+  <div class="d-flex gap-2 flex-wrap">
+    <a href="/ser-mst-part.html" class="btn btn-sm btn-outline-light">Danh mục PT (Ser_MST_Part)</a>
+    <a href="/ser-inv-stockout.html" class="btn btn-sm btn-outline-light">Xuất kho (Ser_Inv_StockOut)</a>
+    <a href="/ser-ro.html" class="btn btn-sm btn-outline-light">RO 1:1</a>
+    <a href="/swagger" class="btn btn-sm btn-primary">Swagger API</a>
+  </div>
+</header>
+
+<main class="container-fluid p-3">
+  <div id="alertBox" class="d-none alert py-2 mb-3"></div>
+
+  <div class="row g-3">
+    <!-- Cột trái: Bộ lọc + Danh sách báo giá -->
+    <div class="col-lg-5">
+      <div class="card p-3 mb-3">
+        <div class="fw-bold mb-2">Tra cứu báo giá phụ tùng (SearchDL)</div>
+        <div class="row g-2 mb-2">
+          <div class="col-6"><input id="fQuoteNo" class="form-control form-control-sm" placeholder="Số báo giá (BG-...)" /></div>
+          <div class="col-6"><input id="fCusName" class="form-control form-control-sm" placeholder="Tên khách hàng" /></div>
+          <div class="col-6"><input id="fFrom" type="date" class="form-control form-control-sm" /></div>
+          <div class="col-6"><input id="fTo" type="date" class="form-control form-control-sm" /></div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 small mb-2">
+          <label><input type="checkbox" id="st1" /> Mới tạo (1)</label>
+          <label><input type="checkbox" id="st3" /> Đã có YC xuất (3)</label>
+          <label><input type="checkbox" id="st4" /> Đã xuất (4)</label>
+          <label><input type="checkbox" id="st5" /> Điều chỉnh PX (5)</label>
+          <label><input type="checkbox" id="st6" /> Hủy PX (6)</label>
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-sm btn-primary" onclick="loadQuotes(0)">Tìm kiếm</button>
+          <button class="btn btn-sm btn-outline-secondary" onclick="resetFilter()">Reset</button>
+          <button class="btn btn-sm btn-success ms-auto" onclick="openForm(null)">+ Tạo báo giá (CreateDL)</button>
+        </div>
+      </div>
+
+      <div class="card p-3">
+        <div class="d-flex justify-content-between mb-2">
+          <span class="fw-bold">Danh sách Báo giá</span>
+          <span id="pagingInfo" class="small text-muted"></span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead><tr><th>ID</th><th>Số BG</th><th>Khách hàng</th><th class="text-end">Tổng sau VAT</th><th>Trạng thái</th></tr></thead>
+            <tbody id="quoteTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cột phải: Tạo/Sửa + Chi tiết báo giá -->
+    <div class="col-lg-7">
+      <div id="formCard" class="card p-3 mb-3 d-none">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold text-success" id="formTitle">Tạo báo giá mới</span>
+          <button class="btn btn-sm btn-outline-secondary" onclick="closeForm()">Đóng</button>
+        </div>
+        <input type="hidden" id="qId" />
+        <div class="row g-2 mb-2">
+          <div class="col-md-4"><label class="form-label small mb-0">Khách hàng (CusID)*</label><select id="qCus" class="form-select form-select-sm"></select></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Người nhận</label><input id="qReceive" class="form-control form-control-sm" /></div>
+          <div class="col-md-2"><label class="form-label small mb-0">HTTT</label><select id="qPay" class="form-select form-select-sm"><option value="Tiền mặt">Tiền mặt</option><option value="Chuyển khoản">Chuyển khoản</option><option value="Thẻ">Thẻ</option></select></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Điều khoản (Remark)</label><input id="qRemark" class="form-control form-control-sm" /></div>
+        </div>
+        <div class="border-top pt-2 mb-2">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="small fw-bold">Danh sách phụ tùng (Không trùng PartID; PT TST khóa VAT)</span>
+            <button class="btn btn-sm btn-outline-primary py-0" onclick="addLineRow()">+ Thêm dòng PT</button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-1">
+              <thead><tr><th>Phụ tùng</th><th style="width:70px">SL</th><th style="width:105px">Đơn giá</th><th style="width:65px">CK%</th><th style="width:65px">VAT%</th><th class="text-end" style="width:110px">Thành tiền</th><th style="width:36px"></th></tr></thead>
+              <tbody id="lineTbody"></tbody>
+            </table>
+          </div>
+          <div class="d-flex justify-content-between align-items-center mt-2">
+            <div class="small fw-bold" id="lineSummary">Tổng sau VAT: 0 đ</div>
+            <button class="btn btn-sm btn-success" onclick="saveQuote()">Lưu báo giá</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="detailCard" class="card p-3">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+          <span class="fw-bold" id="detailTitle">Chọn một báo giá bên trái để xem chi tiết</span>
+          <div id="detailActions" class="d-none d-flex gap-1 flex-wrap">
+            <button class="btn btn-sm btn-outline-primary" onclick="editCurrent()">Sửa (UpdateDL)</button>
+            <button class="btn btn-sm btn-primary" onclick="createSoo()">Tạo YC xuất kho (SOO)</button>
+            <button class="btn btn-sm btn-outline-info" onclick="convertToRo()">Chuyển thành RO</button>
+            <button class="btn btn-sm btn-outline-warning" onclick="cancelCurrent()">Hủy BG</button>
+            <button class="btn btn-sm btn-outline-danger" onclick="deleteCurrent()">Xóa (DeleteDL)</button>
+            <a id="lnkExport" class="btn btn-sm btn-outline-success" target="_blank">Export CSV</a>
+            <button class="btn btn-sm btn-outline-dark" onclick="printDoc('print/dl')">In BG</button>
+            <button class="btn btn-sm btn-outline-dark" onclick="printDoc('print-phieuban/dl')">In Phiếu bán</button>
+            <button class="btn btn-sm btn-outline-dark" onclick="printDoc('print-racong/dl')">In Ra cổng</button>
+          </div>
+        </div>
+        <div id="detailBody" class="d-none">
+          <div id="detailMeta" class="small p-2 bg-light rounded mb-2"></div>
+          <div class="table-responsive mb-2">
+            <table class="table table-sm table-bordered mb-0">
+              <thead><tr><th>Mã PT</th><th>Tên phụ tùng</th><th>ĐVT</th><th class="text-end">SL</th><th class="text-end">Đơn giá</th><th class="text-end">CK%</th><th class="text-end">VAT%</th><th class="text-end">Thành tiền</th><th>TST</th></tr></thead>
+              <tbody id="detailItems"></tbody>
+            </table>
+          </div>
+          <pre id="printBox" class="json-box d-none"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const API = "/api/v1/ser-inv-quote";
+let customers = [];
+let parts = [];
+let selectedQuote = null;
+
+function esc(v) {
+  return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function fmt(n) { return Number(n || 0).toLocaleString("vi-VN"); }
+function showAlert(ok, msg) {
+  const box = document.getElementById("alertBox");
+  box.className = "alert py-2 mb-3 " + (ok ? "alert-success" : "alert-danger");
+  box.textContent = msg;
+}
+
+async function loadRefs() {
+  const [cRes, pRes] = await Promise.all([
+    fetch("/api/v1/customers"),
+    fetch("/api/v1/ser-mst-part/all-active")
+  ]);
+  customers = await cRes.json();
+  parts = await pRes.json();
+  document.getElementById("qCus").innerHTML = customers.map(c => `<option value="${Number(c.id)}">${esc(c.code)} - ${esc(c.name)} (${esc(c.phone || c.mobile || "")})</option>`).join("");
+}
+
+async function loadQuotes(page) {
+  const qs = new URLSearchParams({
+    quoteNo: document.getElementById("fQuoteNo").value.trim(),
+    cusName: document.getElementById("fCusName").value.trim(),
+    createdDateFrom: document.getElementById("fFrom").value,
+    createdDateTo: document.getElementById("fTo").value,
+    flagCreated: document.getElementById("st1").checked ? "1" : "",
+    flagSOO: document.getElementById("st3").checked ? "1" : "",
+    flagSO: document.getElementById("st4").checked ? "1" : "",
+    flagSOAdjusted: document.getElementById("st5").checked ? "1" : "",
+    flagSORejected: document.getElementById("st6").checked ? "1" : "",
+    ft_PageIndex: String(page),
+    ft_PageSize: "30"
+  });
+  const res = await fetch(`${API}/search-dl?${qs}`);
+  const data = await res.json();
+  document.getElementById("pagingInfo").textContent = `Tổng ${data.itemCount || 0} báo giá`;
+  document.getElementById("quoteTbody").innerHTML = (data.items || []).map(q => `
+    <tr style="cursor:pointer" onclick="selectQuote(${Number(q.quoteID)})">
+      <td>${esc(q.quoteID)}</td>
+      <td class="fw-bold">${esc(q.quoteNo)}</td>
+      <td>${esc(q.cusName)}</td>
+      <td class="text-end">${fmt(q.sumAmount)}</td>
+      <td><span class="badge bg-info text-dark">${esc(q.statusText)}</span></td>
+    </tr>`).join("") || '<tr><td colspan="5" class="text-center text-muted py-3">Chưa có báo giá</td></tr>';
+}
+
+function resetFilter() {
+  ["fQuoteNo", "fCusName", "fFrom", "fTo"].forEach(id => { document.getElementById(id).value = ""; });
+  ["st1", "st3", "st4", "st5", "st6"].forEach(id => { document.getElementById(id).checked = false; });
+  loadQuotes(0);
+}
+
+function addLineRow(item) {
+  const tb = document.getElementById("lineTbody");
+  const tr = document.createElement("tr");
+  const opts = parts.map(p => `<option value="${Number(p.partID)}" data-price="${Number(p.price)}" data-vat="${Number(p.vat)}" data-tst="${esc(p.flagInTST)}">${esc(p.partCode)} - ${esc(p.vieName)} (Tồn:${esc(p.onHand)}${p.flagInTST === "1" ? ", TST" : ""})</option>`).join("");
+  tr.innerHTML = `
+    <td><select class="form-select form-select-sm ln-part" onchange="onPartPick(this)">${opts}</select></td>
+    <td><input type="number" step="0.01" class="form-control form-control-sm ln-qty" value="${item ? Number(item.quantity) : 1}" oninput="recalcLines()" /></td>
+    <td><input type="number" class="form-control form-control-sm ln-price" value="${item ? Number(item.price) : 0}" oninput="recalcLines()" /></td>
+    <td><input type="number" class="form-control form-control-sm ln-disc" value="${item ? Number(item.discountRate || 0) : 0}" oninput="recalcLines()" /></td>
+    <td><input type="number" class="form-control form-control-sm ln-vat" value="${item ? Number(item.vat) : 10}" oninput="recalcLines()" /></td>
+    <td class="text-end fw-semibold ln-amt">0</td>
+    <td><button class="btn btn-sm btn-outline-danger py-0 px-1" onclick="this.closest('tr').remove();recalcLines()">×</button></td>`;
+  tb.appendChild(tr);
+  const sel = tr.querySelector(".ln-part");
+  if (item && item.partID) sel.value = String(item.partID);
+  else onPartPick(sel);
+  recalcLines();
+}
+
+function onPartPick(sel) {
+  const opt = sel.selectedOptions[0];
+  if (!opt) return;
+  const tr = sel.closest("tr");
+  tr.querySelector(".ln-price").value = opt.dataset.price || "0";
+  tr.querySelector(".ln-vat").value = opt.dataset.vat || "10";
+  recalcLines();
+}
+
+function recalcLines() {
+  let sum = 0;
+  document.querySelectorAll("#lineTbody tr").forEach(tr => {
+    const qty = Number(tr.querySelector(".ln-qty").value || 0);
+    const price = Number(tr.querySelector(".ln-price").value || 0);
+    const disc = Number(tr.querySelector(".ln-disc").value || 0);
+    const vat = Number(tr.querySelector(".ln-vat").value || 0);
+    const amt = Math.round(qty * price * (1 - disc / 100) * (1 + vat / 100) * 100) / 100;
+    tr.querySelector(".ln-amt").textContent = fmt(amt);
+    sum += amt;
+  });
+  document.getElementById("lineSummary").textContent = `Tổng sau VAT: ${fmt(sum)} đ`;
+}
+
+function openForm(quoteObj) {
+  document.getElementById("formCard").classList.remove("d-none");
+  document.getElementById("lineTbody").innerHTML = "";
+  if (quoteObj) {
+    const h = quoteObj.ser_Inv_Quote;
+    document.getElementById("formTitle").textContent = `Sửa báo giá ${h.quoteNo}`;
+    document.getElementById("qId").value = h.quoteID;
+    document.getElementById("qCus").value = String(h.cusID);
+    document.getElementById("qReceive").value = h.receiveName || "";
+    document.getElementById("qPay").value = h.paymentMethod || "Tiền mặt";
+    document.getElementById("qRemark").value = h.remark || "";
+    (quoteObj.lst_Ser_Inv_QuotePartItems || []).forEach(it => addLineRow(it));
+  } else {
+    document.getElementById("formTitle").textContent = "Tạo báo giá phụ tùng mới (CreateDL)";
+    document.getElementById("qId").value = "";
+    document.getElementById("qReceive").value = "";
+    document.getElementById("qRemark").value = "";
+    addLineRow(null);
+  }
+}
+function closeForm() { document.getElementById("formCard").classList.add("d-none"); }
+
+async function saveQuote() {
+  const qId = document.getElementById("qId").value;
+  const items = [];
+  document.querySelectorAll("#lineTbody tr").forEach(tr => {
+    items.push({
+      PartID: Number(tr.querySelector(".ln-part").value),
+      Quantity: Number(tr.querySelector(".ln-qty").value),
+      Price: Number(tr.querySelector(".ln-price").value),
+      Factor: 1,
+      DiscountRate: Number(tr.querySelector(".ln-disc").value),
+      VAT: Number(tr.querySelector(".ln-vat").value)
+    });
+  });
+  const payload = {
+    Ser_Inv_Quote: {
+      QuoteID: qId ? Number(qId) : null,
+      CusID: Number(document.getElementById("qCus").value),
+      ReceiveName: document.getElementById("qReceive").value.trim(),
+      PaymentMethod: document.getElementById("qPay").value,
+      Remark: document.getElementById("qRemark").value.trim()
+    },
+    Lst_Ser_Inv_QuotePartItems: items
+  };
+  const res = await fetch(qId ? `${API}/update` : `${API}/create`, {
+    method: qId ? "PUT" : "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const j = await res.json();
+  showAlert(res.ok, res.ok ? (j.message || "Đã lưu báo giá") : `${j.errorCode}: ${j.error}`);
+  if (res.ok) {
+    closeForm();
+    await loadQuotes(0);
+    if (j.data && j.data.ser_Inv_Quote) await selectQuote(j.data.ser_Inv_Quote.quoteID);
+  }
+}
+
+async function selectQuote(id) {
+  const res = await fetch(`${API}/${id}`);
+  const j = await res.json();
+  if (!res.ok) { showAlert(false, `${j.errorCode}: ${j.error}`); return; }
+  selectedQuote = j.data;
+  const h = selectedQuote.ser_Inv_Quote;
+  document.getElementById("detailTitle").textContent = `Báo giá #${h.quoteID} — ${h.quoteNo} (${h.statusText})`;
+  document.getElementById("detailActions").classList.remove("d-none");
+  document.getElementById("detailBody").classList.remove("d-none");
+  document.getElementById("printBox").classList.add("d-none");
+  document.getElementById("lnkExport").href = `${API}/${h.quoteID}/export/dl`;
+  document.getElementById("detailMeta").innerHTML = `
+    <div><b>Khách hàng:</b> ${esc(h.cusName)} · <b>SĐT:</b> ${esc(h.mobile || h.phone)} · <b>Người nhận:</b> ${esc(h.receiveName)}</div>
+    <div><b>HTTT:</b> ${esc(h.paymentMethod)} · <b>Trước VAT:</b> ${fmt(h.totalBeforeVat)} · <b>VAT:</b> ${fmt(h.totalVat)} · <b>Tổng cộng:</b> <span class="fw-bold text-primary">${fmt(h.sumAmount)} đ</span></div>
+    <div><b>YC xuất kho:</b> ${esc(h.stockOutOrderNo || "Chưa tạo")} · <b>Phiếu xuất:</b> ${esc(h.stockOutID || "Chưa tạo")} · <b>RO liên kết:</b> ${esc(h.roNo || "Chưa chuyển")}</div>`;
+  document.getElementById("detailItems").innerHTML = (selectedQuote.lst_Ser_Inv_QuotePartItems || []).map(it => `
+    <tr>
+      <td>${esc(it.partCode)}</td><td>${esc(it.vieName)}</td><td>${esc(it.unit)}</td>
+      <td class="text-end">${esc(it.quantity)}</td><td class="text-end">${fmt(it.price)}</td>
+      <td class="text-end">${esc(it.discountRate)}%</td><td class="text-end">${esc(it.vat)}%</td>
+      <td class="text-end fw-semibold">${fmt(it.amount)}</td>
+      <td>${it.flagInTST === "1" ? '<span class="badge bg-warning text-dark">TST</span>' : ""}</td>
+    </tr>`).join("");
+}
+
+function editCurrent() { if (selectedQuote) openForm(selectedQuote); }
+
+async function createSoo() {
+  if (!selectedQuote) return;
+  const id = selectedQuote.ser_Inv_Quote.quoteID;
+  const res = await fetch(`${API}/${id}/create-soo`, { method: "POST" });
+  const j = await res.json();
+  showAlert(res.ok, res.ok ? j.message : `${j.errorCode}: ${j.error}`);
+  if (res.ok) { await loadQuotes(0); await selectQuote(id); }
+}
+
+async function convertToRo() {
+  if (!selectedQuote) return;
+  const id = selectedQuote.ser_Inv_Quote.quoteID;
+  const res = await fetch(`${API}/${id}/convert-ro`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ CarId: 0 })
+  });
+  const j = await res.json();
+  showAlert(res.ok, res.ok ? j.message : `${j.errorCode}: ${j.error}`);
+  if (res.ok) { await loadQuotes(0); await selectQuote(id); }
+}
+
+async function cancelCurrent() {
+  if (!selectedQuote) return;
+  const note = prompt("Nhập lý do hủy báo giá:");
+  if (note === null) return;
+  const id = selectedQuote.ser_Inv_Quote.quoteID;
+  const res = await fetch(`${API}/${id}/cancel`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ Note: note })
+  });
+  const j = await res.json();
+  showAlert(res.ok, res.ok ? j.message : `${j.errorCode}: ${j.error}`);
+  if (res.ok) { await loadQuotes(0); await selectQuote(id); }
+}
+
+async function deleteCurrent() {
+  if (!selectedQuote) return;
+  const id = selectedQuote.ser_Inv_Quote.quoteID;
+  if (!confirm(`Xóa báo giá #${id}?`)) return;
+  const res = await fetch(`${API}/${id}`, { method: "DELETE" });
+  const j = await res.json();
+  showAlert(res.ok, res.ok ? j.message : `${j.errorCode}: ${j.error}`);
+  if (res.ok) {
+    selectedQuote = null;
+    document.getElementById("detailActions").classList.add("d-none");
+    document.getElementById("detailBody").classList.add("d-none");
+    await loadQuotes(0);
+  }
+}
+
+async function printDoc(subPath) {
+  if (!selectedQuote) return;
+  const id = selectedQuote.ser_Inv_Quote.quoteID;
+  const res = await fetch(`${API}/${id}/${subPath}`);
+  const j = await res.json();
+  const box = document.getElementById("printBox");
+  box.classList.remove("d-none");
+  box.textContent = JSON.stringify(j, null, 2);
+}
+
+(async function init() { await loadRefs(); await loadQuotes(0); })();
+</script>
+</body>
+</html>

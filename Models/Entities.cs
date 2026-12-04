@@ -309,17 +309,58 @@ public class RepairLine : IOrgOwned
 }
 
 // ===== TỒN KHO / XUẤT KHO (Ser_Car_Inv_*) =====
-/// <summary>Phụ tùng (master) + tồn kho hiện có.</summary>
+/// <summary>Phụ tùng (master — port 1:1 Ser_MST_Part 43 cột nghiệp vụ) + tồn kho hiện có.</summary>
 public class Part : IOrgOwned
 {
-    public int Id { get; set; }
+    public int Id { get; set; }                   // PartID — ID phụ tùng
     public Guid OrgId { get; set; }
-    public string Code { get; set; } = "";
-    public string Name { get; set; } = "";
-    public string Unit { get; set; } = "cái";
-    public decimal Price { get; set; }            // giá bán
-    public int OnHand { get; set; }               // tồn kho
-    public int MinStock { get; set; } = 5;        // định mức cảnh báo
+    public string Code { get; set; } = "";        // PartCode — Mã phụ tùng
+    public string Name { get; set; } = "";        // VieName — Tên tiếng Việt phụ tùng
+    public string Unit { get; set; } = "cái";     // Unit — Đơn vị tính
+    public decimal Price { get; set; }            // Price — Giá bán lẻ niêm yết
+    public int OnHand { get; set; }               // InStockQuantity (int) — Tồn kho hiện có
+    public int MinStock { get; set; } = 5;        // MinQuantity (int) — Định mức cảnh báo tối thiểu
+
+    // ===== Bổ sung 1:1 cột nghiệp vụ từ idn.CarService.Common.Models.Ser_MST_Part =====
+    public string? DealerCode { get; set; }       // DealerCode — Mã đại lý quản lý
+    public string? PartGroupID { get; set; }      // PartGroupID — Mã nhóm vật tư / phụ tùng
+    public string? PartGroupName { get; set; }    // PartGroupName — Tên nhóm vật tư
+    public string? GroupName { get; set; }        // GroupName — Tên nhóm hiển thị
+    public string? PartTypeID { get; set; }       // PartTypeID — Mã loại hàng
+    public string? PartTypeName { get; set; }     // PartTypeName — Tên loại hàng
+    public string? TypeName { get; set; }         // TypeName — Tên loại hiển thị
+    public string? EngName { get; set; }          // EngName — Tên tiếng Anh phụ tùng
+    public string? Note { get; set; }             // Note — Ghi chú
+    public string? Location { get; set; }         // Location — Vị trí lưu kho
+    public decimal VAT { get; set; } = 10;        // VAT — Thuế suất VAT (%) [0..100]
+    public decimal Quantity { get; set; }         // Quantity — Số lượng tồn (decimal chính xác)
+    public decimal MinQuantity { get; set; } = 5; // MinQuantity — Số lượng tối thiểu
+    public decimal Cost { get; set; }             // Cost — Giá nhập / giá vốn
+    public string? Model { get; set; }            // Model — Dòng xe áp dụng
+    public string IsActive { get; set; } = "1";   // IsActive — Trạng thái hoạt động ("1"/"0")
+    public string FreqUsed { get; set; } = "0";   // FreqUsed — Cờ phụ tùng hay sử dụng ("1"/"0")
+    public string? CusDebt { get; set; }          // CusDebt — Công nợ / ghi nhận KH
+    public string FlagInTST { get; set; } = "0";  // FlagInTST — Cờ phụ tùng chính hãng TST ("1": cấm xóa & khóa VAT trên báo giá)
+    public decimal Factor { get; set; } = 1;      // Factor — Hệ số giá
+    public decimal InStockQuantity { get; set; }  // InStockQuantity — SL tồn kho khả dụng
+    public decimal InShipmentQuantity { get; set; } // InShipmentQuantity — SL đang giao
+    public decimal CouldUseQuantity { get; set; } // CouldUseQuantity — SL có thể xuất dùng
+    public decimal InventoryQuantity { get; set; }// InventoryQuantity — SL tồn kho tổng
+    public string? BalanceLocationId { get; set; }// BalanceLocationId — ID vị trí cân đối tồn
+    public string? BalanceLocationCode { get; set; } // BalanceLocationCode — Mã vị trí tồn
+    public string? LocationId { get; set; }       // LocationId — ID vị trí kho
+    public string? LocationCode { get; set; }     // LocationCode — Mã vị trí kho
+    public string? PartPriceID { get; set; }      // PartPriceID — ID bảng giá phụ tùng
+    public decimal PriceEffect { get; set; }      // PriceEffect — Giá hãng hiệu lực
+    public decimal PriceEffectTmp { get; set; }   // PriceEffectTmp — Giá hãng tạm tính
+    public string? TSTPartCode { get; set; }      // TSTPartCode — Mã phụ tùng TST chuẩn
+    public decimal TSTPrice { get; set; }         // TSTPrice — Giá bán NY từ TST hiện tại
+    public decimal TSTPriceBefore { get; set; }   // TSTPriceBefore — Giá bán NY từ TST gần nhất
+    public DateTime CreatedDate { get; set; } = DateTime.Now; // CreatedDate — Ngày tạo
+    public string? CreatedBy { get; set; }        // CreatedBy — Người tạo
+    public DateTime? LogLUDateTime { get; set; }  // LogLUDateTime — Ngày cập nhật cuối
+    public string? LogLUBy { get; set; }          // LogLUBy — Người cập nhật cuối
+
     public bool LowStock => OnHand <= MinStock;
     public decimal StockValue => OnHand * Price;
 }
