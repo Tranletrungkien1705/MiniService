@@ -192,11 +192,19 @@ async function loadList(page) {
       <td class="mono">${esc(x.taxCode || "—")}</td>
       <td><span class="badge ${x.isActive === "1" ? "bg-success" : "bg-secondary"}">${x.isActive === "1" ? "1" : "0"}</span></td>
       <td class="text-end text-nowrap">
-        <button class="btn btn-xs btn-sm btn-outline-primary py-0 px-1" onclick="editByNo('${esc(x.insNo)}')">Sửa</button>
-        <button class="btn btn-xs btn-sm btn-outline-danger py-0 px-1" onclick="deleteByNo('${esc(x.insNo)}')">Xóa</button>
+        <button class="btn btn-xs btn-sm btn-outline-primary py-0 px-1" data-act="edit" data-insno="${esc(x.insNo)}">Sửa</button>
+        <button class="btn btn-xs btn-sm btn-outline-danger py-0 px-1" data-act="del" data-insno="${esc(x.insNo)}">Xóa</button>
       </td>
     </tr>`).join("");
 }
+
+document.getElementById("insTbody").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-insno]");
+  if (!btn) return;
+  const no = btn.dataset.insno;
+  if (btn.dataset.act === "edit") editByNo(no);
+  else if (btn.dataset.act === "del") deleteByNo(no);
+});
 
 async function editByNo(insNo) {
   const res = await fetch(`${API}/${encodeURIComponent(insNo)}`);

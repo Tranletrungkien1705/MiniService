@@ -145,7 +145,7 @@ public class SerInsuranceService(AppDbContext db) : ISerInsuranceService
         var code = insNo.Trim().ToUpperInvariant();
         var entity = await db.SerInsurances.AsNoTracking().FirstOrDefaultAsync(x => x.InsNo == code);
         if (entity == null)
-            return Fail(404, "ErridNCarService.Ser_Insurance_NotExist", $"Không tìm thấy hãng bảo hiểm {code}.");
+            return Fail(404, "ErrCarSv.Ser_Insurance_NotExist", $"Không tìm thấy hãng bảo hiểm {code}.");
         return Ok(ProjectInsurance(entity));
     }
 
@@ -209,9 +209,9 @@ public class SerInsuranceService(AppDbContext db) : ISerInsuranceService
             return Fail(400, "ErrCarSv.Ser_Insurance_Update_InvalidAddress", "Địa chỉ không được để trống.");
 
         var insNo = dto.InsNo.Trim().ToUpperInvariant();
-        var entity = await db.SerInsurances.FirstOrDefaultAsync(x => x.InsNo == insNo);
+        var entity = await db.SerInsurances.FirstOrDefaultAsync(x => x.InsNo == insNo && x.IsActive == "1");
         if (entity == null)
-            return Fail(404, "ErridNCarService.Ser_Insurance_NotExist", $"Không tìm thấy hãng bảo hiểm {insNo}.");
+            return Fail(404, "ErrCarSv.Ser_Insurance_NotExist", $"Không tìm thấy hãng bảo hiểm đang hoạt động {insNo}.");
 
         // Anti-wipe: giữ nguyên giá trị cũ nếu các trường optional không truyền (null)
         entity.InsVieName = dto.InsVieName.Trim();
@@ -240,7 +240,7 @@ public class SerInsuranceService(AppDbContext db) : ISerInsuranceService
         var code = insNo.Trim().ToUpperInvariant();
         var entity = await db.SerInsurances.FirstOrDefaultAsync(x => x.InsNo == code);
         if (entity == null)
-            return Fail(404, "ErridNCarService.Ser_Insurance_NotExist", $"Không tìm thấy hãng bảo hiểm {code}.");
+            return Fail(404, "ErrCarSv.Ser_Insurance_NotExist", $"Không tìm thấy hãng bảo hiểm {code}.");
 
         db.SerInsurances.Remove(entity);
         await db.SaveChangesAsync();

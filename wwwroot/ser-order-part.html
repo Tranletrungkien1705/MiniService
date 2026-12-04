@@ -40,13 +40,17 @@
 
   <div class="card p-3 mb-3">
     <div class="row g-2 align-items-end">
-      <div class="col-md-3">
-        <label class="form-label small mb-0">Số đơn hàng (OrderPartNo)</label>
+      <div class="col-md-2">
+        <label class="form-label small mb-0">Số đơn hàng</label>
         <input id="fOrderPartNo" class="form-control form-control-sm" />
       </div>
-      <div class="col-md-3">
+      <div class="col-md-2">
+        <label class="form-label small mb-0">Số ĐH NCC</label>
+        <input id="fOrderSuppierNo" class="form-control form-control-sm" />
+      </div>
+      <div class="col-md-2">
         <label class="form-label small mb-0">Mã NCC (SupplierID)</label>
-        <input id="fSupplierID" class="form-control form-control-sm" placeholder="VD: NCC01" />
+        <input id="fSupplierID" class="form-control form-control-sm" placeholder="VD: SUP02" />
       </div>
       <div class="col-md-2">
         <label class="form-label small mb-0">Trạng thái ĐH</label>
@@ -58,11 +62,29 @@
         </select>
       </div>
       <div class="col-md-2">
+        <label class="form-label small mb-0">TT NCC (Supplier)</label>
+        <select id="fSupStatus" class="form-select form-select-sm">
+          <option value="">Tất cả</option>
+          <option value="1">1 - Chờ duyệt</option>
+          <option value="2">2 - Đã duyệt</option>
+          <option value="4">4 - Hoàn thiện</option>
+          <option value="7">7 - Lỗi</option>
+        </select>
+      </div>
+      <div class="col-md-2">
         <label class="form-label small mb-0">Mã phụ tùng</label>
         <input id="fPartCode" class="form-control form-control-sm" />
       </div>
       <div class="col-md-2">
-        <button class="btn btn-sm btn-primary w-100" onclick="loadOrders(0)">Tìm kiếm</button>
+        <label class="form-label small mb-0">Từ ngày</label>
+        <input id="fFrom" type="date" class="form-control form-control-sm" />
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small mb-0">Đến ngày</label>
+        <input id="fTo" type="date" class="form-control form-control-sm" />
+      </div>
+      <div class="col-md-2">
+        <button class="btn btn-sm btn-primary w-100" id="btnSearchOrders">Tìm kiếm</button>
       </div>
     </div>
   </div>
@@ -122,13 +144,22 @@
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
           <span class="fw-bold" id="detailTitle">Chọn đơn đặt hàng bên trái để thao tác</span>
           <div id="detailActions" class="d-none d-flex gap-1 flex-wrap">
+            <button id="btnEditOrder" class="btn btn-sm btn-outline-secondary">Sửa đơn (UpdateDL)</button>
             <button id="btnApproveTst" class="btn btn-sm btn-outline-primary" onclick="approveTst()">Gửi TST (ApproveTSTDL)</button>
             <button id="btnApprove" class="btn btn-sm btn-success" onclick="approveOrder()">Duyệt ĐH (ApproveDL)</button>
+            <button id="btnCreateStockIn" class="btn btn-sm btn-warning">Tạo Phiếu Nhập (CreateStockInDL)</button>
             <button id="btnDelete" class="btn btn-sm btn-danger" onclick="deleteOrder()">Xóa (DeleteDL)</button>
           </div>
         </div>
         <div id="detailBody" class="d-none">
           <div id="detailMeta" class="small p-2 bg-light rounded mb-2"></div>
+          <div id="editBox" class="d-none border rounded p-2 mb-2 bg-light">
+            <div class="row g-2 align-items-end">
+              <div class="col-md-4"><label class="form-label small mb-0">Hình thức giao</label><select id="eDeliveryForm" class="form-select form-select-sm"><option value="1">1 - Thường</option><option value="2">2 - Bảo hành</option></select></div>
+              <div class="col-md-4"><label class="form-label small mb-0">Ghi chú (Remark)</label><input id="eRemark" class="form-control form-control-sm" /></div>
+              <div class="col-md-4"><button id="btnSaveEditOrder" class="btn btn-sm btn-primary w-100">Lưu sửa đơn (PUT)</button></div>
+            </div>
+          </div>
           <div class="table-responsive">
             <table class="table table-sm table-bordered mb-0">
               <thead><tr><th>PartID</th><th>Mã PT</th><th>Tên phụ tùng</th><th class="text-end">SL đặt</th><th class="text-end">SL duyệt</th><th class="text-end">Đơn giá</th><th class="text-end">CK%</th><th class="text-end">VAT%</th><th class="text-end">Sau VAT</th></tr></thead>
@@ -166,9 +197,13 @@ function closeCreate() { document.getElementById("createCard").classList.add("d-
 async function loadOrders(page) {
   const qs = new URLSearchParams({
     orderPartNo: document.getElementById("fOrderPartNo").value.trim(),
+    orderSuppierNo: document.getElementById("fOrderSuppierNo").value.trim(),
     supplierID: document.getElementById("fSupplierID").value.trim(),
     orderPartStatus: document.getElementById("fStatus").value,
+    supplierStatus: document.getElementById("fSupStatus").value,
     partCode: document.getElementById("fPartCode").value.trim(),
+    createDTimeFrom: document.getElementById("fFrom").value,
+    createDTimeTo: document.getElementById("fTo").value,
     ft_PageIndex: page || 0,
     ft_PageSize: 20
   });
@@ -177,7 +212,7 @@ async function loadOrders(page) {
   if (!res.ok) { showAlert(false, `${j.errorCode}: ${j.error}`); return; }
   document.getElementById("pagingInfo").textContent = `Tổng ${j.itemCount || 0} đơn`;
   document.getElementById("orderTbody").innerHTML = (j.items || j.dataList || []).map(x => `
-    <tr style="cursor:pointer" onclick="selectOrder('${esc(x.orderPartNo)}')">
+    <tr style="cursor:pointer" data-orderpartno="${esc(x.orderPartNo)}">
       <td class="mono fw-semibold text-primary">${esc(x.orderPartNo)}</td>
       <td>${esc(x.orderPartType)} <span class="badge bg-light text-dark">${x.flagTST === "1" ? "TST" : "DL"}</span></td>
       <td>${esc(x.supplierID)}</td>
@@ -185,6 +220,12 @@ async function loadOrders(page) {
       <td><span class="badge bg-info text-dark">${esc(x.orderPartStatus)} / ${esc(x.supplierStatus)}</span></td>
     </tr>`).join("");
 }
+
+document.getElementById("btnSearchOrders").addEventListener("click", () => loadOrders(0));
+document.getElementById("orderTbody").addEventListener("click", (e) => {
+  const tr = e.target.closest("tr[data-orderpartno]");
+  if (tr) selectOrder(tr.dataset.orderpartno);
+});
 
 async function selectOrder(orderPartNo) {
   const res = await fetch(`${API}/${encodeURIComponent(orderPartNo)}`);
@@ -200,7 +241,7 @@ async function selectOrder(orderPartNo) {
     <div><b>Số đơn TST:</b> <span class="mono">${esc(h.orderSuppierNo || "—")}</span> · <b>Trước CK:</b> ${fmt(h.totalValOrderBeforeDc)} · <b>Sau VAT:</b> <span class="fw-bold text-primary">${fmt(h.totalValOrderAfterVAT)} đ</span></div>`;
   document.getElementById("detailLines").innerHTML = (selectedOrder.lst_Ser_Order_PartDtl || []).map(d => `
     <tr>
-      <td>${esc(d.partID)}</td><td class="mono">${esc(d.partCode)}</td><td>${esc(d.vieName)}</td>
+      <td>${esc(d.partID)}</td><td class="mono">${esc(d.part_PartCode || d.partCode || "")}</td><td>${esc(d.part_VieName || d.vieName || "")}</td>
       <td class="text-end">${esc(d.qtyOrd)}</td><td class="text-end">${esc(d.qtyAppr)}</td>
       <td class="text-end">${fmt(d.price)}</td><td class="text-end">${esc(d.discountRate)}</td>
       <td class="text-end">${esc(d.vat)}</td><td class="text-end fw-semibold">${fmt(d.tpAfterVAT)}</td>
@@ -304,6 +345,53 @@ async function deleteOrder() {
     await loadOrders(0);
   }
 }
+
+document.getElementById("btnEditOrder").addEventListener("click", () => {
+  if (!selectedOrder) return;
+  const h = selectedOrder.header || selectedOrder.ser_Order_Part;
+  document.getElementById("eDeliveryForm").value = h.deliveryFormCode || "1";
+  document.getElementById("eRemark").value = h.remark || "";
+  document.getElementById("editBox").classList.toggle("d-none");
+});
+
+document.getElementById("btnSaveEditOrder").addEventListener("click", async () => {
+  if (!selectedOrder) return;
+  const h = selectedOrder.header || selectedOrder.ser_Order_Part;
+  const dtl = (selectedOrder.lst_Ser_Order_PartDtl || []).map(d => ({
+    PartID: d.partID, QtyOrd: d.qtyOrd, Price: d.price, DiscountRate: d.discountRate, VAT: d.vat
+  }));
+  const res = await fetch(`${API}/update`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      Ser_Order_Part: {
+        OrderPartNo: h.orderPartNo,
+        SupplierID: h.supplierID,
+        PartGroupID: h.partGroupID,
+        DeliveryFormCode: document.getElementById("eDeliveryForm").value,
+        DeliveryLocationCode: h.deliveryLocationCode || "KHO-DL",
+        VIN: h.vin || null,
+        Remark: document.getElementById("eRemark").value.trim()
+      },
+      Lst_Ser_Order_PartDtl: dtl
+    })
+  });
+  const j = await res.json();
+  showAlert(res.ok, res.ok ? (j.message || "Cập nhật thành công") : `${j.errorCode}: ${j.error}`);
+  if (res.ok) { document.getElementById("editBox").classList.add("d-none"); await loadOrders(0); await selectOrder(h.orderPartNo); }
+});
+
+document.getElementById("btnCreateStockIn").addEventListener("click", async () => {
+  if (!selectedOrder) return;
+  const h = selectedOrder.header || selectedOrder.ser_Order_Part;
+  const res = await fetch(`${API}/create-stockin`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ Ser_Order_Part: { OrderPartNo: h.orderPartNo } })
+  });
+  const j = await res.json();
+  showAlert(res.ok, res.ok ? (j.message || "Tạo thông tin nhập kho thành công") : `${j.errorCode}: ${j.error}`);
+});
 
 loadOrders(0);
 </script>

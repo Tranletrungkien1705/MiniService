@@ -243,6 +243,155 @@ public static class Seeder
                 new SerMstService { SerId = "SV03", SerCode = "BD20K", SerName = "Công bảo dưỡng cấp 20.000km", StdManHour = 1.5m, Price = 500000, VAT = 10, FlagWarranty = "0", FlagActive = "1" });
             await db.SaveChangesAsync();
         }
+        // Wave 4: Danh mục Phân loại Khiếu nại & Loại Ảnh Khiếu nại
+        if (!await db.MstOrderComplainTypes.AnyAsync())
+        {
+            db.MstOrderComplainTypes.AddRange(
+                new MstOrderComplainType { OrderComplainType = "THIEU", OrderComplainTypeName = "Giao thiếu số lượng", FlagActive = "1", LogLUBy = "seed" },
+                new MstOrderComplainType { OrderComplainType = "HONG", OrderComplainTypeName = "Hư hỏng / móp méo khi vận chuyển", FlagActive = "1", LogLUBy = "seed" },
+                new MstOrderComplainType { OrderComplainType = "SAIMA", OrderComplainTypeName = "Giao sai mã phụ tùng", FlagActive = "1", LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        if (!await db.MstOrderComplainImageTypes.AnyAsync())
+        {
+            db.MstOrderComplainImageTypes.AddRange(
+                new MstOrderComplainImageType { OrderComplainImageType = "IMG_BOX", OrderComplainImageName = "Ảnh bao bì / kiện hàng", FlagActive = "1", LogLUBy = "seed" },
+                new MstOrderComplainImageType { OrderComplainImageType = "IMG_PART", OrderComplainImageName = "Ảnh chi tiết phụ tùng lỗi", FlagActive = "1", LogLUBy = "seed" },
+                new MstOrderComplainImageType { OrderComplainImageType = "IMG_BILL", OrderComplainImageName = "Ảnh phiếu giao hàng", FlagActive = "1", LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 4: Danh mục Loại Cuộc Hẹn & Khoang Sửa Chữa
+        if (!await db.MstSerAppTypes.AnyAsync())
+        {
+            db.MstSerAppTypes.AddRange(
+                new MstSerAppType { AppTypeCode = "BDD", AppTypeName = "Bảo dưỡng định kỳ" },
+                new MstSerAppType { AppTypeCode = "SCC", AppTypeName = "Sửa chữa chung" },
+                new MstSerAppType { AppTypeCode = "SCD", AppTypeName = "Sửa chữa đồng sơn" },
+                new MstSerAppType { AppTypeCode = "BH", AppTypeName = "Kiểm tra bảo hành" });
+            await db.SaveChangesAsync();
+        }
+        if (!await db.SerCavities.AnyAsync())
+        {
+            db.SerCavities.AddRange(
+                new SerCavity { CavityNo = "K01", CavityName = "Khoang Bảo dưỡng nhanh 01", CavityType = "BDD", DealerCode = "VNN054", IsActive = "1" },
+                new SerCavity { CavityNo = "K02", CavityName = "Khoang Sửa chữa chung 02", CavityType = "SCC", DealerCode = "VNN054", IsActive = "1" },
+                new SerCavity { CavityNo = "K03", CavityName = "Khoang Đồng sơn 03", CavityType = "SCD", DealerCode = "VNN054", IsActive = "1" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 4: Demo Phiếu nhập kho (Ser_Inv_StockIn)
+        if (!await db.SerInvStockIns.AnyAsync())
+        {
+            var pt1 = await db.Parts.OrderBy(p => p.Id).FirstOrDefaultAsync();
+            if (pt1 != null)
+            {
+                db.SerInvStockIns.Add(new SerInvStockIn
+                {
+                    StockInNo = "PN-VNN054-261205-001", StockInType = "1", StockInDate = DateTime.Now.Date,
+                    DealerCode = "VNN054", SupplierID = "SUP02", SupplierName = "Kho Phụ tùng Chính hãng TST",
+                    StaffID = "NVK01", UserCode = "nvk01", UserName = "Nguyễn Văn Kho", BillNo = "HD00123",
+                    Status = SerInvStockInStatusCode.Pending, Description = "Nhập bổ sung dầu động cơ",
+                    CreatedBy = "seed",
+                    Details =
+                    [
+                        new SerInvStockInDetail
+                        {
+                            StockInNO = "PN-VNN054-261205-001", DealerCode = "VNN054",
+                            PartID = pt1.Id, PartCode = pt1.Code, VieName = pt1.Name, Unit = pt1.Unit,
+                            Quantity = 5, Price = pt1.Cost > 0 ? pt1.Cost : 480000, VAT = pt1.VAT,
+                            InStock = pt1.Quantity, BeforeTax = 5 * (pt1.Cost > 0 ? pt1.Cost : 480000),
+                            AfterTax = 5 * (pt1.Cost > 0 ? pt1.Cost : 480000) * (1 + pt1.VAT / 100m),
+                            PlanLocationID = "LOC01", PlanLocationCode = "K1-A01", PlanLocationName = "Kệ 1 - A01",
+                            ActualLocationID = "LOC01"
+                        }
+                    ]
+                });
+                await db.SaveChangesAsync();
+            }
+        }
+        // Wave 4: Demo Khiếu nại đơn hàng (Ser_OrderComplain)
+        if (!await db.SerOrderComplains.AnyAsync())
+        {
+            db.SerOrderComplains.Add(new SerOrderComplain
+            {
+                OrderComplainNo = "KN-VNN054-261205-001", DealerCode = "VNN054", DealerName = "Demo Service VNN054",
+                OrderComplainType = "THIEU", OrderComplainTypeName = "Giao thiếu số lượng",
+                PartCode = "PT002", VieName = "Lọc dầu động cơ", Quantity = 2, VINCode = "RLHXXAC001",
+                Description = "Kiện hàng giao thiếu 2 lọc dầu so với phiếu xuất kho", RequestOrderNo = "YCGH-001",
+                TransportUnit = "Vận tải Trường Hải", DeliveryBy = "Lê Văn Giao", DeliveryLocation = "12 Láng Hạ, Hà Nội",
+                ReceiveBy = "Nguyễn Văn Kho", DMSOrderComplainStatus = SerOrderComplainDmsStatusCode.Pending, CreateBy = "seed",
+                AttachFiles =
+                [
+                    new SerOrderComplainAttachFile
+                    {
+                        OrderComplainNo = "KN-VNN054-261205-001", OrderComplainImageType = "IMG_BOX",
+                        OrderComplainImageName = "Ảnh bao bì / kiện hàng", ImageName = "kien_hang_01.jpg",
+                        ImagePath = "/uploads/ordercomplain/kien_hang_01.jpg"
+                    }
+                ]
+            });
+            await db.SaveChangesAsync();
+        }
+        // Wave 4: Demo Cuộc hẹn dịch vụ (Ser_App)
+        if (!await db.SerApps.AnyAsync())
+        {
+            var cus = await db.Customers.OrderBy(c => c.Id).FirstOrDefaultAsync();
+            var car = await db.Cars.OrderBy(c => c.Id).FirstOrDefaultAsync();
+            var cav = await db.SerCavities.OrderBy(c => c.Id).FirstOrDefaultAsync();
+            if (cus != null && car != null && cav != null)
+            {
+                var dtFrom = DateTime.Now.Date.AddDays(1);
+                db.SerApps.Add(new SerApp
+                {
+                    AppNo = "HEN-VNN054-261205-001", DealerCode = "VNN054",
+                    CusID = cus.Id, CusName = cus.Name, CusTel = cus.Phone, CusMobile = cus.Mobile, CusAddress = cus.Address,
+                    CarID = car.Id, PlateNo = car.Plate, FrameNo = car.Vin, EngineNo = car.EngineNo,
+                    TradeMarkCode = car.TradeMarkCode, TradeMarkName = car.TradeMarkName, ModelID = car.ModelID, ModelName = car.Model,
+                    TrademarkNameModel = $"{car.TradeMarkName} - {car.Model}",
+                    CavityID = cav.Id.ToString(), CavityName = cav.CavityName, sc_CavityNo = cav.CavityNo, sc_CavityName = cav.CavityName,
+                    AppTypeCode = "BDD", AppDateTimeFrom = dtFrom, AppTimeFrom = "09:00:00",
+                    AppDateTime = dtFrom, AppTime = "11:00:00", AppStatus = SerAppStatusCode.Pending,
+                    CusRequest = "Bảo dưỡng định kỳ 30.000km + kiểm tra phanh", CVDVCode = "CVDV01", EngineerName = "CVDV Nam",
+                    Creator = "seed", UserName = "seed", Source = "DMS",
+                    ServiceItems = [new SerAppServiceItem { SerID = "SV03", SerCode = "BD20K", SerName = "Công bảo dưỡng cấp 20.000km", StdManHour = 1.5m }]
+                });
+                await db.SaveChangesAsync();
+            }
+        }
+        // Wave 4: Demo Thư viện kỹ thuật (Ser_Technical_Library)
+        if (!await db.SerTechnicalLibraries.AnyAsync())
+        {
+            db.SerTechnicalLibraries.AddRange(
+                new SerTechnicalLibrary
+                {
+                    TechnicalLibraryCode = "TL-VNN054-261205-001", DealerCode = "VNN054", DealerName = "Demo Service VNN054",
+                    PlateNo = "30A-123.45", Model = "Accent 2022", Engine = "G4LC 1.4L", Gear = "AT 6 cấp", Version = "2022",
+                    ReRepairType = "Động cơ", ReRepairRemark = "Đã vệ sinh kim phun lần trước",
+                    ReRepairFeedback = "Xe rung nhẹ ở chế độ không tải khi bật điều hòa",
+                    ReRepairReason = "Bẩn bướm ga và bugi đánh lửa kém",
+                    ReRepairSolution = "Vệ sinh cổ hút bướm ga, thay bộ bugi Iridium mới",
+                    ExclusionTest = "Đã loại trừ lỗi áp suất nhiên liệu", Type = SerTechnicalLibraryTypeCode.ReRepair,
+                    IsActive = "1", ApprovedBy = "htc-admin", ApprovedDate = DateTime.Now, CreatedBy = "seed"
+                });
+            await db.SaveChangesAsync();
+        }
+        // Wave 4: Demo Chiến dịch Marketing (Ser_CampaignMarketing)
+        if (!await db.SerCampaignMarketings.AnyAsync())
+        {
+            db.SerCampaignMarketings.Add(new SerCampaignMarketing
+            {
+                CamMarketingNo = "MK-261205-001", CamMarketingName = "Tri ân bảo dưỡng mùa đông 2026",
+                CamMarketingDesc = "Giảm 15% dầu động cơ & lọc dầu cho xe Accent/Tucson",
+                EffDateStart = DateTime.Now.Date, EffDateEnd = DateTime.Now.Date.AddMonths(2),
+                WarrantyDateStart = DateTime.Now.Date.AddYears(-3), WarrantyDateEnd = DateTime.Now.Date,
+                ConditionDealer = "VNN054", ConditionPlateNo = "30A,51G", ConditionVIN = "RLH",
+                CamMarketingStatus = SerCamMarketingStatusCode.Pending, CreateBy = "seed",
+                Parts = [new SerCampaignMarketingPart { CamMarketingNo = "MK-261205-001", PartCode = "PT001", PercentDiscount = 15, CamMarketingPartStatus = "P" }],
+                Dealers = [new SerCampaignMarketingDealer { CamMarketingNo = "MK-261205-001", DealerCode = "VNN054", CamMarketingDealerStatus = "P" }],
+                PlateNos = [new SerCampaignMarketingPlateNo { CamMarketingNo = "MK-261205-001", StartPlateNo = "30A", CamMarketingPlateNoStatus = "P" }],
+                VINs = [new SerCampaignMarketingVIN { CamMarketingNo = "MK-261205-001", VIN = "RLH", CamMarketingVINStatus = "P" }]
+            });
+            await db.SaveChangesAsync();
+        }
     }
 
     /// <summary>
@@ -429,7 +578,100 @@ public static class Seeder
             $@"CREATE TABLE IF NOT EXISTS ""SerROWarrantyReportTransactions"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
                 ""ROWId"" INTEGER NOT NULL DEFAULT 0, ""ROWNo"" TEXT, ""Creator"" TEXT, ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 ""CurrentStatus"" TEXT NOT NULL DEFAULT '', ""Note"" TEXT, ""CreatedBy"" TEXT)",
-            @"CREATE INDEX IF NOT EXISTS ""IX_SerROWarrantyReportTransactions_OrgId_ROWId"" ON ""SerROWarrantyReportTransactions"" (""OrgId"", ""ROWId"")"
+            @"CREATE INDEX IF NOT EXISTS ""IX_SerROWarrantyReportTransactions_OrgId_ROWId"" ON ""SerROWarrantyReportTransactions"" (""OrgId"", ""ROWId"")",
+            // Wave 4 SQLite tables & indexes
+            $@"CREATE TABLE IF NOT EXISTS ""SerInvStockIns"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""StockInNo"" TEXT NOT NULL DEFAULT '', ""StockInType"" TEXT NOT NULL DEFAULT '1', ""StockInDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ""Description"" TEXT, ""DriverName"" TEXT, ""DrivingLicense"" TEXT, ""DriverID"" TEXT, ""TruckNo"" TEXT, ""StockOutNo"" TEXT,
+                ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT, ""SupplierID"" TEXT NOT NULL DEFAULT '', ""UserCode"" TEXT, ""Status"" TEXT NOT NULL DEFAULT '1',
+                ""DealerCode"" TEXT, ""BillNo"" TEXT, ""IsAdjustment"" TEXT NOT NULL DEFAULT '0', ""AdjustmentBy"" TEXT, ""AdjustmentDate"" TEXT, ""AdjustmentNote"" TEXT,
+                ""OldStockInID"" INTEGER, ""RejectBy"" TEXT, ""RejectDate"" TEXT, ""RejectDescription"" TEXT, ""OrderPartId"" INTEGER, ""OrderPartNo"" TEXT,
+                ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT, ""TSTRequestNo"" TEXT, ""SupplierName"" TEXT, ""UserName"" TEXT,
+                ""OldStockInNo"" TEXT, ""OrderPartType"" TEXT, ""FlagOrderNCC"" TEXT NOT NULL DEFAULT '0', ""StaffID"" TEXT NOT NULL DEFAULT '', ""StockCommitted"" INTEGER NOT NULL DEFAULT 0)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerInvStockIns_OrgId_StockInNo"" ON ""SerInvStockIns"" (""OrgId"", ""StockInNo"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerInvStockInDetails"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""StockInID"" INTEGER NOT NULL DEFAULT 0, ""StockInNO"" TEXT NOT NULL DEFAULT '', ""PartID"" INTEGER NOT NULL DEFAULT 0,
+                ""PartCode"" TEXT, ""VieName"" TEXT, ""Unit"" TEXT, ""Quantity"" TEXT NOT NULL DEFAULT '0', ""Description"" TEXT, ""StockOutOrderNo"" TEXT,
+                ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT, ""DealerCode"" TEXT, ""PlanLocationID"" TEXT, ""PlanLocationName"" TEXT, ""PlanLocationCode"" TEXT,
+                ""ActualLocationID"" TEXT, ""Price"" TEXT NOT NULL DEFAULT '0', ""VAT"" TEXT NOT NULL DEFAULT '10', ""InStock"" TEXT NOT NULL DEFAULT '0',
+                ""BeforeTax"" TEXT NOT NULL DEFAULT '0', ""AfterTax"" TEXT NOT NULL DEFAULT '0', ""GCOLCOLOR"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerInvStockInDetails_OrgId_StockInID_PartID"" ON ""SerInvStockInDetails"" (""OrgId"", ""StockInID"", ""PartID"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MstOrderComplainTypes"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""OrderComplainType"" TEXT NOT NULL DEFAULT '', ""OrderComplainTypeName"" TEXT NOT NULL DEFAULT '', ""FlagActive"" TEXT NOT NULL DEFAULT '1', ""LogLUDTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstOrderComplainTypes_OrgId_OrderComplainType"" ON ""MstOrderComplainTypes"" (""OrgId"", ""OrderComplainType"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MstOrderComplainImageTypes"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""OrderComplainImageType"" TEXT NOT NULL DEFAULT '', ""OrderComplainImageName"" TEXT NOT NULL DEFAULT '', ""FlagActive"" TEXT NOT NULL DEFAULT '1', ""LogLUDTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstOrderComplainImageTypes_OrgId_OrderComplainImageType"" ON ""MstOrderComplainImageTypes"" (""OrgId"", ""OrderComplainImageType"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerOrderComplains"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""OrderComplainNo"" TEXT NOT NULL DEFAULT '', ""DealerCode"" TEXT, ""DealerName"" TEXT, ""OrderComplainType"" TEXT NOT NULL DEFAULT '', ""OrderComplainTypeName"" TEXT,
+                ""PartCode"" TEXT NOT NULL DEFAULT '', ""VieName"" TEXT, ""Quantity"" TEXT NOT NULL DEFAULT '0', ""VINCode"" TEXT, ""Description"" TEXT,
+                ""RequestOrderNo"" TEXT, ""OrderNo"" TEXT, ""TSTOrderComplainNo"" TEXT, ""TSTEmployeeCode"" TEXT, ""TSTSolution"" TEXT, ""TSTID"" TEXT, ""TSTLUDTime"" TEXT,
+                ""TransportUnit"" TEXT, ""DeliveryDateTime"" TEXT, ""DeliveryBy"" TEXT, ""DeliveryLocation"" TEXT, ""ReceiveBy"" TEXT, ""AssembleDateTime"" TEXT, ""AssembleBy"" TEXT,
+                ""CreateDTime"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreateBy"" TEXT, ""DMSOrderComplainStatus"" TEXT NOT NULL DEFAULT 'P',
+                ""TSTOrderComplainStatus"" TEXT, ""LogLUDTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerOrderComplains_OrgId_OrderComplainNo"" ON ""SerOrderComplains"" (""OrgId"", ""OrderComplainNo"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerOrderComplainAttachFiles"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""OrderComplainId"" INTEGER NOT NULL DEFAULT 0, ""OrderComplainNo"" TEXT NOT NULL DEFAULT '', ""OrderComplainImageType"" TEXT NOT NULL DEFAULT '',
+                ""OrderComplainImageName"" TEXT, ""ImageName"" TEXT NOT NULL DEFAULT '', ""ImagePath"" TEXT)",
+            $@"CREATE TABLE IF NOT EXISTS ""MstSerAppTypes"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""AppTypeCode"" TEXT NOT NULL DEFAULT '', ""AppTypeName"" TEXT NOT NULL DEFAULT '')",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstSerAppTypes_OrgId_AppTypeCode"" ON ""MstSerAppTypes"" (""OrgId"", ""AppTypeCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerCavities"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""CavityNo"" TEXT NOT NULL DEFAULT '', ""CavityName"" TEXT NOT NULL DEFAULT '', ""CavityType"" TEXT, ""DealerCode"" TEXT, ""IsActive"" TEXT NOT NULL DEFAULT '1', ""Note"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerCavities_OrgId_CavityNo"" ON ""SerCavities"" (""OrgId"", ""CavityNo"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerApps"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""AppNo"" TEXT NOT NULL DEFAULT '', ""ReceptionFNo"" TEXT, ""DealerCode"" TEXT, ""CusID"" INTEGER NOT NULL DEFAULT 0,
+                ""CusName"" TEXT, ""CusTel"" TEXT, ""CusMobile"" TEXT, ""CusAddress"" TEXT, ""OwnerName"" TEXT, ""TaxCode"" TEXT,
+                ""ProvinceCode"" TEXT, ""ProvinceName"" TEXT, ""DistrictCode"" TEXT, ""DistrictName"" TEXT,
+                ""CarID"" INTEGER NOT NULL DEFAULT 0, ""PlateNo"" TEXT, ""FrameNo"" TEXT, ""EngineNo"" TEXT, ""ColorCode"" TEXT, ""ProductionCode"" TEXT, ""ProductYear"" TEXT, ""MemberCarID"" TEXT,
+                ""TradeMarkCode"" TEXT, ""TradeMarkName"" TEXT, ""ModelID"" TEXT, ""ModelName"" TEXT, ""TrademarkNameModel"" TEXT,
+                ""UserName"" TEXT, ""Creator"" TEXT, ""Source"" TEXT NOT NULL DEFAULT 'DMS', ""EngineerName"" TEXT, ""CVDVCode"" TEXT,
+                ""CavityID"" TEXT NOT NULL DEFAULT '', ""CavityName"" TEXT, ""sc_CavityNo"" TEXT, ""sc_CavityName"" TEXT,
+                ""se_EngineerNo"" TEXT, ""se_EngineerId"" TEXT, ""se_EngineerName"" TEXT, ""srf_ReceptionFNo"" TEXT,
+                ""AppDateTimeFrom"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""AppTimeFrom"" TEXT NOT NULL DEFAULT '08:00:00',
+                ""AppDateTime"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""AppTime"" TEXT NOT NULL DEFAULT '17:00:00',
+                ""AppStatus"" TEXT NOT NULL DEFAULT '1', ""CusRequest"" TEXT, ""AppTypeCode"" TEXT NOT NULL DEFAULT '',
+                ""ROID"" INTEGER, ""RONo"" TEXT, ""InsNo"" TEXT, ""Note"" TEXT, ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerApps_OrgId_AppNo"" ON ""SerApps"" (""OrgId"", ""AppNo"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerAppServiceItems"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""AppId"" INTEGER NOT NULL DEFAULT 0, ""SerID"" TEXT NOT NULL DEFAULT '', ""SerCode"" TEXT, ""SerName"" TEXT, ""Note"" TEXT, ""StdManHour"" TEXT NOT NULL DEFAULT '1')",
+            $@"CREATE TABLE IF NOT EXISTS ""SerAppPartItems"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""AppId"" INTEGER NOT NULL DEFAULT 0, ""PartID"" INTEGER NOT NULL DEFAULT 0, ""PartCode"" TEXT, ""VieName"" TEXT, ""EngName"" TEXT, ""Unit"" TEXT,
+                ""InventoryQuantity"" TEXT NOT NULL DEFAULT '0', ""Quantity"" TEXT NOT NULL DEFAULT '0', ""Note"" TEXT, ""Need"" TEXT NOT NULL DEFAULT '0')",
+            $@"CREATE TABLE IF NOT EXISTS ""SerTechnicalLibraries"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""TechnicalLibraryCode"" TEXT NOT NULL DEFAULT '', ""DealerCode"" TEXT, ""DealerName"" TEXT, ""PlateNo"" TEXT,
+                ""Model"" TEXT NOT NULL DEFAULT '', ""Engine"" TEXT NOT NULL DEFAULT '', ""Gear"" TEXT, ""Version"" TEXT NOT NULL DEFAULT '',
+                ""ReRepairType"" TEXT NOT NULL DEFAULT '', ""ReRepairRemark"" TEXT, ""ReRepairFeedback"" TEXT NOT NULL DEFAULT '',
+                ""ReRepairReason"" TEXT NOT NULL DEFAULT '', ""ReRepairSolution"" TEXT NOT NULL DEFAULT '', ""ExclusionTest"" TEXT,
+                ""Type"" TEXT NOT NULL DEFAULT '0', ""Remark"" TEXT, ""IsActive"" TEXT NOT NULL DEFAULT '0', ""ApprovedDate"" TEXT, ""ApprovedBy"" TEXT,
+                ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerTechnicalLibraries_OrgId_TechnicalLibraryCode"" ON ""SerTechnicalLibraries"" (""OrgId"", ""TechnicalLibraryCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerCampaignMarketings"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""CamMarketingNo"" TEXT NOT NULL DEFAULT '', ""CreateDTime"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreateBy"" TEXT,
+                ""CamMarketingName"" TEXT NOT NULL DEFAULT '', ""CamMarketingDesc"" TEXT, ""EffDateStart"" TEXT, ""WarrantyDateStart"" TEXT,
+                ""EffDateEnd"" TEXT, ""WarrantyDateEnd"" TEXT, ""ConditionPlateNo"" TEXT, ""ConditionDealer"" TEXT, ""ConditionFullVIN"" TEXT, ""ConditionVIN"" TEXT,
+                ""ApprDTime"" TEXT, ""ApprBy"" TEXT, ""CamMarketingStatus"" TEXT NOT NULL DEFAULT 'P', ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerCampaignMarketings_OrgId_CamMarketingNo"" ON ""SerCampaignMarketings"" (""OrgId"", ""CamMarketingNo"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerCampaignMarketingParts"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""CampaignMarketingId"" INTEGER NOT NULL DEFAULT 0, ""CamMarketingNo"" TEXT NOT NULL DEFAULT '', ""PartCode"" TEXT NOT NULL DEFAULT '',
+                ""PercentDiscount"" TEXT NOT NULL DEFAULT '0', ""CamMarketingPartStatus"" TEXT NOT NULL DEFAULT 'P')",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerCampaignMarketingParts_OrgId_CampaignMarketingId_PartCode"" ON ""SerCampaignMarketingParts"" (""OrgId"", ""CampaignMarketingId"", ""PartCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerCampaignMarketingVINs"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""CampaignMarketingId"" INTEGER NOT NULL DEFAULT 0, ""CamMarketingNo"" TEXT NOT NULL DEFAULT '', ""VIN"" TEXT NOT NULL DEFAULT '',
+                ""CamMarketingVINStatus"" TEXT NOT NULL DEFAULT 'P')",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerCampaignMarketingVINs_OrgId_CampaignMarketingId_VIN"" ON ""SerCampaignMarketingVINs"" (""OrgId"", ""CampaignMarketingId"", ""VIN"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerCampaignMarketingFullVINs"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""CampaignMarketingId"" INTEGER NOT NULL DEFAULT 0, ""CamMarketingNo"" TEXT NOT NULL DEFAULT '', ""FullVIN"" TEXT NOT NULL DEFAULT '',
+                ""CamMarketingFullVINStatus"" TEXT NOT NULL DEFAULT 'P')",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerCampaignMarketingFullVINs_OrgId_CampaignMarketingId_FullVIN"" ON ""SerCampaignMarketingFullVINs"" (""OrgId"", ""CampaignMarketingId"", ""FullVIN"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerCampaignMarketingDealers"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""CampaignMarketingId"" INTEGER NOT NULL DEFAULT 0, ""CamMarketingNo"" TEXT NOT NULL DEFAULT '', ""DealerCode"" TEXT NOT NULL DEFAULT '',
+                ""CamMarketingDealerStatus"" TEXT NOT NULL DEFAULT 'P')",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerCampaignMarketingDealers_OrgId_CampaignMarketingId_DealerCode"" ON ""SerCampaignMarketingDealers"" (""OrgId"", ""CampaignMarketingId"", ""DealerCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerCampaignMarketingPlateNos"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""CampaignMarketingId"" INTEGER NOT NULL DEFAULT 0, ""CamMarketingNo"" TEXT NOT NULL DEFAULT '', ""StartPlateNo"" TEXT NOT NULL DEFAULT '',
+                ""CamMarketingPlateNoStatus"" TEXT NOT NULL DEFAULT 'P')",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerCampaignMarketingPlateNos_OrgId_CampaignMarketingId_StartPlateNo"" ON ""SerCampaignMarketingPlateNos"" (""OrgId"", ""CampaignMarketingId"", ""StartPlateNo"")"
         };
         foreach (var s in createSql)
             await db.Database.ExecuteSqlRawAsync(s);
@@ -564,6 +806,8 @@ public static class Seeder
         };
         foreach (var (col, ddl) in sooCols)
             await AddSqliteColumnIfMissingAsync(db, "SerStockOutOrders", col, ddl);
+
+        await AddSqliteColumnIfMissingAsync(db, "SerCusDebits", "SupplierIDCode", "TEXT");
     }
 
     private static async Task AddSqliteColumnIfMissingAsync(AppDbContext db, string table, string column, string ddlType)
@@ -766,6 +1010,99 @@ public static class Seeder
         sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerROWarrantyReportTransactions"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
             ""ROWId"" integer NOT NULL DEFAULT 0, ""ROWNo"" text, ""Creator"" text, ""CreatedDate"" timestamp NOT NULL DEFAULT now(),
             ""CurrentStatus"" text NOT NULL DEFAULT '', ""Note"" text, ""CreatedBy"" text)");
+        // Wave 4 Postgres tables & unique indexes
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerInvStockIns"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""StockInNo"" text NOT NULL DEFAULT '', ""StockInType"" text NOT NULL DEFAULT '1', ""StockInDate"" timestamp NOT NULL DEFAULT now(),
+            ""Description"" text, ""DriverName"" text, ""DrivingLicense"" text, ""DriverID"" text, ""TruckNo"" text, ""StockOutNo"" text,
+            ""LogLUDateTime"" timestamp, ""LogLUBy"" text, ""SupplierID"" text NOT NULL DEFAULT '', ""UserCode"" text, ""Status"" text NOT NULL DEFAULT '1',
+            ""DealerCode"" text, ""BillNo"" text, ""IsAdjustment"" text NOT NULL DEFAULT '0', ""AdjustmentBy"" text, ""AdjustmentDate"" timestamp, ""AdjustmentNote"" text,
+            ""OldStockInID"" integer, ""RejectBy"" text, ""RejectDate"" timestamp, ""RejectDescription"" text, ""OrderPartId"" integer, ""OrderPartNo"" text,
+            ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text, ""TSTRequestNo"" text, ""SupplierName"" text, ""UserName"" text,
+            ""OldStockInNo"" text, ""OrderPartType"" text, ""FlagOrderNCC"" text NOT NULL DEFAULT '0', ""StaffID"" text NOT NULL DEFAULT '', ""StockCommitted"" boolean NOT NULL DEFAULT false)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerInvStockIns_OrgId_StockInNo"" ON miniservice.""SerInvStockIns"" (""OrgId"", ""StockInNo"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerInvStockInDetails"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""StockInID"" integer NOT NULL DEFAULT 0, ""StockInNO"" text NOT NULL DEFAULT '', ""PartID"" integer NOT NULL DEFAULT 0,
+            ""PartCode"" text, ""VieName"" text, ""Unit"" text, ""Quantity"" numeric(18,2) NOT NULL DEFAULT 0, ""Description"" text, ""StockOutOrderNo"" text,
+            ""LogLUDateTime"" timestamp, ""LogLUBy"" text, ""DealerCode"" text, ""PlanLocationID"" text, ""PlanLocationName"" text, ""PlanLocationCode"" text,
+            ""ActualLocationID"" text, ""Price"" numeric(18,2) NOT NULL DEFAULT 0, ""VAT"" numeric(18,2) NOT NULL DEFAULT 10, ""InStock"" numeric(18,2) NOT NULL DEFAULT 0,
+            ""BeforeTax"" numeric(18,2) NOT NULL DEFAULT 0, ""AfterTax"" numeric(18,2) NOT NULL DEFAULT 0, ""GCOLCOLOR"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerInvStockInDetails_OrgId_StockInID_PartID"" ON miniservice.""SerInvStockInDetails"" (""OrgId"", ""StockInID"", ""PartID"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstOrderComplainTypes"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""OrderComplainType"" text NOT NULL DEFAULT '', ""OrderComplainTypeName"" text NOT NULL DEFAULT '', ""FlagActive"" text NOT NULL DEFAULT '1', ""LogLUDTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstOrderComplainTypes_OrgId_OrderComplainType"" ON miniservice.""MstOrderComplainTypes"" (""OrgId"", ""OrderComplainType"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstOrderComplainImageTypes"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""OrderComplainImageType"" text NOT NULL DEFAULT '', ""OrderComplainImageName"" text NOT NULL DEFAULT '', ""FlagActive"" text NOT NULL DEFAULT '1', ""LogLUDTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstOrderComplainImageTypes_OrgId_OrderComplainImageType"" ON miniservice.""MstOrderComplainImageTypes"" (""OrgId"", ""OrderComplainImageType"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerOrderComplains"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""OrderComplainNo"" text NOT NULL DEFAULT '', ""DealerCode"" text, ""DealerName"" text, ""OrderComplainType"" text NOT NULL DEFAULT '', ""OrderComplainTypeName"" text,
+            ""PartCode"" text NOT NULL DEFAULT '', ""VieName"" text, ""Quantity"" numeric(18,2) NOT NULL DEFAULT 0, ""VINCode"" text, ""Description"" text,
+            ""RequestOrderNo"" text, ""OrderNo"" text, ""TSTOrderComplainNo"" text, ""TSTEmployeeCode"" text, ""TSTSolution"" text, ""TSTID"" text, ""TSTLUDTime"" timestamp,
+            ""TransportUnit"" text, ""DeliveryDateTime"" timestamp, ""DeliveryBy"" text, ""DeliveryLocation"" text, ""ReceiveBy"" text, ""AssembleDateTime"" timestamp, ""AssembleBy"" text,
+            ""CreateDTime"" timestamp NOT NULL DEFAULT now(), ""CreateBy"" text, ""DMSOrderComplainStatus"" text NOT NULL DEFAULT 'P',
+            ""TSTOrderComplainStatus"" text, ""LogLUDTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerOrderComplains_OrgId_OrderComplainNo"" ON miniservice.""SerOrderComplains"" (""OrgId"", ""OrderComplainNo"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerOrderComplainAttachFiles"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""OrderComplainId"" integer NOT NULL DEFAULT 0, ""OrderComplainNo"" text NOT NULL DEFAULT '', ""OrderComplainImageType"" text NOT NULL DEFAULT '',
+            ""OrderComplainImageName"" text, ""ImageName"" text NOT NULL DEFAULT '', ""ImagePath"" text)");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstSerAppTypes"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""AppTypeCode"" text NOT NULL DEFAULT '', ""AppTypeName"" text NOT NULL DEFAULT '')");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstSerAppTypes_OrgId_AppTypeCode"" ON miniservice.""MstSerAppTypes"" (""OrgId"", ""AppTypeCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerCavities"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""CavityNo"" text NOT NULL DEFAULT '', ""CavityName"" text NOT NULL DEFAULT '', ""CavityType"" text, ""DealerCode"" text, ""IsActive"" text NOT NULL DEFAULT '1', ""Note"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerCavities_OrgId_CavityNo"" ON miniservice.""SerCavities"" (""OrgId"", ""CavityNo"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerApps"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""AppNo"" text NOT NULL DEFAULT '', ""ReceptionFNo"" text, ""DealerCode"" text, ""CusID"" integer NOT NULL DEFAULT 0,
+            ""CusName"" text, ""CusTel"" text, ""CusMobile"" text, ""CusAddress"" text, ""OwnerName"" text, ""TaxCode"" text,
+            ""ProvinceCode"" text, ""ProvinceName"" text, ""DistrictCode"" text, ""DistrictName"" text,
+            ""CarID"" integer NOT NULL DEFAULT 0, ""PlateNo"" text, ""FrameNo"" text, ""EngineNo"" text, ""ColorCode"" text, ""ProductionCode"" text, ""ProductYear"" text, ""MemberCarID"" text,
+            ""TradeMarkCode"" text, ""TradeMarkName"" text, ""ModelID"" text, ""ModelName"" text, ""TrademarkNameModel"" text,
+            ""UserName"" text, ""Creator"" text, ""Source"" text NOT NULL DEFAULT 'DMS', ""EngineerName"" text, ""CVDVCode"" text,
+            ""CavityID"" text NOT NULL DEFAULT '', ""CavityName"" text, ""sc_CavityNo"" text, ""sc_CavityName"" text,
+            ""se_EngineerNo"" text, ""se_EngineerId"" text, ""se_EngineerName"" text, ""srf_ReceptionFNo"" text,
+            ""AppDateTimeFrom"" timestamp NOT NULL DEFAULT now(), ""AppTimeFrom"" text NOT NULL DEFAULT '08:00:00',
+            ""AppDateTime"" timestamp NOT NULL DEFAULT now(), ""AppTime"" text NOT NULL DEFAULT '17:00:00',
+            ""AppStatus"" text NOT NULL DEFAULT '1', ""CusRequest"" text, ""AppTypeCode"" text NOT NULL DEFAULT '',
+            ""ROID"" integer, ""RONo"" text, ""InsNo"" text, ""Note"" text, ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerApps_OrgId_AppNo"" ON miniservice.""SerApps"" (""OrgId"", ""AppNo"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerAppServiceItems"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""AppId"" integer NOT NULL DEFAULT 0, ""SerID"" text NOT NULL DEFAULT '', ""SerCode"" text, ""SerName"" text, ""Note"" text, ""StdManHour"" numeric(18,2) NOT NULL DEFAULT 1)");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerAppPartItems"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""AppId"" integer NOT NULL DEFAULT 0, ""PartID"" integer NOT NULL DEFAULT 0, ""PartCode"" text, ""VieName"" text, ""EngName"" text, ""Unit"" text,
+            ""InventoryQuantity"" numeric(18,2) NOT NULL DEFAULT 0, ""Quantity"" numeric(18,2) NOT NULL DEFAULT 0, ""Note"" text, ""Need"" numeric(18,2) NOT NULL DEFAULT 0)");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerTechnicalLibraries"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""TechnicalLibraryCode"" text NOT NULL DEFAULT '', ""DealerCode"" text, ""DealerName"" text, ""PlateNo"" text,
+            ""Model"" text NOT NULL DEFAULT '', ""Engine"" text NOT NULL DEFAULT '', ""Gear"" text, ""Version"" text NOT NULL DEFAULT '',
+            ""ReRepairType"" text NOT NULL DEFAULT '', ""ReRepairRemark"" text, ""ReRepairFeedback"" text NOT NULL DEFAULT '',
+            ""ReRepairReason"" text NOT NULL DEFAULT '', ""ReRepairSolution"" text NOT NULL DEFAULT '', ""ExclusionTest"" text,
+            ""Type"" text NOT NULL DEFAULT '0', ""Remark"" text, ""IsActive"" text NOT NULL DEFAULT '0', ""ApprovedDate"" timestamp, ""ApprovedBy"" text,
+            ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerTechnicalLibraries_OrgId_TechnicalLibraryCode"" ON miniservice.""SerTechnicalLibraries"" (""OrgId"", ""TechnicalLibraryCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerCampaignMarketings"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""CamMarketingNo"" text NOT NULL DEFAULT '', ""CreateDTime"" timestamp NOT NULL DEFAULT now(), ""CreateBy"" text,
+            ""CamMarketingName"" text NOT NULL DEFAULT '', ""CamMarketingDesc"" text, ""EffDateStart"" timestamp, ""WarrantyDateStart"" timestamp,
+            ""EffDateEnd"" timestamp, ""WarrantyDateEnd"" timestamp, ""ConditionPlateNo"" text, ""ConditionDealer"" text, ""ConditionFullVIN"" text, ""ConditionVIN"" text,
+            ""ApprDTime"" timestamp, ""ApprBy"" text, ""CamMarketingStatus"" text NOT NULL DEFAULT 'P', ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerCampaignMarketings_OrgId_CamMarketingNo"" ON miniservice.""SerCampaignMarketings"" (""OrgId"", ""CamMarketingNo"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerCampaignMarketingParts"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""CampaignMarketingId"" integer NOT NULL DEFAULT 0, ""CamMarketingNo"" text NOT NULL DEFAULT '', ""PartCode"" text NOT NULL DEFAULT '',
+            ""PercentDiscount"" numeric(18,2) NOT NULL DEFAULT 0, ""CamMarketingPartStatus"" text NOT NULL DEFAULT 'P')");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerCampaignMarketingParts_OrgId_CampaignMarketingId_PartCode"" ON miniservice.""SerCampaignMarketingParts"" (""OrgId"", ""CampaignMarketingId"", ""PartCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerCampaignMarketingVINs"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""CampaignMarketingId"" integer NOT NULL DEFAULT 0, ""CamMarketingNo"" text NOT NULL DEFAULT '', ""VIN"" text NOT NULL DEFAULT '',
+            ""CamMarketingVINStatus"" text NOT NULL DEFAULT 'P')");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerCampaignMarketingVINs_OrgId_CampaignMarketingId_VIN"" ON miniservice.""SerCampaignMarketingVINs"" (""OrgId"", ""CampaignMarketingId"", ""VIN"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerCampaignMarketingFullVINs"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""CampaignMarketingId"" integer NOT NULL DEFAULT 0, ""CamMarketingNo"" text NOT NULL DEFAULT '', ""FullVIN"" text NOT NULL DEFAULT '',
+            ""CamMarketingFullVINStatus"" text NOT NULL DEFAULT 'P')");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerCampaignMarketingFullVINs_OrgId_CampaignMarketingId_FullVIN"" ON miniservice.""SerCampaignMarketingFullVINs"" (""OrgId"", ""CampaignMarketingId"", ""FullVIN"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerCampaignMarketingDealers"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""CampaignMarketingId"" integer NOT NULL DEFAULT 0, ""CamMarketingNo"" text NOT NULL DEFAULT '', ""DealerCode"" text NOT NULL DEFAULT '',
+            ""CamMarketingDealerStatus"" text NOT NULL DEFAULT 'P')");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerCampaignMarketingDealers_OrgId_CampaignMarketingId_DealerCode"" ON miniservice.""SerCampaignMarketingDealers"" (""OrgId"", ""CampaignMarketingId"", ""DealerCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerCampaignMarketingPlateNos"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""CampaignMarketingId"" integer NOT NULL DEFAULT 0, ""CamMarketingNo"" text NOT NULL DEFAULT '', ""StartPlateNo"" text NOT NULL DEFAULT '',
+            ""CamMarketingPlateNoStatus"" text NOT NULL DEFAULT 'P')");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerCampaignMarketingPlateNos_OrgId_CampaignMarketingId_StartPlateNo"" ON miniservice.""SerCampaignMarketingPlateNos"" (""OrgId"", ""CampaignMarketingId"", ""StartPlateNo"")");
 
         // Cột bổ sung Postgres (Customers / Cars / ROs / Lines)
         var pgAlters = new (string tbl, string col, string typ)[]
@@ -855,7 +1192,8 @@ public static class Seeder
             ("Parts","LogLUDateTime","timestamp"),("Parts","LogLUBy","text"),
             ("SerStockOutOrders","QuoteId","integer"),("SerStockOutOrders","QuoteNo","text"),
             ("SerStockOutOrders","StockOutType","text NOT NULL DEFAULT '1'"),
-            ("SerStockOutOrders","CusId","integer"),("SerStockOutOrders","CusName","text")
+            ("SerStockOutOrders","CusId","integer"),("SerStockOutOrders","CusName","text"),
+            ("SerCusDebits","SupplierIDCode","text")
         };
         foreach (var (tbl, col, typ) in pgAlters)
             sql.Add($"ALTER TABLE miniservice.\"{tbl}\" ADD COLUMN IF NOT EXISTS \"{col}\" {typ}");

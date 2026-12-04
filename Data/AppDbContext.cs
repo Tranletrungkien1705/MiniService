@@ -42,6 +42,25 @@ public class AppDbContext : DbContext
     public DbSet<SerROWarrantyReportServiceItem> SerROWarrantyReportServiceItems => Set<SerROWarrantyReportServiceItem>();
     public DbSet<SerROWarrantyReportPartItem> SerROWarrantyReportPartItems => Set<SerROWarrantyReportPartItem>();
     public DbSet<SerROWarrantyReportTransaction> SerROWarrantyReportTransactions => Set<SerROWarrantyReportTransaction>();
+    // Bảng 1:1 Wave 4 từ SerInvStockIn, SerOrderComplain, SerApp, SerTechnicalLibrary, SerCampaignMarketing
+    public DbSet<SerInvStockIn> SerInvStockIns => Set<SerInvStockIn>();
+    public DbSet<SerInvStockInDetail> SerInvStockInDetails => Set<SerInvStockInDetail>();
+    public DbSet<MstOrderComplainType> MstOrderComplainTypes => Set<MstOrderComplainType>();
+    public DbSet<MstOrderComplainImageType> MstOrderComplainImageTypes => Set<MstOrderComplainImageType>();
+    public DbSet<SerOrderComplain> SerOrderComplains => Set<SerOrderComplain>();
+    public DbSet<SerOrderComplainAttachFile> SerOrderComplainAttachFiles => Set<SerOrderComplainAttachFile>();
+    public DbSet<MstSerAppType> MstSerAppTypes => Set<MstSerAppType>();
+    public DbSet<SerCavity> SerCavities => Set<SerCavity>();
+    public DbSet<SerApp> SerApps => Set<SerApp>();
+    public DbSet<SerAppServiceItem> SerAppServiceItems => Set<SerAppServiceItem>();
+    public DbSet<SerAppPartItem> SerAppPartItems => Set<SerAppPartItem>();
+    public DbSet<SerTechnicalLibrary> SerTechnicalLibraries => Set<SerTechnicalLibrary>();
+    public DbSet<SerCampaignMarketing> SerCampaignMarketings => Set<SerCampaignMarketing>();
+    public DbSet<SerCampaignMarketingPart> SerCampaignMarketingParts => Set<SerCampaignMarketingPart>();
+    public DbSet<SerCampaignMarketingVIN> SerCampaignMarketingVINs => Set<SerCampaignMarketingVIN>();
+    public DbSet<SerCampaignMarketingFullVIN> SerCampaignMarketingFullVINs => Set<SerCampaignMarketingFullVIN>();
+    public DbSet<SerCampaignMarketingDealer> SerCampaignMarketingDealers => Set<SerCampaignMarketingDealer>();
+    public DbSet<SerCampaignMarketingPlateNo> SerCampaignMarketingPlateNos => Set<SerCampaignMarketingPlateNo>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -308,6 +327,125 @@ public class AppDbContext : DbContext
         {
             e.HasIndex(x => new { x.OrgId, x.ROWId });
             e.HasOne(x => x.Report).WithMany(x => x.Transactions).HasForeignKey(x => x.ROWId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        // ===== WAVE 4 =====
+        b.Entity<SerInvStockIn>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.StockInNo }).IsUnique();
+            e.HasIndex(x => new { x.OrgId, x.OrderPartId });
+            e.Ignore(x => x.StatusText);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerInvStockInDetail>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.StockInID, x.PartID }).IsUnique();
+            e.Property(x => x.Quantity).HasPrecision(18, 2);
+            e.Property(x => x.Price).HasPrecision(18, 2);
+            e.Property(x => x.VAT).HasPrecision(18, 2);
+            e.Property(x => x.InStock).HasPrecision(18, 2);
+            e.Property(x => x.BeforeTax).HasPrecision(18, 2);
+            e.Property(x => x.AfterTax).HasPrecision(18, 2);
+            e.HasOne(x => x.StockIn).WithMany(x => x.Details).HasForeignKey(x => x.StockInID).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MstOrderComplainType>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.OrderComplainType }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MstOrderComplainImageType>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.OrderComplainImageType }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerOrderComplain>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.OrderComplainNo }).IsUnique();
+            e.Property(x => x.Quantity).HasPrecision(18, 2);
+            e.Ignore(x => x.DMSOrderComplainStatusName);
+            e.Ignore(x => x.TSTOrderComplainStatusName);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerOrderComplainAttachFile>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.OrderComplainId });
+            e.HasOne(x => x.OrderComplain).WithMany(x => x.AttachFiles).HasForeignKey(x => x.OrderComplainId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MstSerAppType>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.AppTypeCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerCavity>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.CavityNo }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerApp>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.AppNo }).IsUnique();
+            e.Ignore(x => x.NewAppStatus);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerAppServiceItem>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.AppId, x.SerID });
+            e.Property(x => x.StdManHour).HasPrecision(18, 2);
+            e.HasOne(x => x.App).WithMany(x => x.ServiceItems).HasForeignKey(x => x.AppId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerAppPartItem>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.AppId, x.PartID });
+            e.Property(x => x.InventoryQuantity).HasPrecision(18, 2);
+            e.Property(x => x.Quantity).HasPrecision(18, 2);
+            e.Property(x => x.Need).HasPrecision(18, 2);
+            e.HasOne(x => x.App).WithMany(x => x.PartItems).HasForeignKey(x => x.AppId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerTechnicalLibrary>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.TechnicalLibraryCode }).IsUnique();
+            e.Ignore(x => x.TypeName);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerCampaignMarketing>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.CamMarketingNo }).IsUnique();
+            e.Ignore(x => x.CamMarketingStatusText);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerCampaignMarketingPart>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.CampaignMarketingId, x.PartCode }).IsUnique();
+            e.Property(x => x.PercentDiscount).HasPrecision(18, 2);
+            e.HasOne(x => x.Campaign).WithMany(x => x.Parts).HasForeignKey(x => x.CampaignMarketingId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerCampaignMarketingVIN>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.CampaignMarketingId, x.VIN }).IsUnique();
+            e.HasOne(x => x.Campaign).WithMany(x => x.VINs).HasForeignKey(x => x.CampaignMarketingId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerCampaignMarketingFullVIN>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.CampaignMarketingId, x.FullVIN }).IsUnique();
+            e.HasOne(x => x.Campaign).WithMany(x => x.FullVINs).HasForeignKey(x => x.CampaignMarketingId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerCampaignMarketingDealer>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.CampaignMarketingId, x.DealerCode }).IsUnique();
+            e.HasOne(x => x.Campaign).WithMany(x => x.Dealers).HasForeignKey(x => x.CampaignMarketingId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerCampaignMarketingPlateNo>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.CampaignMarketingId, x.StartPlateNo }).IsUnique();
+            e.HasOne(x => x.Campaign).WithMany(x => x.PlateNos).HasForeignKey(x => x.CampaignMarketingId).OnDelete(DeleteBehavior.Cascade);
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
     }

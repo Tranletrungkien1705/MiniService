@@ -40,7 +40,7 @@
 
   <div class="card p-3 mb-3">
     <div class="row g-2 align-items-end">
-      <div class="col-md-3">
+      <div class="col-md-2">
         <label class="form-label small mb-0">Số khung (FrameNo)</label>
         <input id="fFrameNo" class="form-control form-control-sm mono" />
       </div>
@@ -48,19 +48,32 @@
         <label class="form-label small mb-0">Biển số (PlateNo)</label>
         <input id="fPlateNo" class="form-control form-control-sm" />
       </div>
-      <div class="col-md-3">
-        <label class="form-label small mb-0">Loại BH (ROWTypeCode)</label>
+      <div class="col-md-2">
+        <label class="form-label small mb-0">Loại BH</label>
         <select id="fTypeCode" class="form-select form-select-sm"><option value="">Tất cả</option></select>
       </div>
       <div class="col-md-2">
-        <label class="form-label small mb-0">Chỉ hiện Chờ gửi (PEND)</label>
-        <select id="fPending" class="form-select form-select-sm">
-          <option value="">Tất cả</option>
-          <option value="1">1 - Chỉ PEND</option>
-        </select>
+        <label class="form-label small mb-0">Chi tiết loại BH</label>
+        <input id="fTypeDtlCode" class="form-control form-control-sm" placeholder="A/B/P/W/S/C/R" />
       </div>
       <div class="col-md-2">
-        <button class="btn btn-sm btn-primary w-100" onclick="loadReports(0)">Tìm kiếm</button>
+        <label class="form-label small mb-0">Từ ngày tạo</label>
+        <input id="fCreatedFrom" type="date" class="form-control form-control-sm" />
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small mb-0">Đến ngày tạo</label>
+        <input id="fCreatedTo" type="date" class="form-control form-control-sm" />
+      </div>
+      <div class="col-md-10 d-flex flex-wrap gap-3 pt-1">
+        <label class="small"><input type="checkbox" id="fIsPending" /> Chờ gửi (PEND)</label>
+        <label class="small"><input type="checkbox" id="fIsSent" /> Đã gửi (SENT)</label>
+        <label class="small"><input type="checkbox" id="fIsConfirmed" /> Xác nhận (CONF)</label>
+        <label class="small"><input type="checkbox" id="fIsHtcRevert" /> Hoàn trả (REVERT)</label>
+        <label class="small"><input type="checkbox" id="fIsAccept" /> Chấp thuận (ACCE)</label>
+        <label class="small"><input type="checkbox" id="fIsReject" /> Không duyệt (REJ)</label>
+      </div>
+      <div class="col-md-2">
+        <button class="btn btn-sm btn-primary w-100" id="btnSearchReports">Tìm kiếm</button>
       </div>
     </div>
   </div>
@@ -94,10 +107,9 @@
           <div class="col-md-3"><label class="form-label small mb-0">Lỗi chẩn đoán (CD)*</label><select id="cErrorCd" class="form-select form-select-sm"></select></div>
           <div class="col-md-6"><label class="form-label small mb-0">Yêu cầu KH (CusRequest)*</label><input id="cCusReq" class="form-control form-control-sm" value="Xe có tiếng kêu bất thường cần BH" /></div>
           <div class="col-md-6"><label class="form-label small mb-0">Tình trạng xe (CarStatus)*</label><input id="cCarStatus" class="form-control form-control-sm" value="Đã kiểm tra đạt điều kiện BH" /></div>
-          <div class="col-md-3"><label class="form-label small mb-0">Km*</label><input id="cKm" type="number" class="form-control form-control-sm" value="15000" /></div>
-          <div class="col-md-3"><label class="form-label small mb-0">PartID lỗi (tuỳ chọn)</label><input id="cPartIdErr" type="number" class="form-control form-control-sm" /></div>
-          <div class="col-md-3"><label class="form-label small mb-0">SerId CVC*</label><input id="cSerId" class="form-control form-control-sm" value="SV01" /></div>
-          <div class="col-md-3"><label class="form-label small mb-0">Ngày KH xác nhận</label><input id="cConfDate" type="date" class="form-control form-control-sm" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">PartID lỗi (tuỳ chọn)</label><input id="cPartIdErr" type="number" class="form-control form-control-sm" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">SerId CVC*</label><input id="cSerId" class="form-control form-control-sm" value="SV01" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">Ghi chú</label><input id="cNote" class="form-control form-control-sm" /></div>
         </div>
         <div class="d-flex justify-content-end">
           <button class="btn btn-sm btn-success" onclick="submitCreate()">Tạo báo cáo BH</button>
@@ -108,16 +120,27 @@
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
           <span class="fw-bold" id="detailTitle">Chọn báo cáo bảo hành bên trái để thao tác</span>
           <div id="detailActions" class="d-none d-flex gap-1 flex-wrap">
+            <button class="btn btn-sm btn-outline-secondary" id="btnEditRow">Sửa BCBH (UpdateDL)</button>
             <button class="btn btn-sm btn-primary" onclick="sendNpp()">Gửi NPP (SentNPPDL)</button>
             <button class="btn btn-sm btn-outline-success" onclick="nppAction('confirm')">NPP Confirm</button>
             <button class="btn btn-sm btn-success" onclick="nppAcceptRevert('ACCE')">NPP Accept</button>
             <button class="btn btn-sm btn-warning" onclick="nppAcceptRevert('REVERT')">NPP Revert (FNS→CEND)</button>
             <button class="btn btn-sm btn-outline-danger" onclick="nppAction('reject')">NPP Reject</button>
+            <button class="btn btn-sm btn-outline-dark" id="btnPrintDl">In BCBH</button>
+            <button class="btn btn-sm btn-outline-dark" id="btnPrintPnd">In PNĐPTBH</button>
             <button class="btn btn-sm btn-danger" onclick="deleteReport()">Xóa (DeleteDL)</button>
           </div>
         </div>
         <div id="detailBody" class="d-none">
           <div id="detailMeta" class="small p-2 bg-light rounded mb-2"></div>
+          <div id="editRowBox" class="d-none border rounded p-2 mb-2 bg-light">
+            <div class="row g-2 align-items-end">
+              <div class="col-md-4"><label class="form-label small mb-0">Yêu cầu KH</label><input id="eCusReq" class="form-control form-control-sm" /></div>
+              <div class="col-md-4"><label class="form-label small mb-0">Tình trạng xe</label><input id="eCarStatus" class="form-control form-control-sm" /></div>
+              <div class="col-md-4"><label class="form-label small mb-0">Ghi chú</label><input id="eNote" class="form-control form-control-sm" /></div>
+              <div class="col-md-12 text-end"><button id="btnSaveRowUpdate" class="btn btn-sm btn-primary">Lưu cập nhật BCBH (PUT)</button></div>
+            </div>
+          </div>
           <div class="fw-semibold small mb-1">Công việc BH (ServiceItems)</div>
           <div class="table-responsive mb-2">
             <table class="table table-sm table-bordered mb-0">
@@ -164,7 +187,6 @@ async function initMeta() {
   document.getElementById("cRowtId").innerHTML = (meta.warrantyTypes || []).map(x => `<option value="${esc(x.rowTypeCode)}|${esc(x.rowTypeDtlCode)}">${esc(x.rowtid)} - ${esc(x.rowTypeDtlName)}</option>`).join("");
   document.getElementById("cErrorPn").innerHTML = (meta.errorCodesPN || []).map(x => `<option value="${esc(x.errorCode)}">${esc(x.errorCode)} - ${esc(x.errorName)}</option>`).join("");
   document.getElementById("cErrorCd").innerHTML = (meta.errorCodesCD || []).map(x => `<option value="${esc(x.errorCode)}">${esc(x.errorCode)} - ${esc(x.errorName)}</option>`).join("");
-  document.getElementById("cConfDate").value = new Date().toISOString().slice(0, 10);
 }
 
 function openCreate() { document.getElementById("createCard").classList.remove("d-none"); }
@@ -175,7 +197,15 @@ async function loadReports(page) {
     frameNo: document.getElementById("fFrameNo").value.trim(),
     plateNo: document.getElementById("fPlateNo").value.trim(),
     rowTypeCode: document.getElementById("fTypeCode").value,
-    isPending: document.getElementById("fPending").value,
+    rowTypeDtlCode: document.getElementById("fTypeDtlCode").value.trim(),
+    createdDateFrom: document.getElementById("fCreatedFrom").value,
+    createdDateTo: document.getElementById("fCreatedTo").value,
+    isPending: document.getElementById("fIsPending").checked ? "1" : "",
+    isSent: document.getElementById("fIsSent").checked ? "1" : "",
+    isConfirmed: document.getElementById("fIsConfirmed").checked ? "1" : "",
+    isHTCRevert: document.getElementById("fIsHtcRevert").checked ? "1" : "",
+    isAccept: document.getElementById("fIsAccept").checked ? "1" : "",
+    isReject: document.getElementById("fIsReject").checked ? "1" : "",
     ft_PageIndex: page || 0,
     ft_PageSize: 20
   });
@@ -183,7 +213,7 @@ async function loadReports(page) {
   const j = await res.json();
   document.getElementById("pagingInfo").textContent = `Tổng ${j.itemCount || 0} BC`;
   document.getElementById("rowTbody").innerHTML = (j.items || j.dataList || []).map(x => `
-    <tr style="cursor:pointer" onclick="selectReport(${x.rowID || x.rowId})">
+    <tr style="cursor:pointer" data-rowid="${esc(x.rowID || x.rowId)}">
       <td class="mono fw-semibold text-primary">${esc(x.rowNo)}</td>
       <td><b>${esc(x.roNo)}</b><div class="text-muted small">${esc(x.plateNo)} · ${esc(x.frameNo)}</div></td>
       <td>${esc(x.rowTypeCode)}/${esc(x.rowTypeDtlCode)}</td>
@@ -191,6 +221,12 @@ async function loadReports(page) {
       <td><span class="badge bg-info text-dark">${esc(x.warrantyStatus)}</span></td>
     </tr>`).join("");
 }
+
+document.getElementById("btnSearchReports").addEventListener("click", () => loadReports(0));
+document.getElementById("rowTbody").addEventListener("click", (e) => {
+  const tr = e.target.closest("tr[data-rowid]");
+  if (tr) selectReport(Number(tr.dataset.rowid));
+});
 
 async function selectReport(rowId) {
   const res = await fetch(`${API}/${rowId}`);
@@ -226,7 +262,8 @@ async function submitCreate() {
       ErrorCodeCD: document.getElementById("cErrorCd").value,
       CusRequest: document.getElementById("cCusReq").value.trim(),
       CarStatus: document.getElementById("cCarStatus").value.trim(),
-      PartIDError: partErr > 0 ? partErr : null
+      PartIDError: partErr > 0 ? partErr : null,
+      Note: document.getElementById("cNote").value.trim() || null
     },
     Lst_Ser_ROWarrantyReportServiceItems: [{ SerID: serId, ROWSerType: "CVC", StdManHour: 1, ActManHour: 1, Factor: 1, Price: 250000, VAT: 10 }],
     Lst_Ser_ROWarrantyReportPartItems: partErr > 0 ? [{ PartID: partErr, Quantity: 1, Need: 1, Price: 120000, VAT: 10, ROWPartType: "PTTT", PartOrderType: "OTHER" }] : []
@@ -327,6 +364,55 @@ async function deleteReport() {
 }
 
 initMeta().then(() => loadReports(0));
+
+document.getElementById("btnEditRow").addEventListener("click", () => {
+  if (!selectedRow) return;
+  const h = selectedRow.header || selectedRow.ser_ROWarrantyReport;
+  document.getElementById("eCusReq").value = h.cusRequest || "";
+  document.getElementById("eCarStatus").value = h.carStatus || "";
+  document.getElementById("eNote").value = h.note || "";
+  document.getElementById("editRowBox").classList.toggle("d-none");
+});
+
+document.getElementById("btnSaveRowUpdate").addEventListener("click", async () => {
+  if (!selectedRow) return;
+  const h = selectedRow.header || selectedRow.ser_ROWarrantyReport;
+  const res = await fetch(`${API}/update`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      Ser_ROWarrantyReport: {
+        ROWID: h.rowID, ROID: h.roID, ROWTypeCode: h.rowTypeCode, ROWTypeDtlCode: h.rowTypeDtlCode,
+        PartIDError: h.partIDError, ErrorCodePN: h.errorCodePN, ErrorCodeCD: h.errorCodeCD,
+        CusRequest: document.getElementById("eCusReq").value.trim(),
+        CarStatus: document.getElementById("eCarStatus").value.trim(),
+        Note: document.getElementById("eNote").value.trim()
+      },
+      Lst_Ser_ROWarrantyReportServiceItems: (selectedRow.lst_Ser_ROWarrantyReportServiceItems || []).map(s => ({
+        ItemID: s.itemID, SerID: s.serID, SerCode: s.serCode, SerName: s.serName,
+        StdManHour: s.stdManHour, ActManHour: s.actManHour, Factor: s.factor, Price: s.price, VAT: s.vat, ROWSerType: s.rowSerType
+      })),
+      Lst_Ser_ROWarrantyReportPartItems: (selectedRow.lst_Ser_ROWarrantyReportPartItems || []).map(p => ({
+        ItemID: p.itemID, PartID: p.partID, Need: p.need, Quantity: p.quantity, Factor: p.factor,
+        Price: p.price, VAT: p.vat, ROWPartType: p.rowPartType, PartOrderType: p.partOrderType, PartOrderNo: p.partOrderNo
+      }))
+    })
+  });
+  const j = await res.json();
+  showAlert(res.ok, res.ok ? (j.message || "Cập nhật thành công") : `${j.errorCode}: ${j.error}`);
+  if (res.ok) { document.getElementById("editRowBox").classList.add("d-none"); await loadReports(0); await selectReport(h.rowID); }
+});
+
+document.getElementById("btnPrintDl").addEventListener("click", () => {
+  if (!selectedRow) return;
+  const id = (selectedRow.header || selectedRow.ser_ROWarrantyReport).rowID;
+  window.open(`${API}/${id}/print/dl`, "_blank");
+});
+document.getElementById("btnPrintPnd").addEventListener("click", () => {
+  if (!selectedRow) return;
+  const id = (selectedRow.header || selectedRow.ser_ROWarrantyReport).rowID;
+  window.open(`${API}/${id}/print-pndptbh/dl`, "_blank");
+});
 </script>
 </body>
 </html>

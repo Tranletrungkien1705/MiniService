@@ -71,8 +71,9 @@ public class SerCusDebit : IOrgOwned
     public string? Note { get; set; }             // Note — Ghi chú (tối đa 500 ký tự)
     public string? InsNo { get; set; }            // InsNo — Mã hãng bảo hiểm (nếu nợ BH)
     public int? StockInID { get; set; }           // StockInID — ID phiếu nhập (nếu có)
-    public int? SupplierID { get; set; }          // SupplierID — ID nhà cung cấp
-    public string DebitType { get; set; } = "1";  // DebitType — Loại công nợ ("1": KH, "2": BH)
+    public int? SupplierID { get; set; }          // SupplierID — ID nhà cung cấp (số)
+    public string? SupplierIDCode { get; set; }   // SupplierIDCode — Mã chuỗi nhà cung cấp (SUP01/...)
+    public string DebitType { get; set; } = "1";  // DebitType — Loại công nợ ("1": KH, "2": BH, "3": NCC)
     public string? RONo { get; set; }             // RONo — Số báo giá
     public string? PlateNo { get; set; }          // PlateNo — Biển số xe
     public string? StockInNo { get; set; }        // StockInNo — Số phiếu nhập
