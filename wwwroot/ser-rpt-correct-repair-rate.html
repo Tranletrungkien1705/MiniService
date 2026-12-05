@@ -50,7 +50,7 @@
     <div class="fw-bold mb-2">Chi tiết RO sửa chữa lại (Rpt_Correct_Repair_RateDtl)</div>
     <div class="table-responsive">
       <table class="table table-sm table-hover align-middle mb-0">
-        <thead><tr><th>Dealer</th><th>RONo</th><th>Khách hàng</th><th>Biển số</th><th>VIN</th><th>Model</th><th class="text-end">Km</th><th>CVDV</th><th>Vào xưởng</th><th>Yêu cầu KH</th></tr></thead>
+        <thead><tr><th>Dealer</th><th>RONo</th><th>Khách hàng</th><th>Biển số</th><th>VIN</th><th>Model</th><th class="text-end">Km</th><th>CVDV</th><th>Vào xưởng</th><th>Ngày giao xe TT</th><th>Yêu cầu KH</th></tr></thead>
         <tbody id="tbody"></tbody>
       </table>
     </div>
@@ -82,15 +82,17 @@ async function search(isHq) {
   }
   const s = (d.data?.lst_Rpt_Correct_Repair_Rate || [])[0] || {};
   const rows = d.data?.lst_Rpt_Correct_Repair_RateDtl || [];
+  const ratio = Number(s.percentageOfTrueRepairs ?? 0);
   document.getElementById("summaryBox").textContent =
-    `Tổng RO: ${s.totalRO ?? 0} · Sửa lại: ${s.totalROBackRepair ?? 0} · Đúng lần đầu: ${s.totalRORepairTrue ?? 0} · Tỉ lệ: ${s.percentageOfTrueRepairs ?? 0}%`;
+    `Tổng RO: ${s.totalRO ?? 0} · Sửa lại: ${s.totalROBackRepair ?? 0} · Đúng lần đầu: ${s.totalRORepairTrue ?? 0} · Tỉ lệ: ${ratio.toFixed(4)} (${(ratio * 100).toFixed(2)}%)`;
   document.getElementById("tbody").innerHTML = rows.map(x => `
     <tr>
       <td class="mono">${esc(x.dealerCode)}</td><td class="mono">${esc(x.roNo)}</td><td>${esc(x.cusName)}</td>
       <td class="mono">${esc(x.plateNo)}</td><td class="mono">${esc(x.frameNo)}</td><td>${esc(x.modelName)}</td>
       <td class="text-end">${esc(x.km)}</td><td>${esc(x.creator)}</td>
-      <td class="mono">${esc((x.checkInDate || "").slice(0, 16).replace("T", " "))}</td><td>${esc(x.cusRequest)}</td>
-    </tr>`).join("") || '<tr><td colspan="10" class="text-center text-muted py-3">Không có RO phản tu</td></tr>';
+      <td class="mono">${esc((x.checkInDate || "").slice(0, 16).replace("T", " "))}</td>
+      <td class="mono">${esc((x.actualDeliveryDate || "").slice(0, 16).replace("T", " "))}</td><td>${esc(x.cusRequest)}</td>
+    </tr>`).join("") || '<tr><td colspan="11" class="text-center text-muted py-3">Không có RO phản tu</td></tr>';
   showAlert(true, `Đã tải tỉ lệ sửa chữa đúng (${rows.length} RO phản tu).`);
 }
 async function doExport(isHq) {

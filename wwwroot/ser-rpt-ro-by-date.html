@@ -44,8 +44,11 @@
         <label class="form-check-label small"><input id="cChoSua" type="checkbox" class="form-check-input" /> Chờ sửa</label>
         <label class="form-check-label small"><input id="cDangSua" type="checkbox" class="form-check-input" /> Đang sửa</label>
         <label class="form-check-label small"><input id="cSuaXong" type="checkbox" class="form-check-input" /> Sửa xong</label>
+        <label class="form-check-label small"><input id="cIsEnd" type="checkbox" class="form-check-input" /> Kiểm tra cuối</label>
         <label class="form-check-label small"><input id="cThanhToan" type="checkbox" class="form-check-input" /> Đã TT</label>
         <label class="form-check-label small"><input id="cGiaoXe" type="checkbox" class="form-check-input" /> Đã giao xe</label>
+        <label class="form-check-label small"><input id="cKhongDung" type="checkbox" class="form-check-input" /> Không dùng/Chờ PT</label>
+        <label class="form-check-label small"><input id="cROReject" type="checkbox" class="form-check-input" /> Hủy RO</label>
       </div>
       <div class="col-md-2"><button id="btnSearch" type="button" class="btn btn-sm btn-primary w-100">SearchDL</button></div>
     </div>
@@ -54,7 +57,7 @@
     <div class="fw-bold mb-2">Danh sách ReportROByDate</div>
     <div class="table-responsive">
       <table class="table table-sm table-hover align-middle mb-0">
-        <thead><tr><th>RONO</th><th>Biển số</th><th>CVDV</th><th>Vào xưởng</th><th>Số PTT</th><th class="text-end">Km</th><th class="text-end">Doanh thu</th><th>Model</th><th>Trạng thái</th></tr></thead>
+        <thead><tr><th>RONO</th><th>Biển số</th><th>CVDV</th><th>Vào xưởng</th><th>Số PTT</th><th class="text-end">Km</th><th class="text-end">Doanh thu</th><th>Model</th><th>Yêu cầu KH</th><th>Ngày ĐK BH</th><th>Trạng thái</th></tr></thead>
         <tbody id="tbody"></tbody>
       </table>
     </div>
@@ -81,8 +84,11 @@ function buildQs() {
     isChoSua: document.getElementById("cChoSua").checked ? "1" : "0",
     isDangSua: document.getElementById("cDangSua").checked ? "1" : "0",
     isSuaXong: document.getElementById("cSuaXong").checked ? "1" : "0",
+    isEnd: document.getElementById("cIsEnd").checked ? "1" : "0",
     isThanhToanXong: document.getElementById("cThanhToan").checked ? "1" : "0",
-    isDaGiaoXe: document.getElementById("cGiaoXe").checked ? "1" : "0"
+    isDaGiaoXe: document.getElementById("cGiaoXe").checked ? "1" : "0",
+    isKhongDung: document.getElementById("cKhongDung").checked ? "1" : "0",
+    isROReject: document.getElementById("cROReject").checked ? "1" : "0"
   });
 }
 async function search() {
@@ -99,8 +105,10 @@ async function search() {
       <td class="mono">${esc((x.checkindate || "").slice(0, 16).replace("T", " "))}</td>
       <td class="mono">${esc(x.sophieuthanhtoan)}</td><td class="text-end">${esc(x.km)}</td>
       <td class="text-end fw-bold">${esc(fmt(x.revenue))}</td><td>${esc(x.trademarknamemodel)}</td>
+      <td>${esc(x.cusrequest)}</td>
+      <td class="mono">${esc(((x.scaR_WARRANTYREGISTRATIONDATE ?? x.scar_warrantyregistrationdate) || "").slice(0, 10))}</td>
       <td><span class="badge bg-secondary">${esc(x.statusname)}</span></td>
-    </tr>`).join("") || '<tr><td colspan="9" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
+    </tr>`).join("") || '<tr><td colspan="11" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
   showAlert(true, `Tìm thấy ${rows.length} lệnh sửa chữa.`);
 }
 async function doExport() {

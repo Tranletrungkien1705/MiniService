@@ -43,7 +43,7 @@
   <div class="card p-3">
     <div class="table-responsive">
       <table class="table table-sm table-hover align-middle mb-0">
-        <thead><tr><th>Số KN</th><th>Dealer</th><th>Khách hàng</th><th>Biển số</th><th>VIN</th><th>Loại KN</th><th>Ngày KN</th><th>Đánh giá</th><th>Chi tiết</th></tr></thead>
+        <thead><tr><th>Số KN</th><th>Dealer</th><th>Khách hàng</th><th>SĐT</th><th>Biển số</th><th>VIN</th><th>Model xe</th><th>Loại KN</th><th>Cấp độ</th><th>Ngày KN</th><th>Đánh giá</th><th>Chi tiết</th></tr></thead>
         <tbody id="tbody"></tbody>
       </table>
     </div>
@@ -78,9 +78,10 @@ async function search() {
   document.getElementById("tbody").innerHTML = rows.map(x => `
     <tr>
       <td class="mono">${esc(x.claimNo)}</td><td class="mono">${esc(x.dealerCode)}</td><td>${esc(x.cusName)}</td>
-      <td class="mono">${esc(x.cusCarPlateNo)}</td><td class="mono">${esc(x.cusCarFrameNo)}</td>
-      <td>${esc(x.claimType)}</td><td class="mono">${esc(x.receiveDate)}</td><td>${esc(x.rate)}</td><td>${esc(x.cusRequest)}</td>
-    </tr>`).join("") || '<tr><td colspan="9" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
+      <td class="mono">${esc(x.cusPhoneNo)}</td><td class="mono">${esc(x.cusCarPlateNo)}</td><td class="mono">${esc(x.cusCarFrameNo)}</td>
+      <td>${esc(x.cusCarModel)}</td><td>${esc(x.claimType)}</td><td class="text-center">${esc(x.claimLevel)}</td>
+      <td class="mono">${esc(x.receiveDate)}</td><td>${esc(x.rate)}</td><td>${esc(x.cusRequest)}</td>
+    </tr>`).join("") || '<tr><td colspan="12" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
   showAlert(true, `Đã tải ${rows.length} khiếu nại.`);
 }
 async function doExport() {

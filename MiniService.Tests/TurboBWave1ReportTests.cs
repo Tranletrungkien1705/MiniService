@@ -76,6 +76,7 @@ public class TurboBWave1ReportTests
                 new RepairLine { Type = LineType.Labor, ItemCode = "SC01", Name = "Công kiểm tra lại", Quantity = 1, UnitPrice = 400000, VAT = 10, ROType = "SCC", ExpenseType = "ROREPAIR" }
             ]
         };
+        var part1 = db.Parts.OrderBy(p => p.Id).First();
         var ro01 = new RepairOrder
         {
             Code = "RO-TB1-001", DealerCode = "VNN001", CarId = car01.Id, CustomerId = cus01.Id,
@@ -86,15 +87,15 @@ public class TurboBWave1ReportTests
             CustomerRequest = "Bảo dưỡng 10.000km",
             Lines =
             [
-                new RepairLine { Type = LineType.Labor, ItemCode = "BD10K", Name = "Công BD 10k", Quantity = 1, UnitPrice = 500000, VAT = 10, ROType = "BDD", ExpenseType = "ROREPAIR" }
+                new RepairLine { Type = LineType.Labor, ItemCode = "BD10K", Name = "Công BD 10k", Quantity = 1, UnitPrice = 500000, VAT = 10, ROType = "BDD", ExpenseType = "ROREPAIR" },
+                new RepairLine { Type = LineType.Part, ItemCode = part1.Code, Name = part1.Name, Unit = part1.Unit, Quantity = 3, Need = 3, UnitPrice = part1.Price, VAT = 10, ROType = "BDD", ExpenseType = "ROREPAIR" }
             ]
         };
         db.ROs.AddRange(ro54, ro01);
         db.SaveChanges();
 
-        // Lệnh xuất kho cho VNN001
-        var part1 = db.Parts.OrderBy(p => p.Id).First();
-        db.SerInvStockOutOrders.Add(new SerInvStockOutOrder
+        // Lệnh xuất kho + phiếu xuất kho hoàn tất cho VNN001
+        var soo01 = new SerInvStockOutOrder
         {
             DealerCode = "VNN001", StockOutOrderNo = "LXK-VNN001-TB1", StockOutOrderTime = DateTime.Now,
             ROID = ro01.Id, RONo = ro01.Code, PlateNo = car01.Plate, Status = "3", CreatedBy = "test",
@@ -106,9 +107,31 @@ public class TurboBWave1ReportTests
                     VieName = part1.Name, Unit = part1.Unit, OrderQuantity = 3, Quantity = 3, SOQuantity = 3
                 }
             ]
+        };
+        db.SerInvStockOutOrders.Add(soo01);
+        db.SaveChanges();
+        db.SerInvStockOuts.Add(new SerInvStockOut
+        {
+            DealerCode = "VNN001", StockOutNo = "XK-VNN001-TB1", StockOutOrderID = soo01.Id,
+            StockOutOrderNo = soo01.StockOutOrderNo, ROId = ro01.Id, RONo = ro01.Code,
+            PlateNo = car01.Plate, StockOutType = "1", Status = "3", StockOutTime = DateTime.Now,
+            TotalAmount = part1.Price * 3 * 1.1m, CreatedDate = DateTime.Now,
+            Details =
+            [
+                new SerInvStockOutDetail
+                {
+                    PartId = part1.Id, PartCode = part1.Code,
+                    VieName = part1.Name, Unit = part1.Unit, Quantity = 3, Price = part1.Price, VAT = 10m
+                }
+            ]
         });
 
-        // Báo cáo bảo hành cho cả VNN054 và VNN001
+        // Tham số đơn giá KPI cho VNN054
+        db.MstParams.AddRange(
+            new MstParam { ParamCode = "UnitPriceBDN", DealerCode = "VNN054", ParamValue = "250000", ParamType = "KPI", LogLUBy = "test", LogLUDateTime = DateTime.Now },
+            new MstParam { ParamCode = "SerProfitRate", DealerCode = "VNN054", ParamValue = "60", ParamType = "KPI", LogLUBy = "test", LogLUDateTime = DateTime.Now });
+
+        // Báo cáo bảo hành (WarrantyStatus = ACCE) cho cả VNN054 và VNN001
         if (!db.SerROWarrantyReports.Any())
         {
             db.SerROWarrantyReports.AddRange(
@@ -116,7 +139,8 @@ public class TurboBWave1ReportTests
                 {
                     ROWNo = "BCBH-54-001", DealerCode = "VNN054", ROId = ro54.Id, RONo = ro54.Code,
                     CarId = car54.Id, CusId = cus54.Id, FrameNo = car54.Vin, PlateNo = car54.Plate,
-                    ModelName = car54.Model, CreatedDate = DateTime.Now.AddDays(-5), TotalAmount = 1500000m,
+                    ModelName = car54.Model, WarrantyStatus = SerWarrantyStatusCode.Accepted,
+                    CreatedDate = DateTime.Now.AddDays(-5), TotalAmount = 1500000m,
                     ServiceItems = [new SerROWarrantyReportServiceItem { SerId = "SV01", SerCode = "SCBH01", SerName = "Công BH", Price = 500000m, VAT = 10m, Amount = 550000m }],
                     PartItems = [new SerROWarrantyReportPartItem { PartId = part1.Id, PartCode = part1.Code, VieName = part1.Name, Quantity = 1, Need = 1, Price = 863636m, VAT = 10m, Amount = 950000m }]
                 },
@@ -124,20 +148,22 @@ public class TurboBWave1ReportTests
                 {
                     ROWNo = "BCBH-01-001", DealerCode = "VNN001", ROId = ro01.Id, RONo = ro01.Code,
                     CarId = car01.Id, CusId = cus01.Id, FrameNo = car01.Vin, PlateNo = car01.Plate,
-                    ModelName = car01.Model, CreatedDate = DateTime.Now.AddDays(-3), TotalAmount = 2200000m,
+                    ModelName = car01.Model, WarrantyStatus = SerWarrantyStatusCode.Accepted,
+                    CreatedDate = DateTime.Now.AddDays(-3), TotalAmount = 2200000m,
                     ServiceItems = [new SerROWarrantyReportServiceItem { SerId = "SV01", SerCode = "SCBH01", SerName = "Công BH", Price = 700000m, VAT = 10m, Amount = 770000m }],
                     PartItems = [new SerROWarrantyReportPartItem { PartId = part1.Id, PartCode = part1.Code, VieName = part1.Name, Quantity = 1, Need = 1, Price = 1300000m, VAT = 10m, Amount = 1430000m }]
                 });
         }
 
-        // Đơn đặt hàng phụ tùng SerOrderPart
+        // Đơn đặt hàng phụ tùng SerOrderPart (TST + DeliveryFormCode=2 + SupplierStatus=2)
         if (!db.SerOrderParts.Any())
         {
             db.SerOrderParts.Add(new SerOrderPart
             {
-                OrderPartNo = "DH-VNN054-TB1-001", OrderPartType = "TST", FlagTST = "1",
+                OrderPartNo = "DH-VNN054-TB1-001", OrderSuppierNo = "DH-VNN054-TB1-001",
+                OrderPartType = "TST", FlagTST = "1", SupplierStatus = "2",
                 DealerCode = "VNN054", SupplierID = "SUP02", PartGroupID = "PG01",
-                DeliveryFormCode = "1", DeliveryLocationCode = "DL_VNN054_01",
+                DeliveryFormCode = "2", DeliveryLocationCode = "DL_VNN054_01",
                 CreateDTime = DateTime.Now.AddDays(-2), ApprDTime = DateTime.Now.AddDays(-1),
                 OrderPartStatus = "A",
                 Details =
@@ -239,11 +265,13 @@ public class TurboBWave1ReportTests
         AssertError(await dlCtrl.SearchDL(futureMonth, null, null), 400, "ErrCarSv.ReportKPI_SearchDL_InvalidDateReport");
         AssertError(await hqCtrl.SearchHQ(curMonth, "", null), 400, "ErrCarSv.ReportKPI_SearchHQ_DealerCodeEmpty");
 
-        // Cross-dealer DL scoping: VNN054 user asking VNN001 only gets VNN054
+        // Cross-dealer DL scoping: VNN054 user asking VNN001 only gets VNN054 & reads MstParams
         using var docDl = AsDoc(await dlCtrl.SearchDL(curMonth, "VNN001", null));
         var kpisDl = docDl.RootElement.GetProperty("data").GetProperty("lst_Report_KPI");
         Assert.Single(kpisDl.EnumerateArray());
         Assert.Equal("VNN054", kpisDl[0].GetProperty("dealerCode").GetString());
+        Assert.Equal(250000m, kpisDl[0].GetProperty("unitPriceBDN").GetDecimal());
+        Assert.Equal(60m, kpisDl[0].GetProperty("serProfitRate").GetDecimal());
 
         // Export CSV DL & HQ
         var csvDl = ReadCsv(await dlCtrl.ExportYearDL(curMonth, "VNN001"));
@@ -335,6 +363,9 @@ public class TurboBWave1ReportTests
         AssertError(await hqCtrl.ExportHQ("VNN054", to, from, null), 400, "ErrCarSv.Rpt_Correct_Repair_Rate_ExportHQ_InvalidDateTimeSearch");
 
         using var doc = AsDoc(await dlCtrl.SearchDL("VNN001", from, to, null));
+        var sum = doc.RootElement.GetProperty("data").GetProperty("lst_Rpt_Correct_Repair_Rate")[0];
+        var ratio = sum.GetProperty("percentageOfTrueRepairs").GetDecimal();
+        Assert.InRange(ratio, 0m, 1m);
         var dtl = doc.RootElement.GetProperty("data").GetProperty("lst_Rpt_Correct_Repair_RateDtl");
         Assert.Contains(dtl.EnumerateArray(), x => x.GetProperty("roNo").GetString() == "RO-TB1-REPAIR-54");
 
@@ -370,13 +401,13 @@ public class TurboBWave1ReportTests
         Assert.Contains("VNN054", csvDlr);
         Assert.Contains("VNN001", csvDlr);
 
-        // C08 ByModelB
+        // C08 ByModelB (grouped by MstVINModelOrginal.ModelCode)
         var mdlSvc = new TurboBWave1RptChartBaoHanhByModelBService(env.Db);
         var mdlDl = new TurboBWave1RptChartBaoHanhByModelBApiController(mdlSvc) { ControllerContext = DealerContext("VNN054") };
         var mdlHq = new TurboBWave1RptChartBaoHanhByModelBApiController(mdlSvc) { ControllerContext = HqContext() };
         AssertError(await mdlDl.SearchHQ(from, to, null), 403, "ErrCarSv.Sys_Access_CheckDeny");
         AssertError(await mdlHq.SearchHQ(to, from, null), 400, "ErrCarSv.Rpt_DMSSer_Chart_ThongKeBaoHanh_ByModelB_SearchHQ_InvalidToDate");
-        Assert.Contains("Hyundai", ReadCsv(await mdlHq.ExportHQ(from, to, null)));
+        Assert.Contains("ACCENT", ReadCsv(await mdlHq.ExportHQ(from, to, null)));
 
         // C09 ByMonth (>367 days guard)
         var monSvc = new TurboBWave1RptChartBaoHanhByMonthService(env.Db);
@@ -412,25 +443,29 @@ public class TurboBWave1ReportTests
         using (var d = AsDoc(await ctHq.SearchByYearHQ("ALL", "YEAR", "2026", "2026")))
             Assert.NotEmpty(d.RootElement.GetProperty("data").GetProperty("lst_Rpt_DMSSer_ChiTieuDaiLyByYear").EnumerateArray());
 
-        // C11 DealerNetPricePart
+        // C11 DealerNetPricePart (TSTUrgentPrice == TSTWarrantyPrice)
         var npSvc = new TurboBWave1RptDealerNetPricePartService(env.Db);
         var npDl = new TurboBWave1RptDealerNetPricePartApiController(npSvc) { ControllerContext = DealerContext("VNN054") };
         var npHq = new TurboBWave1RptDealerNetPricePartApiController(npSvc) { ControllerContext = HqContext() };
         AssertError(await npDl.SearchHQ(null, null, null), 403, "ErrCarSv.Sys_Access_CheckDeny");
         AssertError(await npHq.SearchHQ(to, from, null), 400, "ErrCarSv.Rpt_DMSSer_DealerNetPrice_Part_HQ");
         using (var d = AsDoc(await npHq.SearchHQ(null, null, null)))
-            Assert.NotEmpty(d.RootElement.GetProperty("data").GetProperty("lst_Rpt_DMSSer_DealerNetPrice_Part").EnumerateArray());
+        {
+            var arr = d.RootElement.GetProperty("data").GetProperty("lst_Rpt_DMSSer_DealerNetPrice_Part");
+            Assert.NotEmpty(arr.EnumerateArray());
+            Assert.Equal(arr[0].GetProperty("tstWarrantyPrice").GetDecimal(), arr[0].GetProperty("tstUrgentPrice").GetDecimal());
+        }
 
         // C12 PartsOrderDetail
         var podSvc = new TurboBWave1RptPartsOrderDetailService(env.Db);
         var podDl = new TurboBWave1RptPartsOrderDetailApiController(podSvc) { ControllerContext = DealerContext("VNN054") };
         var podHq = new TurboBWave1RptPartsOrderDetailApiController(podSvc) { ControllerContext = HqContext() };
         AssertError(await podDl.SearchHQ(from, to), 403, "ErrCarSv.Sys_Access_CheckDeny");
-        AssertError(await podHq.SearchHQ(to, from), 400, "ErrCarSv.Rpt_DMSSer_PartsOrderDetail_Part_SearchHQ_InvalidFromDate");
-        AssertError(await podHq.ExportSearchHQ(to, from), 400, "ErrCarSv.Rpt_DMSSer_PartsOrderDetail_Part_ExportSearchHQ_InvalidFromDate");
+        AssertError(await podHq.SearchHQ(to, from), 400, "ErrCarSv.Rpt_DMSSer_PartsOrderDetail_Part_SearchHQ_InvalidToDate");
+        AssertError(await podHq.ExportSearchHQ(to, from), 400, "ErrCarSv.Rpt_DMSSer_PartsOrderDetail_Part_ExportSearchHQ_InvalidToDate");
         Assert.Contains("DH-VNN054-TB1-001", ReadCsv(await podHq.ExportSearchHQ(from, to)));
 
-        // C13 DMSClaim
+        // C13 DMSClaim (+ positive SearchHQ)
         var clSvc = new TurboBWave1RptDMSClaimService(env.Db);
         var clDl = new TurboBWave1RptDMSClaimApiController(clSvc) { ControllerContext = DealerContext("VNN054") };
         var clHq = new TurboBWave1RptDMSClaimApiController(clSvc) { ControllerContext = HqContext() };
@@ -440,16 +475,22 @@ public class TurboBWave1ReportTests
         AssertError(await clHq.SearchHQ(mFrom, mTo, "", null), 400, "ErrCarSv.Rpt_DMSSer_Rpt_DMSClaim_SearchHQ_DealerCodeEmpty");
         AssertError(await clHq.SearchHQ(mTo, mFrom, "ALL", null), 400, "ErrCarSv.Rpt_DMSSer_Rpt_DMSClaim_SearchHQ_Invalid_TDate_FromHaveLargeTDate_To");
         AssertError(await clHq.ExportSearchHQ("2024-01", "2026-06", "ALL", null), 400, "ErrCarSv.Rpt_DMSSer_Rpt_DMSClaim_ExportSearchHQ_OnlyBeenSearchAboutFor1Year");
+        using (var d = AsDoc(await clHq.SearchHQ(mFrom, mTo, "ALL", null)))
+        {
+            Assert.NotEmpty(d.RootElement.GetProperty("data").GetProperty("lst_Rpt_DMSSer_Rpt_DMSClaim").EnumerateArray());
+            Assert.Contains(d.RootElement.GetProperty("data").GetProperty("lst_DMSClaimByClaimTypeDetail").EnumerateArray(),
+                x => x.GetProperty("claimNo").GetString() == "KN-2026-0001");
+        }
         Assert.Contains("KN-2026-0001", ReadCsv(await clHq.ExportSearchHQ(mFrom, mTo, "ALL", null)));
 
-        // C14 ThongKeBaoHanhTheoModel
+        // C14 ThongKeBaoHanhTheoModel (grouped by MstVINModelOrginal.ModelCode)
         var tmSvc = new TurboBWave1RptThongKeBaoHanhTheoModelService(env.Db);
         var tmDl = new TurboBWave1RptThongKeBaoHanhTheoModelApiController(tmSvc) { ControllerContext = DealerContext("VNN054") };
         var tmHq = new TurboBWave1RptThongKeBaoHanhTheoModelApiController(tmSvc) { ControllerContext = HqContext() };
         AssertError(await tmDl.SearchHQ("ALL", null, "2020-01-01", to, null), 403, "ErrCarSv.Sys_Access_CheckDeny");
         AssertError(await tmHq.SearchHQ("ALL", null, to, "2020-01-01", null), 400, "ErrCarSv.Rpt_DMSSer_ThongKeBaoHanhTheoModel_SearchHQ_InvalidDeliveryDateFrom");
         AssertError(await tmHq.ExportDetailSearchHQ("ALL", null, to, "2020-01-01", null), 400, "ErrCarSv.Rpt_DMSSer_ThongKeBaoHanhTheoModel_ExportDetailSearchHQ_InvalidDeliveryDateFrom");
-        Assert.Contains("Hyundai", ReadCsv(await tmHq.ExportSearchHQ("ALL", null, "2020-01-01", to, null)));
+        Assert.Contains("ACCENT", ReadCsv(await tmHq.ExportSearchHQ("ALL", null, "2020-01-01", to, null)));
         Assert.Contains("BCBH-54-001", ReadCsv(await tmHq.ExportDetailSearchHQ("ALL", null, "2020-01-01", to, null)));
     }
 }
