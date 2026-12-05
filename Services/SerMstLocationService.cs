@@ -230,9 +230,32 @@ public partial class SerMstLocationService(AppDbContext db) : ISerMstLocationSer
         if (entity == null)
             return new(false, 404, "ErrCarSv.Ser_Mst_Location_NotExist", $"Không tìm thấy vị trí kho ID={locationId}.", null);
 
-        var hasStock = await db.Parts.AnyAsync(p => (p.LocationCode == entity.LocationCode || p.LocationId == entity.Id.ToString()) && p.InStockQuantity > 0);
+        var idStr = entity.Id.ToString();
+        var hasStock = await db.Parts.AnyAsync(p => (p.LocationCode == entity.LocationCode || p.LocationId == idStr) && p.InStockQuantity > 0);
         if (hasStock)
             return new(false, 409, "ErrCarSv.Ser_Mst_Location_Delete", $"Vị trí '{entity.LocationCode}' đang còn tồn kho phụ tùng, không được phép xóa.", null);
+
+        var hasOpenStockIn = await (
+            from d in db.SerInvStockInDetails.AsNoTracking()
+            join s in db.SerInvStockIns.AsNoTracking() on d.StockInID equals s.Id
+            where s.Status != "4" && s.Status != "5"
+                  && d.DealerCode == entity.DealerCode
+                  && d.ActualLocationID == idStr
+                  && d.Quantity > 0
+            select d.Id).AnyAsync();
+        if (hasOpenStockIn)
+            return new(false, 409, "ErrCarSv.Ser_Location_AvaiableStockInDetail", $"Vị trí '{entity.LocationCode}' đang tồn tại trong phiếu nhập kho chưa kết thúc/hủy.", null);
+
+        var hasOpenStockOut = await (
+            from d in db.SerInvStockOutDetails.AsNoTracking()
+            join s in db.SerInvStockOuts.AsNoTracking() on d.StockOutId equals s.Id
+            where s.Status != "4" && s.Status != "5"
+                  && d.DealerCode == entity.DealerCode
+                  && d.ActualLocationID == idStr
+                  && d.Quantity > 0
+            select d.Id).AnyAsync();
+        if (hasOpenStockOut)
+            return new(false, 409, "ErrCarSv.Ser_Location_AvaiableStockOutDetail", $"Vị trí '{entity.LocationCode}' đang tồn tại trong phiếu xuất kho chưa kết thúc/hủy.", null);
 
         entity.IsActive = "0";
         entity.LogLUDateTime = DateTime.Now;

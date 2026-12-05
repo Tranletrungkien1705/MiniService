@@ -17,7 +17,7 @@ public interface ISerMstServiceTypeService
     Task<SerPagedData<object>> SearchHQAsync(string? typeId, string? dealerCode, string? typeName, int pageIndex, int pageSize);
     Task<SerPagedData<object>> SearchDLAsync(string? typeId, string? dealerCode, string? typeName, int pageIndex, int pageSize);
     Task<SerApiResult<object>> CreateAsync(SerMstServiceTypeDto? rq, string actor);
-    Task<SerApiResult<object>> UpdateAsync(SerMstServiceTypeDto? rq, string actor);
+    Task<SerApiResult<object>> UpdateAsync(SerMstServiceTypeDto? rq, string actor, string? scopedDealer = null);
     Task<SerApiResult<object>> DeleteAsync(string? typeId, string? dealerCode);
     Task<SerApiResult<object>> ImportAsync(List<SerMstServiceTypeDto>? rows, string? dealerScope, string actor);
     Task<string> BuildExportCsvAsync(string? typeId, string? dealerCode, string? typeName);
@@ -112,7 +112,7 @@ public class SerMstServiceTypeService(AppDbContext db) : ISerMstServiceTypeServi
         return new(true, 200, "0", "OK", Project(entity));
     }
 
-    public async Task<SerApiResult<object>> UpdateAsync(SerMstServiceTypeDto? rq, string actor)
+    public async Task<SerApiResult<object>> UpdateAsync(SerMstServiceTypeDto? rq, string actor, string? scopedDealer = null)
     {
         if (rq == null)
             return new(false, 400, "ErrCarSv.Ser_Mst_ServiceType_Update", "Dữ liệu cập nhật loại công việc không hợp lệ.", null);
@@ -122,7 +122,13 @@ public class SerMstServiceTypeService(AppDbContext db) : ISerMstServiceTypeServi
             return new(false, 400, "ErrCarSv.Ser_Mst_ServiceType_Update_InvalidTypeName", "Tên loại công việc (TypeName) không được trống.", null);
 
         var tid = rq.TypeID.Trim().ToUpperInvariant();
-        var entity = await db.SerMstServiceTypes.FirstOrDefaultAsync(x => x.TypeID == tid);
+        var q = db.SerMstServiceTypes.Where(x => x.TypeID == tid);
+        if (!string.IsNullOrWhiteSpace(scopedDealer))
+        {
+            var sd = scopedDealer.Trim().ToUpperInvariant();
+            q = q.Where(x => x.DealerCode == sd);
+        }
+        var entity = await q.FirstOrDefaultAsync();
         if (entity == null)
             return new(false, 404, "ErrCarSv.Ser_Mst_ServiceTypeID_NotFound", $"Không tìm thấy loại công việc '{tid}'.", null);
 
@@ -146,7 +152,13 @@ public class SerMstServiceTypeService(AppDbContext db) : ISerMstServiceTypeServi
             return new(false, 400, "ErrCarSv.Ser_Mst_ServiceType_Update_InvalidTypeID", "Mã loại công việc (TypeID) không được trống.", null);
 
         var tid = typeId.Trim().ToUpperInvariant();
-        var entity = await db.SerMstServiceTypes.FirstOrDefaultAsync(x => x.TypeID == tid);
+        var q = db.SerMstServiceTypes.Where(x => x.TypeID == tid);
+        if (!string.IsNullOrWhiteSpace(dealerCode))
+        {
+            var sd = dealerCode.Trim().ToUpperInvariant();
+            q = q.Where(x => x.DealerCode == sd);
+        }
+        var entity = await q.FirstOrDefaultAsync();
         if (entity == null)
             return new(false, 404, "ErrCarSv.Ser_Mst_ServiceTypeID_NotFound", $"Không tìm thấy loại công việc '{tid}'.", null);
 

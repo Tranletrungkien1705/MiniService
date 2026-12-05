@@ -61,7 +61,7 @@ public class SerMSTPartTypeApiController(ISerMstPartTypeService svc) : Controlle
     {
         var scoped = ResolveDealerScope(null);
         if (!string.IsNullOrWhiteSpace(scoped) && rq != null) rq.DealerCode = scoped;
-        return ToActionResult(await svc.UpdateAsync(rq, Actor));
+        return ToActionResult(await svc.UpdateAsync(rq, Actor, scoped));
     }
 
     [HttpDelete("{partTypeId}")]

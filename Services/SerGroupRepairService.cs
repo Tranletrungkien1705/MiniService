@@ -24,7 +24,7 @@ public interface ISerGroupRepairService
     Task<SerPagedData<object>> SearchByKeyWordDLAsync(string? dealerCode, string? keyWord, string? isActive, int pageIndex, int pageSize);
     Task<SerApiResult<object>> GetAllActiveAsync(string? dealerCode);
     Task<SerApiResult<object>> CreateAsync(SerGroupRepairDto? rq, string actor);
-    Task<SerApiResult<object>> UpdateAsync(SerGroupRepairDto? rq, string actor);
+    Task<SerApiResult<object>> UpdateAsync(SerGroupRepairDto? rq, string actor, string? scopedDealer = null);
     Task<SerApiResult<object>> DeleteAsync(int groupRId, string? dealerCode);
     Task<SerApiResult<object>> ImportAsync(List<SerGroupRepairDto>? rows, string? dealerScope, string actor);
     Task<string> BuildExportCsvAsync(string? dealerCode, string? keyWord, string? isActive);
@@ -172,12 +172,18 @@ public partial class SerGroupRepairService(AppDbContext db) : ISerGroupRepairSer
         return new(true, 200, "0", "OK", Project(entity));
     }
 
-    public async Task<SerApiResult<object>> UpdateAsync(SerGroupRepairDto? rq, string actor)
+    public async Task<SerApiResult<object>> UpdateAsync(SerGroupRepairDto? rq, string actor, string? scopedDealer = null)
     {
         if (rq == null || rq.GroupRID == null || rq.GroupRID <= 0)
             return new(false, 400, "ErrCarSv.Ser_GroupRepair_Update", "ID tổ sửa chữa (GroupRID) không hợp lệ.", null);
 
-        var entity = await db.SerGroupRepairs.FirstOrDefaultAsync(x => x.Id == rq.GroupRID.Value);
+        var q = db.SerGroupRepairs.Where(x => x.Id == rq.GroupRID.Value);
+        if (!string.IsNullOrWhiteSpace(scopedDealer))
+        {
+            var sd = scopedDealer.Trim().ToUpperInvariant();
+            q = q.Where(x => x.DealerCode == sd);
+        }
+        var entity = await q.FirstOrDefaultAsync();
         if (entity == null)
             return new(false, 404, "ErrCarSv.Ser_GroupRepairNo_NotFound", $"Không tìm thấy tổ sửa chữa GroupRID={rq.GroupRID}.", null);
 

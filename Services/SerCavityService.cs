@@ -27,12 +27,12 @@ public interface ISerCavityService
     Task<SerApiResult<object>> GetAllActiveAsync(string? dealerCode);
     Task<SerApiResult<object>> GetByCavityNoHQAsync(string? cavityNo, string? dealerCode);
     Task<SerApiResult<object>> GetByCavityNoDLAsync(string? cavityNo, string? dealerCode);
-    Task<SerPagedData<object>> GetCavityStatusHQAsync(string? cavityNo, string? cavityName, string? cavityType, string? dealerCode, string? status, int pageIndex, int pageSize);
-    Task<SerPagedData<object>> GetCavityStatusDLAsync(string? cavityNo, string? cavityName, string? cavityType, string? dealerCode, string? status, int pageIndex, int pageSize);
+    Task<SerPagedData<object>> GetCavityStatusHQAsync(string? cavityNo, string? cavityName, string? cavityType, string? dealerCode, string? status, int pageIndex, int pageSize, string? isActive = null);
+    Task<SerPagedData<object>> GetCavityStatusDLAsync(string? cavityNo, string? cavityName, string? cavityType, string? dealerCode, string? status, int pageIndex, int pageSize, string? isActive = null);
     Task<SerApiResult<object>> GetForSerAssignmentWorkDLAsync(string? dealerCode);
     Task<SerApiResult<object>> GetForSerAppAsync(string? dealerCode);
     Task<SerApiResult<object>> CreateAsync(SerCavityDto? rq, string actor);
-    Task<SerApiResult<object>> UpdateAsync(SerCavityDto? rq, string actor);
+    Task<SerApiResult<object>> UpdateAsync(SerCavityDto? rq, string actor, string? scopedDealer = null);
     Task<SerApiResult<object>> DeleteAsync(int cavityId, string? dealerCode, string actor);
 }
 
@@ -103,6 +103,11 @@ public partial class SerCavityService(AppDbContext db) : ISerCavityService
             var now = DateTime.Now;
             q = q.Where(x => (x.StartUseDate == null || x.StartUseDate <= now) && (x.FinishUseDate == null || x.FinishUseDate >= now));
         }
+        else if (string.Equals(statusUse?.Trim(), "2", StringComparison.Ordinal))
+        {
+            var now = DateTime.Now;
+            q = q.Where(x => (x.StartUseDate != null && x.StartUseDate > now) || (x.FinishUseDate != null && x.FinishUseDate < now));
+        }
         return q;
     }
 
@@ -158,11 +163,11 @@ public partial class SerCavityService(AppDbContext db) : ISerCavityService
         return new(true, 200, "0", "OK", Project(item));
     }
 
-    public Task<SerPagedData<object>> GetCavityStatusHQAsync(string? cavityNo, string? cavityName, string? cavityType, string? dealerCode, string? status, int pageIndex, int pageSize)
-        => ExecutePagedAsync(BuildSearchQuery(cavityNo, cavityName, cavityType, dealerCode, "1", null, status), pageIndex, pageSize);
+    public Task<SerPagedData<object>> GetCavityStatusHQAsync(string? cavityNo, string? cavityName, string? cavityType, string? dealerCode, string? status, int pageIndex, int pageSize, string? isActive = null)
+        => ExecutePagedAsync(BuildSearchQuery(cavityNo, cavityName, cavityType, dealerCode, isActive, status), pageIndex, pageSize);
 
-    public Task<SerPagedData<object>> GetCavityStatusDLAsync(string? cavityNo, string? cavityName, string? cavityType, string? dealerCode, string? status, int pageIndex, int pageSize)
-        => ExecutePagedAsync(BuildSearchQuery(cavityNo, cavityName, cavityType, dealerCode, "1", null, status), pageIndex, pageSize);
+    public Task<SerPagedData<object>> GetCavityStatusDLAsync(string? cavityNo, string? cavityName, string? cavityType, string? dealerCode, string? status, int pageIndex, int pageSize, string? isActive = null)
+        => ExecutePagedAsync(BuildSearchQuery(cavityNo, cavityName, cavityType, dealerCode, isActive, status), pageIndex, pageSize);
 
     public async Task<SerApiResult<object>> GetForSerAssignmentWorkDLAsync(string? dealerCode)
     {
@@ -232,14 +237,20 @@ public partial class SerCavityService(AppDbContext db) : ISerCavityService
         return new(true, 200, "0", "OK", Project(entity));
     }
 
-    public async Task<SerApiResult<object>> UpdateAsync(SerCavityDto? rq, string actor)
+    public async Task<SerApiResult<object>> UpdateAsync(SerCavityDto? rq, string actor, string? scopedDealer = null)
     {
         if (rq == null)
             return new(false, 400, "ErrCarSv.Ser_Cavity_Update_InvalidInput", "Dữ liệu cập nhật khoang không hợp lệ.", null);
         if (rq.CavityID == null || rq.CavityID <= 0)
             return new(false, 400, "ErrCarSv.Ser_Cavity_Update_InvalidCavityID", "ID khoang (CavityID) không hợp lệ.", null);
 
-        var entity = await db.SerCavities.FirstOrDefaultAsync(x => x.Id == rq.CavityID.Value);
+        var q = db.SerCavities.Where(x => x.Id == rq.CavityID.Value);
+        if (!string.IsNullOrWhiteSpace(scopedDealer))
+        {
+            var sd = scopedDealer.Trim().ToUpperInvariant();
+            q = q.Where(x => x.DealerCode == sd);
+        }
+        var entity = await q.FirstOrDefaultAsync();
         if (entity == null)
             return new(false, 404, "ErrCarSv.Ser_CavityNo_NotFound", $"Không tìm thấy khoang ID={rq.CavityID}.", null);
 

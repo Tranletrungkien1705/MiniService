@@ -22,9 +22,9 @@ public interface ISerMstPartGroupService
     Task<SerPagedData<object>> SearchHQAsync(string? partGroupId, string? groupCode, string? groupName, string? dealerCode, string? isActive, int pageIndex, int pageSize);
     Task<SerPagedData<object>> SearchDLAsync(string? partGroupId, string? groupCode, string? groupName, string? dealerCode, string? isActive, int pageIndex, int pageSize);
     Task<SerApiResult<object>> GetAllActiveAsync(string? dealerCode);
-    Task<SerApiResult<object>> GetForSerOrderPartDLAsync(string? dealerCode);
+    Task<SerApiResult<object>> GetForSerOrderPartDLAsync(string? dealerCode, string? flagTST = null);
     Task<SerApiResult<object>> CreateAsync(SerMstPartGroupDto? rq, string actor);
-    Task<SerApiResult<object>> UpdateAsync(SerMstPartGroupDto? rq, string actor);
+    Task<SerApiResult<object>> UpdateAsync(SerMstPartGroupDto? rq, string actor, string? scopedDealer = null);
     Task<SerApiResult<object>> DeleteAsync(string? partGroupId, string? dealerCode);
     Task<SerApiResult<object>> ImportAsync(List<SerMstPartGroupDto>? rows, string? dealerScope, string actor);
     Task<string> BuildExportCsvAsync(string? partGroupId, string? groupCode, string? groupName, string? dealerCode, string? isActive);
@@ -112,8 +112,31 @@ public class SerMstPartGroupService(AppDbContext db) : ISerMstPartGroupService
         return new(true, 200, "0", "OK", new { Lst_Ser_MST_PartGroup = rows.Select(Project).ToList() });
     }
 
-    public Task<SerApiResult<object>> GetForSerOrderPartDLAsync(string? dealerCode)
-        => GetAllActiveAsync(dealerCode);
+    public async Task<SerApiResult<object>> GetForSerOrderPartDLAsync(string? dealerCode, string? flagTST = null)
+    {
+        var q = db.SerMstPartTypes.AsNoTracking().Where(x => x.IsActive == "1");
+        if (!string.IsNullOrWhiteSpace(dealerCode))
+        {
+            var dc = dealerCode.Trim().ToUpperInvariant();
+            q = q.Where(x => x.DealerCode == dc);
+        }
+        if (string.Equals(flagTST?.Trim(), "1", StringComparison.Ordinal))
+        {
+            var allowed = new[] { "1", "2", "3", "4", "5", "6" };
+            q = q.Where(x => x.TypeCodeTST != null && allowed.Contains(x.TypeCodeTST));
+        }
+        var rows = await q.OrderBy(x => x.TypeCodeTST).ThenBy(x => x.PartTypeID).ToListAsync();
+        var mapped = rows.Select(x => (object)new
+        {
+            PartGroupID = x.PartTypeID,
+            GroupCode = x.PartTypeID,
+            GroupName = x.TypeName,
+            x.TypeCodeTST,
+            x.DealerCode,
+            x.IsActive
+        }).ToList();
+        return new(true, 200, "0", "OK", new { Lst_Ser_MST_PartGroup = mapped });
+    }
 
     public async Task<SerApiResult<object>> CreateAsync(SerMstPartGroupDto? rq, string actor)
     {
@@ -135,7 +158,7 @@ public class SerMstPartGroupService(AppDbContext db) : ISerMstPartGroupService
         if (await db.SerMstPartGroups.AnyAsync(x => x.GroupCode == code && x.DealerCode == dc && x.IsActive == "1"))
             return new(false, 409, "ErrCarSv.Ser_MST_PartGroup_Create_GroupCodeExist", $"Mã nhóm '{code}' đã tồn tại tại đại lý '{dc}'.", null);
 
-        var pgId = string.IsNullOrWhiteSpace(rq.PartGroupID) ? $"PG{DateTime.UtcNow:yyMMddHHmmss}" : rq.PartGroupID.Trim().ToUpperInvariant();
+        var pgId = string.IsNullOrWhiteSpace(rq.PartGroupID) ? $"PG{DateTime.UtcNow:yyMMddHHmmssfff}" : rq.PartGroupID.Trim().ToUpperInvariant();
         if (await db.SerMstPartGroups.AnyAsync(x => x.PartGroupID == pgId))
             return new(false, 409, "ErrCarSv.Ser_MST_PartGroup_Create_GroupCodeExist", $"PartGroupID '{pgId}' đã tồn tại.", null);
 
@@ -157,15 +180,30 @@ public class SerMstPartGroupService(AppDbContext db) : ISerMstPartGroupService
         db.SerMstPartGroups.Add(entity);
         await db.SaveChangesAsync();
 
-        entity.FamilyID = string.IsNullOrWhiteSpace(rq.FamilyID)
-            ? (entity.ParentID is > 0 ? $"{entity.ParentID}/{entity.Id}" : $"{entity.Id}")
-            : rq.FamilyID.Trim();
+        if (string.IsNullOrWhiteSpace(rq.FamilyID))
+        {
+            if (entity.ParentID is > 0)
+            {
+                var parent = await db.SerMstPartGroups.AsNoTracking().FirstOrDefaultAsync(x => x.Id == entity.ParentID.Value);
+                entity.FamilyID = parent != null && !string.IsNullOrWhiteSpace(parent.FamilyID)
+                    ? $"{parent.FamilyID}/{entity.Id}"
+                    : $"{entity.ParentID}/{entity.Id}";
+            }
+            else
+            {
+                entity.FamilyID = $"{entity.Id}";
+            }
+        }
+        else
+        {
+            entity.FamilyID = rq.FamilyID.Trim();
+        }
         await db.SaveChangesAsync();
 
         return new(true, 200, "0", "OK", Project(entity));
     }
 
-    public async Task<SerApiResult<object>> UpdateAsync(SerMstPartGroupDto? rq, string actor)
+    public async Task<SerApiResult<object>> UpdateAsync(SerMstPartGroupDto? rq, string actor, string? scopedDealer = null)
     {
         if (rq == null)
             return new(false, 400, "ErrCarSv.Ser_MST_PartGroup_Update", "Dữ liệu cập nhật nhóm phụ tùng không hợp lệ.", null);
@@ -173,12 +211,20 @@ public class SerMstPartGroupService(AppDbContext db) : ISerMstPartGroupService
             return new(false, 400, "ErrCarSv.Ser_MST_PartGroup_Update_InvalidPartGroupID", "Mã PartGroupID không được trống.", null);
 
         var pid = rq.PartGroupID.Trim();
-        var entity = await db.SerMstPartGroups.FirstOrDefaultAsync(x => x.PartGroupID == pid || x.Id.ToString() == pid);
+        var q = db.SerMstPartGroups.Where(x => x.PartGroupID == pid || x.Id.ToString() == pid);
+        if (!string.IsNullOrWhiteSpace(scopedDealer))
+        {
+            var sd = scopedDealer.Trim().ToUpperInvariant();
+            q = q.Where(x => x.DealerCode == sd);
+        }
+        var entity = await q.FirstOrDefaultAsync();
         if (entity == null)
             return new(false, 404, "ErrCarSv.Ser_MST_PartGroup_Delete_PartGroupIDNotExist", $"Không tìm thấy nhóm phụ tùng '{pid}'.", null);
 
         if (rq.ParentID is < 0 || rq.ParentID == entity.Id)
             return new(false, 400, "ErrCarSv.Ser_MST_PartGroup_Update_InvalidParentID", "ParentID không hợp lệ.", null);
+        if (rq.ParentID is > 0 && !await db.SerMstPartGroups.AnyAsync(x => x.Id == rq.ParentID.Value))
+            return new(false, 400, "ErrCarSv.Ser_MST_PartGroup_Update_InvalidParentID", $"Không tìm thấy nhóm cha ParentID={rq.ParentID}.", null);
 
         var newCode = string.IsNullOrWhiteSpace(rq.GroupCode) ? entity.GroupCode : rq.GroupCode.Trim().ToUpperInvariant();
         var newDealer = string.IsNullOrWhiteSpace(rq.DealerCode) ? (entity.DealerCode ?? "VNN054") : rq.DealerCode.Trim().ToUpperInvariant();
@@ -190,9 +236,27 @@ public class SerMstPartGroupService(AppDbContext db) : ISerMstPartGroupService
         entity.GroupCode = newCode;
         entity.DealerCode = newDealer;
         if (!string.IsNullOrWhiteSpace(rq.GroupName)) entity.GroupName = rq.GroupName.Trim();
-        if (rq.ParentID != null) entity.ParentID = rq.ParentID;
+        var parentChanged = rq.ParentID != null && rq.ParentID != entity.ParentID;
+        if (rq.ParentID != null) entity.ParentID = rq.ParentID == 0 ? null : rq.ParentID;
         if (rq.OrderID != null) entity.OrderID = rq.OrderID;
-        if (!string.IsNullOrWhiteSpace(rq.FamilyID)) entity.FamilyID = rq.FamilyID.Trim();
+        if (!string.IsNullOrWhiteSpace(rq.FamilyID))
+        {
+            entity.FamilyID = rq.FamilyID.Trim();
+        }
+        else if (parentChanged)
+        {
+            if (entity.ParentID is > 0)
+            {
+                var parent = await db.SerMstPartGroups.AsNoTracking().FirstOrDefaultAsync(x => x.Id == entity.ParentID.Value);
+                entity.FamilyID = parent != null && !string.IsNullOrWhiteSpace(parent.FamilyID)
+                    ? $"{parent.FamilyID}/{entity.Id}"
+                    : $"{entity.ParentID}/{entity.Id}";
+            }
+            else
+            {
+                entity.FamilyID = $"{entity.Id}";
+            }
+        }
         if (!string.IsNullOrWhiteSpace(rq.IsActive)) entity.IsActive = rq.IsActive.Trim();
         entity.LogLUDateTime = DateTime.Now;
         entity.LogLUBy = actor;

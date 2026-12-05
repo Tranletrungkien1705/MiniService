@@ -326,4 +326,100 @@ public class Wave11CanonicalTests
         Assert.Equal("ErrCarSv.SerMSTROWarrantyWork_Import_VATRateMustBeRange0To100", badImp.ErrorCode);
         Assert.False(await env.Db.SerMstROWarrantyWorks.AnyAsync(x => x.ROWWorkCode == "BH_OK"));
     }
+
+    [Fact]
+    public async Task AuditW10_All5Fixes_Verified()
+    {
+        using var env = CreateEnv();
+        var otherCtx = DealerUserContext("OTHER_DL");
+
+        // 1. Cross-dealer Update/Delete P1 guard on 6 W10 services + Wave 11
+        var cav1 = await env.Db.SerCavities.FirstAsync(x => x.DealerCode == "VNN054");
+        var cavCtrl = new SerCavityApiController(new SerCavityService(env.Db)) { ControllerContext = otherCtx };
+        Assert.IsType<NotFoundObjectResult>(await cavCtrl.Update(new SerCavityDto { CavityID = cav1.Id, CavityName = "Hack" }));
+
+        var eng1 = await env.Db.SerEngineers.FirstAsync(x => x.DealerCode == "VNN054");
+        var engCtrl = new SerEngineerApiController(new SerEngineerService(env.Db)) { ControllerContext = otherCtx };
+        Assert.IsType<NotFoundObjectResult>(await engCtrl.Update(new SerEngineerDto { EngineerID = eng1.Id, EngineerName = "Hack" }));
+
+        var gr1 = await env.Db.SerGroupRepairs.FirstAsync(x => x.DealerCode == "VNN054");
+        var grCtrl = new SerGroupRepairApiController(new SerGroupRepairService(env.Db)) { ControllerContext = otherCtx };
+        Assert.IsType<NotFoundObjectResult>(await grCtrl.Update(new SerGroupRepairDto { GroupRID = gr1.Id, GroupRName = "Hack" }));
+
+        var st1 = await env.Db.SerMstServiceTypes.FirstAsync(x => x.DealerCode == "VNN054");
+        var stCtrl = new SerMstServiceTypeApiController(new SerMstServiceTypeService(env.Db)) { ControllerContext = otherCtx };
+        Assert.IsType<NotFoundObjectResult>(await stCtrl.Update(new SerMstServiceTypeDto { TypeID = st1.TypeID, TypeName = "Hack" }));
+        Assert.IsType<NotFoundObjectResult>(await stCtrl.Delete(st1.TypeID, null));
+
+        var pg1 = await env.Db.SerMstPartGroups.FirstAsync(x => x.DealerCode == "VNN054");
+        var pgCtrl = new SerMSTPartGroupApiController(new SerMstPartGroupService(env.Db)) { ControllerContext = otherCtx };
+        Assert.IsType<NotFoundObjectResult>(await pgCtrl.Update(new SerMstPartGroupDto { PartGroupID = pg1.PartGroupID, GroupName = "Hack" }));
+
+        var pt1 = await env.Db.SerMstPartTypes.FirstAsync(x => x.DealerCode == "VNN054");
+        var ptCtrl = new SerMSTPartTypeApiController(new SerMstPartTypeService(env.Db)) { ControllerContext = otherCtx };
+        Assert.IsType<NotFoundObjectResult>(await ptCtrl.Update(new SerMstPartTypeDto { PartTypeID = pt1.PartTypeID, TypeName = "Hack" }));
+
+        // 2. SerCavity statusUse = "2" & dynamic isActive
+        var cavSvc = new SerCavityService(env.Db);
+        await cavSvc.CreateAsync(new SerCavityDto
+        {
+            CavityNo = "K_FUT", CavityName = "Khoang tương lai", CavityType = "SCC", DealerCode = "VNN054",
+            StartUseDate = DateTime.Now.AddDays(30)
+        }, "t");
+        var cavStat2 = await cavSvc.GetCavityStatusDLAsync(null, null, null, "VNN054", "2", 0, 10, "1");
+        Assert.Contains(cavStat2.Items, x => Prop<string>(x, "cavityNo") == "K_FUT");
+
+        // 3. SerEngineer status = "2" & working-date filter on GetForSerAppDL
+        var engSvc = new SerEngineerService(env.Db);
+        await engSvc.CreateAsync(new SerEngineerDto
+        {
+            GroupRID = gr1.Id, DealerCode = "VNN054", EngineerNo = "ENG_OLD", EngineerName = "Đã nghỉ",
+            IsEngineer = "1", StartWorkDate = DateTime.Now.AddYears(-2), FinishWorkDate = DateTime.Now.AddDays(-5)
+        }, "t");
+        var engStat2 = await engSvc.GetByStatusDLAsync("VNN054", null, null, null, "1", 0, 10, "2");
+        Assert.Contains(engStat2.Items, x => Prop<string>(x, "engineerNo") == "ENG_OLD");
+        var forApp = await engSvc.GetForSerAppDLAsync("VNN054");
+        var appJson = JsonSerializer.Serialize(forApp.Data, WebJson);
+        Assert.DoesNotContain("ENG_OLD", appJson);
+
+        // 4. SerMSTPartGroup: GetForSerOrderPartDL(flagTST="1") & multi-level FamilyID
+        var pgSvc = new SerMstPartGroupService(env.Db);
+        pt1.TypeCodeTST = "2";
+        await env.Db.SaveChangesAsync();
+        var opRes = await pgSvc.GetForSerOrderPartDLAsync("VNN054", "1");
+        Assert.Contains(pt1.PartTypeID, JsonSerializer.Serialize(opRes.Data, WebJson));
+
+        var pRoot = await pgSvc.CreateAsync(new SerMstPartGroupDto { PartGroupID = "PG_ROOT", GroupCode = "G_ROOT", GroupName = "Root", DealerCode = "VNN054" }, "t");
+        Assert.Equal(200, pRoot.HttpStatus);
+        var rootId = Prop<int>(pRoot.Data!, "id");
+        var pMid = await pgSvc.CreateAsync(new SerMstPartGroupDto { PartGroupID = "PG_MID", GroupCode = "G_MID", GroupName = "Mid", DealerCode = "VNN054", ParentID = rootId }, "t");
+        Assert.Equal(200, pMid.HttpStatus);
+        var midId = Prop<int>(pMid.Data!, "id");
+        var pLeaf = await pgSvc.CreateAsync(new SerMstPartGroupDto { PartGroupID = "PG_LEAF", GroupCode = "G_LEAF", GroupName = "Leaf", DealerCode = "VNN054", ParentID = midId }, "t");
+        Assert.Equal(200, pLeaf.HttpStatus);
+        Assert.Equal($"{rootId}/{midId}/{Prop<int>(pLeaf.Data!, "id")}", Prop<string>(pLeaf.Data!, "familyID"));
+
+        // 5. SerMstLocation: StockInDetail / StockOutDetail delete guards
+        var locSvc = new SerMstLocationService(env.Db);
+        var locCrt = await locSvc.CreateAsync(new SerMstLocationDto { LocationCode = "L_GUARD", LocationName = "Guard", StockNo = "KHO01", DealerCode = "VNN054" }, "t");
+        var locId = Prop<int>(locCrt.Data!, "locationID");
+        var si = new SerInvStockIn { StockInNo = "PN-GRD-1", SupplierID = "NCC1", DealerCode = "VNN054", Status = "1" };
+        env.Db.SerInvStockIns.Add(si);
+        await env.Db.SaveChangesAsync();
+        env.Db.SerInvStockInDetails.Add(new SerInvStockInDetail { StockInID = si.Id, StockInNO = si.StockInNo, PartID = 1, DealerCode = "VNN054", ActualLocationID = locId.ToString(), Quantity = 2 });
+        await env.Db.SaveChangesAsync();
+        var delLocIn = await locSvc.DeleteAsync(locId, "VNN054", "t");
+        Assert.Equal(409, delLocIn.HttpStatus);
+        Assert.Equal("ErrCarSv.Ser_Location_AvaiableStockInDetail", delLocIn.ErrorCode);
+
+        si.Status = "4";
+        var so = new SerInvStockOut { StockOutNo = "XK-GRD-1", DealerCode = "VNN054", Status = "1" };
+        env.Db.SerInvStockOuts.Add(so);
+        await env.Db.SaveChangesAsync();
+        env.Db.SerInvStockOutDetails.Add(new SerInvStockOutDetail { StockOutId = so.Id, PartId = 1, DealerCode = "VNN054", ActualLocationID = locId.ToString(), Quantity = 1 });
+        await env.Db.SaveChangesAsync();
+        var delLocOut = await locSvc.DeleteAsync(locId, "VNN054", "t");
+        Assert.Equal(409, delLocOut.HttpStatus);
+        Assert.Equal("ErrCarSv.Ser_Location_AvaiableStockOutDetail", delLocOut.ErrorCode);
+    }
 }

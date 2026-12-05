@@ -29,11 +29,11 @@ public interface ISerEngineerService
     Task<SerApiResult<object>> GetByEngineerNoHQAsync(string? engineerNo, string? dealerCode);
     Task<SerApiResult<object>> GetByEngineerNoDLAsync(string? engineerNo, string? dealerCode);
     Task<SerApiResult<object>> GetForSerAssignmentWorkDLAsync(string? dealerCode);
-    Task<SerPagedData<object>> GetByStatusHQAsync(string? dealerCode, string? engineerNo, string? engineerName, string? isEngineer, string? isActive, int pageIndex, int pageSize);
-    Task<SerPagedData<object>> GetByStatusDLAsync(string? dealerCode, string? engineerNo, string? engineerName, string? isEngineer, string? isActive, int pageIndex, int pageSize);
+    Task<SerPagedData<object>> GetByStatusHQAsync(string? dealerCode, string? engineerNo, string? engineerName, string? isEngineer, string? isActive, int pageIndex, int pageSize, string? status = null);
+    Task<SerPagedData<object>> GetByStatusDLAsync(string? dealerCode, string? engineerNo, string? engineerName, string? isEngineer, string? isActive, int pageIndex, int pageSize, string? status = null);
     Task<SerApiResult<object>> GetForSerAppDLAsync(string? dealerCode);
     Task<SerApiResult<object>> CreateAsync(SerEngineerDto? rq, string actor);
-    Task<SerApiResult<object>> UpdateAsync(SerEngineerDto? rq, string actor);
+    Task<SerApiResult<object>> UpdateAsync(SerEngineerDto? rq, string actor, string? scopedDealer = null);
     Task<SerApiResult<object>> DeleteAsync(int engineerId, string? dealerCode, string actor);
 }
 
@@ -74,7 +74,7 @@ public class SerEngineerService(AppDbContext db) : ISerEngineerService
         x.TypeEngineer
     };
 
-    private IQueryable<SerEngineer> BuildQuery(int? engineerId, int? groupRId, string? dealerCode, string? engineerNo, string? engineerName, string? isActive, string? isEngineer)
+    private IQueryable<SerEngineer> BuildQuery(int? engineerId, int? groupRId, string? dealerCode, string? engineerNo, string? engineerName, string? isActive, string? isEngineer, string? status = null)
     {
         var q = db.SerEngineers.AsNoTracking().AsQueryable();
         if (engineerId is > 0) q = q.Where(x => x.Id == engineerId.Value);
@@ -103,6 +103,16 @@ public class SerEngineerService(AppDbContext db) : ISerEngineerService
         {
             var ie = isEngineer.Trim();
             q = q.Where(x => x.IsEngineer == ie);
+        }
+        if (string.Equals(status?.Trim(), "1", StringComparison.Ordinal))
+        {
+            var now = DateTime.Now;
+            q = q.Where(x => (x.StartWorkDate == null || x.StartWorkDate <= now) && (x.FinishWorkDate == null || x.FinishWorkDate >= now));
+        }
+        else if (string.Equals(status?.Trim(), "2", StringComparison.Ordinal))
+        {
+            var now = DateTime.Now;
+            q = q.Where(x => (x.StartWorkDate != null && x.StartWorkDate > now) || (x.FinishWorkDate != null && x.FinishWorkDate < now));
         }
         return q;
     }
@@ -160,7 +170,11 @@ public class SerEngineerService(AppDbContext db) : ISerEngineerService
 
     public async Task<SerApiResult<object>> GetForSerAssignmentWorkDLAsync(string? dealerCode)
     {
-        var q = db.SerEngineers.AsNoTracking().Where(x => x.IsActive == "1" && x.IsEngineer != "1");
+        var now = DateTime.Now;
+        var q = db.SerEngineers.AsNoTracking()
+            .Where(x => x.IsActive == "1" && x.IsEngineer != "1"
+                && (x.StartWorkDate == null || x.StartWorkDate <= now)
+                && (x.FinishWorkDate == null || x.FinishWorkDate >= now));
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
             var dc = dealerCode.Trim().ToUpperInvariant();
@@ -170,15 +184,19 @@ public class SerEngineerService(AppDbContext db) : ISerEngineerService
         return new(true, 200, "0", "OK", new { Lst_Ser_Engineer = rows.Select(Project).ToList() });
     }
 
-    public Task<SerPagedData<object>> GetByStatusHQAsync(string? dealerCode, string? engineerNo, string? engineerName, string? isEngineer, string? isActive, int pageIndex, int pageSize)
-        => ExecutePagedAsync(BuildQuery(null, null, dealerCode, engineerNo, engineerName, string.IsNullOrWhiteSpace(isActive) ? "1" : isActive, isEngineer), pageIndex, pageSize);
+    public Task<SerPagedData<object>> GetByStatusHQAsync(string? dealerCode, string? engineerNo, string? engineerName, string? isEngineer, string? isActive, int pageIndex, int pageSize, string? status = null)
+        => ExecutePagedAsync(BuildQuery(null, null, dealerCode, engineerNo, engineerName, isActive, isEngineer, status), pageIndex, pageSize);
 
-    public Task<SerPagedData<object>> GetByStatusDLAsync(string? dealerCode, string? engineerNo, string? engineerName, string? isEngineer, string? isActive, int pageIndex, int pageSize)
-        => ExecutePagedAsync(BuildQuery(null, null, dealerCode, engineerNo, engineerName, string.IsNullOrWhiteSpace(isActive) ? "1" : isActive, isEngineer), pageIndex, pageSize);
+    public Task<SerPagedData<object>> GetByStatusDLAsync(string? dealerCode, string? engineerNo, string? engineerName, string? isEngineer, string? isActive, int pageIndex, int pageSize, string? status = null)
+        => ExecutePagedAsync(BuildQuery(null, null, dealerCode, engineerNo, engineerName, isActive, isEngineer, status), pageIndex, pageSize);
 
     public async Task<SerApiResult<object>> GetForSerAppDLAsync(string? dealerCode)
     {
-        var q = db.SerEngineers.AsNoTracking().Where(x => x.IsActive == "1" && x.IsEngineer == "1");
+        var now = DateTime.Now;
+        var q = db.SerEngineers.AsNoTracking()
+            .Where(x => x.IsActive == "1" && x.IsEngineer == "1"
+                && (x.StartWorkDate == null || x.StartWorkDate <= now)
+                && (x.FinishWorkDate == null || x.FinishWorkDate >= now));
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
             var dc = dealerCode.Trim().ToUpperInvariant();
@@ -241,14 +259,20 @@ public class SerEngineerService(AppDbContext db) : ISerEngineerService
         return new(true, 200, "0", "OK", Project(entity));
     }
 
-    public async Task<SerApiResult<object>> UpdateAsync(SerEngineerDto? rq, string actor)
+    public async Task<SerApiResult<object>> UpdateAsync(SerEngineerDto? rq, string actor, string? scopedDealer = null)
     {
         if (rq == null)
             return new(false, 400, "ErrCarSv.Ser_Engineer_Update_InvalidInput", "Dữ liệu cập nhật nhân sự không hợp lệ.", null);
         if (rq.EngineerID == null || rq.EngineerID <= 0)
             return new(false, 400, "ErrCarSv.Ser_Engineer_Update_InvalidEngineerID", "ID nhân sự (EngineerID) không hợp lệ.", null);
 
-        var entity = await db.SerEngineers.FirstOrDefaultAsync(x => x.Id == rq.EngineerID.Value);
+        var q = db.SerEngineers.Where(x => x.Id == rq.EngineerID.Value);
+        if (!string.IsNullOrWhiteSpace(scopedDealer))
+        {
+            var sd = scopedDealer.Trim().ToUpperInvariant();
+            q = q.Where(x => x.DealerCode == sd);
+        }
+        var entity = await q.FirstOrDefaultAsync();
         if (entity == null)
             return new(false, 404, "ErrCarSv.Ser_EngineerNo_NotFound", $"Không tìm thấy nhân sự ID={rq.EngineerID}.", null);
 

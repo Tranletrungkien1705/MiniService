@@ -20,7 +20,7 @@ public interface ISerMstPartTypeService
     Task<SerPagedData<object>> SearchDLAsync(string? partTypeId, string? dealerCode, string? typeName, string? isActive, int pageIndex, int pageSize);
     Task<SerApiResult<object>> GetAllActiveAsync(string? dealerCode);
     Task<SerApiResult<object>> CreateAsync(SerMstPartTypeDto? rq, string actor);
-    Task<SerApiResult<object>> UpdateAsync(SerMstPartTypeDto? rq, string actor);
+    Task<SerApiResult<object>> UpdateAsync(SerMstPartTypeDto? rq, string actor, string? scopedDealer = null);
     Task<SerApiResult<object>> DeleteAsync(string? partTypeId, string? dealerCode);
     Task<SerApiResult<object>> ImportAsync(List<SerMstPartTypeDto>? rows, string? dealerScope, string actor);
     Task<string> BuildExportCsvAsync(string? partTypeId, string? dealerCode, string? typeName, string? isActive);
@@ -134,7 +134,7 @@ public class SerMstPartTypeService(AppDbContext db) : ISerMstPartTypeService
         return new(true, 200, "0", "OK", Project(entity));
     }
 
-    public async Task<SerApiResult<object>> UpdateAsync(SerMstPartTypeDto? rq, string actor)
+    public async Task<SerApiResult<object>> UpdateAsync(SerMstPartTypeDto? rq, string actor, string? scopedDealer = null)
     {
         if (rq == null || string.IsNullOrWhiteSpace(rq.PartTypeID))
             return new(false, 400, "ErrCarSv.Ser_Mst_PartType_Update", "Mã PartTypeID không được trống.", null);
@@ -142,7 +142,13 @@ public class SerMstPartTypeService(AppDbContext db) : ISerMstPartTypeService
             return new(false, 400, "ErrCarSv.Ser_MST_PartType_Update_InvalidTypeName", "Tên loại hàng (TypeName) không được trống.", null);
 
         var pid = rq.PartTypeID.Trim();
-        var entity = await db.SerMstPartTypes.FirstOrDefaultAsync(x => x.PartTypeID == pid || x.Id.ToString() == pid);
+        var q = db.SerMstPartTypes.Where(x => x.PartTypeID == pid || x.Id.ToString() == pid);
+        if (!string.IsNullOrWhiteSpace(scopedDealer))
+        {
+            var sd = scopedDealer.Trim().ToUpperInvariant();
+            q = q.Where(x => x.DealerCode == sd);
+        }
+        var entity = await q.FirstOrDefaultAsync();
         if (entity == null)
             return new(false, 404, "ErrCarSv.Ser_Mst_PartType_NotFound", $"Không tìm thấy loại hàng '{pid}'.", null);
 

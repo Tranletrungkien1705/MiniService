@@ -50,8 +50,8 @@ public class SerMSTPartGroupApiController(ISerMstPartGroupService svc) : Control
         => ToActionResult(await svc.GetAllActiveAsync(ResolveDealerScope(dealerCode)));
 
     [HttpGet("for-order-part-dl")]
-    public async Task<IActionResult> GetForSerOrderPartDL([FromQuery] string? dealerCode)
-        => ToActionResult(await svc.GetForSerOrderPartDLAsync(ResolveDealerScope(dealerCode)));
+    public async Task<IActionResult> GetForSerOrderPartDL([FromQuery] string? dealerCode, [FromQuery] string? flagTST)
+        => ToActionResult(await svc.GetForSerOrderPartDLAsync(ResolveDealerScope(dealerCode), flagTST));
 
     [HttpPost("create")]
     public async Task<IActionResult> Create([FromBody] SerMstPartGroupDto? rq)
@@ -67,7 +67,7 @@ public class SerMSTPartGroupApiController(ISerMstPartGroupService svc) : Control
     {
         var scoped = ResolveDealerScope(null);
         if (!string.IsNullOrWhiteSpace(scoped) && rq != null) rq.DealerCode = scoped;
-        return ToActionResult(await svc.UpdateAsync(rq, Actor));
+        return ToActionResult(await svc.UpdateAsync(rq, Actor, scoped));
     }
 
     [HttpDelete("{partGroupId}")]

@@ -63,16 +63,16 @@ public class SerEngineerApiController(ISerEngineerService svc) : ControllerBase
     [HttpGet("status-hq")]
     public async Task<IActionResult> GetByStatusHQ(
         [FromQuery] string? dealerCode, [FromQuery] string? engineerNo, [FromQuery] string? engineerName,
-        [FromQuery] string? isEngineer, [FromQuery] string? isActive,
+        [FromQuery] string? isEngineer, [FromQuery] string? isActive, [FromQuery] string? status,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.GetByStatusHQAsync(dealerCode, engineerNo, engineerName, isEngineer, isActive, ft_PageIndex, ft_PageSize));
+        => Ok(await svc.GetByStatusHQAsync(dealerCode, engineerNo, engineerName, isEngineer, isActive, ft_PageIndex, ft_PageSize, status));
 
     [HttpGet("status-dl")]
     public async Task<IActionResult> GetByStatusDL(
         [FromQuery] string? dealerCode, [FromQuery] string? engineerNo, [FromQuery] string? engineerName,
-        [FromQuery] string? isEngineer, [FromQuery] string? isActive,
+        [FromQuery] string? isEngineer, [FromQuery] string? isActive, [FromQuery] string? status,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.GetByStatusDLAsync(ResolveDealerScope(dealerCode), engineerNo, engineerName, isEngineer, isActive, ft_PageIndex, ft_PageSize));
+        => Ok(await svc.GetByStatusDLAsync(ResolveDealerScope(dealerCode), engineerNo, engineerName, isEngineer, isActive, ft_PageIndex, ft_PageSize, status));
 
     [HttpGet("for-app-dl")]
     public async Task<IActionResult> GetForSerAppDL([FromQuery] string? dealerCode)
@@ -92,7 +92,7 @@ public class SerEngineerApiController(ISerEngineerService svc) : ControllerBase
     {
         var scoped = ResolveDealerScope(null);
         if (!string.IsNullOrWhiteSpace(scoped) && rq != null) rq.DealerCode = scoped;
-        return ToActionResult(await svc.UpdateAsync(rq, Actor));
+        return ToActionResult(await svc.UpdateAsync(rq, Actor, scoped));
     }
 
     [HttpDelete("{engineerId:int}")]

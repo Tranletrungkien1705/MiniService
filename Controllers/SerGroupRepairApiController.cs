@@ -75,7 +75,7 @@ public class SerGroupRepairApiController(ISerGroupRepairService svc) : Controlle
     {
         var scoped = ResolveDealerScope(null);
         if (!string.IsNullOrWhiteSpace(scoped) && rq != null) rq.DealerCode = scoped;
-        return ToActionResult(await svc.UpdateAsync(rq, Actor));
+        return ToActionResult(await svc.UpdateAsync(rq, Actor, scoped));
     }
 
     [HttpDelete("{groupRId:int}")]

@@ -59,16 +59,16 @@ public class SerCavityApiController(ISerCavityService svc) : ControllerBase
     [HttpGet("status-hq")]
     public async Task<IActionResult> GetCavityStatusHQ(
         [FromQuery] string? cavityNo, [FromQuery] string? cavityName, [FromQuery] string? cavityType,
-        [FromQuery] string? dealerCode, [FromQuery] string? status,
+        [FromQuery] string? dealerCode, [FromQuery] string? status, [FromQuery] string? isActive,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.GetCavityStatusHQAsync(cavityNo, cavityName, cavityType, dealerCode, status, ft_PageIndex, ft_PageSize));
+        => Ok(await svc.GetCavityStatusHQAsync(cavityNo, cavityName, cavityType, dealerCode, status, ft_PageIndex, ft_PageSize, isActive));
 
     [HttpGet("status-dl")]
     public async Task<IActionResult> GetCavityStatusDL(
         [FromQuery] string? cavityNo, [FromQuery] string? cavityName, [FromQuery] string? cavityType,
-        [FromQuery] string? dealerCode, [FromQuery] string? status,
+        [FromQuery] string? dealerCode, [FromQuery] string? status, [FromQuery] string? isActive,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.GetCavityStatusDLAsync(cavityNo, cavityName, cavityType, ResolveDealerScope(dealerCode), status, ft_PageIndex, ft_PageSize));
+        => Ok(await svc.GetCavityStatusDLAsync(cavityNo, cavityName, cavityType, ResolveDealerScope(dealerCode), status, ft_PageIndex, ft_PageSize, isActive));
 
     [HttpGet("for-assignment-dl")]
     public async Task<IActionResult> GetForSerAssignmentWorkDL([FromQuery] string? dealerCode)
@@ -92,7 +92,7 @@ public class SerCavityApiController(ISerCavityService svc) : ControllerBase
     {
         var scoped = ResolveDealerScope(null);
         if (!string.IsNullOrWhiteSpace(scoped) && rq != null) rq.DealerCode = scoped;
-        return ToActionResult(await svc.UpdateAsync(rq, Actor));
+        return ToActionResult(await svc.UpdateAsync(rq, Actor, scoped));
     }
 
     [HttpDelete("{cavityId:int}")]
