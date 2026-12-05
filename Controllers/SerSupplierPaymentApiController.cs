@@ -35,8 +35,9 @@ public class SerSupplierPaymentApiController(ISerSupplierPaymentService svc) : C
     public async Task<IActionResult> SearchDL(
         [FromQuery] string? supplierPaymentNo, [FromQuery] string? supplierId,
         [FromQuery] string? status, [FromQuery] DateTime? createFrom, [FromQuery] DateTime? createTo,
+        [FromQuery] DateTime? paymentFrom, [FromQuery] DateTime? paymentTo, [FromQuery] string? partCode,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.SearchAsync(supplierPaymentNo, supplierId, status, createFrom, createTo, ft_PageIndex, ft_PageSize));
+        => Ok(await svc.SearchAsync(supplierPaymentNo, supplierId, status, createFrom, createTo, ft_PageIndex, ft_PageSize, paymentFrom, paymentTo, partCode));
 
     [HttpGet("{supplierPaymentNo}")]
     [HttpGet("{supplierPaymentNo}/dl")]
@@ -66,9 +67,10 @@ public class SerSupplierPaymentApiController(ISerSupplierPaymentService svc) : C
     [HttpGet("export-wh-dl")]
     public async Task<IActionResult> ExportDL(
         [FromQuery] string? supplierPaymentNo, [FromQuery] string? supplierId,
-        [FromQuery] string? status, [FromQuery] DateTime? createFrom, [FromQuery] DateTime? createTo)
+        [FromQuery] string? status, [FromQuery] DateTime? createFrom, [FromQuery] DateTime? createTo,
+        [FromQuery] DateTime? paymentFrom, [FromQuery] DateTime? paymentTo, [FromQuery] string? partCode)
     {
-        var csv = await svc.BuildExportCsvAsync(supplierPaymentNo, supplierId, status, createFrom, createTo);
+        var csv = await svc.BuildExportCsvAsync(supplierPaymentNo, supplierId, status, createFrom, createTo, paymentFrom, paymentTo, partCode);
         return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv)).ToArray(),
             "text/csv; charset=utf-8", "Ser_SupplierPayment.csv");
     }

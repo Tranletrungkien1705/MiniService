@@ -26,9 +26,9 @@ public class SerMstSupplierApiController(ISerMstSupplierService svc) : Controlle
     [HttpGet("search-dl")]
     public async Task<IActionResult> Search(
         [FromQuery] string? supplierCode, [FromQuery] string? supplierName,
-        [FromQuery] string? dealerCode, [FromQuery] string? isActive,
+        [FromQuery] string? address, [FromQuery] string? dealerCode, [FromQuery] string? isActive,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.SearchAsync(supplierCode, supplierName, dealerCode, isActive, ft_PageIndex, ft_PageSize));
+        => Ok(await svc.SearchAsync(supplierCode, supplierName, dealerCode, isActive, ft_PageIndex, ft_PageSize, address));
 
     [HttpGet("all-active")]
     [HttpGet("all-active-dl")]
@@ -57,9 +57,9 @@ public class SerMstSupplierApiController(ISerMstSupplierService svc) : Controlle
     [HttpGet("export-dl")]
     public async Task<IActionResult> Export(
         [FromQuery] string? supplierCode, [FromQuery] string? supplierName,
-        [FromQuery] string? dealerCode, [FromQuery] string? isActive)
+        [FromQuery] string? address, [FromQuery] string? dealerCode, [FromQuery] string? isActive)
     {
-        var csv = await svc.BuildExportCsvAsync(supplierCode, supplierName, dealerCode, isActive);
+        var csv = await svc.BuildExportCsvAsync(supplierCode, supplierName, dealerCode, isActive, address);
         return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv)).ToArray(),
             "text/csv; charset=utf-8", "Ser_Mst_Supplier.csv");
     }

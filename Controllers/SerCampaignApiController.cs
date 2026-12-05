@@ -65,13 +65,21 @@ public class SerCampaignApiController(ISerCampaignService svc) : ControllerBase
         => ToActionResult(await svc.DeleteAsync(camId));
 
     [HttpGet("export-hq")]
-    [HttpGet("export-dl")]
-    public async Task<IActionResult> Export(
+    public async Task<IActionResult> ExportHQ(
         [FromQuery] string? camNo, [FromQuery] string? camName, [FromQuery] string? dealerCode, [FromQuery] string? isActive)
     {
         var csv = await svc.BuildExportCsvAsync(camNo, camName, dealerCode, isActive);
         return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv)).ToArray(),
             "text/csv; charset=utf-8", "Ser_Campaign.csv");
+    }
+
+    [HttpGet("export-dl")]
+    public async Task<IActionResult> ExportDL(
+        [FromQuery] string? camNo, [FromQuery] string? camName, [FromQuery] string? dealerCode)
+    {
+        var csv = await svc.BuildExportCsvAsync(camNo, camName, dealerCode, "1");
+        return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv)).ToArray(),
+            "text/csv; charset=utf-8", "Ser_Campaign_DL.csv");
     }
 
     [HttpGet("{camId:int}/export-customers-dl")]

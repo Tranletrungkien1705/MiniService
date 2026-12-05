@@ -72,13 +72,13 @@ public class BtlBulletinService(AppDbContext db) : IBtlBulletinService
         if (pageIndex < 0) pageIndex = 0;
 
         var q = db.BtlBulletins.AsNoTracking();
-        if (!string.IsNullOrWhiteSpace(bulletinNo)) { var bn = bulletinNo.Trim().ToUpperInvariant(); q = q.Where(x => x.BulletinNo == bn); }
+        if (!string.IsNullOrWhiteSpace(bulletinNo)) { var bn = $"%{bulletinNo.Trim()}%"; q = q.Where(x => EF.Functions.Like(x.BulletinNo, bn)); }
         if (!string.IsNullOrWhiteSpace(bulletinNoHMC)) { var bnh = bulletinNoHMC.Trim(); q = q.Where(x => x.BulletinNoHMC == bnh); }
         if (!string.IsNullOrWhiteSpace(isActive)) { var ia = isActive.Trim(); q = q.Where(x => x.IsActive == ia); }
         if (!string.IsNullOrWhiteSpace(vinNo))
         {
-            var vn = vinNo.Trim().ToUpperInvariant();
-            q = q.Where(x => x.VINs.Any(v => v.VinNo == vn));
+            var vn = $"%{vinNo.Trim()}%";
+            q = q.Where(x => x.VINs.Any(v => EF.Functions.Like(v.VinNo, vn)));
         }
         if (!string.IsNullOrWhiteSpace(serCode))
         {
@@ -168,8 +168,8 @@ public class BtlBulletinService(AppDbContext db) : IBtlBulletinService
             return new(false, 400, $"ErrCarSv.{p}_InvalidBulletinNoNullOrEmpty", "Số bản tin (BulletinNo) không được trống.", null);
         if (!SafeBulletinNo.IsMatch(h.BulletinNo.Trim()))
             return new(false, 400, $"ErrCarSv.{p}_InvalidBulletinNoContainSpecialCharacter", "Số bản tin không được chứa ký tự đặc biệt.", null);
-        if (!h.DateExpired.HasValue)
-            return new(false, 400, $"ErrCarSv.{p}_InvalidDateExpiredNullOrEmpty", "Ngày hết hạn bản tin (DateExpired) không được trống.", null);
+        if (!isUpdate && !h.DateExpired.HasValue)
+            return new(false, 400, "ErrCarSv.BtlBulletin_CreateHQ_InvalidDateExpiredNullOrEmpty", "Ngày hết hạn bản tin (DateExpired) không được trống.", null);
         if (string.IsNullOrWhiteSpace(h.BulletinNoHMC))
             return new(false, 400, $"ErrCarSv.{p}_InvalidBulletinNoHMCNullOrEmpty", "Số bản tin HMC không được trống.", null);
         if (!hasExistingFile && string.IsNullOrWhiteSpace(h.FileNameAttachment) && string.IsNullOrWhiteSpace(h.FileAttachmentBase64))
@@ -212,7 +212,7 @@ public class BtlBulletinService(AppDbContext db) : IBtlBulletinService
         var h = rq!.Btl_Bulletin!;
         var bNo = h.BulletinNo!.Trim().ToUpperInvariant();
         if (await db.BtlBulletins.AnyAsync(x => x.BulletinNo == bNo))
-            return new(false, 400, "ErrCarSv.BtlBulletin_CreateHQ_InvalidBulletinNoNullOrEmpty", $"Số bản tin '{bNo}' đã tồn tại.", null);
+            return new(false, 400, "ErrCarSv.Blt_BulletinNo_Exist", $"Số bản tin '{bNo}' đã tồn tại.", null);
 
         var firstDtl = rq.Lst_Btl_BulletinDtl!.First();
         var firstVin = rq.Lst_Btl_Bulletin_VIN!.First();
@@ -304,7 +304,7 @@ public class BtlBulletinService(AppDbContext db) : IBtlBulletinService
 
         var newNo = merged.Btl_Bulletin.BulletinNo!.Trim().ToUpperInvariant();
         if (await db.BtlBulletins.AnyAsync(x => x.BulletinNo == newNo && x.Id != entity.Id))
-            return new(false, 400, "ErrCarSv.BtlBulletin_UpdateHQ_InvalidBulletinNoNullOrEmpty", $"Số bản tin '{newNo}' đã tồn tại.", null);
+            return new(false, 400, "ErrCarSv.Blt_BulletinNo_Exist", $"Số bản tin '{newNo}' đã tồn tại.", null);
 
         // Chặn xóa VIN đã thực hiện ("F")
         if (rq.Lst_Btl_Bulletin_VIN != null)
@@ -393,8 +393,8 @@ public class BtlBulletinService(AppDbContext db) : IBtlBulletinService
     public async Task<SerApiResult<object>> GetFileAttachmentAsync(int bulletinId, bool isHq)
     {
         if (bulletinId <= 0)
-            return new(false, 400, isHq ? "ErrCarSv.BtlBulletin_GetFileAttachmentHQ_BulletinIDEmpty" : "ErrCarSv.BtlBulletin_GetFileAttachmentDL_BulletinIDEmpty",
-                "BulletinID không được trống.", null);
+            return new(false, isHq ? 404 : 400, isHq ? "ErrCarSv.BtlBulletin_GetFileAttachmentHQ_BulletinIDNotFound" : "ErrCarSv.BtlBulletin_GetFileAttachmentDL_BulletinIDEmpty",
+                isHq ? $"Không tìm thấy file đính kèm bản tin BulletinID={bulletinId}." : "BulletinID không được trống.", null);
 
         var b = await db.BtlBulletins.AsNoTracking().FirstOrDefaultAsync(x => x.Id == bulletinId);
         if (b == null)
@@ -416,12 +416,14 @@ public class BtlBulletinService(AppDbContext db) : IBtlBulletinService
         foreach (var v in vins)
         {
             var vn = (v.VinNo ?? "").Trim().ToUpperInvariant();
+            if (string.IsNullOrWhiteSpace(vn))
+                return new(false, 400, "ErrCarSv.BtlBulletin_ImportExVINHQ_InvalidVinNoNullOrEmpty", "Số VIN không được trống.", null);
             if (vn.Length != 17)
-                return new(false, 400, "ErrCarSv.BtlBulletin_ImportExVINHQ_InvalidLengthVinNo", $"VIN '{vn}' phải đúng 17 ký tự.", null);
+                return new(false, 400, "ErrCarSv.BtlBulletin_CreateHQ_InvalidLengthVinNo", $"VIN '{vn}' phải đúng 17 ký tự.", null);
             if (!SafeVin17.IsMatch(vn))
-                return new(false, 400, "ErrCarSv.BtlBulletin_ImportExVINHQ_InvalidFormatVinNo", $"VIN '{vn}' sai định dạng.", null);
+                return new(false, 400, "ErrCarSv.BtlBulletin_CreateHQ_InvalidFormatVinNo", $"VIN '{vn}' sai định dạng.", null);
             if (!seen.Add(vn))
-                return new(false, 400, "ErrCarSv.BtlBulletin_ImportExVINHQ_InvalidDuplicateVinNo", $"VIN '{vn}' bị trùng lặp.", null);
+                return new(false, 400, "ErrCarSv.BtlBulletin_ImportExVINHQ_InvalidVinNoDuplicate", $"VIN '{vn}' bị trùng lặp.", null);
             result.Add(new BtlBulletinVinDto { VinNo = vn, DealerCode = v.DealerCode, Status = "P" });
         }
         return new(true, 200, "0", $"Hợp lệ {result.Count} VIN.", result);
@@ -450,7 +452,7 @@ public class BtlBulletinService(AppDbContext db) : IBtlBulletinService
     public async Task<string> BuildExportCsvAsync(string? bulletinNo, string? bulletinNoHMC, string? isActive)
     {
         var q = db.BtlBulletins.AsNoTracking();
-        if (!string.IsNullOrWhiteSpace(bulletinNo)) { var bn = bulletinNo.Trim().ToUpperInvariant(); q = q.Where(x => x.BulletinNo == bn); }
+        if (!string.IsNullOrWhiteSpace(bulletinNo)) { var bn = $"%{bulletinNo.Trim()}%"; q = q.Where(x => EF.Functions.Like(x.BulletinNo, bn)); }
         if (!string.IsNullOrWhiteSpace(bulletinNoHMC)) { var bnh = bulletinNoHMC.Trim(); q = q.Where(x => x.BulletinNoHMC == bnh); }
         if (!string.IsNullOrWhiteSpace(isActive)) { var ia = isActive.Trim(); q = q.Where(x => x.IsActive == ia); }
 

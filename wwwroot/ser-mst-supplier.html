@@ -40,8 +40,9 @@
 
   <div class="card p-3 mb-3">
     <div class="row g-2 align-items-end">
-      <div class="col-md-3"><label class="form-label small mb-0">Mã NCC</label><input id="fCode" class="form-control form-control-sm mono" /></div>
-      <div class="col-md-3"><label class="form-label small mb-0">Tên nhà cung cấp</label><input id="fName" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Mã NCC</label><input id="fCode" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Tên nhà cung cấp</label><input id="fName" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Địa chỉ</label><input id="fAddr" class="form-control form-control-sm" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">Đại lý</label><input id="fDealer" class="form-control form-control-sm" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">Trạng thái</label><select id="fActive" class="form-select form-select-sm"><option value="">Tất cả</option><option value="1">1 - Hoạt động</option><option value="0">0 - Ngưng</option></select></div>
       <div class="col-md-2"><button id="btnSearch" class="btn btn-sm btn-primary w-100">Tìm kiếm</button></div>
@@ -101,6 +102,7 @@ function qsFilter() {
   return new URLSearchParams({
     supplierCode: document.getElementById("fCode").value.trim(),
     supplierName: document.getElementById("fName").value.trim(),
+    address: document.getElementById("fAddr").value.trim(),
     dealerCode: document.getElementById("fDealer").value.trim(),
     isActive: document.getElementById("fActive").value
   });

@@ -46,13 +46,13 @@ public interface ISerSupplierPaymentService
 {
     Task<string> GetSeqAsync(string? dealerCode);
     Task<List<object>> GetMoreInforPartDLAsync(string? supplierId, string? partCode);
-    Task<SerPagedData<object>> SearchAsync(string? supplierPaymentNo, string? supplierId, string? status, DateTime? createFrom, DateTime? createTo, int pageIndex, int pageSize);
+    Task<SerPagedData<object>> SearchAsync(string? supplierPaymentNo, string? supplierId, string? status, DateTime? createFrom, DateTime? createTo, int pageIndex, int pageSize, DateTime? paymentFrom = null, DateTime? paymentTo = null, string? partCode = null);
     Task<SerApiResult<object>> GetByNoAsync(string supplierPaymentNo);
     Task<SerApiResult<object>> CreateDLAsync(SerSupplierPaymentRqDto? rq, string actor);
     Task<SerApiResult<object>> UpdateDLAsync(SerSupplierPaymentRqDto? rq, string actor);
     Task<SerApiResult<object>> DeleteDLAsync(string supplierPaymentNo);
     Task<SerApiResult<object>> ApproveDLAsync(string supplierPaymentNo, string actor);
-    Task<string> BuildExportCsvAsync(string? supplierPaymentNo, string? supplierId, string? status, DateTime? createFrom, DateTime? createTo);
+    Task<string> BuildExportCsvAsync(string? supplierPaymentNo, string? supplierId, string? status, DateTime? createFrom, DateTime? createTo, DateTime? paymentFrom = null, DateTime? paymentTo = null, string? partCode = null);
 }
 
 /// <summary>
@@ -105,23 +105,30 @@ public class SerSupplierPaymentService(AppDbContext db) : ISerSupplierPaymentSer
         }).ToList();
     }
 
-    private IQueryable<SerSupplierPayment> BuildQuery(string? supplierPaymentNo, string? supplierId, string? status, DateTime? createFrom, DateTime? createTo)
+    private IQueryable<SerSupplierPayment> BuildQuery(string? supplierPaymentNo, string? supplierId, string? status, DateTime? createFrom, DateTime? createTo, DateTime? paymentFrom = null, DateTime? paymentTo = null, string? partCode = null)
     {
         var q = db.SerSupplierPayments.AsNoTracking();
-        if (!string.IsNullOrWhiteSpace(supplierPaymentNo)) { var no = supplierPaymentNo.Trim(); q = q.Where(x => x.SupplierPaymentNo == no); }
+        if (!string.IsNullOrWhiteSpace(supplierPaymentNo)) { var no = $"%{supplierPaymentNo.Trim()}%"; q = q.Where(x => EF.Functions.Like(x.SupplierPaymentNo, no)); }
         if (!string.IsNullOrWhiteSpace(supplierId)) { var sid = supplierId.Trim(); q = q.Where(x => x.SupplierID == sid); }
         if (!string.IsNullOrWhiteSpace(status)) { var st = status.Trim(); q = q.Where(x => x.SupplierPaymentStatus == st); }
         if (createFrom.HasValue) q = q.Where(x => x.CreateDTime >= createFrom.Value.Date);
         if (createTo.HasValue) q = q.Where(x => x.CreateDTime < createTo.Value.Date.AddDays(1));
+        if (paymentFrom.HasValue) q = q.Where(x => x.PaymentDTime >= paymentFrom.Value.Date);
+        if (paymentTo.HasValue) q = q.Where(x => x.PaymentDTime < paymentTo.Value.Date.AddDays(1));
+        if (!string.IsNullOrWhiteSpace(partCode))
+        {
+            var pc = $"%{partCode.Trim()}%";
+            q = q.Where(x => x.Details.Any(d => EF.Functions.Like(d.PartCode ?? "", pc)));
+        }
         return q;
     }
 
-    public async Task<SerPagedData<object>> SearchAsync(string? supplierPaymentNo, string? supplierId, string? status, DateTime? createFrom, DateTime? createTo, int pageIndex, int pageSize)
+    public async Task<SerPagedData<object>> SearchAsync(string? supplierPaymentNo, string? supplierId, string? status, DateTime? createFrom, DateTime? createTo, int pageIndex, int pageSize, DateTime? paymentFrom = null, DateTime? paymentTo = null, string? partCode = null)
     {
         if (pageSize <= 0) pageSize = 10;
         if (pageIndex < 0) pageIndex = 0;
 
-        var q = BuildQuery(supplierPaymentNo, supplierId, status, createFrom, createTo);
+        var q = BuildQuery(supplierPaymentNo, supplierId, status, createFrom, createTo, paymentFrom, paymentTo, partCode);
         var total = await q.CountAsync();
         var items = await q.OrderByDescending(x => x.Id).Include(x => x.Details)
             .Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
@@ -164,7 +171,7 @@ public class SerSupplierPaymentService(AppDbContext db) : ISerSupplierPaymentSer
         var no = supplierPaymentNo.Trim();
         var p = await db.SerSupplierPayments.AsNoTracking().Include(x => x.Details).FirstOrDefaultAsync(x => x.SupplierPaymentNo == no);
         if (p == null)
-            return new(false, 404, "ErrCarSv.Ser_SupplierPayment_Get", $"Không tìm thấy phiếu xuất trả NCC '{no}'.", null);
+            return new(false, 404, "ErrCarSv.Ser_SupplierPayment_CheckDB_SupplierPaymentNotFound", $"Không tìm thấy phiếu xuất trả NCC '{no}'.", null);
 
         return new(true, 200, "0", "OK", new
         {
@@ -269,7 +276,7 @@ public class SerSupplierPaymentService(AppDbContext db) : ISerSupplierPaymentSer
         var dealerCode = string.IsNullOrWhiteSpace(h.DealerCode) ? "VNN054" : h.DealerCode.Trim();
         var no = string.IsNullOrWhiteSpace(h.SupplierPaymentNo) ? await GetSeqAsync(dealerCode) : h.SupplierPaymentNo.Trim();
         if (await db.SerSupplierPayments.AnyAsync(x => x.SupplierPaymentNo == no))
-            return new(false, 400, "ErrCarSv.Ser_SupplierPayment_Save", $"Số phiếu '{no}' đã tồn tại.", null);
+            return new(false, 400, "ErrCarSv.Ser_SupplierPayment_CheckDB_SupplierPaymentExist", $"Số phiếu '{no}' đã tồn tại.", null);
 
         var (err, built) = await ValidateAndBuildDetailsAsync(no, rq.Lst_Ser_SupplierPaymentDtl, actor);
         if (err != null) return err;
@@ -309,7 +316,7 @@ public class SerSupplierPaymentService(AppDbContext db) : ISerSupplierPaymentSer
         var no = rq.Ser_SupplierPayment.SupplierPaymentNo.Trim();
         var entity = await db.SerSupplierPayments.Include(x => x.Details).FirstOrDefaultAsync(x => x.SupplierPaymentNo == no);
         if (entity == null)
-            return new(false, 404, "ErrCarSv.Ser_SupplierPayment_Get", $"Không tìm thấy phiếu '{no}'.", null);
+            return new(false, 404, "ErrCarSv.Ser_SupplierPayment_CheckDB_SupplierPaymentNotFound", $"Không tìm thấy phiếu '{no}'.", null);
         if (entity.SupplierPaymentStatus != "P")
             return new(false, 400, "ErrCarSv.Ser_SupplierPayment_Save_InvalidSupplierPaymentStatus",
                 $"Phiếu '{no}' ở trạng thái '{entity.SupplierPaymentStatus}', chỉ được sửa khi ở trạng thái 'P'.", null);
@@ -364,7 +371,7 @@ public class SerSupplierPaymentService(AppDbContext db) : ISerSupplierPaymentSer
         var no = supplierPaymentNo.Trim();
         var entity = await db.SerSupplierPayments.Include(x => x.Details).FirstOrDefaultAsync(x => x.SupplierPaymentNo == no);
         if (entity == null)
-            return new(false, 404, "ErrCarSv.Ser_SupplierPayment_Get", $"Không tìm thấy phiếu '{no}'.", null);
+            return new(false, 404, "ErrCarSv.Ser_SupplierPayment_CheckDB_SupplierPaymentNotFound", $"Không tìm thấy phiếu '{no}'.", null);
         if (entity.SupplierPaymentStatus != "P")
             return new(false, 400, "ErrCarSv.Ser_SupplierPayment_Save_InvalidSupplierPaymentStatus",
                 $"Phiếu '{no}' đã duyệt, không thể xóa.", null);
@@ -383,7 +390,7 @@ public class SerSupplierPaymentService(AppDbContext db) : ISerSupplierPaymentSer
         var no = supplierPaymentNo.Trim();
         var entity = await db.SerSupplierPayments.Include(x => x.Details).FirstOrDefaultAsync(x => x.SupplierPaymentNo == no);
         if (entity == null)
-            return new(false, 404, "ErrCarSv.Ser_SupplierPayment_Get", $"Không tìm thấy phiếu '{no}'.", null);
+            return new(false, 404, "ErrCarSv.Ser_SupplierPayment_CheckDB_SupplierPaymentNotFound", $"Không tìm thấy phiếu '{no}'.", null);
         if (entity.SupplierPaymentStatus != "P")
             return new(false, 400, "ErrCarSv.Ser_SupplierPayment_Save_InvalidSupplierPaymentStatus",
                 $"Phiếu '{no}' ở trạng thái '{entity.SupplierPaymentStatus}', chỉ được duyệt khi ở trạng thái 'P'.", null);
@@ -419,9 +426,9 @@ public class SerSupplierPaymentService(AppDbContext db) : ISerSupplierPaymentSer
         return await GetByNoAsync(entity.SupplierPaymentNo);
     }
 
-    public async Task<string> BuildExportCsvAsync(string? supplierPaymentNo, string? supplierId, string? status, DateTime? createFrom, DateTime? createTo)
+    public async Task<string> BuildExportCsvAsync(string? supplierPaymentNo, string? supplierId, string? status, DateTime? createFrom, DateTime? createTo, DateTime? paymentFrom = null, DateTime? paymentTo = null, string? partCode = null)
     {
-        var list = await BuildQuery(supplierPaymentNo, supplierId, status, createFrom, createTo).OrderByDescending(x => x.Id).ToListAsync();
+        var list = await BuildQuery(supplierPaymentNo, supplierId, status, createFrom, createTo, paymentFrom, paymentTo, partCode).OrderByDescending(x => x.Id).ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("SupplierPaymentNo,SupplierID,SupplierName,CreateDTime,PaymentDTime,SupplierPaymentStatusName,Description,CreateBy,LogLUBy");
         foreach (var p in list)

@@ -40,12 +40,15 @@
 
   <div class="card p-3 mb-3">
     <div class="row g-2 align-items-end">
-      <div class="col-md-3"><label class="form-label small mb-0">Số phiếu trả</label><input id="fNo" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Số phiếu trả</label><input id="fNo" class="form-control form-control-sm mono" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">SupplierID</label><input id="fSup" class="form-control form-control-sm mono" /></div>
-      <div class="col-md-2"><label class="form-label small mb-0">Trạng thái</label><select id="fStatus" class="form-select form-select-sm"><option value="">Tất cả</option><option value="P">P - Mới tạo</option><option value="A">A - Đã duyệt</option></select></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Mã phụ tùng</label><input id="fPartCode" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-1"><label class="form-label small mb-0">TT</label><select id="fStatus" class="form-select form-select-sm"><option value="">Tất cả</option><option value="P">P - Mới</option><option value="A">A - Duyệt</option></select></div>
       <div class="col-md-2"><label class="form-label small mb-0">Từ ngày tạo</label><input id="fFrom" type="date" class="form-control form-control-sm" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">Đến ngày tạo</label><input id="fTo" type="date" class="form-control form-control-sm" /></div>
       <div class="col-md-1"><button id="btnSearch" class="btn btn-sm btn-primary w-100">Lọc</button></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Ngày TT từ</label><input id="fPayFrom" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Ngày TT đến</label><input id="fPayTo" type="date" class="form-control form-control-sm" /></div>
     </div>
   </div>
 
@@ -117,9 +120,12 @@ function qsFilter() {
   return new URLSearchParams({
     supplierPaymentNo: document.getElementById("fNo").value.trim(),
     supplierId: document.getElementById("fSup").value.trim(),
+    partCode: document.getElementById("fPartCode").value.trim(),
     status: document.getElementById("fStatus").value,
     createFrom: document.getElementById("fFrom").value,
-    createTo: document.getElementById("fTo").value
+    createTo: document.getElementById("fTo").value,
+    paymentFrom: document.getElementById("fPayFrom").value,
+    paymentTo: document.getElementById("fPayTo").value
   });
 }
 

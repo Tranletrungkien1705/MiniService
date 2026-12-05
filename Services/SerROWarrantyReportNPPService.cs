@@ -84,8 +84,8 @@ public class SerROWarrantyReportNPPService(AppDbContext db) : ISerROWarrantyRepo
         if (!string.IsNullOrWhiteSpace(dealerCode)) { var dc = dealerCode.Trim(); q = q.Where(x => x.DealerCode == dc); }
         if (!string.IsNullOrWhiteSpace(rowNo)) { var rn = rowNo.Trim(); q = q.Where(x => x.ROWNo == rn); }
         if (!string.IsNullOrWhiteSpace(htcRowNo)) { var hr = htcRowNo.Trim(); q = q.Where(x => x.HTCROWNo == hr); }
-        if (!string.IsNullOrWhiteSpace(frameNo)) { var fn = frameNo.Trim(); q = q.Where(x => x.FrameNo == fn); }
-        if (!string.IsNullOrWhiteSpace(plateNo)) { var pn = plateNo.Trim(); q = q.Where(x => x.PlateNo == pn); }
+        if (!string.IsNullOrWhiteSpace(frameNo)) { var fn = $"%{frameNo.Trim()}%"; q = q.Where(x => EF.Functions.Like(x.FrameNo ?? "", fn)); }
+        if (!string.IsNullOrWhiteSpace(plateNo)) { var pn = $"%{plateNo.Trim()}%"; q = q.Where(x => EF.Functions.Like(x.PlateNo ?? "", pn)); }
         if (!string.IsNullOrWhiteSpace(rowTypeCode)) { var tc = rowTypeCode.Trim(); q = q.Where(x => x.ROWTypeCode == tc); }
         if (!string.IsNullOrWhiteSpace(rowTypeDtlCode)) { var dc2 = rowTypeDtlCode.Trim(); q = q.Where(x => x.ROWTypeDtlCode == dc2); }
         if (!string.IsNullOrWhiteSpace(warrantyStatus)) { var ws = warrantyStatus.Trim(); q = q.Where(x => x.WarrantyStatus == ws); }

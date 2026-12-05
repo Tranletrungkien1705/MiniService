@@ -70,7 +70,7 @@ public class SerCampaignService(AppDbContext db) : ISerCampaignService
     private IQueryable<SerCampaign> BuildQuery(string? camNo, string? camName, string? dealerCode, string? isActive)
     {
         var q = db.SerCampaigns.AsNoTracking();
-        if (!string.IsNullOrWhiteSpace(camNo)) { var cn = camNo.Trim().ToUpperInvariant(); q = q.Where(x => x.CamNo == cn); }
+        if (!string.IsNullOrWhiteSpace(camNo)) { var cn = $"%{camNo.Trim()}%"; q = q.Where(x => EF.Functions.Like(x.CamNo, cn)); }
         if (!string.IsNullOrWhiteSpace(camName)) { var kw = $"%{camName.Trim()}%"; q = q.Where(x => EF.Functions.Like(x.CamName, kw)); }
         if (!string.IsNullOrWhiteSpace(dealerCode)) { var dc = dealerCode.Trim(); q = q.Where(x => x.DealerCode == dc); }
         if (!string.IsNullOrWhiteSpace(isActive)) { var act = isActive.Trim(); q = q.Where(x => x.IsActive == act); }
@@ -134,7 +134,7 @@ public class SerCampaignService(AppDbContext db) : ISerCampaignService
             .Include(x => x.Contacts)
             .FirstOrDefaultAsync(x => x.Id == camId);
         if (c == null)
-            return new(false, 404, "ErrCarSv.Ser_Campaign_NotFound", $"Không tìm thấy chiến dịch CamID={camId}.", null);
+            return new(false, 404, "ErrCarSv.Ser_Campaign_Get_HQ", $"Không tìm thấy chiến dịch CamID={camId}.", null);
 
         return new(true, 200, "0", "OK", new
         {
@@ -275,7 +275,7 @@ public class SerCampaignService(AppDbContext db) : ISerCampaignService
 
         var entity = await db.SerCampaigns.Include(x => x.Contacts).FirstOrDefaultAsync(x => x.Id == h.CamID.Value);
         if (entity == null)
-            return new(false, 404, "ErrCarSv.Ser_Campaign_NotFound", $"Không tìm thấy chiến dịch CamID={h.CamID.Value}.", null);
+            return new(false, 404, "ErrCarSv.Ser_Campaign_Update", $"Không tìm thấy chiến dịch CamID={h.CamID.Value}.", null);
 
         // Partial PUT anti-wipe: gộp giá trị mới nếu có, giữ nguyên giá trị cũ nếu omit
         var merged = new SerCampaignRqDto
@@ -334,11 +334,11 @@ public class SerCampaignService(AppDbContext db) : ISerCampaignService
     public async Task<SerApiResult<object>> DeleteAsync(int camId)
     {
         if (camId <= 0)
-            return new(false, 400, "ErrCarSv.Ser_Campaign_Update_CamIDEmpty", "CamID không được trống.", null);
+            return new(false, 400, "ErrCarSv.SerCampaign_Delete_CamIDEmpty", "CamID không được trống.", null);
 
         var entity = await db.SerCampaigns.Include(x => x.Contacts).FirstOrDefaultAsync(x => x.Id == camId);
         if (entity == null)
-            return new(false, 404, "ErrCarSv.Ser_Campaign_NotFound", $"Không tìm thấy chiến dịch CamID={camId}.", null);
+            return new(false, 404, "ErrCarSv.Ser_Campaign_Delete", $"Không tìm thấy chiến dịch CamID={camId}.", null);
 
         if (entity.Contacts.Any(c => c.Status == "1"))
             return new(false, 400, "ErrCarSv.Ser_Campaign_Delete_CamIDHasListOfCampaignContact",

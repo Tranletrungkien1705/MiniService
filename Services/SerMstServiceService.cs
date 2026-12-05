@@ -57,7 +57,7 @@ public class SerMstServiceService(AppDbContext db) : ISerMstServiceService
     private IQueryable<SerMstService> BuildQuery(string? serCode, string? serName, string? dealerCode, string? roType, string? isActive, string? flagWarranty)
     {
         var q = db.SerMstServices.AsNoTracking();
-        if (!string.IsNullOrWhiteSpace(serCode)) { var sc = serCode.Trim(); q = q.Where(x => x.SerCode == sc); }
+        if (!string.IsNullOrWhiteSpace(serCode)) { var sc = $"%{serCode.Trim()}%"; q = q.Where(x => EF.Functions.Like(x.SerCode, sc)); }
         if (!string.IsNullOrWhiteSpace(serName)) { var kw = $"%{serName.Trim()}%"; q = q.Where(x => EF.Functions.Like(x.SerName, kw)); }
         if (!string.IsNullOrWhiteSpace(dealerCode)) { var dc = dealerCode.Trim(); q = q.Where(x => x.DealerCode == dc); }
         if (!string.IsNullOrWhiteSpace(roType)) { var rt = roType.Trim(); q = q.Where(x => x.ROType == rt); }
@@ -111,7 +111,7 @@ public class SerMstServiceService(AppDbContext db) : ISerMstServiceService
         return items.Select(Project).ToList();
     }
 
-    private SerApiResult<object>? ValidateServiceDto(SerMstServiceDto? dto, bool isUpdate)
+    private SerApiResult<object>? ValidateServiceDto(SerMstServiceDto? dto, bool isUpdate, bool isCommonDl = false)
     {
         var p = isUpdate ? "Ser_MST_Service_Update" : "Ser_MST_Service_Create";
         if (dto == null)
@@ -130,9 +130,9 @@ public class SerMstServiceService(AppDbContext db) : ISerMstServiceService
             return new(false, 400, $"ErrCarSv.{p}_InvalidStdManHour", "Giờ định mức (StdManHour) không được trống.", null);
         if (dto.StdManHour.Value < 0)
             return new(false, 400, $"ErrCarSv.{p}_StdManHourNotInteger", "Giờ định mức (StdManHour) không được âm.", null);
-        if (!dto.Cost.HasValue)
+        if (!isCommonDl && !dto.Cost.HasValue)
             return new(false, 400, $"ErrCarSv.{p}_InvalidCost", "Giá định mức (Cost) không được trống.", null);
-        if (dto.Cost.Value < 0)
+        if (dto.Cost.HasValue && dto.Cost.Value < 0)
             return new(false, 400, $"ErrCarSv.{p}_CostNotInteger", "Giá định mức (Cost) không được âm.", null);
         if (!dto.Price.HasValue)
             return new(false, 400, $"ErrCarSv.{p}_InvalidPrice", "Giá bán (Price) không được trống.", null);
@@ -152,7 +152,7 @@ public class SerMstServiceService(AppDbContext db) : ISerMstServiceService
 
     public async Task<SerApiResult<object>> CreateAsync(SerMstServiceDto? dto, string actor, bool isCommonDl = false)
     {
-        var err = ValidateServiceDto(dto, false);
+        var err = ValidateServiceDto(dto, false, isCommonDl);
         if (err != null) return err;
 
         var serCode = dto!.SerCode!.Trim();
@@ -174,7 +174,7 @@ public class SerMstServiceService(AppDbContext db) : ISerMstServiceService
             SerCode = serCode,
             SerName = dto.SerName!.Trim(),
             StdManHour = dto.StdManHour!.Value,
-            Cost = dto.Cost!.Value,
+            Cost = dto.Cost ?? 0m,
             Price = dto.Price!.Value,
             VAT = dto.VAT!.Value,
             Model = dto.Model,
@@ -223,7 +223,7 @@ public class SerMstServiceService(AppDbContext db) : ISerMstServiceService
             VAT = dto.VAT ?? entity.VAT,
             ROType = dto.ROType ?? entity.ROType ?? "SCC"
         };
-        var err = ValidateServiceDto(merged, true);
+        var err = ValidateServiceDto(merged, true, isCommonDl);
         if (err != null) return err;
 
         var newCode = merged.SerCode!.Trim();

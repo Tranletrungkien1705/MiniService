@@ -322,4 +322,95 @@ public class Wave6CanonicalTests
             "0", "0", "0", "0", "0", "1", "0", "0", isWh: true, 0, 10);
         Assert.Equal(0, roFns.ItemCount);
     }
+
+    [Fact]
+    public async Task AuditW5_All6Fixes_Verified()
+    {
+        using var env = CreateEnv();
+
+        // 1. SerROWarrantyReportNPP: LIKE trên FrameNo / PlateNo
+        var nppSvc = new SerROWarrantyReportNPPService(env.Db);
+        var ro = await env.Db.ROs.AsNoTracking().FirstAsync();
+        env.Db.SerROWarrantyReports.Add(new SerROWarrantyReport
+        {
+            ROWNo = "WR-AUDIT-W5", DealerCode = "VNN054", ROId = ro.Id + 900, RONo = "RO-A5",
+            FrameNo = "RLHAUDITW50000123", PlateNo = "30K-888.99", WarrantyStatus = "SENT",
+            CusRequest = "Audit W5", CarStatus = "OK", CreatedDate = DateTime.Now
+        });
+        await env.Db.SaveChangesAsync();
+        var nppLike = await nppSvc.SearchHQAsync(null, null, null, "AUDITW5", "888.99", null, null, null, null, null, null, null, null, 0, 10);
+        Assert.Equal(1, nppLike.ItemCount);
+
+        // 2. SerCampaign: LIKE CamNo, mã lỗi Get/Update/Delete, ExportDL lọc IsActive="1"
+        var camSvc = new SerCampaignService(env.Db);
+        Assert.Equal("ErrCarSv.Ser_Campaign_Get_HQ", (await camSvc.GetByCamIDAsync(999999)).ErrorCode);
+        Assert.Equal("ErrCarSv.Ser_Campaign_Update", (await camSvc.UpdateAsync(new SerCampaignRqDto { Ser_Campaign = new SerCampaignHeaderDto { CamID = 999999 } }, "t")).ErrorCode);
+        Assert.Equal("ErrCarSv.SerCampaign_Delete_CamIDEmpty", (await camSvc.DeleteAsync(0)).ErrorCode);
+        Assert.Equal("ErrCarSv.Ser_Campaign_Delete", (await camSvc.DeleteAsync(999999)).ErrorCode);
+
+        var camInactive = await camSvc.CreateAsync(new SerCampaignRqDto
+        {
+            Ser_Campaign = new SerCampaignHeaderDto
+            {
+                CamNo = "CAM-W5-OFF", CamName = "Chiến dịch ngừng", IsActive = "0",
+                StartDate = DateTime.Today, FinishedDate = DateTime.Today.AddDays(5)
+            }
+        }, "t");
+        Assert.True(camInactive.Ok);
+        var camLike = await camSvc.SearchAsync("W5-OFF", null, null, null, 0, 10);
+        Assert.Equal(1, camLike.ItemCount);
+        var camCtrl = new MiniService.Controllers.SerCampaignApiController(camSvc);
+        var expDl = await camCtrl.ExportDL(null, null, null) as Microsoft.AspNetCore.Mvc.FileContentResult;
+        Assert.NotNull(expDl);
+        var dlCsvText = System.Text.Encoding.UTF8.GetString(expDl!.FileContents);
+        Assert.DoesNotContain("CAM-W5-OFF", dlCsvText);
+
+        // 3. SerMstService: LIKE SerCode + CommonDL không bắt buộc Cost (mặc định 0)
+        var srvSvc = new SerMstServiceService(env.Db);
+        var crtCommon = await srvSvc.CreateAsync(new SerMstServiceDto
+        {
+            SerCode = "CV-COMMON-W5", SerName = "Công việc chung W5", ROType = "SCC",
+            StdManHour = 1m, Cost = null, Price = 300000m, VAT = 10m
+        }, "t", isCommonDl: true);
+        Assert.True(crtCommon.Ok);
+        Assert.Equal(0m, Prop<decimal>(crtCommon.Data!, "cost"));
+        var srvLike = await srvSvc.SearchAsync("COMMON-W5", null, null, null, null, null, 0, 10);
+        Assert.Equal(1, srvLike.ItemCount);
+
+        // 4. SerMstSupplier: LIKE SupplierCode & lọc Address
+        var supSvc = new SerMstSupplierService(env.Db);
+        var supLike = await supSvc.SearchAsync("TS", null, null, null, 0, 10, address: "Hưng Yên");
+        Assert.Equal(1, supLike.ItemCount);
+
+        // 5. BtlBulletin: Blt_BulletinNo_Exist, HQ attachment NotFound, ImportExVINHQ codes, LIKE
+        var btlSvc = new BtlBulletinService(env.Db);
+        var dupBtl = await btlSvc.CreateHQAsync(new BtlBulletinRqDto
+        {
+            Btl_Bulletin = new BtlBulletinHeaderDto { BulletinNo = "BTL-2026-001", BulletinNoHMC = "HMC-X", DateExpired = DateTime.Today.AddDays(10), FileNameAttachment = "x.pdf" },
+            Lst_Btl_Bulletin_VIN = [new BtlBulletinVinDto { VinNo = "RLHXXAC0000000088" }],
+            Lst_Btl_BulletinDtl = [new BtlBulletinDtlDto { SerCode = "SC1" }]
+        }, "htc");
+        Assert.Equal("ErrCarSv.Blt_BulletinNo_Exist", dupBtl.ErrorCode);
+        Assert.Equal("ErrCarSv.BtlBulletin_GetFileAttachmentHQ_BulletinIDNotFound", (await btlSvc.GetFileAttachmentAsync(0, true)).ErrorCode);
+        Assert.Equal("ErrCarSv.BtlBulletin_ImportExVINHQ_InvalidVinNoNullOrEmpty", btlSvc.ValidateImportVin([new BtlBulletinVinDto { VinNo = "" }]).ErrorCode);
+        Assert.Equal("ErrCarSv.BtlBulletin_ImportExVINHQ_InvalidVinNoDuplicate", btlSvc.ValidateImportVin([
+            new BtlBulletinVinDto { VinNo = "RLHXXAC0000000077" },
+            new BtlBulletinVinDto { VinNo = "RLHXXAC0000000077" }
+        ]).ErrorCode);
+        var btlLike = await btlSvc.SearchHQAsync("2026-001", null, "AC0000000001", null, null, null, 0, 10);
+        Assert.True(btlLike.ItemCount >= 1);
+
+        // 6. SerSupplierPayment: LIKE + paymentFrom/To + partCode + NotFound/Exist codes
+        var spSvc = new SerSupplierPaymentService(env.Db);
+        Assert.Equal("ErrCarSv.Ser_SupplierPayment_CheckDB_SupplierPaymentNotFound", (await spSvc.GetByNoAsync("NOT-EXIST-SP")).ErrorCode);
+        var existingSp = await env.Db.SerSupplierPayments.AsNoTracking().FirstAsync();
+        var dupSp = await spSvc.CreateDLAsync(new SerSupplierPaymentRqDto
+        {
+            Ser_SupplierPayment = new SerSupplierPaymentHeaderDto { SupplierID = "SUP02", SupplierPaymentNo = existingSp.SupplierPaymentNo },
+            Lst_Ser_SupplierPaymentDtl = [new SerSupplierPaymentDtlDto { PartID = 1, QtyPay = 1 }]
+        }, "t");
+        Assert.Equal("ErrCarSv.Ser_SupplierPayment_CheckDB_SupplierPaymentExist", dupSp.ErrorCode);
+        var spLike = await spSvc.SearchAsync("261205", null, null, null, null, 0, 10, partCode: "PT001");
+        Assert.True(spLike.ItemCount >= 1);
+    }
 }

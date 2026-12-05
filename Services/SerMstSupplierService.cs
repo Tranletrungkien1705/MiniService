@@ -21,14 +21,14 @@ public class SerMstSupplierDto
 
 public interface ISerMstSupplierService
 {
-    Task<SerPagedData<object>> SearchAsync(string? supplierCode, string? supplierName, string? dealerCode, string? isActive, int pageIndex, int pageSize);
+    Task<SerPagedData<object>> SearchAsync(string? supplierCode, string? supplierName, string? dealerCode, string? isActive, int pageIndex, int pageSize, string? address = null);
     Task<List<object>> GetAllActiveAsync(string? dealerCode);
     Task<List<object>> GetForSerOrderPartDLAsync(string? dealerCode);
     Task<SerApiResult<object>> CreateAsync(SerMstSupplierDto? dto, string actor);
     Task<SerApiResult<object>> UpdateAsync(SerMstSupplierDto? dto, string actor);
     Task<SerApiResult<object>> DeleteAsync(string supplierId, string? supplierCode);
     Task<SerApiResult<object>> ImportAsync(List<SerMstSupplierDto>? rows, string actor);
-    Task<string> BuildExportCsvAsync(string? supplierCode, string? supplierName, string? dealerCode, string? isActive);
+    Task<string> BuildExportCsvAsync(string? supplierCode, string? supplierName, string? dealerCode, string? isActive, string? address = null);
     string BuildTemplateCsv();
 }
 
@@ -38,11 +38,12 @@ public interface ISerMstSupplierService
 /// </summary>
 public class SerMstSupplierService(AppDbContext db) : ISerMstSupplierService
 {
-    private IQueryable<SerMstSupplier> BuildQuery(string? supplierCode, string? supplierName, string? dealerCode, string? isActive)
+    private IQueryable<SerMstSupplier> BuildQuery(string? supplierCode, string? supplierName, string? dealerCode, string? isActive, string? address = null)
     {
         var q = db.SerMstSuppliers.AsNoTracking();
-        if (!string.IsNullOrWhiteSpace(supplierCode)) { var sc = supplierCode.Trim().ToUpperInvariant(); q = q.Where(x => x.SupplierCode == sc); }
+        if (!string.IsNullOrWhiteSpace(supplierCode)) { var sc = $"%{supplierCode.Trim()}%"; q = q.Where(x => EF.Functions.Like(x.SupplierCode, sc)); }
         if (!string.IsNullOrWhiteSpace(supplierName)) { var kw = $"%{supplierName.Trim()}%"; q = q.Where(x => EF.Functions.Like(x.SupplierName, kw)); }
+        if (!string.IsNullOrWhiteSpace(address)) { var addr = $"%{address.Trim()}%"; q = q.Where(x => EF.Functions.Like(x.Address ?? "", addr)); }
         if (!string.IsNullOrWhiteSpace(dealerCode)) { var dc = dealerCode.Trim(); q = q.Where(x => x.DealerCode == dc); }
         if (!string.IsNullOrWhiteSpace(isActive)) { var ia = isActive.Trim(); q = q.Where(x => x.IsActive == ia); }
         return q;
@@ -67,12 +68,12 @@ public class SerMstSupplierService(AppDbContext db) : ISerMstSupplierService
         s.LogLUBy
     };
 
-    public async Task<SerPagedData<object>> SearchAsync(string? supplierCode, string? supplierName, string? dealerCode, string? isActive, int pageIndex, int pageSize)
+    public async Task<SerPagedData<object>> SearchAsync(string? supplierCode, string? supplierName, string? dealerCode, string? isActive, int pageIndex, int pageSize, string? address = null)
     {
         if (pageSize <= 0) pageSize = 10;
         if (pageIndex < 0) pageIndex = 0;
 
-        var q = BuildQuery(supplierCode, supplierName, dealerCode, isActive);
+        var q = BuildQuery(supplierCode, supplierName, dealerCode, isActive, address);
         var total = await q.CountAsync();
         var items = await q.OrderBy(x => x.SupplierCode).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
@@ -239,9 +240,9 @@ public class SerMstSupplierService(AppDbContext db) : ISerMstSupplierService
         return new(true, 200, "0", $"Import thành công {rows.Count} nhà cung cấp.", new { added = rows.Count });
     }
 
-    public async Task<string> BuildExportCsvAsync(string? supplierCode, string? supplierName, string? dealerCode, string? isActive)
+    public async Task<string> BuildExportCsvAsync(string? supplierCode, string? supplierName, string? dealerCode, string? isActive, string? address = null)
     {
-        var list = await BuildQuery(supplierCode, supplierName, dealerCode, isActive).OrderBy(x => x.SupplierCode).ToListAsync();
+        var list = await BuildQuery(supplierCode, supplierName, dealerCode, isActive, address).OrderBy(x => x.SupplierCode).ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("SupplierID,SupplierCode,SupplierName,DealerCode,Address,Phone,Fax,ContactName,ContactPhone,IsActive");
         foreach (var s in list)
