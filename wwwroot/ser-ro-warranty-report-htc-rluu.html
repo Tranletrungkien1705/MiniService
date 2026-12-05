@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Báo Cáo Bảo Hành Xe SOLATI (HQ) 1:1 — MiniService</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background: #f4f6fb; font-size: 13px; }
+    .card { border: none; box-shadow: 0 2px 8px rgba(15,23,42,.06); border-radius: 10px; }
+    .table th { font-size: 11px; text-transform: uppercase; color: #64748b; background: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-dark bg-dark px-3 py-2">
+  <div class="container-fluid d-flex justify-content-between align-items-center">
+    <a class="navbar-brand fs-6 mb-0" href="/">MiniService · <span class="text-info">Wave 16 FINAL-A 1:1</span></a>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-light" href="/ser-ro-warranty-report-htc-rlu.html">BCBH CKD (RLU)</a>
+      <a class="btn btn-sm btn-outline-light" href="/ser-ro-warranty-report-htmv.html">BCBH HTMV</a>
+      <a class="btn btn-sm btn-outline-light" href="/">← Dashboard</a>
+    </div>
+  </div>
+</nav>
+<main class="container-fluid py-3 px-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="h5 mb-0 fw-bold">Báo Cáo Bảo Hành Xe SOLATI (HQ) <span class="badge bg-primary">port 1:1 SerROWarrantyReportHTCRLUUController.cs — Ser_ROWarrantyReport</span></h1>
+      <div class="text-muted small">SearchHQ · ExportSearchHQ (Chỉ dành cho HQ/HTC — Chặn DL bằng 403 ErrCarSv.Sys_Access_CheckDeny)</div>
+    </div>
+    <div>
+      <button id="btnExport" type="button" class="btn btn-sm btn-outline-success">ExportSearchHQ (CSV)</button>
+    </div>
+  </div>
+  <div id="alertBox" class="alert d-none py-2 mb-3"></div>
+  <div class="card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-2"><label class="form-label small mb-0">DealerCode (exact)</label><input id="fDealer" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">FrameNo (LIKE)</label><input id="fFrame" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">PlateNo (exact)</label><input id="fPlate" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Từ ngày *</label><input id="fFrom" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Đến ngày</label><input id="fTo" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><button id="btnSearch" type="button" class="btn btn-sm btn-primary w-100">SearchHQ</button></div>
+    </div>
+  </div>
+  <div class="card p-3 mb-3">
+    <div class="d-flex justify-content-between mb-2"><span class="fw-bold">Danh sách BCBH Xe SOLATI</span><span id="pagingInfo" class="small text-muted"></span></div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0">
+        <thead><tr><th>ROWNo</th><th>HTCROWNo</th><th>Dealer</th><th>RONo</th><th>FrameNo</th><th>PlateNo</th><th>Model</th><th>TotalAmount</th><th>Status</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="row g-3">
+    <div class="col-md-6">
+      <div class="card p-3">
+        <div class="fw-bold mb-2">Chi tiết Công việc (ServiceItems)</div>
+        <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>ROWNo</th><th>SerCode</th><th>SerName</th><th>Amount</th></tr></thead><tbody id="svcTbody"></tbody></table></div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card p-3">
+        <div class="fw-bold mb-2">Chi tiết Phụ tùng (PartItems)</div>
+        <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>ROWNo</th><th>PartCode</th><th>VieName</th><th>Need</th><th>Amount</th></tr></thead><tbody id="partTbody"></tbody></table></div>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+const API = "/api/v1/ser-ro-warranty-report-htc-rluu";
+function esc(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function showAlert(ok, msg) {
+  const b = document.getElementById("alertBox");
+  b.className = "alert py-2 mb-3 " + (ok ? "alert-success" : "alert-danger");
+  b.textContent = msg;
+}
+function buildQs() {
+  return new URLSearchParams({
+    dealerCode: document.getElementById("fDealer").value.trim(),
+    frameNo: document.getElementById("fFrame").value.trim(),
+    plateNo: document.getElementById("fPlate").value.trim(),
+    fromDate: document.getElementById("fFrom").value,
+    toDate: document.getElementById("fTo").value,
+    isGetDetail: "1",
+    ft_PageIndex: 0, ft_PageSize: 50
+  });
+}
+async function loadData() {
+  const r = await fetch(`${API}/search-hq?${buildQs()}`);
+  let d = {};
+  try { d = await r.json(); } catch {}
+  if (!r.ok || d.ok === false) {
+    document.getElementById("tbody").innerHTML = "";
+    document.getElementById("svcTbody").innerHTML = "";
+    document.getElementById("partTbody").innerHTML = "";
+    return showAlert(false, `[${d.errorCode || r.status}] ${d.error || "Không có quyền truy cập HQ"}`);
+  }
+  const payload = d.data || {};
+  const list = payload.lst_Ser_ROWarrantyReport || [];
+  const svcs = payload.lst_Ser_ROWarrantyReportServiceItems || [];
+  const parts = payload.lst_Ser_ROWarrantyReportPartItems || [];
+  document.getElementById("alertBox").className = "alert d-none py-2 mb-3";
+  document.getElementById("pagingInfo").textContent = `${list.length} / ${payload.itemCount ?? list.length} dòng`;
+  document.getElementById("tbody").innerHTML = list.map(x => `
+    <tr>
+      <td class="mono fw-semibold">${esc(x.rowNo)}</td><td class="mono">${esc(x.htcrowNo)}</td>
+      <td><span class="mono">${esc(x.dealerCode)}</span> ${esc(x.dealerName)}</td>
+      <td class="mono">${esc(x.roNo)}</td><td class="mono">${esc(x.frameNo)}</td><td class="mono">${esc(x.plateNo)}</td>
+      <td>${esc(x.modelName)}</td><td class="mono">${esc(Number(x.totalAmount || 0).toLocaleString("vi-VN"))}</td>
+      <td><span class="badge bg-success">${esc(x.warrantyStatusText || x.warrantyStatus)}</span></td>
+    </tr>`).join("") || '<tr><td colspan="9" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
+  document.getElementById("svcTbody").innerHTML = svcs.map(s => `
+    <tr><td class="mono">${esc(s.rowNo)}</td><td class="mono">${esc(s.serCode)}</td><td>${esc(s.serName)}</td><td class="mono">${esc(Number(s.amount || 0).toLocaleString("vi-VN"))}</td></tr>`).join("") || '<tr><td colspan="4" class="text-muted text-center">Không có CV</td></tr>';
+  document.getElementById("partTbody").innerHTML = parts.map(p => `
+    <tr><td class="mono">${esc(p.rowNo)}</td><td class="mono">${esc(p.partCode)}</td><td>${esc(p.vieName)}</td><td class="mono">${esc(p.need)}</td><td class="mono">${esc(Number(p.amount || 0).toLocaleString("vi-VN"))}</td></tr>`).join("") || '<tr><td colspan="5" class="text-muted text-center">Không có PT</td></tr>';
+}
+async function doExport() {
+  const r = await fetch(`${API}/export-search-hq?${buildQs()}`);
+  if (!r.ok) {
+    let d = {};
+    try { d = await r.json(); } catch {}
+    return showAlert(false, `[${d.errorCode || r.status}] ${d.error || "Không thể xuất CSV SOLATI"}`);
+  }
+  const blob = await r.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "Bao_cao_bao_hanh_Xe_SOLATI.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+const now = new Date();
+const ago = new Date(now.getTime() - 30 * 86400000);
+document.getElementById("fFrom").value = ago.toISOString().slice(0, 10);
+document.getElementById("fTo").value = now.toISOString().slice(0, 10);
+document.getElementById("btnSearch").addEventListener("click", loadData);
+document.getElementById("btnExport").addEventListener("click", doExport);
+loadData();
+</script>
+</body>
+</html>

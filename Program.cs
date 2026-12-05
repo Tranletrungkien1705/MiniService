@@ -172,6 +172,11 @@ builder.Services.AddScoped<ISupportDealerService, SupportDealerService>();
 builder.Services.AddScoped<ISupportNPPService, SupportNPPService>();
 builder.Services.AddScoped<ITSTPartService, TSTPartService>();
 builder.Services.AddScoped<ISerCustomerCarCanonicalService, SerCustomerCarCanonicalService>();
+// Wave 16 services (FINAL-A: RepairOrder + SerROWarrantyReportHTCRLU / HTCRLUU / HTMV)
+builder.Services.AddScoped<IRepairOrderPrintService, RepairOrderPrintService>();
+builder.Services.AddScoped<ISerROWarrantyReportHTCRLUService, SerROWarrantyReportHTCRLUService>();
+builder.Services.AddScoped<ISerROWarrantyReportHTCRLUUService, SerROWarrantyReportHTCRLUUService>();
+builder.Services.AddScoped<ISerROWarrantyReportHTMVService, SerROWarrantyReportHTMVService>();
 // SSO chung: tin token MiniSSO (OIDC RS256).
 var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>

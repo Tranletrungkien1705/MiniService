@@ -1729,6 +1729,116 @@ public static class Seeder
                 });
             await db.SaveChangesAsync();
         }
+        // Wave 16: 14 mẫu in RepairOrder (TempPrintType) + 3 BCBH ACCE mẫu (CKD / SOLATI / HTMV)
+        var serRoPrintSpecs = new (string code, string name)[]
+        {
+            ("SERROPRINT", "In Lệnh sửa chữa (RO)"),
+            ("SERROPDIFONT", "In Phiếu PDI"),
+            ("SERROPHIEUTIEUCHANDOAN", "Phiếu điều tra tiền chẩn đoán"),
+            ("SERROPHIEUCHECKSHEETBAODUONG", "CheckSheet Bảo dưỡng"),
+            ("SERROPHIEUCHECKSHEETBAODUONGEV", "Phiếu checksheet bảo dưỡng định kỳ EV"),
+            ("SERROKTCLDONGCO", "Phiếu KT chất lượng đại tu động cơ"),
+            ("SERROKTCLDTHOPSO", "Phiếu KT chất lượng đại tu hộp số"),
+            ("SERROKTCBDSCC", "Phiếu kiểm tra cuối bảo dưỡng / SCC"),
+            ("SERROKTCBDSCCEV", "Phiếu kiểm tra cuối SCC EV"),
+            ("SERROKTCLBODY", "Phiếu KT chất lượng sửa chữa đồng sơn"),
+            ("SERROBANGKTCLXXBM01", "Bảng KTCLXX (BM.01)"),
+            ("SERROBANGKTCLXXBM02", "Bảng KTCLXX (BM.02)"),
+            ("SERROBANGKTCLXXBM03", "Bảng KTCLXX (BM.03)"),
+            ("SERROBANGKTCLXXEV", "Bảng KTCLXX EV")
+        };
+        var existingPrintTypes = (await db.MstTempPrintTypes.AsNoTracking().Select(t => t.TempPrintType).ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var addedPrintTypes = false;
+        foreach (var (code, name) in serRoPrintSpecs)
+        {
+            if (existingPrintTypes.Add(code))
+            {
+                db.MstTempPrintTypes.Add(new MstTempPrintType
+                {
+                    TempPrintType = code, DealerCode = "VNN054", TempPrintName = name,
+                    Remark = "Mẫu in 1:1 RepairOrderController", FlagActive = "1", LogLUDTimeUTC = DateTime.UtcNow, LogLUBy = "seed"
+                });
+                addedPrintTypes = true;
+            }
+        }
+        if (addedPrintTypes) await db.SaveChangesAsync();
+
+        var existingFormPrints = (await db.DlrMstDealerContractFormPrints.AsNoTracking().Select(t => t.TempPrint).ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var addedFormPrints = false;
+        foreach (var (code, name) in serRoPrintSpecs)
+        {
+            var tp = $"TP-VNN054-{code}";
+            if (existingFormPrints.Add(tp))
+            {
+                db.DlrMstDealerContractFormPrints.Add(new DlrMstDealerContractFormPrint
+                {
+                    TempPrint = tp, DealerCode = "VNN054", TempPrintType = code, TempPrintName = name,
+                    TempPrintBody = $"{{\"outputFormat\":\"pdf\",\"report\":{{\"title\":\"{name}\"}}}}",
+                    CreateDTimeUTC = DateTime.UtcNow, CreateBy = "seed", Remark = "Seed Wave 16 RepairOrder",
+                    FlagActive = "1", LogLUDTimeUTC = DateTime.UtcNow, LogLUBy = "seed"
+                });
+                addedFormPrints = true;
+            }
+        }
+        if (addedFormPrints) await db.SaveChangesAsync();
+
+        if (!await db.SerROWarrantyReports.AnyAsync())
+        {
+            var now = DateTime.Now;
+            var wrCkd = new SerROWarrantyReport
+            {
+                ROWNo = "WR-VNN054-CKD-001", DealerCode = "VNN054", ROId = 9001, RONo = "RO-CKD-9001",
+                Creator = "CVDV Nam", CreatorName = "Nguyễn Văn Nam", CreatedDate = now.AddDays(-5), CreatedBy = "seed",
+                Assistant = "CVDV Nam", CusId = 1, CusName = "Nguyễn Văn An", CusAddress = "12 Láng Hạ, Hà Nội", CusTel = "0901111111",
+                CarId = 1, FrameNo = "RLHXXAC0010009001", PlateNo = "30A-123.45", ModelName = "Hyundai Accent 2022",
+                WarrantyRegistrationDate = now.AddYears(-1).Date, CheckInDate = now.AddDays(-6), StartDate = now.AddDays(-6), FinishedDate = now.AddDays(-5),
+                CusRequest = "Tiếng kêu bất thường cầu trước", CarStatus = "Thay rotuyn bảo hành", Km = 25400,
+                NaturalCode = "N01", CauseCode = "C01", WarrantyStatus = SerWarrantyStatusCode.Accepted,
+                ROWTID = "8", ROWTypeCode = "SB", ROWTypeName = "Bảo hành xe sau bán", ROWTypeDtlCode = "W", ROWTypeDtlName = "Báo cáo bảo hành thông thường",
+                ErrorCodePN = "PN03", ErrorNamePN = "Tiếng ồn bất thường gầm / phanh", ErrorCodeCD = "CD03", ErrorNameCD = "Mòn cơ khí bất thường",
+                FlagReadySend = "1", ApprovedDate = now.AddDays(-4), ApprovedBy = "htc-admin", SyncHMCDateTime = now.AddDays(-3),
+                HMCApiStatus = "1", ClmRcptNo = "CLM-CKD-9001", HTCROWNo = "HTC-BH-CKD-001", TotalAmount = 1397000m,
+                ServiceItems = [new SerROWarrantyReportServiceItem { ROWNo = "WR-VNN054-CKD-001", ROId = 9001, SerId = "SV01", SerCode = "SCBH01", SerName = "Kiểm tra & thay thế rotuyn BH", Factor = 1m, Price = 550000m, VAT = 10m, Amount = 605000m, WarrantyStatus = SerWarrantyStatusCode.Accepted }],
+                PartItems = [new SerROWarrantyReportPartItem { ROWNo = "WR-VNN054-CKD-001", ROId = 9001, PartId = 1, PartCode = "54830-H6000", VieName = "Thanh cân bằng trước", Unit = "cái", Quantity = 1m, Need = 1m, Factor = 1m, Price = 720000m, VAT = 10m, Amount = 792000m, WarrantyStatus = SerWarrantyStatusCode.Accepted, FlagMainPart = "1", ROWPartType = "PTC" }],
+                Transactions = [new SerROWarrantyReportTransaction { ROWNo = "WR-VNN054-CKD-001", Creator = "htc-admin", CreatedDate = now.AddDays(-4), CurrentStatus = SerWarrantyStatusCode.Accepted, Note = "HTC chấp thuận BH CKD" }]
+            };
+            var wrSolati = new SerROWarrantyReport
+            {
+                ROWNo = "WR-VNN054-SOL-002", DealerCode = "VNN054", ROId = 9002, RONo = "RO-SOL-9002",
+                Creator = "CVDV Nam", CreatorName = "Nguyễn Văn Nam", CreatedDate = now.AddDays(-3), CreatedBy = "seed",
+                Assistant = "CVDV Nam", CusId = 1, CusName = "Công ty Vận tải An Bình", CusAddress = "10 Giải Phóng, Hà Nội", CusTel = "0903333333",
+                CarId = 1, FrameNo = "RLHSOLATI00009002", PlateNo = "29D-888.99", ModelName = "Hyundai SOLATI H350",
+                WarrantyRegistrationDate = now.AddMonths(-10).Date, CheckInDate = now.AddDays(-4), StartDate = now.AddDays(-4), FinishedDate = now.AddDays(-3),
+                CusRequest = "Điều hòa khoang khách kém mát", CarStatus = "Hỏng lốc điều hòa SOLATI", Km = 42000,
+                NaturalCode = "N02", CauseCode = "C02", WarrantyStatus = SerWarrantyStatusCode.Accepted,
+                ROWTID = "8", ROWTypeCode = "SB", ROWTypeName = "Bảo hành xe sau bán", ROWTypeDtlCode = "W", ROWTypeDtlName = "Báo cáo bảo hành thông thường",
+                ErrorCodePN = "PN02", ErrorNamePN = "Hệ thống điều hòa không mát", ErrorCodeCD = "CD02", ErrorNameCD = "Rò rỉ van / hở gioăng làm kín",
+                FlagReadySend = "1", ApprovedDate = now.AddDays(-2), ApprovedBy = "htc-admin", SyncHMCDateTime = now.AddDays(-1),
+                HMCApiStatus = "1", ClmRcptNo = "CLM-SOL-9002", HTCROWNo = "HTC-BH-SOL-002", TotalAmount = 2500000m,
+                ServiceItems = [new SerROWarrantyReportServiceItem { ROWNo = "WR-VNN054-SOL-002", ROId = 9002, SerId = "SV01", SerCode = "SCBH02", SerName = "Thay lốc điều hòa SOLATI", Factor = 1m, Price = 1000000m, VAT = 10m, Amount = 1100000m, WarrantyStatus = SerWarrantyStatusCode.Accepted }],
+                PartItems = [new SerROWarrantyReportPartItem { ROWNo = "WR-VNN054-SOL-002", ROId = 9002, PartId = 2, PartCode = "97701-59000", VieName = "Lốc điều hòa SOLATI", Unit = "cái", Quantity = 1m, Need = 1m, Factor = 1m, Price = 1272727m, VAT = 10m, Amount = 1400000m, WarrantyStatus = SerWarrantyStatusCode.Accepted, FlagMainPart = "1", ROWPartType = "PTC" }],
+                Transactions = [new SerROWarrantyReportTransaction { ROWNo = "WR-VNN054-SOL-002", Creator = "htc-admin", CreatedDate = now.AddDays(-2), CurrentStatus = SerWarrantyStatusCode.Accepted, Note = "HTC chấp thuận BH SOLATI" }]
+            };
+            var wrHtmv = new SerROWarrantyReport
+            {
+                ROWNo = "WR-VNN001-HTMV-003", DealerCode = "VNN001", ROId = 9003, RONo = "RO-HTMV-9003",
+                Creator = "CVDV Quân", CreatorName = "Đỗ Minh Quân", CreatedDate = now.AddDays(-2), CreatedBy = "seed",
+                Assistant = "CVDV Quân", CusId = 2, CusName = "Trần Thị Bình", CusAddress = "Hoài Đức, Hà Nội", CusTel = "0902222222",
+                CarId = 2, FrameNo = "RLHHTMV0000009003", PlateNo = "29C-555.66", ModelName = "Hyundai HTMV Porter H150",
+                WarrantyRegistrationDate = now.AddMonths(-8).Date, CheckInDate = now.AddDays(-3), StartDate = now.AddDays(-3), FinishedDate = now.AddDays(-2),
+                CusRequest = "Đèn báo động cơ sáng khi tăng tốc", CarStatus = "Lỗi cảm biến lưu lượng khí nạp HTMV", Km = 18500,
+                NaturalCode = "N03", CauseCode = "C03", WarrantyStatus = SerWarrantyStatusCode.Accepted,
+                ROWTID = "8", ROWTypeCode = "SB", ROWTypeName = "Bảo hành xe sau bán", ROWTypeDtlCode = "W", ROWTypeDtlName = "Báo cáo bảo hành thông thường",
+                ErrorCodePN = "PN01", ErrorNamePN = "Động cơ rung giật / khó nổ", ErrorCodeCD = "CD01", ErrorNameCD = "Lỗi cảm biến",
+                FlagReadySend = "1", ApprovedDate = now.AddDays(-1), ApprovedBy = "htc-admin", SyncHMCDateTime = now.AddDays(-1),
+                HMCApiStatus = "2", ClmRcptNo = "CLM-HTMV-9003", HTCROWNo = "HTC-BH-HTMV-003", TotalAmount = 1850000m,
+                ServiceItems = [new SerROWarrantyReportServiceItem { ROWNo = "WR-VNN001-HTMV-003", ROId = 9003, SerId = "SV01", SerCode = "SCBH03", SerName = "Kiểm tra & thay cảm biến khí nạp HTMV", Factor = 1m, Price = 500000m, VAT = 10m, Amount = 550000m, WarrantyStatus = SerWarrantyStatusCode.Accepted }],
+                PartItems = [new SerROWarrantyReportPartItem { ROWNo = "WR-VNN001-HTMV-003", ROId = 9003, PartId = 3, PartCode = "28164-4A000", VieName = "Cảm biến lưu lượng khí nạp", Unit = "cái", Quantity = 1m, Need = 1m, Factor = 1m, Price = 1181818m, VAT = 10m, Amount = 1300000m, WarrantyStatus = SerWarrantyStatusCode.Accepted, FlagMainPart = "1", ROWPartType = "PTC" }],
+                Transactions = [new SerROWarrantyReportTransaction { ROWNo = "WR-VNN001-HTMV-003", Creator = "htc-admin", CreatedDate = now.AddDays(-1), CurrentStatus = SerWarrantyStatusCode.Accepted, Note = "HTC chấp thuận BH HTMV" }]
+            };
+            db.SerROWarrantyReports.AddRange(wrCkd, wrSolati, wrHtmv);
+            await db.SaveChangesAsync();
+        }
     }
 
     /// <summary>
@@ -2590,6 +2700,7 @@ public static class Seeder
             ("InvoiceBy", "TEXT"), ("AdvisoryCode", "TEXT"), ("AdvisoryPhone", "TEXT"),
             ("StockOutOrderID", "TEXT"), ("ROWID", "TEXT"), ("AppId", "TEXT"),
             ("ReceptionFNo", "TEXT"), ("DlrPDIReqNo", "TEXT"),
+            ("WarrantyRegistrationDate", "TEXT"), ("WarrantyExpiresDate", "TEXT"), ("WarrantyKM", "INTEGER"),
             ("ModifyDate", "TEXT"), ("ModifyBy", "TEXT"), ("ROCreateBy", "TEXT"), ("ROCreateDate", "TEXT"),
             ("PaidCreatedDate", "TEXT"), ("RejectDate", "TEXT"), ("RejectNote", "TEXT"),
             ("AmountFromMC", "TEXT NOT NULL DEFAULT '0'"), ("AmountDiscountOther", "TEXT NOT NULL DEFAULT '0'"),
@@ -3577,6 +3688,7 @@ public static class Seeder
             ("ROs","InsuranceDeductible","numeric(18,2) NOT NULL DEFAULT 0"),
             ("ROs","InvoiceBy","text"),("ROs","AdvisoryCode","text"),("ROs","AdvisoryPhone","text"),
             ("ROs","StockOutOrderID","text"),("ROs","ROWID","text"),("ROs","AppId","text"),("ROs","ReceptionFNo","text"),("ROs","DlrPDIReqNo","text"),
+            ("ROs","WarrantyRegistrationDate","timestamp"),("ROs","WarrantyExpiresDate","timestamp"),("ROs","WarrantyKM","integer"),
             ("ROs","ModifyDate","timestamp"),("ROs","ModifyBy","text"),("ROs","ROCreateBy","text"),("ROs","ROCreateDate","timestamp"),
             ("ROs","PaidCreatedDate","timestamp"),("ROs","RejectDate","timestamp"),("ROs","RejectNote","text"),
             ("ROs","AmountFromMC","numeric(18,2) NOT NULL DEFAULT 0"),("ROs","AmountDiscountOther","numeric(18,2) NOT NULL DEFAULT 0"),

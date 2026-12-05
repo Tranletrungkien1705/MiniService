@@ -130,9 +130,7 @@ public class SerMstFilePathVideoService(AppDbContext db) : ISerMstFilePathVideoS
         if (rq == null)
             return new(false, 400, "ErrCarSv.Ser_Mst_FilePathVideo_Create_InvalidInput", "Dữ liệu đầu vào không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.FilePathVideoCode))
-            return new(false, 400, "ErrCarSv.Ser_Mst_FilePathVideo_Update_InvalidFilePathVideoCode", "FilePathVideoCode không được trống.", null);
-        if (rq.IdxView.HasValue && rq.IdxView.Value <= 0)
-            return new(false, 400, "ErrCarSv.Ser_Mst_FilePathVideo_Update_IdxViewIsEmpty", "IdxView phải lớn hơn 0.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_FilePathVideo_Create_InvalidFilePathVideoCode", "FilePathVideoCode không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.FilePathVideoName))
             return new(false, 400, "ErrCarSv.Ser_Mst_FilePathVideo_Create_InvalidFilePathVideoName", "FilePathVideoName không được trống.", null);
         if (!rq.IdxView.HasValue || rq.IdxView.Value <= 0)
@@ -785,7 +783,7 @@ public class SerCarUpdateWarrantyDateService(AppDbContext db) : ISerCarUpdateWar
                 if (car.DateBuyCar.HasValue && p.RegDate < car.DateBuyCar.Value.Date)
                 {
                     await tx.RollbackAsync();
-                    return new(false, 400, "ErrCarSv.Ser_Car_HTCUpdateWarrantyDate_InvalidWarrantyRegistrationDate", "Ngày đăng ký bảo hành không được nhỏ hơn ngày mua xe.", null);
+                    return new(false, 400, "ErridNCarService.Ser_Car_HTCUpdateWarrantyDate_InvalidWarrantyRegistrationDate", "Ngày đăng ký bảo hành không được nhỏ hơn ngày mua xe.", null);
                 }
                 car.WarrantyRegistrationDate = p.RegDate;
                 car.WarrantyExpiresDate = p.ExpDate ?? p.RegDate.AddYears(3);
@@ -842,7 +840,7 @@ public class SerCarUpdateWarrantyDateService(AppDbContext db) : ISerCarUpdateWar
                     if (car.DateBuyCar.HasValue && regDt.Date < car.DateBuyCar.Value.Date)
                     {
                         await tx.RollbackAsync();
-                        return new(false, 400, "ErrCarSv.Ser_Car_HTCUpdateWarrantyDate_InvalidWarrantyRegistrationDate", "Ngày đăng ký bảo hành không được nhỏ hơn ngày mua xe.", null);
+                        return new(false, 400, "ErridNCarService.Ser_Car_HTCUpdateWarrantyDate_InvalidWarrantyRegistrationDate", "Ngày đăng ký bảo hành không được nhỏ hơn ngày mua xe.", null);
                     }
                     car.WarrantyRegistrationDate = regDt.Date;
                     car.WarrantyExpiresDate = DateTime.TryParse(item.WarrantyExpiresDate, out var e) ? e : regDt.Date.AddYears(3);

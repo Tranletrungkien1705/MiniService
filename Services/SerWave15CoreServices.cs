@@ -25,17 +25,20 @@ public class DashboardCanonicalService(AppDbContext db) : IDashboardCanonicalSer
 
         var rosQ = db.ROs.AsNoTracking().Include(r => r.Lines).AsQueryable();
         var quotesQ = db.SerInvQuotes.AsNoTracking().Include(q => q.Items).AsQueryable();
+        var stockOutsQ = db.SerInvStockOuts.AsNoTracking().Where(so => so.Status == "3" && so.QuoteId != null);
         var targetsQ = db.MstDealerTargetDetails.AsNoTracking().Where(t => t.TargetYear == year);
 
         if (!string.IsNullOrWhiteSpace(dc))
         {
             rosQ = rosQ.Where(r => r.DealerCode == dc);
             quotesQ = quotesQ.Where(q => q.DealerCode == dc);
+            stockOutsQ = stockOutsQ.Where(so => so.DealerCode == dc);
             targetsQ = targetsQ.Where(t => t.DealerCode == dc);
         }
 
         var ros = await rosQ.ToListAsync();
-        var quotes = await quotesQ.ToListAsync();
+        var finishedQuoteIds = (await stockOutsQ.Select(so => so.QuoteId!.Value).ToListAsync()).ToHashSet();
+        var quotes = (await quotesQ.ToListAsync()).Where(q => finishedQuoteIds.Contains(q.Id)).ToList();
         var targets = await targetsQ.ToListAsync();
 
         var monthStart = new DateTime(now.Year, now.Month, 1);
@@ -45,10 +48,11 @@ public class DashboardCanonicalService(AppDbContext db) : IDashboardCanonicalSer
 
         object BuildBucket(string type, DateTime from, DateTime to)
         {
-            var rCreated = ros.Where(r => r.CreatedAt >= from && r.CreatedAt <= to).ToList();
+            var rCreated = ros.Where(r => r.CreatedAt >= from && r.CreatedAt <= to
+                                       && r.Status is not (ROStatus.Wait4Part or ROStatus.HasPart or ROStatus.NotResponding or ROStatus.Rejected)).ToList();
             var rFin = ros.Where(r => (r.FinishedAt ?? r.FinishedDate ?? r.CreatedAt) >= from
                                    && (r.FinishedAt ?? r.FinishedDate ?? r.CreatedAt) <= to
-                                   && (r.Status == ROStatus.Finished || r.Status == ROStatus.Paid)).ToList();
+                                   && r.Status is not (ROStatus.Wait4Part or ROStatus.HasPart or ROStatus.NotResponding or ROStatus.Rejected)).ToList();
 
             decimal svcBefore = 0m, svcAfter = 0m, partBefore = 0m, partAfter = 0m;
             foreach (var r in rFin)
@@ -81,7 +85,7 @@ public class DashboardCanonicalService(AppDbContext db) : IDashboardCanonicalSer
             var tDtdv = (decimal)tBucket.Where(t => t.TargetTypeCode == "DTDVSC").Sum(t => t.TargetValue);
             var tDtpt = (decimal)tBucket.Where(t => t.TargetTypeCode == "DTPTBN").Sum(t => t.TargetValue);
 
-            var totalAmt = svcAfter + partAfter;
+            var totalAmt = svcAfter + partAfter + qAfter;
             return new
             {
                 DealerCode = string.IsNullOrWhiteSpace(dc) ? "ALL" : dc,
@@ -120,7 +124,7 @@ public class DashboardCanonicalService(AppDbContext db) : IDashboardCanonicalSer
             var mKey = mStart.ToString("yyyy-MM-01");
             var rFin = ros.Where(r => (r.FinishedAt ?? r.FinishedDate ?? r.CreatedAt) >= mStart
                                    && (r.FinishedAt ?? r.FinishedDate ?? r.CreatedAt) <= mEnd
-                                   && (r.Status == ROStatus.Finished || r.Status == ROStatus.Paid)).ToList();
+                                   && r.Status is not (ROStatus.Wait4Part or ROStatus.HasPart or ROStatus.NotResponding or ROStatus.Rejected)).ToList();
             decimal amt = 0m;
             foreach (var r in rFin)
                 foreach (var l in r.Lines)
@@ -148,7 +152,7 @@ public class DashboardCanonicalService(AppDbContext db) : IDashboardCanonicalSer
                 TargetLDV = tLdv,
                 TargetDTDVSC = tDtdv,
                 QtyROFinished = rFin.Count,
-                TotalAmount = Math.Round(amt, 2),
+                TotalAmount = Math.Round(amt + qAfter, 2),
                 TotalAmountPartQuoteVAT = Math.Round(qAfter, 2)
             });
         }
@@ -442,7 +446,7 @@ public class SupportDealerService(AppDbContext db) : ISupportDealerService
     public async Task<SerApiResult<object>> UpdateModelDLAsync(SupportUpdateModelDto? rq, string? scopedDealer, string actor)
     {
         if (rq == null)
-            return new(false, 400, "ErridNCarService.SerROWarrantyReportDealerApprAutoDL_InvalidInput", "Dữ liệu đầu vào không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.SerROWarrantyReportDealerApprAutoDL_InvalidInput", "Dữ liệu đầu vào không hợp lệ.", null);
         if (rq.ROID <= 0)
             return new(false, 400, "ErrCarSv.SupportNPPUpdateModel_ROIDEmpty", "ROID không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.ModelID))
@@ -504,7 +508,7 @@ public class SupportDealerService(AppDbContext db) : ISupportDealerService
     public async Task<SerApiResult<object>> UpdateWarrantyForRoDLAsync(SupportUpdateWarrantyForRoDto? rq, string? scopedDealer, string actor)
     {
         if (rq == null)
-            return new(false, 400, "ErridNCarService.SerROWarrantyReportDealerApprAutoDL_InvalidInput", "Dữ liệu đầu vào không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.SerROWarrantyReportDealerApprAutoDL_InvalidInput", "Dữ liệu đầu vào không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.RONo))
             return new(false, 400, "ErrCarSv.SupportNPPUpdateWarrantyForRO_RONoEmpty", "RONo không được trống.", null);
 
@@ -521,14 +525,9 @@ public class SupportDealerService(AppDbContext db) : ISupportDealerService
 
             if (ro.Car != null)
             {
-                if (ro.Car.WarrantyRegistrationDate == null)
-                    ro.Car.WarrantyRegistrationDate = ro.Car.DateBuyCar ?? DateTime.Today.AddYears(-1);
-                if (ro.Car.WarrantyExpiresDate == null && ro.Car.WarrantyRegistrationDate != null)
-                    ro.Car.WarrantyExpiresDate = ro.Car.WarrantyRegistrationDate.Value.AddYears(5);
-                if (ro.Car.WarrantyKM == null || ro.Car.WarrantyKM <= 0)
-                    ro.Car.WarrantyKM = 100000;
-                ro.Car.LogLUBy = actor;
-                ro.Car.LogLUDateTime = DateTime.Now;
+                if (ro.Car.WarrantyRegistrationDate.HasValue) ro.WarrantyRegistrationDate = ro.Car.WarrantyRegistrationDate;
+                if (ro.Car.WarrantyExpiresDate.HasValue) ro.WarrantyExpiresDate = ro.Car.WarrantyExpiresDate;
+                if (ro.Car.WarrantyKM.HasValue) ro.WarrantyKM = ro.Car.WarrantyKM;
             }
             ro.ModifyBy = actor;
             ro.ModifyDate = DateTime.Now;
@@ -536,14 +535,14 @@ public class SupportDealerService(AppDbContext db) : ISupportDealerService
             await db.SaveChangesAsync();
             await tx.CommitAsync();
 
-            return new(true, 200, "0", "Đã đồng bộ thông tin bảo hành cho RO.", new
+            return new(true, 200, "0", "Đã đồng bộ thông tin bảo hành từ Ser_Car sang Ser_RO.", new
             {
                 Lst_Ser_RO = new[]
                 {
                     new
                     {
                         ro.Id, ROID = ro.Id, RONo = ro.Code, ro.DealerCode, ro.PlateNo, ro.FrameNo,
-                        ro.Car?.WarrantyRegistrationDate, ro.Car?.WarrantyExpiresDate, ro.Car?.WarrantyKM
+                        ro.WarrantyRegistrationDate, ro.WarrantyExpiresDate, ro.WarrantyKM
                     }
                 }
             });

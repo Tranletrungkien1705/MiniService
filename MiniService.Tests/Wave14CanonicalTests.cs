@@ -218,7 +218,7 @@ public class Wave14CanonicalTests
             Lst_Ser_Car = [new SerCarWarrantyDateItemDto { FrameNo = car.Vin, WarrantyRegistrationDate = "2025-05-01" }]
         }, "hq");
         Assert.Equal(400, earlyReg.HttpStatus);
-        Assert.Equal("ErrCarSv.Ser_Car_HTCUpdateWarrantyDate_InvalidWarrantyRegistrationDate", earlyReg.ErrorCode);
+        Assert.Equal("ErridNCarService.Ser_Car_HTCUpdateWarrantyDate_InvalidWarrantyRegistrationDate", earlyReg.ErrorCode);
 
         var futureRes = await env.CarWarrantySvc.UpdateHQAsync(new SerCarWarrantyDateBatchDto
         {

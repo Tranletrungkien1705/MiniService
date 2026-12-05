@@ -114,14 +114,14 @@ public class SerPartOOService(AppDbContext db) : ISerPartOOService
         return new(true, 200, "0", "OK", Project(row));
     }
 
-    private static readonly Regex PlateRegex = new(@"^[0-9A-Za-z\-]{5,15}$", RegexOptions.Compiled);
+    private static readonly Regex PlateRegex = new(@"^(?:([1-9]{1}[0-9]{0,1}[A-Z]{1,2}[-]{1}[0-9]{4,5})|([A-Z]{2}[-]{1}[0-9]{4,5}))$", RegexOptions.Compiled);
 
     private static SerApiResult<object>? ValidateQuantities(SerPartOODto rq, bool isUpdate, bool isImport = false)
     {
         if (string.IsNullOrWhiteSpace(rq.OOPlateNo))
             return new(false, 400, isImport ? "ErridNCarService.SerPartOO_ImportDL_InvalidOOPlateNoNullOrEmpty" : (isUpdate ? "ErridNCarService.SerPartOO_UpdateDL_InvalidOOPlateNoNullOrEmpty" : "ErridNCarService.SerPartOO_CreateDL_InvalidOOPlateNoNullOrEmpty"), "Biển số xe (OOPlateNo) không được trống.", null);
-        if (!PlateRegex.IsMatch(rq.OOPlateNo.Trim()))
-            return new(false, 400, isImport ? "ErridNCarService.SerPartOO_ImportDL_InvalidOOPlateNoNullOrEmpty" : (isUpdate ? "ErridNCarService.SerPartOO_UpdateDL_InvalidOOPlateNoNullOrEmpty" : "ErridNCarService.SerPartOO_CreateDL_InvalidOOPlateNoNullOrEmpty"), "Biển số xe (OOPlateNo) không đúng định dạng.", null);
+        if (!PlateRegex.IsMatch(rq.OOPlateNo.Trim().ToUpperInvariant()))
+            return new(false, 400, isImport ? "ErridNCarService.SerPartOO_ImportDL_InvalidOOPlateNoValue" : (isUpdate ? "ErridNCarService.SerPartOO_UpdateDL_InvalidOOPlateNoValue" : "ErridNCarService.SerPartOO_CreateDL_InvalidOOPlateNoValue"), "Biển số xe (OOPlateNo) không đúng định dạng.", null);
         if (string.IsNullOrWhiteSpace(rq.PartCode))
             return new(false, 400, isImport ? "ErridNCarService.SerPartOO_ImportDL_InvalidPartCodeNullOrEmpty" : "ErridNCarService.SerPartOO_CreateDL_InvalidPartCodeNullOrEmpty", "Mã phụ tùng (PartCode) không được trống.", null);
         if (!isUpdate && !rq.SoLuongNo.HasValue)

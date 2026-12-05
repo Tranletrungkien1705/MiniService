@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using MiniService.Data;
 using MiniService.Models;
@@ -376,7 +377,7 @@ public class StatusServiceAdminService(AppDbContext db) : IStatusServiceAdminSer
 
         var activeStages = new[] { ROStatus.InGarage, ROStatus.Repaired, ROStatus.CheckEnd, ROStatus.Paid };
         var q = db.ROs.AsNoTracking().Include(r => r.Car)
-            .Where(r => activeStages.Contains(r.Status) || r.FlagPause == "1");
+            .Where(r => activeStages.Contains(r.Status));
 
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
@@ -391,10 +392,8 @@ public class StatusServiceAdminService(AppDbContext db) : IStatusServiceAdminSer
         var items = rows.Select(r =>
         {
             var statusNew = r.FlagPause == "1"
-                ? "Tạm dừng"
-                : r.Status == ROStatus.InGarage
-                    ? "Đang sửa chữa"
-                    : "Chờ giao xe";
+                ? (r.Status == ROStatus.InGarage ? "Đang sửa chữa" : "Chờ giao xe")
+                : "Tạm dừng";
             return (object)new
             {
                 ROID = r.Id,
@@ -436,6 +435,7 @@ public class SerCustomerCarSaveDto
     public string? CusTypeID { get; set; }
     public string? ProvinceCode { get; set; }
     public string? DistrictCode { get; set; }
+    public DateTime? DOB { get; set; }
     // Car fields
     public int? CarID { get; set; }
     public string? PlateNo { get; set; }
@@ -452,9 +452,20 @@ public class SerCustomerCarSaveDto
     public string? BatteryNo { get; set; }
     public string? SerialNo { get; set; }
     public string? FlagPlateNo { get; set; }
+    public string? PlateColorCode { get; set; }
+    public DateTime? DateBuyCar { get; set; }
     public DateTime? WarrantyRegistrationDate { get; set; }
     public DateTime? WarrantyExpiresDate { get; set; }
+    public DateTime? CusConfirmedWarrantyDate { get; set; }
     public int? WarrantyKM { get; set; }
+    public string? InsNo { get; set; }
+    public string? InsName { get; set; }
+    public string? InsAddress { get; set; }
+    public string? InsPhone { get; set; }
+    public string? InsTaxCode { get; set; }
+    public DateTime? InsStartDate { get; set; }
+    public DateTime? InsFinishedDate { get; set; }
+    public string? InsContractNo { get; set; }
 }
 
 public interface ISerCustomerCarCanonicalService
@@ -476,6 +487,9 @@ public interface ISerCustomerCarCanonicalService
 /// </summary>
 public class SerCustomerCarCanonicalService(AppDbContext db) : ISerCustomerCarCanonicalService
 {
+    private static readonly Regex FrameNoRegex = new(@"^[A-Za-z0-9]{17}$", RegexOptions.Compiled);
+    private static readonly Regex CarPlateRegex = new(@"^(?:[0-9]{1}[0-9]{0,1}[A-Z]{1,2}[-]{1}[0-9]{4,5}|[A-Z]{2}[-]{1}[0-9]{4,5})$", RegexOptions.Compiled);
+
     private static object ProjectCustomerCar(Car car) => new
     {
         CusID = car.CustomerId,
@@ -489,6 +503,12 @@ public class SerCustomerCarCanonicalService(AppDbContext db) : ISerCustomerCarCa
         car.Customer.Email,
         car.Customer.TaxCode,
         car.Customer.IDCardNo,
+        car.Customer.DOB,
+        car.Customer.ContName,
+        car.Customer.ContTel,
+        car.Customer.ContMobile,
+        car.Customer.ContAddress,
+        car.Customer.ContEmail,
         car.Customer.CusTypeID,
         car.Customer.ProvinceCode,
         car.Customer.DistrictCode,
@@ -506,9 +526,20 @@ public class SerCustomerCarCanonicalService(AppDbContext db) : ISerCustomerCarCa
         car.BatteryNo,
         car.SerialNo,
         car.FlagPlateNo,
+        car.PlateColorCode,
+        car.DateBuyCar,
         car.WarrantyRegistrationDate,
         car.WarrantyExpiresDate,
+        car.CusConfirmedWarrantyDate,
         car.WarrantyKM,
+        car.InsNo,
+        car.InsName,
+        car.InsAddress,
+        car.InsPhone,
+        car.InsTaxCode,
+        car.InsStartDate,
+        car.InsFinishedDate,
+        car.InsContractNo,
         car.IsActive
     };
 
@@ -587,13 +618,13 @@ public class SerCustomerCarCanonicalService(AppDbContext db) : ISerCustomerCarCa
         if (!allStatus) q = q.Where(c => c.IsActive == "1");
         if (!string.IsNullOrWhiteSpace(plateNo))
         {
-            var p = plateNo.Trim();
-            q = q.Where(c => c.Plate == p);
+            var pat = SerDebitPaymentCore.LikePattern(plateNo);
+            q = q.Where(c => EF.Functions.Like(c.Plate, pat, "\\"));
         }
         if (!string.IsNullOrWhiteSpace(frameNo))
         {
-            var f = frameNo.Trim();
-            q = q.Where(c => c.Vin == f);
+            var pat = SerDebitPaymentCore.LikePattern(frameNo);
+            q = q.Where(c => c.Vin != null && EF.Functions.Like(c.Vin, pat, "\\"));
         }
 
         var total = await q.CountAsync();
@@ -615,7 +646,8 @@ public class SerCustomerCarCanonicalService(AppDbContext db) : ISerCustomerCarCa
         if (pageSize <= 0) pageSize = 10;
         if (pageIndex < 0) pageIndex = 0;
 
-        var q = db.ROs.AsNoTracking().Include(r => r.Car).Include(r => r.Lines).AsQueryable();
+        var q = db.ROs.AsNoTracking().Include(r => r.Car).Include(r => r.Lines)
+            .Where(r => r.Status == ROStatus.Repaired || r.Status == ROStatus.Paid || r.Status == ROStatus.Finished);
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
             var dc = SerDebitPaymentCore.NormalizeDealer(dealerCode);
@@ -623,13 +655,15 @@ public class SerCustomerCarCanonicalService(AppDbContext db) : ISerCustomerCarCa
         }
         if (!string.IsNullOrWhiteSpace(plateNo))
         {
-            var p = plateNo.Trim();
-            q = q.Where(r => r.PlateNo == p || (r.Car != null && r.Car.Plate == p));
+            var pat = SerDebitPaymentCore.LikePattern(plateNo);
+            q = q.Where(r => (r.PlateNo != null && EF.Functions.Like(r.PlateNo, pat, "\\"))
+                          || (r.Car != null && EF.Functions.Like(r.Car.Plate, pat, "\\")));
         }
         if (!string.IsNullOrWhiteSpace(frameNo))
         {
-            var f = frameNo.Trim();
-            q = q.Where(r => r.FrameNo == f || (r.Car != null && r.Car.Vin == f));
+            var pat = SerDebitPaymentCore.LikePattern(frameNo);
+            q = q.Where(r => (r.FrameNo != null && EF.Functions.Like(r.FrameNo, pat, "\\"))
+                          || (r.Car != null && r.Car.Vin != null && EF.Functions.Like(r.Car.Vin, pat, "\\")));
         }
 
         var total = await q.CountAsync();
@@ -815,8 +849,22 @@ public class SerCustomerCarCanonicalService(AppDbContext db) : ISerCustomerCarCa
             return new(false, 400, "ErrCarSv.SerCustomerCarSaveDL_InvalidInput", "Thông tin khách hàng không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.FrameNo))
             return new(false, 400, "ErrCarSv.SerCustomerCar_SaveDL_FrameNoNotEmpty", "Số khung không được bỏ trống.", null);
-        if ((rq.FlagPlateNo ?? "1") == "1" && string.IsNullOrWhiteSpace(rq.PlateNo))
-            return new(false, 400, "ErridNCarService.SerCustomerCarSaveDL_InvalidPlateNo", "Biển số xe không hợp lệ.", null);
+        var frameTrim = rq.FrameNo.Trim();
+        if (frameTrim.Length != 17)
+            return new(false, 400, "ErrCarSv.SerCustomerCar_SaveDL_InvalidFrameNoLength", "Số khung phải đủ 17 ký tự.", null);
+        if (!FrameNoRegex.IsMatch(frameTrim))
+            return new(false, 400, "ErrCarSv.SerCustomerCar_SaveDL_InvalidFrameNo", "Số khung không hợp lệ.", null);
+        if ((rq.FlagPlateNo ?? "1") == "1")
+        {
+            if (string.IsNullOrWhiteSpace(rq.PlateNo) || !CarPlateRegex.IsMatch(rq.PlateNo.Trim().ToUpperInvariant()))
+                return new(false, 400, "ErridNCarService.SerCustomerCarSaveDL_InvalidPlateNo", "Biển số xe không hợp lệ.", null);
+        }
+        if (rq.WarrantyRegistrationDate.HasValue && rq.DateBuyCar.HasValue && rq.WarrantyRegistrationDate.Value.Date < rq.DateBuyCar.Value.Date)
+            return new(false, 400, "ErrCarSv.SerCustomerCar_SaveDL_InvalidWarrantyRegistrationDateOrDateBuyCar", "Ngày đăng ký bảo hành phải >= ngày mua xe.", null);
+        if (rq.WarrantyRegistrationDate.HasValue && rq.WarrantyExpiresDate.HasValue && rq.WarrantyRegistrationDate.Value.Date > rq.WarrantyExpiresDate.Value.Date)
+            return new(false, 400, "ErrCarSv.SerCustomerCar_SaveDL_InvalidWarrantyRegistrationDateOrWarrantyExpiresDate", "Ngày đăng ký bảo hành phải <= ngày hết hạn bảo hành.", null);
+        if (rq.WarrantyRegistrationDate.HasValue && rq.CusConfirmedWarrantyDate.HasValue && rq.WarrantyRegistrationDate.Value.Date > rq.CusConfirmedWarrantyDate.Value.Date)
+            return new(false, 400, "ErrCarSv.SerCustomerCar_SaveDL_InvalidWarrantyRegistrationDateOrCusConfirmedWarrantyDate", "Ngày đăng ký bảo hành phải <= ngày KH xác nhận bảo hành.", null);
 
         var dc = SerDebitPaymentCore.NormalizeDealer(scopedDealer ?? rq.DealerCode);
         if (string.IsNullOrWhiteSpace(dc)) dc = "VNN054";
@@ -855,6 +903,7 @@ public class SerCustomerCarCanonicalService(AppDbContext db) : ISerCustomerCarCa
                     CusTypeID = rq.CusTypeID,
                     ProvinceCode = rq.ProvinceCode,
                     DistrictCode = rq.DistrictCode,
+                    DOB = rq.DOB,
                     IsActive = "1",
                     CreatedBy = actor,
                     CreatedDate = DateTime.Now,
@@ -874,6 +923,15 @@ public class SerCustomerCarCanonicalService(AppDbContext db) : ISerCustomerCarCa
                 if (rq.Email != null) cus.Email = rq.Email;
                 if (rq.TaxCode != null) cus.TaxCode = rq.TaxCode;
                 if (rq.IDCardNo != null) cus.IDCardNo = rq.IDCardNo;
+                if (rq.ContName != null) cus.ContName = rq.ContName;
+                if (rq.ContTel != null) cus.ContTel = rq.ContTel;
+                if (rq.ContMobile != null) cus.ContMobile = rq.ContMobile;
+                if (rq.ContAddress != null) cus.ContAddress = rq.ContAddress;
+                if (rq.ContEmail != null) cus.ContEmail = rq.ContEmail;
+                if (rq.CusTypeID != null) cus.CusTypeID = rq.CusTypeID;
+                if (rq.ProvinceCode != null) cus.ProvinceCode = rq.ProvinceCode;
+                if (rq.DistrictCode != null) cus.DistrictCode = rq.DistrictCode;
+                if (rq.DOB.HasValue) cus.DOB = rq.DOB;
                 cus.LogLUBy = actor;
                 cus.LogLUDateTime = DateTime.Now;
             }
@@ -886,7 +944,9 @@ public class SerCustomerCarCanonicalService(AppDbContext db) : ISerCustomerCarCa
                     return new(false, 404, "ErrCarSv.SerCustomerCarSaveDL_TblSer_CarInvalid", $"Không tìm thấy xe CarID={rq.CarID.Value} thuộc đại lý {dc}.", null);
             }
 
-            var plate = rq.PlateNo?.Trim() ?? rq.FrameNo.Trim();
+            var plate = (rq.FlagPlateNo ?? "1") == "0"
+                ? $"{dc}{frameTrim}"
+                : (rq.PlateNo?.Trim().ToUpperInvariant() ?? frameTrim);
             if (car == null)
             {
                 car = new Car
@@ -894,7 +954,7 @@ public class SerCustomerCarCanonicalService(AppDbContext db) : ISerCustomerCarCa
                     CustomerId = cus.Id,
                     DealerCode = dc,
                     Plate = plate,
-                    Vin = rq.FrameNo.Trim(),
+                    Vin = frameTrim,
                     EngineNo = rq.EngineNo,
                     ModelID = rq.ModelID,
                     ModelCode = rq.ModelCode,
@@ -907,9 +967,20 @@ public class SerCustomerCarCanonicalService(AppDbContext db) : ISerCustomerCarCa
                     BatteryNo = rq.BatteryNo,
                     SerialNo = rq.SerialNo,
                     FlagPlateNo = rq.FlagPlateNo ?? "1",
+                    PlateColorCode = rq.PlateColorCode,
+                    DateBuyCar = rq.DateBuyCar,
                     WarrantyRegistrationDate = rq.WarrantyRegistrationDate,
                     WarrantyExpiresDate = rq.WarrantyExpiresDate,
+                    CusConfirmedWarrantyDate = rq.CusConfirmedWarrantyDate,
                     WarrantyKM = rq.WarrantyKM,
+                    InsNo = rq.InsNo,
+                    InsName = rq.InsName,
+                    InsAddress = rq.InsAddress,
+                    InsPhone = rq.InsPhone,
+                    InsTaxCode = rq.InsTaxCode,
+                    InsStartDate = rq.InsStartDate,
+                    InsFinishedDate = rq.InsFinishedDate,
+                    InsContractNo = rq.InsContractNo,
                     IsActive = "1",
                     CreatedBy = actor,
                     CreatedDate = DateTime.Now,
@@ -921,7 +992,7 @@ public class SerCustomerCarCanonicalService(AppDbContext db) : ISerCustomerCarCa
             else
             {
                 car.Plate = plate;
-                car.Vin = rq.FrameNo.Trim();
+                car.Vin = frameTrim;
                 if (rq.EngineNo != null) car.EngineNo = rq.EngineNo;
                 if (rq.ModelID != null) car.ModelID = rq.ModelID;
                 if (rq.ModelCode != null) car.ModelCode = rq.ModelCode;
@@ -931,9 +1002,23 @@ public class SerCustomerCarCanonicalService(AppDbContext db) : ISerCustomerCarCa
                 if (rq.ColorCode != null) car.Color = rq.ColorCode;
                 if (rq.ProductYear.HasValue) car.Year = rq.ProductYear.Value;
                 if (rq.CurrentKm.HasValue) car.CurrentKm = rq.CurrentKm.Value;
+                if (rq.BatteryNo != null) car.BatteryNo = rq.BatteryNo;
+                if (rq.SerialNo != null) car.SerialNo = rq.SerialNo;
+                if (rq.FlagPlateNo != null) car.FlagPlateNo = rq.FlagPlateNo;
+                if (rq.PlateColorCode != null) car.PlateColorCode = rq.PlateColorCode;
+                if (rq.DateBuyCar.HasValue) car.DateBuyCar = rq.DateBuyCar;
                 if (rq.WarrantyRegistrationDate.HasValue) car.WarrantyRegistrationDate = rq.WarrantyRegistrationDate;
                 if (rq.WarrantyExpiresDate.HasValue) car.WarrantyExpiresDate = rq.WarrantyExpiresDate;
+                if (rq.CusConfirmedWarrantyDate.HasValue) car.CusConfirmedWarrantyDate = rq.CusConfirmedWarrantyDate;
                 if (rq.WarrantyKM.HasValue) car.WarrantyKM = rq.WarrantyKM;
+                if (rq.InsNo != null) car.InsNo = rq.InsNo;
+                if (rq.InsName != null) car.InsName = rq.InsName;
+                if (rq.InsAddress != null) car.InsAddress = rq.InsAddress;
+                if (rq.InsPhone != null) car.InsPhone = rq.InsPhone;
+                if (rq.InsTaxCode != null) car.InsTaxCode = rq.InsTaxCode;
+                if (rq.InsStartDate.HasValue) car.InsStartDate = rq.InsStartDate;
+                if (rq.InsFinishedDate.HasValue) car.InsFinishedDate = rq.InsFinishedDate;
+                if (rq.InsContractNo != null) car.InsContractNo = rq.InsContractNo;
                 car.LogLUBy = actor;
                 car.LogLUDateTime = DateTime.Now;
             }

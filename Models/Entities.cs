@@ -211,6 +211,9 @@ public class RepairOrder : IOrgOwned
     public string? AppId { get; set; }                  // ID cuộc hẹn
     public string? ReceptionFNo { get; set; }           // Số phiếu tiếp nhận
     public string? DlrPDIReqNo { get; set; }            // Số yêu cầu PDI
+    public DateTime? WarrantyRegistrationDate { get; set; } // WarrantyRegistrationDate — Ngày đăng ký BH trên RO
+    public DateTime? WarrantyExpiresDate { get; set; }      // WarrantyExpiresDate — Ngày hết hạn BH trên RO
+    public int? WarrantyKM { get; set; }                    // WarrantyKM — Số KM giới hạn BH trên RO
     public DateTime? ModifyDate { get; set; }           // Ngày sửa cuối
     public string? ModifyBy { get; set; }               // Người sửa cuối
     public string? ROCreateBy { get; set; }             // Người lập lệnh SC (HRO)
