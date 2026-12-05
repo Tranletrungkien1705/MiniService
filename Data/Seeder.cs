@@ -843,6 +843,52 @@ public static class Seeder
                 new MstStaff { StaffCode = "NV003", StaffName = "Lê Hoàng Cường", FlagActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
             await db.SaveChangesAsync();
         }
+        // Wave 9: Demo Mst_DeliveryForm
+        if (!await db.MstDeliveryForms.AnyAsync())
+        {
+            db.MstDeliveryForms.AddRange(
+                new MstDeliveryForm { DeliveryFormCode = "1", DeliveryFormName = "Đặt hàng thường", FlagActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new MstDeliveryForm { DeliveryFormCode = "2", DeliveryFormName = "Đặt hàng bảo hành", FlagActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new MstDeliveryForm { DeliveryFormCode = "3", DeliveryFormName = "Đặt hàng khẩn (VOR)", FlagActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 9: Demo Mst_VINModelOrginal
+        if (!await db.MstVINModelOrginals.AnyAsync())
+        {
+            db.MstVINModelOrginals.AddRange(
+                new MstVINModelOrginal { VINCode = "RLHXX", ModelCode = "ACCENT", OrginalCode = "VN", FlagActive = "1", Remark = "Lắp ráp trong nước", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new MstVINModelOrginal { VINCode = "KMHXX", ModelCode = "TUCSON", OrginalCode = "KR", FlagActive = "1", Remark = "Nhập khẩu Hàn Quốc", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new MstVINModelOrginal { VINCode = "5NMXX", ModelCode = "SANTAFE", OrginalCode = "US", FlagActive = "1", Remark = "Nhập khẩu Mỹ", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 9: Demo Ser_Engineer (CVDV & KTV)
+        if (!await db.SerEngineers.AnyAsync())
+        {
+            db.SerEngineers.AddRange(
+                new SerEngineer { GroupRID = 1, DealerCode = "VNN054", EngineerNo = "CVDV01", EngineerName = "Nguyễn Hoàng Nam", IsEngineer = "1", IsActive = "1", GroupRName = "Tổ Cố vấn dịch vụ", TypeEngineer = "Cố vấn dịch vụ", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new SerEngineer { GroupRID = 2, DealerCode = "VNN054", EngineerNo = "KTV01", EngineerName = "Trần Văn Hùng", IsEngineer = "2", IsActive = "1", GroupRName = "Tổ Sửa chữa chung", TypeEngineer = "Kỹ thuật viên sửa chữa chung", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new SerEngineer { GroupRID = 3, DealerCode = "VNN054", EngineerNo = "KTV02", EngineerName = "Phạm Đức Minh", IsEngineer = "3", IsActive = "1", GroupRName = "Tổ Đồng sơn", TypeEngineer = "Kỹ thuật viên đồng sơn", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 9: Demo Req_PartPrice + Req_PartPriceDtl
+        if (!await db.ReqPartPrices.AnyAsync())
+        {
+            var req = new ReqPartPrice
+            {
+                ReqPartPriceNo = "DNCG-VNN054-261205-001", DealerCode = "VNN054",
+                Description = "Đề nghị cấp giá phụ tùng bảo dưỡng định kỳ & bảo hành",
+                DMSReqPartPriceStatus = "P", TSTReqPartPriceStatus = "1", IsUpdatePrice = "P",
+                CreateDTime = DateTime.Now, CreateBy = "seed", LUDTime = DateTime.Now, LUBy = "seed",
+                LogLUDTime = DateTime.Now, LogLUBy = "seed",
+                Details =
+                [
+                    new ReqPartPriceDtl { ReqPartPriceNo = "DNCG-VNN054-261205-001", DMSPartCode = "PT001", VieName = "Dầu động cơ Hyundai 5W-30 (4L)", VINCode = "RLHXXAC0000000001", DeliveryFormCode = "1", DeliveryFormName = "Đặt hàng thường", ReqPartPriceDtlStatus = "P", TSTPrice = 650000m, Remark = "Báo giá bổ sung", LogLUDTime = DateTime.Now, LogLUBy = "seed" },
+                    new ReqPartPriceDtl { ReqPartPriceNo = "DNCG-VNN054-261205-001", DMSPartCode = "PT002", VieName = "Lọc dầu động cơ", VINCode = "RLHXXTC002", DeliveryFormCode = "2", DeliveryFormName = "Đặt hàng bảo hành", ReqPartPriceDtlStatus = "P", TSTPrice = 180000m, Remark = "Phụ tùng bảo hành", LogLUDTime = DateTime.Now, LogLUBy = "seed" }
+                ]
+            };
+            db.ReqPartPrices.Add(req);
+            await db.SaveChangesAsync();
+        }
     }
 
     /// <summary>
@@ -1322,7 +1368,37 @@ public static class Seeder
             $@"CREATE TABLE IF NOT EXISTS ""MstStaffs"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
                 ""StaffCode"" TEXT NOT NULL DEFAULT '', ""StaffName"" TEXT NOT NULL DEFAULT '', ""FlagActive"" TEXT NOT NULL DEFAULT '1',
                 ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
-            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstStaffs_OrgId_StaffCode"" ON ""MstStaffs"" (""OrgId"", ""StaffCode"")"
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstStaffs_OrgId_StaffCode"" ON ""MstStaffs"" (""OrgId"", ""StaffCode"")",
+            // Wave 9 SQLite tables & unique indexes
+            $@"CREATE TABLE IF NOT EXISTS ""MstDeliveryForms"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""DeliveryFormCode"" TEXT NOT NULL DEFAULT '', ""DeliveryFormName"" TEXT NOT NULL DEFAULT '', ""FlagActive"" TEXT NOT NULL DEFAULT '1',
+                ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstDeliveryForms_OrgId_DeliveryFormCode"" ON ""MstDeliveryForms"" (""OrgId"", ""DeliveryFormCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MstVINModelOrginals"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""VINCode"" TEXT NOT NULL DEFAULT '', ""ModelCode"" TEXT NOT NULL DEFAULT '', ""OrginalCode"" TEXT NOT NULL DEFAULT '',
+                ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT,
+                ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT, ""FlagActive"" TEXT NOT NULL DEFAULT '1', ""Remark"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstVINModelOrginals_OrgId_VINCode"" ON ""MstVINModelOrginals"" (""OrgId"", ""VINCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerEngineers"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""GroupRID"" INTEGER, ""DealerCode"" TEXT NOT NULL DEFAULT '', ""EngineerNo"" TEXT NOT NULL DEFAULT '', ""EngineerName"" TEXT NOT NULL DEFAULT '',
+                ""Note"" TEXT, ""IsActive"" TEXT NOT NULL DEFAULT '1', ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT,
+                ""IsEngineer"" TEXT NOT NULL DEFAULT '1', ""PaidCreatedDate"" TEXT, ""StartWorkDate"" TEXT, ""FinishWorkDate"" TEXT,
+                ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT, ""GroupRName"" TEXT, ""TypeEngineer"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerEngineers_OrgId_DealerCode_EngineerNo"" ON ""SerEngineers"" (""OrgId"", ""DealerCode"", ""EngineerNo"")",
+            $@"CREATE TABLE IF NOT EXISTS ""ReqPartPrices"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""ReqPartPriceNo"" TEXT NOT NULL DEFAULT '', ""DealerCode"" TEXT NOT NULL DEFAULT '', ""TSTReqPartPriceID"" TEXT, ""TSTSentDate"" TEXT,
+                ""CreateDTime"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreateBy"" TEXT, ""LUDTime"" TEXT, ""LUBy"" TEXT,
+                ""ApprDTime"" TEXT, ""ApprBy"" TEXT, ""FinishDTime"" TEXT, ""FinishBy"" TEXT, ""Description"" TEXT,
+                ""DMSReqPartPriceStatus"" TEXT NOT NULL DEFAULT 'P', ""TSTReqPartPriceStatus"" TEXT NOT NULL DEFAULT '1',
+                ""IsUpdatePrice"" TEXT NOT NULL DEFAULT 'P', ""LogLUDTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_ReqPartPrices_OrgId_ReqPartPriceNo"" ON ""ReqPartPrices"" (""OrgId"", ""ReqPartPriceNo"")",
+            $@"CREATE TABLE IF NOT EXISTS ""ReqPartPriceDtls"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""ReqPartPriceId"" INTEGER NOT NULL DEFAULT 0, ""ReqPartPriceNo"" TEXT NOT NULL DEFAULT '',
+                ""DeliveryFormCode"" TEXT NOT NULL DEFAULT '', ""DeliveryFormName"" TEXT, ""VINCode"" TEXT,
+                ""DMSPartCode"" TEXT NOT NULL DEFAULT '', ""VieName"" TEXT, ""ReqPartPriceDtlStatus"" TEXT NOT NULL DEFAULT 'P',
+                ""TSTPrice"" TEXT NOT NULL DEFAULT '0', ""DateEffect"" TEXT, ""TSTPartCode"" TEXT, ""Remark"" TEXT,
+                ""LogLUDTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE INDEX IF NOT EXISTS ""IX_ReqPartPriceDtls_OrgId_ReqPartPriceId_DMSPartCode"" ON ""ReqPartPriceDtls"" (""OrgId"", ""ReqPartPriceId"", ""DMSPartCode"")"
         };
         foreach (var s in createSql)
             await db.Database.ExecuteSqlRawAsync(s);
@@ -1972,6 +2048,36 @@ public static class Seeder
             ""StaffCode"" text NOT NULL DEFAULT '', ""StaffName"" text NOT NULL DEFAULT '', ""FlagActive"" text NOT NULL DEFAULT '1',
             ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
         sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstStaffs_OrgId_StaffCode"" ON miniservice.""MstStaffs"" (""OrgId"", ""StaffCode"")");
+        // Wave 9 Postgres tables & unique indexes
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstDeliveryForms"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""DeliveryFormCode"" text NOT NULL DEFAULT '', ""DeliveryFormName"" text NOT NULL DEFAULT '', ""FlagActive"" text NOT NULL DEFAULT '1',
+            ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstDeliveryForms_OrgId_DeliveryFormCode"" ON miniservice.""MstDeliveryForms"" (""OrgId"", ""DeliveryFormCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstVINModelOrginals"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""VINCode"" text NOT NULL DEFAULT '', ""ModelCode"" text NOT NULL DEFAULT '', ""OrginalCode"" text NOT NULL DEFAULT '',
+            ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text,
+            ""FlagActive"" text NOT NULL DEFAULT '1', ""Remark"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstVINModelOrginals_OrgId_VINCode"" ON miniservice.""MstVINModelOrginals"" (""OrgId"", ""VINCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerEngineers"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""GroupRID"" integer, ""DealerCode"" text NOT NULL DEFAULT '', ""EngineerNo"" text NOT NULL DEFAULT '', ""EngineerName"" text NOT NULL DEFAULT '',
+            ""Note"" text, ""IsActive"" text NOT NULL DEFAULT '1', ""LogLUDateTime"" timestamp, ""LogLUBy"" text,
+            ""IsEngineer"" text NOT NULL DEFAULT '1', ""PaidCreatedDate"" timestamp, ""StartWorkDate"" timestamp, ""FinishWorkDate"" timestamp,
+            ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text, ""GroupRName"" text, ""TypeEngineer"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerEngineers_OrgId_DealerCode_EngineerNo"" ON miniservice.""SerEngineers"" (""OrgId"", ""DealerCode"", ""EngineerNo"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""ReqPartPrices"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""ReqPartPriceNo"" text NOT NULL DEFAULT '', ""DealerCode"" text NOT NULL DEFAULT '', ""TSTReqPartPriceID"" text, ""TSTSentDate"" timestamp,
+            ""CreateDTime"" timestamp NOT NULL DEFAULT now(), ""CreateBy"" text, ""LUDTime"" timestamp, ""LUBy"" text,
+            ""ApprDTime"" timestamp, ""ApprBy"" text, ""FinishDTime"" timestamp, ""FinishBy"" text, ""Description"" text,
+            ""DMSReqPartPriceStatus"" text NOT NULL DEFAULT 'P', ""TSTReqPartPriceStatus"" text NOT NULL DEFAULT '1',
+            ""IsUpdatePrice"" text NOT NULL DEFAULT 'P', ""LogLUDTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_ReqPartPrices_OrgId_ReqPartPriceNo"" ON miniservice.""ReqPartPrices"" (""OrgId"", ""ReqPartPriceNo"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""ReqPartPriceDtls"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""ReqPartPriceId"" integer NOT NULL DEFAULT 0, ""ReqPartPriceNo"" text NOT NULL DEFAULT '',
+            ""DeliveryFormCode"" text NOT NULL DEFAULT '', ""DeliveryFormName"" text, ""VINCode"" text,
+            ""DMSPartCode"" text NOT NULL DEFAULT '', ""VieName"" text, ""ReqPartPriceDtlStatus"" text NOT NULL DEFAULT 'P',
+            ""TSTPrice"" numeric(18,2) NOT NULL DEFAULT 0, ""DateEffect"" timestamp, ""TSTPartCode"" text, ""Remark"" text,
+            ""LogLUDTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE INDEX IF NOT EXISTS ""IX_ReqPartPriceDtls_OrgId_ReqPartPriceId_DMSPartCode"" ON miniservice.""ReqPartPriceDtls"" (""OrgId"", ""ReqPartPriceId"", ""DMSPartCode"")");
 
         // Cột bổ sung Postgres (Customers / Cars / ROs / Lines)
         var pgAlters = new (string tbl, string col, string typ)[]

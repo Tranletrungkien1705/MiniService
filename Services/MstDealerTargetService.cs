@@ -315,6 +315,9 @@ public class MstDealerTargetService(AppDbContext db) : IMstDealerTargetService
             if (!TryParseTargetMonth(r.TargetMonth, out var tmDt, out var normMonth))
                 return new(false, 400, "ErrCarSv.MstDealerTarget_Import_InvalidTargetMonth", $"Tháng '{r.TargetMonth}' không hợp lệ.", null);
 
+            if (!string.IsNullOrWhiteSpace(r.TargetYear) && r.TargetYear.Trim() != tmDt.Year.ToString())
+                return new(false, 400, "ErrCarSv.Mst_DealerTarget_Save_Detail_TargetMonthNotMatch", $"Tháng '{normMonth}' không thuộc năm '{r.TargetYear.Trim()}'.", null);
+
             if (string.IsNullOrWhiteSpace(r.TargetTypeCode))
                 return new(false, 400, "ErrCarSv.MstDealerTarget_Import_ColumnNotFound", "Thiếu cột loại chỉ tiêu (TargetTypeCode).", null);
 
@@ -346,11 +349,12 @@ public class MstDealerTargetService(AppDbContext db) : IMstDealerTargetService
         var yearGroups = rows.GroupBy(r => string.IsNullOrWhiteSpace(r.TargetYear) && TryParseTargetMonth(r.TargetMonth, out var dt, out _) ? dt.Year.ToString() : (r.TargetYear ?? "").Trim());
         foreach (var grp in yearGroups)
         {
-            await SaveHQAsync(new MstDealerTargetSaveRqDto
+            var res = await SaveHQAsync(new MstDealerTargetSaveRqDto
             {
                 Mst_DealerTarget = new MstDealerTargetHeaderDto { TargetYear = grp.Key },
                 Lst_Mst_DealerTargetDetail = grp.ToList()
             }, actor);
+            if (!res.Ok) return res;
         }
 
         return new(true, 200, "0", "OK", new { Lst_Mst_DealerTargetDetail = valid });

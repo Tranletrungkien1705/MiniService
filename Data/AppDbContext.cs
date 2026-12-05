@@ -104,6 +104,12 @@ public class AppDbContext : DbContext
     public DbSet<MstPlateColor> MstPlateColors => Set<MstPlateColor>();
     public DbSet<MstProvince> MstProvinces => Set<MstProvince>();
     public DbSet<MstStaff> MstStaffs => Set<MstStaff>();
+    // Bảng 1:1 Wave 9 từ Mst_DeliveryForm, Mst_VINModelOrginal, OSHCC (Ser_Engineer), ReqPartPrice
+    public DbSet<MstDeliveryForm> MstDeliveryForms => Set<MstDeliveryForm>();
+    public DbSet<MstVINModelOrginal> MstVINModelOrginals => Set<MstVINModelOrginal>();
+    public DbSet<SerEngineer> SerEngineers => Set<SerEngineer>();
+    public DbSet<ReqPartPrice> ReqPartPrices => Set<ReqPartPrice>();
+    public DbSet<ReqPartPriceDtl> ReqPartPriceDtls => Set<ReqPartPriceDtl>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -708,6 +714,34 @@ public class AppDbContext : DbContext
         b.Entity<MstStaff>(e =>
         {
             e.HasIndex(x => new { x.OrgId, x.StaffCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        // ===== WAVE 9 =====
+        b.Entity<MstDeliveryForm>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DeliveryFormCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MstVINModelOrginal>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.VINCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerEngineer>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.EngineerNo }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<ReqPartPrice>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ReqPartPriceNo }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<ReqPartPriceDtl>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ReqPartPriceId, x.DMSPartCode });
+            e.Property(x => x.TSTPrice).HasPrecision(18, 2);
+            e.HasOne(x => x.ReqPartPrice).WithMany(x => x.Details).HasForeignKey(x => x.ReqPartPriceId).OnDelete(DeleteBehavior.Cascade);
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
     }

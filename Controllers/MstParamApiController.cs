@@ -45,11 +45,21 @@ public class MstParamApiController(IMstParamService svc) : ControllerBase
     [HttpPost("save")]
     [HttpPut("save")]
     public async Task<IActionResult> Save([FromBody] MstParamSaveRqDto? rq)
-        => ToActionResult(await svc.SaveAsync(rq, Actor));
+    {
+        var scopedDealer = ResolveDealerScope(null);
+        if (!string.IsNullOrWhiteSpace(scopedDealer) && rq?.Lst_Mst_Param != null)
+            foreach (var row in rq.Lst_Mst_Param) row.DealerCode = scopedDealer;
+        return ToActionResult(await svc.SaveAsync(rq, Actor));
+    }
 
     [HttpPost("import")]
     public async Task<IActionResult> Import([FromBody] List<MstParamDto>? rows)
-        => ToActionResult(await svc.ImportAsync(rows, Actor));
+    {
+        var scopedDealer = ResolveDealerScope(null);
+        if (!string.IsNullOrWhiteSpace(scopedDealer) && rows != null)
+            foreach (var row in rows) row.DealerCode = scopedDealer;
+        return ToActionResult(await svc.ImportAsync(rows, Actor));
+    }
 
     [HttpGet("export-template")]
     public IActionResult ExportTemplate()

@@ -136,7 +136,7 @@ public partial class MstDeliveryLocationService(AppDbContext db) : IMstDeliveryL
     public async Task<SerApiResult<object>> CreateAsync(MstDeliveryLocationDto? rq, string actor)
     {
         if (rq == null)
-            return new(false, 400, "ErrCarSv.Mst_DeliveryLocation_Create", "Dữ liệu địa điểm giao hàng không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.MstDeliveryLocation_Create", "Dữ liệu địa điểm giao hàng không hợp lệ.", null);
 
         if (string.IsNullOrWhiteSpace(rq.DeliveryLocationCode)
             || rq.DeliveryLocationCode.Trim().Length > 50
@@ -151,12 +151,16 @@ public partial class MstDeliveryLocationService(AppDbContext db) : IMstDeliveryL
 
         var code = rq.DeliveryLocationCode.Trim().ToUpperInvariant();
         var dc = rq.DealerCode.Trim().ToUpperInvariant();
+        var dealer = await db.MstDealers.AsNoTracking().FirstOrDefaultAsync(d => d.DealerCode == dc);
+        if (dealer == null)
+            return new(false, 400, "ErrCarSv.CommonAppData_MstDealerNotFound", $"Mã đại lý '{dc}' không tồn tại.", null);
+        if (dealer.FlagActive != "1")
+            return new(false, 400, "ErrHTC.CommonAppData_InvalidFlagActiveMstDealerNotMatch", $"Đại lý '{dc}' đang ngừng hoạt động.", null);
+
         if (await db.MstDeliveryLocations.AnyAsync(x => x.DeliveryLocationCode == code && x.DealerCode == dc))
             return new(false, 400, "ErrCarSv.Mst_DeliveryLocation_Create_DeliveryLocationCodeExist", $"Mã địa điểm '{code}' của đại lý '{dc}' đã tồn tại.", null);
 
-        var dealerName = rq.DealerName?.Trim();
-        if (string.IsNullOrWhiteSpace(dealerName))
-            dealerName = await db.MstDealers.AsNoTracking().Where(d => d.DealerCode == dc).Select(d => d.DealerName).FirstOrDefaultAsync();
+        var dealerName = string.IsNullOrWhiteSpace(rq.DealerName) ? dealer.DealerName : rq.DealerName.Trim();
 
         var entity = new MstDeliveryLocation
         {
@@ -282,10 +286,32 @@ public partial class MstDeliveryLocationService(AppDbContext db) : IMstDeliveryL
 
     public async Task<string> BuildExportCsvAsync(string? deliveryLocationCode, string? dealerCode, string? deliveryLocationName, string? flagActive)
     {
-        var paged = await SearchHQAsync(deliveryLocationCode, dealerCode, deliveryLocationName, flagActive, 0, 5000);
+        // MstDeliveryLocationController.cs L1559: DeliveryLocationCode LIKE, DealerCode ==, DeliveryLocationName LIKE, FlagActive ==
+        var q = db.MstDeliveryLocations.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(deliveryLocationCode))
+        {
+            var pat = $"%{deliveryLocationCode.Trim()}%";
+            q = q.Where(x => EF.Functions.Like(x.DeliveryLocationCode, pat));
+        }
+        if (!string.IsNullOrWhiteSpace(dealerCode))
+        {
+            var dc = dealerCode.Trim();
+            q = q.Where(x => x.DealerCode == dc);
+        }
+        if (!string.IsNullOrWhiteSpace(deliveryLocationName))
+        {
+            var pat = $"%{deliveryLocationName.Trim()}%";
+            q = q.Where(x => EF.Functions.Like(x.DeliveryLocationName, pat));
+        }
+        if (!string.IsNullOrWhiteSpace(flagActive))
+        {
+            var fa = flagActive.Trim();
+            q = q.Where(x => x.FlagActive == fa);
+        }
+        var rows = await q.OrderBy(x => x.DeliveryLocationCode).Take(5000).ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("DeliveryLocationCode,DeliveryLocationName,DealerCode,DealerName,FlagActive");
-        foreach (dynamic item in paged.Items)
+        foreach (var item in rows)
             sb.AppendLine($"{Csv(item.DeliveryLocationCode)},{Csv(item.DeliveryLocationName)},{Csv(item.DealerCode)},{Csv(item.DealerName)},{Csv(item.FlagActive)}");
         return sb.ToString();
     }
