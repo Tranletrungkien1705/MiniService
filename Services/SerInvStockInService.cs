@@ -323,7 +323,7 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
             foreach (var d in entity.Details)
             {
                 if (!parts.TryGetValue(d.PartID, out var part) || part.Quantity < d.Quantity)
-                    return Fail(400, "ErrCarSv.SerStockInReject", $"Không thể hủy phiếu nhập vì tồn kho phụ tùng '{d.PartCode}' không đủ để hoàn trả.");
+                    return Fail(400, "ErrCarSv.Ser_Inv_PartInstancePartOutNotReject", $"Không thể hủy phiếu nhập vì tồn kho phụ tùng '{d.PartCode}' không đủ để hoàn trả.");
             }
             foreach (var d in entity.Details)
             {
@@ -599,7 +599,7 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
 
     public async Task<string> BuildExportCsvAsync(string? dealerCode, string? stockInNo, string? supplierId, DateTime? stockDateFrom, DateTime? stockDateTo)
     {
-        var paged = await SearchAsync(dealerCode, stockInNo, supplierId, null, stockDateFrom, stockDateTo, null, null, null, null, null, "1", 0, 5000);
+        var paged = await SearchAsync(dealerCode, stockInNo, supplierId, null, stockDateFrom, stockDateTo, null, null, null, null, null, null, 0, 5000);
         var sb = new StringBuilder();
         sb.AppendLine("StockInID,StockInNo,StockInDate,StockInType,SupplierID,SupplierName,BillNo,OrderPartNo,Status,StatusText,TotalAfterTax");
         foreach (dynamic item in paged.Items)
@@ -661,7 +661,7 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
                 return ("ErrCarSv.Ser_Inv_StockInDetail_QuantityEmpty", $"Số lượng nhập cho '{part.Code}' phải > 0.", []);
             if (string.IsNullOrWhiteSpace(d.PlanLocationCode) && string.IsNullOrWhiteSpace(d.PlanLocationID) && string.IsNullOrWhiteSpace(part.LocationCode))
                 return ("ErrCarSv.Ser_Inv_StockInDetail_PlanLocationCodeEmpty", $"Vị trí dự kiến cho '{part.Code}' chưa được nhập.", []);
-            if (requireActualLocation && string.IsNullOrWhiteSpace(d.ActualLocationID) && string.IsNullOrWhiteSpace(d.PlanLocationID) && string.IsNullOrWhiteSpace(part.LocationId))
+            if (requireActualLocation && string.IsNullOrWhiteSpace(d.ActualLocationID))
                 return ("ErrCarSv.Ser_Inv_StockInDetail_ActualLocationCodeEmpty", $"Vị trí thực tế cho '{part.Code}' chưa được nhập.", []);
 
             if (orderPart != null)
@@ -692,7 +692,7 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
                 PlanLocationID = planLocId,
                 PlanLocationCode = planLocCode,
                 PlanLocationName = d.PlanLocationName ?? planLocCode,
-                ActualLocationID = string.IsNullOrWhiteSpace(d.ActualLocationID) ? planLocId : d.ActualLocationID.Trim(),
+                ActualLocationID = string.IsNullOrWhiteSpace(d.ActualLocationID) ? null : d.ActualLocationID.Trim(),
                 Price = price,
                 VAT = vat,
                 InStock = part.Quantity,

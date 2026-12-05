@@ -194,53 +194,53 @@ public class SerAppService(AppDbContext db) : ISerAppService
     public async Task<SerApiResult<object>> CreateDLAsync(SerAppRqDto? rq, string actor)
     {
         var dto = rq?.Ser_App;
-        if (dto == null) return Fail(400, "ErridNCarService.SerAppCreateDL_InvalidInput", "Dữ liệu cuộc hẹn không hợp lệ.");
+        if (dto == null) return Fail(400, "ErrCarSv.SerAppCreateDL_InvalidInput", "Dữ liệu cuộc hẹn không hợp lệ.");
 
         RepairOrder? ro = null;
         if (dto.ROID.HasValue && dto.ROID.Value > 0)
         {
             ro = await db.ROs.FirstOrDefaultAsync(r => r.Id == dto.ROID.Value);
-            if (ro == null) return Fail(400, "ErridNCarService.SerAppCreateDL_InvalidROID", "Không tìm thấy báo giá/RO liên kết.");
+            if (ro == null) return Fail(400, "ErrCarSv.SerAppCreateDL_InvalidROID", "Không tìm thấy báo giá/RO liên kết.");
             if (!string.IsNullOrWhiteSpace(ro.AppId))
-                return Fail(400, "ErridNCarService.SerAppCreateDL_ROExistAppId", "RO này đã được gắn cuộc hẹn trước đó.");
+                return Fail(400, "ErrCarSv.SerAppCreateDL_ROExistAppId", "RO này đã được gắn cuộc hẹn trước đó.");
         }
 
         if (!dto.CusID.HasValue || dto.CusID.Value <= 0)
-            return Fail(400, "ErridNCarService.SerAppCreateDL_CusIDNotEmpty", "Khách hàng (CusID) chưa được chọn.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_CusIDNotEmpty", "Khách hàng (CusID) chưa được chọn.");
         if (!dto.CarID.HasValue || dto.CarID.Value <= 0)
-            return Fail(400, "ErridNCarService.SerAppCreateDL_CarIDNotEmpty", "Xe (CarID) chưa được chọn.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_CarIDNotEmpty", "Xe (CarID) chưa được chọn.");
         if (string.IsNullOrWhiteSpace(dto.CavityID))
-            return Fail(400, "ErridNCarService.SerAppCreateDL_CavityIDNotEmpty", "Khoang sửa chữa (CavityID) chưa được chọn.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_CavityIDNotEmpty", "Khoang sửa chữa (CavityID) chưa được chọn.");
         if (string.IsNullOrWhiteSpace(dto.AppTypeCode))
-            return Fail(400, "ErridNCarService.SerAppCreateDL_AppTypeCodeNotEmpty", "Loại cuộc hẹn (AppTypeCode) chưa được chọn.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_AppTypeCodeNotEmpty", "Loại cuộc hẹn (AppTypeCode) chưa được chọn.");
         if (!dto.AppDateTime.HasValue)
-            return Fail(400, "ErridNCarService.SerAppCreateDL_AppDateTimeNotEmpty", "Ngày dự kiến giao xe (AppDateTime) không được trống.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_AppDateTimeNotEmpty", "Ngày dự kiến giao xe (AppDateTime) không được trống.");
         if (dto.AppDateTime.Value < MinDate)
-            return Fail(400, "ErridNCarService.SerAppCreateDL_AppDateTime_IsOutOfRange", "Ngày dự kiến giao xe nằm ngoài phạm vi hợp lệ.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_AppDateTime_IsOutOfRange", "Ngày dự kiến giao xe nằm ngoài phạm vi hợp lệ.");
         if (!dto.AppDateTimeFrom.HasValue)
-            return Fail(400, "ErridNCarService.SerAppCreateDL_AppDateTimeFromNotEmpty", "Ngày hẹn (AppDateTimeFrom) không được trống.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_AppDateTimeFromNotEmpty", "Ngày hẹn (AppDateTimeFrom) không được trống.");
         if (dto.AppDateTimeFrom.Value < MinDate)
-            return Fail(400, "ErridNCarService.SerAppCreateDL_AppDateTimeFrom_IsOutOfRange", "Ngày hẹn nằm ngoài phạm vi hợp lệ.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_AppDateTimeFrom_IsOutOfRange", "Ngày hẹn nằm ngoài phạm vi hợp lệ.");
         if (string.IsNullOrWhiteSpace(dto.AppTime))
-            return Fail(400, "ErridNCarService.SerAppCreateDL_AppTimeNotEmpty", "Giờ dự kiến giao xe (AppTime) không được trống.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_AppTimeNotEmpty", "Giờ dự kiến giao xe (AppTime) không được trống.");
         if (!TimeSpan.TryParse(dto.AppTime.Trim(), CultureInfo.InvariantCulture, out var tsTo))
-            return Fail(400, "ErridNCarService.SerAppCreateDL_InvalidAppTime", "Giờ dự kiến giao xe (AppTime) không hợp lệ.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_InvalidAppTime", "Giờ dự kiến giao xe (AppTime) không hợp lệ.");
         if (string.IsNullOrWhiteSpace(dto.AppTimeFrom))
-            return Fail(400, "ErridNCarService.SerAppCreateDL_AppTimeFromNotEmpty", "Giờ hẹn (AppTimeFrom) không được trống.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_AppTimeFromNotEmpty", "Giờ hẹn (AppTimeFrom) không được trống.");
         if (!TimeSpan.TryParse(dto.AppTimeFrom.Trim(), CultureInfo.InvariantCulture, out var tsFrom))
-            return Fail(400, "ErridNCarService.SerAppCreateDL_InvalidAppTimeFrom", "Giờ hẹn (AppTimeFrom) không hợp lệ.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_InvalidAppTimeFrom", "Giờ hẹn (AppTimeFrom) không hợp lệ.");
 
         var dtFrom = dto.AppDateTimeFrom.Value.Date.Add(tsFrom);
         var dtTo = dto.AppDateTime.Value.Date.Add(tsTo);
         if (dtFrom < DateTime.Now.AddMinutes(-5))
-            return Fail(400, "ErridNCarService.SerAppCreateDL_InvaliddtDateTimeFrom", "Thời gian hẹn bắt đầu phải >= thời điểm hiện tại.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_InvaliddtDateTimeFrom", "Thời gian hẹn bắt đầu phải >= thời điểm hiện tại.");
         if (dtFrom > dtTo)
-            return Fail(400, "ErridNCarService.SerAppCreateDL_InvaliddtDateTimeTo", "Thời gian hẹn bắt đầu không được lớn hơn thời gian dự kiến giao xe.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_InvaliddtDateTimeTo", "Thời gian hẹn bắt đầu không được lớn hơn thời gian dự kiến giao xe.");
 
         var cus = await db.Customers.AsNoTracking().FirstOrDefaultAsync(c => c.Id == dto.CusID.Value);
-        if (cus == null) return Fail(400, "ErridNCarService.SerAppCreateDL_CusIDNotEmpty", "Không tìm thấy khách hàng.");
+        if (cus == null) return Fail(400, "ErrCarSv.SerAppCreateDL_CusIDNotEmpty", "Không tìm thấy khách hàng.");
         var car = await db.Cars.AsNoTracking().FirstOrDefaultAsync(c => c.Id == dto.CarID.Value);
-        if (car == null) return Fail(400, "ErridNCarService.SerAppCreateDL_CarIDNotEmpty", "Không tìm thấy xe.");
+        if (car == null) return Fail(400, "ErrCarSv.SerAppCreateDL_CarIDNotEmpty", "Không tìm thấy xe.");
         var cav = await db.SerCavities.AsNoTracking().FirstOrDefaultAsync(c => c.Id.ToString() == dto.CavityID.Trim() || c.CavityNo == dto.CavityID.Trim());
 
         var dlr = string.IsNullOrWhiteSpace(dto.DealerCode) ? (cus.DealerCode ?? "VNN054") : dto.DealerCode.Trim();
@@ -320,7 +320,7 @@ public class SerAppService(AppDbContext db) : ISerAppService
     {
         var dto = rq?.Ser_App;
         if (dto == null || dto.AppId <= 0)
-            return Fail(400, "ErridNCarService.SerAppUpdateDL_InvalidInput", "Thiếu AppId.");
+            return Fail(400, "ErrCarSv.SerAppUpdateDL_InvalidInput", "Thiếu AppId.");
 
         var entity = await db.SerApps.Include(x => x.ServiceItems).Include(x => x.PartItems).FirstOrDefaultAsync(x => x.Id == dto.AppId);
         if (entity == null) return Fail(404, "ErrCarSv.Ser_App_CheckDB_AppIdNotFound", "Không tìm thấy cuộc hẹn.");
@@ -344,7 +344,7 @@ public class SerAppService(AppDbContext db) : ISerAppService
         if (TimeSpan.TryParse(entity.AppTimeFrom, out var fTs) && TimeSpan.TryParse(entity.AppTime, out var tTs))
         {
             if (entity.AppDateTimeFrom.Date.Add(fTs) > entity.AppDateTime.Date.Add(tTs))
-                return Fail(400, "ErridNCarService.SerAppUpdateDL_InvaliddtDateTimeTo", "Thời gian hẹn bắt đầu không được lớn hơn thời gian dự kiến giao xe.");
+                return Fail(400, "ErrCarSv.SerAppUpdateDL_InvaliddtDateTimeTo", "Thời gian hẹn bắt đầu không được lớn hơn thời gian dự kiến giao xe.");
         }
 
         if (dto.CusRequest != null) entity.CusRequest = dto.CusRequest;
@@ -371,7 +371,7 @@ public class SerAppService(AppDbContext db) : ISerAppService
 
     public async Task<SerApiResult<object>> ConfirmDLAsync(int appId, string actor)
     {
-        if (appId <= 0) return Fail(400, "ErridNCarService.SerAppConfirmDL_AppIdInvalid", "AppId không hợp lệ.");
+        if (appId <= 0) return Fail(400, "ErrCarSv.SerAppConfirmDL_AppIdInvalid", "AppId không hợp lệ.");
         var entity = await db.SerApps.Include(x => x.ServiceItems).Include(x => x.PartItems).FirstOrDefaultAsync(x => x.Id == appId);
         if (entity == null) return Fail(404, "ErrCarSv.Ser_App_CheckDB_AppIdNotFound", "Không tìm thấy cuộc hẹn.");
         if (entity.AppStatus != SerAppStatusCode.Pending && entity.AppStatus != SerAppStatusCode.Contacted)
@@ -386,7 +386,7 @@ public class SerAppService(AppDbContext db) : ISerAppService
 
     public async Task<SerApiResult<object>> CancelDLAsync(int appId, string actor)
     {
-        if (appId <= 0) return Fail(400, "ErridNCarService.SerAppCancelDL_AppIdInvalid", "AppId không hợp lệ.");
+        if (appId <= 0) return Fail(400, "ErrCarSv.SerAppCancelDL_AppIdInvalid", "AppId không hợp lệ.");
         var entity = await db.SerApps.Include(x => x.ServiceItems).Include(x => x.PartItems).FirstOrDefaultAsync(x => x.Id == appId);
         if (entity == null) return Fail(404, "ErrCarSv.Ser_App_CheckDB_AppIdNotFound", "Không tìm thấy cuộc hẹn.");
         if (entity.AppStatus == SerAppStatusCode.Approve)

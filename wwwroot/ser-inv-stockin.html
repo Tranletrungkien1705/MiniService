@@ -41,10 +41,19 @@
   <div class="card p-3 mb-3">
     <div class="row g-2 align-items-end">
       <div class="col-md-2"><label class="form-label small mb-0">Số phiếu nhập</label><input id="fStockInNo" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Số đơn hàng (OrderNo)</label><input id="fOrderNo" class="form-control form-control-sm" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">Nhà cung cấp (SupplierID)</label><input id="fSupplierID" class="form-control form-control-sm" placeholder="SUP02" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">Biển số xe tải</label><input id="fTruckNo" class="form-control form-control-sm" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">Từ ngày</label><input id="fFrom" type="date" class="form-control form-control-sm" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">Đến ngày</label><input id="fTo" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-10 d-flex flex-wrap gap-3 align-items-center pt-1">
+        <span class="small text-muted fw-semibold">Trạng thái:</span>
+        <label class="form-check form-check-inline mb-0 small"><input id="fPending" class="form-check-input" type="checkbox" /> Mới tạo (1)</label>
+        <label class="form-check form-check-inline mb-0 small"><input id="fExecuting" class="form-check-input" type="checkbox" /> Tiến hành (2)</label>
+        <label class="form-check form-check-inline mb-0 small"><input id="fFinished" class="form-check-input" type="checkbox" /> Kết thúc (3)</label>
+        <label class="form-check form-check-inline mb-0 small"><input id="fAdjustment" class="form-check-input" type="checkbox" /> Điều chỉnh (4)</label>
+        <label class="form-check form-check-inline mb-0 small"><input id="fReject" class="form-check-input" type="checkbox" /> Đã hủy (5)</label>
+      </div>
       <div class="col-md-2"><button id="btnSearch" class="btn btn-sm btn-primary w-100">Tìm kiếm</button></div>
     </div>
   </div>
@@ -84,14 +93,35 @@
         <div class="d-flex justify-content-end"><button id="btnSubmitCreate" class="btn btn-sm btn-success">Lưu phiếu nhập</button></div>
       </div>
 
+      <div id="editCard" class="card p-3 mb-3 d-none">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold text-primary">Sửa Phiếu Nhập Kho (PUT /update)</span>
+          <button id="btnCloseEdit" class="btn btn-sm btn-outline-secondary">Đóng</button>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-4"><label class="form-label small mb-0">Mã NCC (SupplierID)*</label><input id="eSupplier" class="form-control form-control-sm" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">Số hóa đơn (BillNo)</label><input id="eBill" class="form-control form-control-sm" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">Biển số xe tải</label><input id="eTruck" class="form-control form-control-sm" /></div>
+          <div class="col-md-12"><label class="form-label small mb-0">Diễn giải</label><input id="eDesc" class="form-control form-control-sm" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Mã PT*</label><input id="ePart" class="form-control form-control-sm mono" /></div>
+          <div class="col-md-2"><label class="form-label small mb-0">SL*</label><input id="eQty" type="number" step="0.01" class="form-control form-control-sm" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Đơn giá nhập</label><input id="ePrice" type="number" class="form-control form-control-sm" /></div>
+          <div class="col-md-2"><label class="form-label small mb-0">Vị trí DK*</label><input id="ePlanLoc" class="form-control form-control-sm" /></div>
+          <div class="col-md-2"><label class="form-label small mb-0">Vị trí TT</label><input id="eActLoc" class="form-control form-control-sm" /></div>
+        </div>
+        <div class="d-flex justify-content-end"><button id="btnSubmitEdit" class="btn btn-sm btn-primary">Lưu cập nhật</button></div>
+      </div>
+
       <div id="detailCard" class="card p-3">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
           <span class="fw-bold" id="detailTitle">Chọn phiếu nhập bên trái để thao tác</span>
           <div id="detailActions" class="d-none d-flex gap-1 flex-wrap">
+            <button id="btnOpenEdit" data-act="open-edit" class="btn btn-sm btn-outline-primary">Sửa (Update)</button>
             <button data-act="executing" class="btn btn-sm btn-outline-primary">Tiến hành (2)</button>
             <button data-act="pending" class="btn btn-sm btn-outline-secondary">Về Mới tạo (1)</button>
             <button data-act="finished" class="btn btn-sm btn-success">Kết thúc &amp; Cộng kho (3)</button>
             <button data-act="debit" class="btn btn-sm btn-warning">Ghi nợ NCC</button>
+            <button data-act="print" class="btn btn-sm btn-outline-dark">In phiếu (PrintDL)</button>
             <button data-act="reject" class="btn btn-sm btn-outline-danger">Hủy phiếu (5)</button>
             <button data-act="delete" class="btn btn-sm btn-danger">Xóa (1)</button>
           </div>
@@ -104,6 +134,7 @@
               <tbody id="detailLines"></tbody>
             </table>
           </div>
+          <div id="printPreview" class="d-none mt-3 p-3 border rounded bg-white"></div>
         </div>
       </div>
     </div>
@@ -124,11 +155,16 @@ function showAlert(ok, msg) {
 async function loadList(page) {
   const qs = new URLSearchParams({
     stockInNo: document.getElementById("fStockInNo").value.trim(),
+    orderNo: document.getElementById("fOrderNo").value.trim(),
     supplierID: document.getElementById("fSupplierID").value.trim(),
     truckNo: document.getElementById("fTruckNo").value.trim(),
     stockDateFrom: document.getElementById("fFrom").value,
     stockDateTo: document.getElementById("fTo").value,
-    isReject: "1",
+    isPending: document.getElementById("fPending").checked ? "1" : "",
+    isExecuting: document.getElementById("fExecuting").checked ? "1" : "",
+    isFinished: document.getElementById("fFinished").checked ? "1" : "",
+    isAdjustment: document.getElementById("fAdjustment").checked ? "1" : "",
+    isReject: document.getElementById("fReject").checked ? "1" : "",
     ft_PageIndex: page || 0,
     ft_PageSize: 20
   });
@@ -154,6 +190,8 @@ async function selectItem(id) {
   document.getElementById("detailTitle").textContent = `Phiếu ${h.stockInNo} — ${h.statusText}`;
   document.getElementById("detailActions").classList.remove("d-none");
   document.getElementById("detailBody").classList.remove("d-none");
+  document.getElementById("printPreview").classList.add("d-none");
+  document.getElementById("btnOpenEdit").classList.toggle("d-none", h.status !== "1" && h.status !== "2");
   document.getElementById("detailMeta").innerHTML = `
     <div><b>NCC:</b> ${esc(h.supplierID)} (${esc(h.supplierName)}) · <b>Hóa đơn:</b> ${esc(h.billNo || "—")} · <b>NV:</b> ${esc(h.staffID)}</div>
     <div><b>Tổng trước VAT:</b> ${fmt(h.totalBeforeTax)} đ · <b>Tổng sau VAT:</b> <span class="fw-bold text-primary">${fmt(h.totalAfterTax)} đ</span></div>`;
@@ -201,11 +239,66 @@ document.getElementById("btnSubmitCreate").addEventListener("click", async () =>
   if (res.ok) { document.getElementById("createCard").classList.add("d-none"); await loadList(0); if (j.data) await selectItem(j.data.stockInID); }
 });
 
+document.getElementById("btnCloseEdit").addEventListener("click", () => document.getElementById("editCard").classList.add("d-none"));
+document.getElementById("btnSubmitEdit").addEventListener("click", async () => {
+  if (!selected) return;
+  const h = selected.ser_Inv_StockIn;
+  const partCode = document.getElementById("ePart").value.trim();
+  const actLoc = document.getElementById("eActLoc").value.trim();
+  const payload = {
+    Ser_Inv_StockIn: {
+      StockInID: h.stockInID,
+      SupplierID: document.getElementById("eSupplier").value.trim(),
+      BillNo: document.getElementById("eBill").value.trim(),
+      TruckNo: document.getElementById("eTruck").value.trim(),
+      Description: document.getElementById("eDesc").value.trim()
+    },
+    Lst_Ser_Inv_StockInDetail: partCode ? [{
+      PartID: /^\d+$/.test(partCode) ? Number(partCode) : 0,
+      PartCode: /^\d+$/.test(partCode) ? null : partCode,
+      Quantity: Number(document.getElementById("eQty").value),
+      Price: Number(document.getElementById("ePrice").value),
+      VAT: 10,
+      PlanLocationCode: document.getElementById("ePlanLoc").value.trim(),
+      ActualLocationID: actLoc || null
+    }] : null
+  };
+  const res = await fetch(`${API}/update`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  const j = await res.json();
+  showAlert(res.ok, res.ok ? (j.message || "Cập nhật thành công") : `${j.errorCode}: ${j.error}`);
+  if (res.ok) { document.getElementById("editCard").classList.add("d-none"); await loadList(0); await selectItem(h.stockInID); }
+});
+
 document.getElementById("detailActions").addEventListener("click", async (e) => {
   const btn = e.target.closest("button[data-act]");
   if (!btn || !selected) return;
   const h = selected.ser_Inv_StockIn;
   const act = btn.dataset.act;
+  if (act === "open-edit") {
+    const d0 = (selected.lst_Ser_Inv_StockInDetail || [])[0];
+    document.getElementById("eSupplier").value = h.supplierID || "";
+    document.getElementById("eBill").value = h.billNo || "";
+    document.getElementById("eTruck").value = h.truckNo || "";
+    document.getElementById("eDesc").value = h.description || "";
+    document.getElementById("ePart").value = d0 ? (d0.partCode || "") : "";
+    document.getElementById("eQty").value = d0 ? d0.quantity : 1;
+    document.getElementById("ePrice").value = d0 ? d0.price : 0;
+    document.getElementById("ePlanLoc").value = d0 ? (d0.planLocationCode || "K1-A01") : "K1-A01";
+    document.getElementById("eActLoc").value = d0 ? (d0.actualLocationID || "") : "";
+    document.getElementById("editCard").classList.remove("d-none");
+    return;
+  }
+  if (act === "print") {
+    const r = await fetch(`${API}/${h.stockInID}/print`);
+    const pj = await r.json();
+    if (!r.ok) { showAlert(false, `${pj.errorCode}: ${pj.error}`); return; }
+    const pv = document.getElementById("printPreview");
+    pv.classList.remove("d-none");
+    const hdr = pj.data.header;
+    const rows = (pj.data.details || []).map((d, i) => `<tr><td>${i + 1}</td><td class="mono">${esc(d.partCode)}</td><td>${esc(d.vieName)}</td><td class="text-end">${esc(d.quantity)}</td><td class="text-end">${fmt(d.afterTax)}</td></tr>`).join("");
+    pv.innerHTML = `<div class="fw-bold text-center mb-1">${esc(pj.data.reportTitle)}</div><div class="small mb-2">Số: <b>${esc(hdr.stockInNo)}</b> · NCC: ${esc(hdr.supplierName || hdr.supplierID)} · Tổng sau VAT: <b>${fmt(hdr.totalAfterTax)} đ</b></div><table class="table table-sm table-bordered mb-0"><thead><tr><th>#</th><th>Mã PT</th><th>Tên PT</th><th class="text-end">SL</th><th class="text-end">Sau VAT</th></tr></thead><tbody>${rows}</tbody></table>`;
+    return;
+  }
   let res;
   if (act === "delete") {
     if (!confirm(`Xóa phiếu '${h.stockInNo}'?`)) return;

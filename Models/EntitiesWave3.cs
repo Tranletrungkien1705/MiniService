@@ -27,8 +27,8 @@ public class SerInsurance : IOrgOwned
 }
 
 /// <summary>
-/// Danh mục Nhà cung cấp phụ tùng — hỗ trợ kiểm tra SupplierID của Ser_Order_Part.
-/// Nguồn canonical: Ser_Mst_Supplier (BizCarSv.A.02.OrderPart.cs:640).
+/// Danh mục Nhà cung cấp phụ tùng — port 1:1 idn.CarService.Common.Models.Ser_Mst_Supplier (14 cột nghiệp vụ).
+/// Nguồn canonical: SerMstSupplierController.cs &amp; BizCarSv.Inventory.Master.cs.
 /// </summary>
 public class SerMstSupplier : IOrgOwned
 {
@@ -40,9 +40,14 @@ public class SerMstSupplier : IOrgOwned
     public string? DealerCode { get; set; }           // DealerCode — Mã đại lý
     public string? Address { get; set; }              // Address — Địa chỉ
     public string? Phone { get; set; }                // Phone — Điện thoại
+    public string? Fax { get; set; }                  // Fax — Số Fax
+    public string? ContactName { get; set; }          // ContactName — Người liên hệ
+    public string? ContactPhone { get; set; }         // ContactPhone — SĐT người liên hệ
     public string IsActive { get; set; } = "1";       // IsActive — Hoạt động ("1"/"0")
-    public DateTime CreatedDate { get; set; } = DateTime.Now;
-    public string? CreatedBy { get; set; }
+    public DateTime CreatedDate { get; set; } = DateTime.Now; // CreatedDate — Ngày tạo
+    public string? CreatedBy { get; set; }            // CreatedBy — Người tạo
+    public DateTime? LogLUDateTime { get; set; }      // LogLUDateTime — Ngày cập nhật cuối
+    public string? LogLUBy { get; set; }              // LogLUBy — Người cập nhật cuối
 }
 
 /// <summary>
@@ -151,20 +156,35 @@ public class SerMstROComplaintDiagnosticError : IOrgOwned
 }
 
 /// <summary>
-/// Danh mục Công việc sửa chữa/bảo hành — port 1:1 Ser_MST_Service.
+/// Danh mục Công việc sửa chữa/bảo hành — port 1:1 idn.CarService.Common.Models.Ser_MST_Service (21 cột nghiệp vụ).
+/// Nguồn canonical: SerMSTServiceController.cs &amp; BizCarSv.Service.cs.
 /// </summary>
 public class SerMstService : IOrgOwned
 {
     public int Id { get; set; }
     public Guid OrgId { get; set; }
-    public string SerId { get; set; } = "";           // SerID — ID công việc
+    public string SerId { get; set; } = "";           // SerID — ID công việc hệ thống
+    public string? TypeID { get; set; }               // TypeID — ID nhóm/loại dịch vụ
+    public string? DealerCode { get; set; }           // DealerCode — Mã đại lý ("HTC" nếu dùng chung)
     public string SerCode { get; set; } = "";         // SerCode — Mã công việc
     public string SerName { get; set; } = "";         // SerName — Tên công việc
+    public string? SerTypeID { get; set; }            // SerTypeID — ID loại công việc
     public decimal StdManHour { get; set; } = 1;      // StdManHour — Giờ định mức
-    public decimal Price { get; set; }                // Price — Đơn giá chuẩn
+    public decimal Cost { get; set; }                 // Cost — Giá định mức
+    public decimal Price { get; set; }                // Price — Đơn giá bán chuẩn
     public decimal VAT { get; set; } = 10;            // VAT — Thuế suất (%)
+    public string? Model { get; set; }                // Model — Loại xe áp dụng
+    public string? Note { get; set; }                 // Note — Ghi chú
+    public string IsActive { get; set; } = "1";       // IsActive — Cờ hiệu lực ("1"/"0")
     public string FlagWarranty { get; set; } = "1";   // FlagWarranty — Cờ công việc bảo hành ("1"/"0")
     public string FlagActive { get; set; } = "1";     // FlagActive — Hoạt động ("1"/"0")
+    public decimal Factor { get; set; } = 1;          // Factor — Hệ số định mức
+    public string? ROType { get; set; } = "SCC";      // ROType — Loại dịch vụ (BDD/SCC/SCD/SCS/PDI/SPK)
+    public DateTime CreatedDate { get; set; } = DateTime.Now; // CreatedDate — Ngày tạo
+    public DateTime? CreatedDTime { get; set; }       // CreatedDTime — Thời điểm tạo
+    public string? CreatedBy { get; set; }            // CreatedBy — Người tạo
+    public DateTime? LogLUDateTime { get; set; }      // LogLUDateTime — Ngày cập nhật cuối
+    public string? LogLUBy { get; set; }              // LogLUBy — Người cập nhật cuối
 }
 
 /// <summary>

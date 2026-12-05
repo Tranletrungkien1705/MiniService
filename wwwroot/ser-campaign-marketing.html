@@ -30,8 +30,10 @@
       <h1 class="h5 mb-0 fw-bold">Chiến Dịch Marketing Dịch Vụ <span class="badge bg-primary">port 1:1 SerCampaignMarketingController.cs — Ser_CampaignMarketing</span></h1>
       <div class="text-muted small">Ser_CampaignMarketing + Part + VIN + FullVIN + Dealer + PlateNo · P (Mới tạo) → A (Đã duyệt HQ)</div>
     </div>
-    <div class="d-flex gap-2">
+    <div class="d-flex gap-2 flex-wrap">
       <button id="btnOpenCreate" class="btn btn-sm btn-success">+ Tạo chiến dịch MKT</button>
+      <a class="btn btn-sm btn-outline-primary" href="/api/v1/ser-campaign-marketing/export-vin-template" target="_blank">Mẫu CSV VIN</a>
+      <a class="btn btn-sm btn-outline-primary" href="/api/v1/ser-campaign-marketing/export-part-template" target="_blank">Mẫu CSV Phụ tùng</a>
     </div>
   </div>
 
@@ -39,11 +41,13 @@
 
   <div class="card p-3 mb-3">
     <div class="row g-2 align-items-end">
-      <div class="col-md-3"><label class="form-label small mb-0">Mã chiến dịch</label><input id="fNo" class="form-control form-control-sm" /></div>
-      <div class="col-md-3"><label class="form-label small mb-0">Tên chiến dịch</label><input id="fName" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Mã chiến dịch</label><input id="fNo" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Tên chiến dịch</label><input id="fName" class="form-control form-control-sm" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">Đại lý áp dụng</label><input id="fDealer" class="form-control form-control-sm" /></div>
-      <div class="col-md-2"><label class="form-label small mb-0">Trạng thái</label><select id="fStatus" class="form-select form-select-sm"><option value="">Tất cả</option><option value="P">P - Mới tạo</option><option value="A">A - Đã duyệt</option></select></div>
-      <div class="col-md-2"><button id="btnSearch" class="btn btn-sm btn-primary w-100">Tìm kiếm</button></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Hiệu lực từ (EffDateStart)</label><input id="fEffFrom" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Hiệu lực đến (EffDateEnd)</label><input id="fEffTo" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-1"><label class="form-label small mb-0">TT</label><select id="fStatus" class="form-select form-select-sm"><option value="">Tất cả</option><option value="P">P - Mới</option><option value="A">A - Duyệt</option></select></div>
+      <div class="col-md-1"><button id="btnSearch" class="btn btn-sm btn-primary w-100">Tìm</button></div>
     </div>
   </div>
 
@@ -83,18 +87,44 @@
         <div class="d-flex justify-content-end"><button id="btnSubmitCreate" class="btn btn-sm btn-success">Lưu chiến dịch</button></div>
       </div>
 
+      <div id="editCard" class="card p-3 mb-3 d-none">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold text-primary">Sửa Chiến Dịch Marketing (UpdateHQ — PUT /update-hq)</span>
+          <button id="btnCloseEdit" class="btn btn-sm btn-outline-secondary">Đóng</button>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-6"><label class="form-label small mb-0">Tên chiến dịch*</label><input id="eName" class="form-control form-control-sm" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Hiệu lực từ</label><input id="eEffFrom" type="date" class="form-control form-control-sm" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Hiệu lực đến</label><input id="eEffTo" type="date" class="form-control form-control-sm" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Đầu biển số (CSV)</label><input id="ePlate" class="form-control form-control-sm" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Đại lý áp dụng (CSV)</label><input id="eDealer" class="form-control form-control-sm" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Đầu VIN (CSV)</label><input id="eVin" class="form-control form-control-sm" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Full VIN (CSV)</label><input id="eFullVin" class="form-control form-control-sm" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">Mã phụ tùng</label><input id="ePart" class="form-control form-control-sm mono" /></div>
+          <div class="col-md-2"><label class="form-label small mb-0">Giảm (%)</label><input id="eDisc" type="number" class="form-control form-control-sm" /></div>
+          <div class="col-md-6"><label class="form-label small mb-0">Mô tả</label><input id="eDesc" class="form-control form-control-sm" /></div>
+        </div>
+        <div class="d-flex justify-content-end"><button id="btnSubmitEdit" class="btn btn-sm btn-primary">Lưu cập nhật</button></div>
+      </div>
+
       <div id="detailCard" class="card p-3">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
           <span class="fw-bold" id="detailTitle">Chọn chiến dịch bên trái để thao tác</span>
           <div id="detailActions" class="d-none d-flex gap-1 flex-wrap">
+            <button id="btnOpenEdit" data-act="open-edit" class="btn btn-sm btn-outline-primary">Sửa HQ (UpdateHQ)</button>
             <button data-act="approve-hq" class="btn btn-sm btn-success">Duyệt HQ (ApproveHQ)</button>
             <button data-act="delete" class="btn btn-sm btn-danger">Xóa (DeleteHQ)</button>
           </div>
         </div>
         <div id="detailBody" class="d-none">
           <div id="detailMeta" class="small p-2 bg-light rounded mb-2"></div>
-          <div class="fw-semibold small mb-1">Phụ tùng áp dụng (Ser_CampaignMarketingPart)</div>
-          <ul id="partList" class="small mb-0 ps-3"></ul>
+          <div class="row g-2">
+            <div class="col-md-6"><div class="fw-semibold small mb-1">1. Phụ tùng (Ser_CampaignMarketingPart)</div><ul id="partList" class="small mb-2 ps-3"></ul></div>
+            <div class="col-md-6"><div class="fw-semibold small mb-1">2. Full VIN (Ser_CampaignMarketingFullVIN)</div><ul id="fullVinList" class="small mb-2 ps-3"></ul></div>
+            <div class="col-md-4"><div class="fw-semibold small mb-1">3. Đầu VIN (Ser_CampaignMarketingVIN)</div><ul id="vinList" class="small mb-0 ps-3"></ul></div>
+            <div class="col-md-4"><div class="fw-semibold small mb-1">4. Đại lý (Ser_CampaignMarketingDealer)</div><ul id="dealerList" class="small mb-0 ps-3"></ul></div>
+            <div class="col-md-4"><div class="fw-semibold small mb-1">5. Đầu biển số (Ser_CampaignMarketingPlateNo)</div><ul id="plateList" class="small mb-0 ps-3"></ul></div>
+          </div>
         </div>
       </div>
     </div>
@@ -116,6 +146,8 @@ async function loadList(page) {
     camMarketingNo: document.getElementById("fNo").value.trim(),
     camMarketingName: document.getElementById("fName").value.trim(),
     conditionDealer: document.getElementById("fDealer").value.trim(),
+    effFrom: document.getElementById("fEffFrom").value,
+    effTo: document.getElementById("fEffTo").value,
     status: document.getElementById("fStatus").value,
     ft_PageIndex: page || 0,
     ft_PageSize: 20
@@ -141,11 +173,20 @@ async function selectItem(no) {
   document.getElementById("detailTitle").textContent = `${h.camMarketingNo} — ${h.camMarketingStatusText}`;
   document.getElementById("detailActions").classList.remove("d-none");
   document.getElementById("detailBody").classList.remove("d-none");
+  document.getElementById("btnOpenEdit").classList.toggle("d-none", h.camMarketingStatus !== "P");
   document.getElementById("detailMeta").innerHTML = `
     <div><b>Tên:</b> ${esc(h.camMarketingName)} · <b>Mô tả:</b> ${esc(h.camMarketingDesc || "—")}</div>
     <div><b>Điều kiện Đại lý:</b> ${esc(h.conditionDealer || "—")} · <b>Đầu biển số:</b> ${esc(h.conditionPlateNo || "—")} · <b>VIN:</b> ${esc(h.conditionVIN || "—")}</div>`;
   document.getElementById("partList").innerHTML = (selected.lst_Ser_CampaignMarketingPart || []).map(p =>
-    `<li><span class="mono">${esc(p.partCode)}</span> — Giảm <b>${esc(p.percentDiscount)}%</b> (${esc(p.camMarketingPartStatus)})</li>`).join("") || "<li>Không có phụ tùng</li>";
+    `<li><span class="mono">${esc(p.partCode)}</span> — Giảm <b>${esc(p.percentDiscount)}%</b> (${esc(p.camMarketingPartStatus)})</li>`).join("") || "<li>Không có</li>";
+  document.getElementById("fullVinList").innerHTML = (selected.lst_Ser_CampaignMarketingFullVIN || []).map(v =>
+    `<li class="mono">${esc(v.fullVIN)} (${esc(v.camMarketingFullVINStatus)})</li>`).join("") || "<li>Không có</li>";
+  document.getElementById("vinList").innerHTML = (selected.lst_Ser_CampaignMarketingVIN || []).map(v =>
+    `<li class="mono">${esc(v.vin)} (${esc(v.camMarketingVINStatus)})</li>`).join("") || "<li>Không có</li>";
+  document.getElementById("dealerList").innerHTML = (selected.lst_Ser_CampaignMarketingDealer || []).map(d =>
+    `<li class="mono">${esc(d.dealerCode)} (${esc(d.camMarketingDealerStatus)})</li>`).join("") || "<li>Không có</li>";
+  document.getElementById("plateList").innerHTML = (selected.lst_Ser_CampaignMarketingPlateNo || []).map(pl =>
+    `<li class="mono">${esc(pl.startPlateNo)} (${esc(pl.camMarketingPlateNoStatus)})</li>`).join("") || "<li>Không có</li>";
 }
 
 document.getElementById("btnSearch").addEventListener("click", () => loadList(0));
@@ -186,11 +227,53 @@ document.getElementById("btnSubmitCreate").addEventListener("click", async () =>
   if (res.ok) { document.getElementById("createCard").classList.add("d-none"); await loadList(0); if (j.data) await selectItem(j.data.camMarketingNo); }
 });
 
+document.getElementById("btnCloseEdit").addEventListener("click", () => document.getElementById("editCard").classList.add("d-none"));
+document.getElementById("btnSubmitEdit").addEventListener("click", async () => {
+  if (!selected) return;
+  const no = selected.ser_CampaignMarketing.camMarketingNo;
+  const partCode = document.getElementById("ePart").value.trim();
+  const fullVins = document.getElementById("eFullVin").value.split(",").map(s => s.trim()).filter(Boolean).map(v => ({ FullVIN: v }));
+  const payload = {
+    Ser_CampaignMarketing: {
+      CamMarketingNo: no,
+      CamMarketingName: document.getElementById("eName").value.trim(),
+      CamMarketingDesc: document.getElementById("eDesc").value.trim(),
+      EffDateStart: document.getElementById("eEffFrom").value || null,
+      EffDateEnd: document.getElementById("eEffTo").value || null,
+      ConditionPlateNo: document.getElementById("ePlate").value.trim(),
+      ConditionDealer: document.getElementById("eDealer").value.trim(),
+      ConditionVIN: document.getElementById("eVin").value.trim()
+    },
+    Lst_Ser_CampaignMarketingPart: partCode ? [{ PartCode: partCode, PercentDiscount: Number(document.getElementById("eDisc").value) }] : [],
+    Lst_Ser_CampaignMarketingFullVIN: fullVins
+  };
+  const res = await fetch(`${API}/update-hq`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  const j = await res.json();
+  showAlert(res.ok, res.ok ? (j.message || "Cập nhật thành công") : `${j.errorCode}: ${j.error}`);
+  if (res.ok) { document.getElementById("editCard").classList.add("d-none"); await loadList(0); await selectItem(no); }
+});
+
 document.getElementById("detailActions").addEventListener("click", async (e) => {
   const btn = e.target.closest("button[data-act]");
   if (!btn || !selected) return;
-  const no = selected.ser_CampaignMarketing.camMarketingNo;
+  const h = selected.ser_CampaignMarketing;
+  const no = h.camMarketingNo;
   const act = btn.dataset.act;
+  if (act === "open-edit") {
+    const p0 = (selected.lst_Ser_CampaignMarketingPart || [])[0];
+    document.getElementById("eName").value = h.camMarketingName || "";
+    document.getElementById("eEffFrom").value = (h.effDateStart || "").slice(0, 10);
+    document.getElementById("eEffTo").value = (h.effDateEnd || "").slice(0, 10);
+    document.getElementById("ePlate").value = h.conditionPlateNo || "";
+    document.getElementById("eDealer").value = h.conditionDealer || "";
+    document.getElementById("eVin").value = h.conditionVIN || "";
+    document.getElementById("eFullVin").value = (selected.lst_Ser_CampaignMarketingFullVIN || []).map(v => v.fullVIN).join(",");
+    document.getElementById("ePart").value = p0 ? (p0.partCode || "") : "";
+    document.getElementById("eDisc").value = p0 ? p0.percentDiscount : 10;
+    document.getElementById("eDesc").value = h.camMarketingDesc || "";
+    document.getElementById("editCard").classList.remove("d-none");
+    return;
+  }
   let res;
   if (act === "delete") {
     if (!confirm(`Xóa chiến dịch '${no}'?`)) return;

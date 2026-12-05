@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bản Tin Kỹ Thuật HQ 1:1 (Btl_Bulletin) — MiniService</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background: #f4f6fb; font-size: 13px; }
+    .card { border: none; box-shadow: 0 2px 8px rgba(15,23,42,.06); border-radius: 10px; }
+    .table th { font-size: 11px; text-transform: uppercase; color: #64748b; background: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-dark bg-dark px-3 py-2">
+  <div class="container-fluid d-flex justify-content-between align-items-center">
+    <a class="navbar-brand fs-6 mb-0" href="/">MiniService · <span class="text-info">Wave 5 1:1</span></a>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-light" href="/ser-ro-warranty-report-npp.html">Duyệt BCBH NPP</a>
+      <a class="btn btn-sm btn-outline-light" href="/ser-campaign.html">Chiến dịch</a>
+      <a class="btn btn-sm btn-outline-light" href="/">← Dashboard</a>
+    </div>
+  </div>
+</nav>
+
+<main class="container-fluid py-3 px-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="h5 mb-0 fw-bold">Quản Lý Bản Tin Kỹ Thuật HQ <span class="badge bg-primary">port 1:1 BtlBulletinController.cs — Btl_Bulletin</span></h1>
+      <div class="text-muted small">Btl_Bulletin + Btl_BulletinDtl + Btl_Bulletin_VIN (17 ký tự) · CreateHQ / UpdateHQ / DeleteHQ (chặn VIN F) / FileAttachment / Import</div>
+    </div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="/api/v1/btl-bulletin/export-tpl-vin-hq">Mẫu VIN</a>
+      <a class="btn btn-sm btn-outline-secondary" href="/api/v1/btl-bulletin/export-tpl-service-hq">Mẫu CV/PT</a>
+      <button id="btnExport" class="btn btn-sm btn-outline-secondary">Xuất CSV</button>
+      <button id="btnOpenCreate" class="btn btn-sm btn-success">+ Tạo bản tin HQ</button>
+    </div>
+  </div>
+
+  <div id="alertBox" class="alert d-none py-2 mb-3"></div>
+
+  <div class="card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-2"><label class="form-label small mb-0">Số bản tin</label><input id="fNo" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Số bản tin HMC</label><input id="fHmc" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Số VIN</label><input id="fVin" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Mã công việc</label><input id="fSer" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Hiệu lực</label><select id="fActive" class="form-select form-select-sm"><option value="">Tất cả</option><option value="1">1 - Hiệu lực</option><option value="0">0 - Hết hiệu lực</option></select></div>
+      <div class="col-md-2"><button id="btnSearch" class="btn btn-sm btn-primary w-100">Tìm kiếm HQ</button></div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-5">
+      <div class="card p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold">Danh sách Bản tin kỹ thuật</span>
+          <span id="pagingInfo" class="small text-muted"></span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead><tr><th>Số bản tin</th><th>HMC</th><th>Hết hạn</th><th>VIN</th><th>CV/PT</th></tr></thead>
+            <tbody id="btlTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div id="formCard" class="card p-3 mb-3 d-none">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold text-success" id="formTitle">Tạo Bản Tin Kỹ Thuật</span>
+          <button id="btnCloseForm" class="btn btn-sm btn-outline-secondary">Đóng</button>
+        </div>
+        <input id="cId" type="hidden" />
+        <div class="row g-2 mb-2">
+          <div class="col-md-4"><label class="form-label small mb-0">Số bản tin*</label><input id="cNo" class="form-control form-control-sm mono" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">Số bản tin HMC*</label><input id="cHmc" class="form-control form-control-sm mono" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">Ngày hết hạn*</label><input id="cExp" type="date" class="form-control form-control-sm" /></div>
+          <div class="col-md-5"><label class="form-label small mb-0">Tên file đính kèm*</label><input id="cFile" class="form-control form-control-sm" value="TSB_HuongDan.pdf" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">Ghi chú</label><input id="cRemark" class="form-control form-control-sm" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Hiệu lực</label><select id="cActive" class="form-select form-select-sm"><option value="1">1</option><option value="0">0</option></select></div>
+          <div class="col-md-6"><label class="form-label small mb-0">Danh sách VIN 17 ký tự* (cách dấu phẩy)</label><input id="cVins" class="form-control form-control-sm mono" value="RLHXXAC0000000001" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">SerCode*</label><input id="cSerCode" class="form-control form-control-sm mono" value="SCBH01" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">PartCode</label><input id="cPartCode" class="form-control form-control-sm mono" value="PT002" /></div>
+        </div>
+        <div class="d-flex justify-content-end"><button id="btnSubmit" class="btn btn-sm btn-success">Lưu bản tin</button></div>
+      </div>
+
+      <div class="card p-3">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+          <span class="fw-bold" id="detailTitle">Chọn bản tin bên trái</span>
+          <div id="detailActions" class="d-none d-flex gap-1 flex-wrap">
+            <button data-act="edit" class="btn btn-sm btn-outline-primary">Sửa HQ</button>
+            <button data-act="att" class="btn btn-sm btn-outline-info">Kiểm tra File</button>
+            <button data-act="delete" class="btn btn-sm btn-danger">Xóa HQ</button>
+          </div>
+        </div>
+        <div id="detailBody" class="d-none">
+          <div id="detailMeta" class="small p-2 bg-light rounded mb-2"></div>
+          <div class="fw-semibold small mb-1">Chi tiết Công việc / Phụ tùng (Btl_BulletinDtl)</div>
+          <ul id="dtlList" class="small mb-2 ps-3"></ul>
+          <div class="fw-semibold small mb-1">Danh sách VIN áp dụng (Btl_Bulletin_VIN)</div>
+          <ul id="vinList" class="small mb-0 ps-3 mono"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const API = "/api/v1/btl-bulletin";
+let selected = null;
+function esc(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function showAlert(ok, msg) {
+  const b = document.getElementById("alertBox");
+  b.className = "alert py-2 mb-3 " + (ok ? "alert-success" : "alert-danger");
+  b.textContent = msg;
+}
+function qsFilter() {
+  return new URLSearchParams({
+    bulletinNo: document.getElementById("fNo").value.trim(),
+    bulletinNoHMC: document.getElementById("fHmc").value.trim(),
+    vinNo: document.getElementById("fVin").value.trim(),
+    serCode: document.getElementById("fSer").value.trim(),
+    isActive: document.getElementById("fActive").value
+  });
+}
+
+async function loadList(page) {
+  const qs = qsFilter();
+  qs.set("ft_PageIndex", page || 0);
+  qs.set("ft_PageSize", 20);
+  const r = await fetch(`${API}/search-hq?${qs}`);
+  const d = await r.json();
+  const list = d.items || [];
+  document.getElementById("pagingInfo").textContent = `${list.length} / ${d.itemCount ?? list.length} bản tin`;
+  document.getElementById("btlTbody").innerHTML = list.map(b => `
+    <tr data-bid="${esc(b.bulletinID)}">
+      <td class="mono fw-semibold">${esc(b.bulletinNo)}</td>
+      <td class="mono small">${esc(b.bulletinNoHMC)}</td>
+      <td class="small">${esc(String(b.dateExpired || "").slice(0, 10))}</td>
+      <td>${esc(b.finishedVinCount)}/${esc(b.vinCount)}</td>
+      <td>${esc(b.detailCount)}</td>
+    </tr>`).join("") || '<tr><td colspan="5" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
+}
+
+async function loadDetail(bid) {
+  const r = await fetch(`${API}/${bid}/hq`);
+  const j = await r.json();
+  if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+  selected = j.data;
+  const h = selected.btl_Bulletin;
+  document.getElementById("detailTitle").textContent = `${h.bulletinNo} (HMC: ${h.bulletinNoHMC})`;
+  document.getElementById("detailActions").classList.remove("d-none");
+  document.getElementById("detailBody").classList.remove("d-none");
+  document.getElementById("detailMeta").innerHTML = `
+    <div><strong>File:</strong> ${esc(h.fileNameAttachment || "-")} · <strong>Hết hạn:</strong> ${esc(String(h.dateExpired || "").slice(0, 10))} · <strong>Active:</strong> ${esc(h.isActive)}</div>
+    <div><strong>Ghi chú:</strong> ${esc(h.remark || "-")}</div>`;
+  document.getElementById("dtlList").innerHTML = (selected.lst_Btl_BulletinDtl || []).map(d => `<li><span class="mono">${esc(d.serCode)}</span> (${esc(d.serName || "-")}) · PT: <span class="mono">${esc(d.partCode || "-")}</span></li>`).join("");
+  document.getElementById("vinList").innerHTML = (selected.lst_Btl_Bulletin_VIN || []).map(v => `<li>${esc(v.vinNo)} — [${esc(v.status)}] ${esc(v.dealerCode || "")}</li>`).join("");
+}
+
+function openForm(isEdit) {
+  document.getElementById("formCard").classList.remove("d-none");
+  if (isEdit && selected) {
+    const h = selected.btl_Bulletin;
+    document.getElementById("formTitle").textContent = `Cập nhật ${h.bulletinNo}`;
+    document.getElementById("cId").value = h.bulletinID;
+    document.getElementById("cNo").value = h.bulletinNo;
+    document.getElementById("cHmc").value = h.bulletinNoHMC;
+    document.getElementById("cExp").value = String(h.dateExpired || "").slice(0, 10);
+    document.getElementById("cFile").value = h.fileNameAttachment || "TSB.pdf";
+    document.getElementById("cRemark").value = h.remark || "";
+    document.getElementById("cActive").value = h.isActive || "1";
+    document.getElementById("cVins").value = (selected.lst_Btl_Bulletin_VIN || []).map(v => v.vinNo).join(",");
+    const d0 = (selected.lst_Btl_BulletinDtl || [])[0];
+    if (d0) { document.getElementById("cSerCode").value = d0.serCode || ""; document.getElementById("cPartCode").value = d0.partCode || ""; }
+  } else {
+    document.getElementById("formTitle").textContent = "Tạo Bản Tin Kỹ Thuật HQ";
+    document.getElementById("cId").value = "";
+    document.getElementById("cNo").value = "";
+    document.getElementById("cHmc").value = "";
+    document.getElementById("cExp").value = new Date(Date.now() + 86400000 * 365).toISOString().slice(0, 10);
+  }
+}
+
+async function submitForm() {
+  const bid = Number(document.getElementById("cId").value || 0);
+  const vins = document.getElementById("cVins").value.split(",").map(s => s.trim()).filter(Boolean).map(v => ({ vinNo: v }));
+  const payload = {
+    btl_Bulletin: {
+      bulletinID: bid || null,
+      bulletinNo: document.getElementById("cNo").value.trim(),
+      bulletinNoHMC: document.getElementById("cHmc").value.trim(),
+      dateExpired: document.getElementById("cExp").value,
+      fileNameAttachment: document.getElementById("cFile").value.trim(),
+      isActive: document.getElementById("cActive").value,
+      remark: document.getElementById("cRemark").value.trim()
+    },
+    lst_Btl_Bulletin_VIN: vins,
+    lst_Btl_BulletinDtl: [{
+      serCode: document.getElementById("cSerCode").value.trim(),
+      partCode: document.getElementById("cPartCode").value.trim()
+    }]
+  };
+  const r = await fetch(bid ? `${API}/update-hq` : `${API}/create-hq`, {
+    method: bid ? "PUT" : "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const j = await r.json();
+  if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+  showAlert(true, "Lưu bản tin thành công.");
+  document.getElementById("formCard").classList.add("d-none");
+  await loadList(0);
+  await loadDetail(j.data.btl_Bulletin.bulletinID);
+}
+
+document.getElementById("btlTbody").addEventListener("click", (e) => {
+  const tr = e.target.closest("tr[data-bid]");
+  if (tr) loadDetail(Number(tr.dataset.bid));
+});
+document.getElementById("detailActions").addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-act]");
+  if (!btn || !selected) return;
+  const h = selected.btl_Bulletin;
+  if (btn.dataset.act === "edit") return openForm(true);
+  if (btn.dataset.act === "att") {
+    const r = await fetch(`${API}/${h.bulletinID}/attachment-hq`);
+    const j = await r.json();
+    return showAlert(j.ok, j.ok ? `File đính kèm: ${j.data.fileNameAttachment}` : `[${j.errorCode}] ${j.error}`);
+  }
+  if (btn.dataset.act === "delete") {
+    const r = await fetch(`${API}/${h.bulletinID}`, { method: "DELETE" });
+    const j = await r.json();
+    if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+    showAlert(true, j.message);
+    document.getElementById("detailBody").classList.add("d-none");
+    document.getElementById("detailActions").classList.add("d-none");
+    await loadList(0);
+  }
+});
+document.getElementById("btnOpenCreate").addEventListener("click", () => openForm(false));
+document.getElementById("btnCloseForm").addEventListener("click", () => document.getElementById("formCard").classList.add("d-none"));
+document.getElementById("btnSubmit").addEventListener("click", submitForm);
+document.getElementById("btnSearch").addEventListener("click", () => loadList(0));
+document.getElementById("btnExport").addEventListener("click", () => { window.location.href = `${API}/export-hq?${qsFilter()}`; });
+loadList(0);
+</script>
+</body>
+</html>

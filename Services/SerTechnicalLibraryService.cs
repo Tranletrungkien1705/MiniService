@@ -94,12 +94,12 @@ public class SerTechnicalLibraryService(AppDbContext db) : ISerTechnicalLibraryS
         if (!string.IsNullOrWhiteSpace(model))
         {
             var m = model.Trim();
-            q = q.Where(x => EF.Functions.Like(x.Model, $"%{m}%"));
+            q = q.Where(x => x.Model == m);
         }
         if (!string.IsNullOrWhiteSpace(engine))
         {
             var e = engine.Trim();
-            q = q.Where(x => EF.Functions.Like(x.Engine, $"%{e}%"));
+            q = q.Where(x => x.Engine == e);
         }
         if (!string.IsNullOrWhiteSpace(remark))
         {
@@ -117,7 +117,7 @@ public class SerTechnicalLibraryService(AppDbContext db) : ISerTechnicalLibraryS
         if (!string.IsNullOrWhiteSpace(version))
         {
             var v = version.Trim();
-            q = q.Where(x => EF.Functions.Like(x.Version, $"%{v}%"));
+            q = q.Where(x => x.Version == v);
         }
         if (!string.IsNullOrWhiteSpace(isActive))
         {
@@ -155,7 +155,7 @@ public class SerTechnicalLibraryService(AppDbContext db) : ISerTechnicalLibraryS
             if (string.IsNullOrWhiteSpace(r.ReRepairSolution)) return Fail(400, "ErrCarSv.SerTechnicalLibraryImportExReRepair_InvalidReRepairSolution", "Giải pháp khắc phục không được trống.");
 
             var rowDealer = string.IsNullOrWhiteSpace(r.DealerCode) ? dlr : r.DealerCode.Trim();
-            var code = string.IsNullOrWhiteSpace(r.TechnicalLibraryCode) ? await GenCodeAsync(rowDealer) : r.TechnicalLibraryCode.Trim().ToUpperInvariant();
+            var code = string.IsNullOrWhiteSpace(r.TechnicalLibraryCode) ? await GenUniqueBatchCodeAsync(rowDealer, seenCodes) : r.TechnicalLibraryCode.Trim().ToUpperInvariant();
             if (!seenCodes.Add(code) || await db.SerTechnicalLibraries.AnyAsync(x => x.TechnicalLibraryCode == code))
                 return Fail(400, "ErrCarSv.SerTechnicalLibraryImportExReRepair_DuplicateTechnicalLibraryCode", $"Mã kỹ thuật '{code}' bị trùng.");
 
@@ -182,12 +182,26 @@ public class SerTechnicalLibraryService(AppDbContext db) : ISerTechnicalLibraryS
                 LogLUDateTime = DateTime.Now,
                 LogLUBy = actor
             };
-            db.SerTechnicalLibraries.Add(entity);
-            await db.SaveChangesAsync();
             added.Add(entity);
         }
 
+        db.SerTechnicalLibraries.AddRange(added);
+        await db.SaveChangesAsync();
         return Ok(new { count = added.Count, items = added.Select(ProjectItem).ToList() }, $"Đã thêm {added.Count} hồ sơ Thư viện kỹ thuật (Phản tu).");
+    }
+
+    private async Task<string> GenUniqueBatchCodeAsync(string dealerCode, HashSet<string> seenCodes)
+    {
+        var day = DateTime.Now.ToString("yyMMdd", CultureInfo.InvariantCulture);
+        var prefix = $"TL-{dealerCode}-{day}-";
+        var existing = await db.SerTechnicalLibraries.Where(x => x.TechnicalLibraryCode.StartsWith(prefix)).Select(x => x.TechnicalLibraryCode).ToListAsync();
+        int maxIdx = 0;
+        foreach (var c in existing.Concat(seenCodes.Where(s => s.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))))
+        {
+            if (c.Length >= prefix.Length + 3 && int.TryParse(c[^3..], out var idx) && idx > maxIdx)
+                maxIdx = idx;
+        }
+        return $"{prefix}{(maxIdx + 1):D3}";
     }
 
     public async Task<SerApiResult<object>> ImportExNormalAsync(List<SerTechnicalLibraryDto>? rows, string? dealerCode, string actor)
@@ -212,7 +226,7 @@ public class SerTechnicalLibraryService(AppDbContext db) : ISerTechnicalLibraryS
             if (string.IsNullOrWhiteSpace(r.ReRepairSolution)) return Fail(400, "ErrCarSv.SerTechnicalLibraryImportExNormal_InvalidReRepairSolution", "Giải pháp khắc phục không được trống.");
 
             var rowDealer = string.IsNullOrWhiteSpace(r.DealerCode) ? dlr : r.DealerCode.Trim();
-            var code = string.IsNullOrWhiteSpace(r.TechnicalLibraryCode) ? await GenCodeAsync(rowDealer) : r.TechnicalLibraryCode.Trim().ToUpperInvariant();
+            var code = string.IsNullOrWhiteSpace(r.TechnicalLibraryCode) ? await GenUniqueBatchCodeAsync(rowDealer, seenCodes) : r.TechnicalLibraryCode.Trim().ToUpperInvariant();
             if (!seenCodes.Add(code) || await db.SerTechnicalLibraries.AnyAsync(x => x.TechnicalLibraryCode == code))
                 return Fail(400, "ErrCarSv.SerTechnicalLibraryImportExNormal_DuplicateTechnicalLibraryCode", $"Mã kỹ thuật '{code}' bị trùng.");
 
@@ -239,11 +253,11 @@ public class SerTechnicalLibraryService(AppDbContext db) : ISerTechnicalLibraryS
                 LogLUDateTime = DateTime.Now,
                 LogLUBy = actor
             };
-            db.SerTechnicalLibraries.Add(entity);
-            await db.SaveChangesAsync();
             added.Add(entity);
         }
 
+        db.SerTechnicalLibraries.AddRange(added);
+        await db.SaveChangesAsync();
         return Ok(new { count = added.Count, items = added.Select(ProjectItem).ToList() }, $"Đã thêm {added.Count} hồ sơ Thư viện kỹ thuật (Thông thường).");
     }
 
@@ -258,6 +272,8 @@ public class SerTechnicalLibraryService(AppDbContext db) : ISerTechnicalLibraryS
         var item = await db.SerTechnicalLibraries.FirstOrDefaultAsync(x => x.TechnicalLibraryCode == code);
         if (item == null)
             return Fail(404, "ErrCarSv.Ser_Technical_Library_CheckDB_TechnicalLibraryCodeNotFound", $"Không tìm thấy mã kỹ thuật '{code}'.");
+        if (item.IsActive == "1")
+            return Fail(400, "ErrCarSv.Ser_Technical_Library_Approve_InvalidIsActive", "Hồ sơ kỹ thuật đã được duyệt trước đó.");
 
         item.IsActive = "1";
         item.Remark = remark;

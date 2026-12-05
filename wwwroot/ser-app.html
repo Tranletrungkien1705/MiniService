@@ -42,9 +42,12 @@
     <div class="row g-2 align-items-end">
       <div class="col-md-2"><label class="form-label small mb-0">Số cuộc hẹn</label><input id="fAppNo" class="form-control form-control-sm" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">Biển số</label><input id="fPlate" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Tên khách hàng</label><input id="fCusName" class="form-control form-control-sm" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">Loại hẹn</label><select id="fType" class="form-select form-select-sm"><option value="">Tất cả</option></select></div>
       <div class="col-md-2"><label class="form-label small mb-0">Khoang SC</label><select id="fCavity" class="form-select form-select-sm"><option value="">Tất cả</option></select></div>
-      <div class="col-md-2"><label class="form-label small mb-0">Trạng thái</label><select id="fStatus" class="form-select form-select-sm"><option value="">Tất cả</option><option value="1">1 - Mới tạo</option><option value="2">2 - Xác nhận</option><option value="4">4 - Hủy</option></select></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Trạng thái</label><select id="fStatus" class="form-select form-select-sm"><option value="">Tất cả</option><option value="1">1 - Mới tạo</option><option value="2">2 - Xác nhận</option><option value="3">3 - Tiếp nhận</option><option value="4">4 - Hủy</option></select></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Từ ngày hẹn</label><input id="fDateFrom" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Đến ngày hẹn</label><input id="fDateTo" type="date" class="form-control form-control-sm" /></div>
       <div class="col-md-2"><button id="btnSearch" class="btn btn-sm btn-primary w-100">Tìm kiếm</button></div>
     </div>
   </div>
@@ -80,15 +83,37 @@
           <div class="col-md-3"><label class="form-label small mb-0">Giờ hẹn*</label><input id="cTimeFrom" class="form-control form-control-sm" value="09:00:00" /></div>
           <div class="col-md-3"><label class="form-label small mb-0">Ngày DK giao*</label><input id="cDateTo" type="date" class="form-control form-control-sm" /></div>
           <div class="col-md-3"><label class="form-label small mb-0">Giờ DK giao*</label><input id="cTimeTo" class="form-control form-control-sm" value="16:00:00" /></div>
+          <div class="col-md-6"><label class="form-label small mb-0">Công việc dự kiến (từ danh mục)</label><select id="cSvcSelect" class="form-select form-select-sm"><option value="">-- Không chọn --</option></select></div>
+          <div class="col-md-4"><label class="form-label small mb-0">Mã phụ tùng dự kiến</label><input id="cPartCode" class="form-control form-control-sm mono" placeholder="VD: PT001" /></div>
+          <div class="col-md-2"><label class="form-label small mb-0">SL PT</label><input id="cPartQty" type="number" step="0.01" class="form-control form-control-sm" value="1" /></div>
           <div class="col-md-12"><label class="form-label small mb-0">Yêu cầu khách hàng</label><input id="cReq" class="form-control form-control-sm" value="Bảo dưỡng định kỳ" /></div>
         </div>
         <div class="d-flex justify-content-end"><button id="btnSubmitCreate" class="btn btn-sm btn-success">Lưu cuộc hẹn</button></div>
+      </div>
+
+      <div id="editCard" class="card p-3 mb-3 d-none">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold text-primary">Sửa Lịch Hẹn (UpdateDL — PUT /update)</span>
+          <button id="btnCloseEdit" class="btn btn-sm btn-outline-secondary">Đóng</button>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-6"><label class="form-label small mb-0">Khoang sửa chữa</label><select id="eCavity" class="form-select form-select-sm"></select></div>
+          <div class="col-md-6"><label class="form-label small mb-0">Loại cuộc hẹn</label><select id="eType" class="form-select form-select-sm"></select></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Ngày hẹn</label><input id="eDateFrom" type="date" class="form-control form-control-sm" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Giờ hẹn</label><input id="eTimeFrom" class="form-control form-control-sm" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Ngày DK giao</label><input id="eDateTo" type="date" class="form-control form-control-sm" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Giờ DK giao</label><input id="eTimeTo" class="form-control form-control-sm" /></div>
+          <div class="col-md-6"><label class="form-label small mb-0">Công việc dự kiến</label><select id="eSvcSelect" class="form-select form-select-sm"><option value="">-- Giữ nguyên / Không chọn --</option></select></div>
+          <div class="col-md-6"><label class="form-label small mb-0">Yêu cầu khách hàng</label><input id="eReq" class="form-control form-control-sm" /></div>
+        </div>
+        <div class="d-flex justify-content-end"><button id="btnSubmitEdit" class="btn btn-sm btn-primary">Lưu cập nhật</button></div>
       </div>
 
       <div id="detailCard" class="card p-3">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
           <span class="fw-bold" id="detailTitle">Chọn cuộc hẹn bên trái để thao tác</span>
           <div id="detailActions" class="d-none d-flex gap-1 flex-wrap">
+            <button id="btnOpenEdit" data-act="open-edit" class="btn btn-sm btn-outline-primary">Sửa (UpdateDL)</button>
             <button data-act="confirm" class="btn btn-sm btn-success">Xác nhận (ConfirmDL)</button>
             <button data-act="cancel" class="btn btn-sm btn-danger">Hủy hẹn (CancelDL)</button>
           </div>
@@ -120,10 +145,18 @@ async function initMeta() {
   const j = await res.json();
   const types = (j.data && j.data.appTypes) || [];
   const cavs = (j.data && j.data.cavities) || [];
+  const svcs = (j.data && j.data.services) || [];
   document.getElementById("fType").innerHTML = `<option value="">Tất cả</option>` + types.map(t => `<option value="${esc(t.appTypeCode)}">${esc(t.appTypeName)}</option>`).join("");
-  document.getElementById("cType").innerHTML = types.map(t => `<option value="${esc(t.appTypeCode)}">${esc(t.appTypeName)}</option>`).join("");
+  const typeOpts = types.map(t => `<option value="${esc(t.appTypeCode)}">${esc(t.appTypeName)}</option>`).join("");
+  document.getElementById("cType").innerHTML = typeOpts;
+  document.getElementById("eType").innerHTML = typeOpts;
   document.getElementById("fCavity").innerHTML = `<option value="">Tất cả</option>` + cavs.map(c => `<option value="${esc(c.id)}">${esc(c.cavityName)}</option>`).join("");
-  document.getElementById("cCavity").innerHTML = cavs.map(c => `<option value="${esc(c.id)}">${esc(c.cavityName)}</option>`).join("");
+  const cavOpts = cavs.map(c => `<option value="${esc(c.id)}">${esc(c.cavityName)}</option>`).join("");
+  document.getElementById("cCavity").innerHTML = cavOpts;
+  document.getElementById("eCavity").innerHTML = cavOpts;
+  const svcOpts = `<option value="">-- Không chọn --</option>` + svcs.map(s => `<option value="${esc(s.serId)}">[${esc(s.serCode)}] ${esc(s.serName)}</option>`).join("");
+  document.getElementById("cSvcSelect").innerHTML = svcOpts;
+  document.getElementById("eSvcSelect").innerHTML = svcOpts;
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   document.getElementById("cDateFrom").value = tomorrow;
   document.getElementById("cDateTo").value = tomorrow;
@@ -133,9 +166,12 @@ async function loadList(page) {
   const qs = new URLSearchParams({
     appNo: document.getElementById("fAppNo").value.trim(),
     plateNo: document.getElementById("fPlate").value.trim(),
+    cusName: document.getElementById("fCusName").value.trim(),
     appTypeCode: document.getElementById("fType").value,
     cavityId: document.getElementById("fCavity").value,
     appStatus: document.getElementById("fStatus").value,
+    dateFrom: document.getElementById("fDateFrom").value,
+    dateTo: document.getElementById("fDateTo").value,
     ft_PageIndex: page || 0,
     ft_PageSize: 20
   });
@@ -161,6 +197,7 @@ async function selectItem(id) {
   document.getElementById("detailTitle").textContent = `Hẹn ${h.appNo} — ${h.newAppStatus}`;
   document.getElementById("detailActions").classList.remove("d-none");
   document.getElementById("detailBody").classList.remove("d-none");
+  document.getElementById("btnOpenEdit").classList.toggle("d-none", h.appStatus === "3" || h.appStatus === "4");
   document.getElementById("detailMeta").innerHTML = `
     <div><b>KH:</b> ${esc(h.cusName)} (${esc(h.cusTel)}) · <b>Xe:</b> ${esc(h.plateNo)} (${esc(h.trademarkNameModel)})</div>
     <div><b>Khoang:</b> ${esc(h.cavityName)} · <b>Loại:</b> ${esc(h.appTypeCode)} · <b>Yêu cầu:</b> ${esc(h.cusRequest || "—")}</div>`;
@@ -176,6 +213,9 @@ document.getElementById("appTbody").addEventListener("click", (e) => {
 document.getElementById("btnOpenCreate").addEventListener("click", () => document.getElementById("createCard").classList.remove("d-none"));
 document.getElementById("btnCloseCreate").addEventListener("click", () => document.getElementById("createCard").classList.add("d-none"));
 document.getElementById("btnSubmitCreate").addEventListener("click", async () => {
+  const serId = document.getElementById("cSvcSelect").value;
+  const partCode = document.getElementById("cPartCode").value.trim();
+  const partQty = Number(document.getElementById("cPartQty").value) || 1;
   const payload = {
     Ser_App: {
       CusID: Number(document.getElementById("cCus").value),
@@ -188,8 +228,8 @@ document.getElementById("btnSubmitCreate").addEventListener("click", async () =>
       AppTime: document.getElementById("cTimeTo").value.trim(),
       CusRequest: document.getElementById("cReq").value.trim()
     },
-    Lst_Ser_AppServiceItems: [{ SerID: "SV03" }],
-    Lst_Ser_AppPartItems: []
+    Lst_Ser_AppServiceItems: serId ? [{ SerID: serId }] : [],
+    Lst_Ser_AppPartItems: partCode ? [{ PartCode: partCode, Quantity: partQty }] : []
   };
   const res = await fetch(`${API}/create`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
   const j = await res.json();
@@ -197,10 +237,46 @@ document.getElementById("btnSubmitCreate").addEventListener("click", async () =>
   if (res.ok) { document.getElementById("createCard").classList.add("d-none"); await loadList(0); if (j.data) await selectItem(j.data.appId); }
 });
 
+document.getElementById("btnCloseEdit").addEventListener("click", () => document.getElementById("editCard").classList.add("d-none"));
+document.getElementById("btnSubmitEdit").addEventListener("click", async () => {
+  if (!selected) return;
+  const id = selected.ser_App.appId;
+  const serId = document.getElementById("eSvcSelect").value;
+  const payload = {
+    Ser_App: {
+      AppId: id,
+      CavityID: document.getElementById("eCavity").value,
+      AppTypeCode: document.getElementById("eType").value,
+      AppDateTimeFrom: document.getElementById("eDateFrom").value || null,
+      AppTimeFrom: document.getElementById("eTimeFrom").value.trim(),
+      AppDateTime: document.getElementById("eDateTo").value || null,
+      AppTime: document.getElementById("eTimeTo").value.trim(),
+      CusRequest: document.getElementById("eReq").value.trim()
+    },
+    Lst_Ser_AppServiceItems: serId ? [{ SerID: serId }] : null
+  };
+  const res = await fetch(`${API}/update`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  const j = await res.json();
+  showAlert(res.ok, res.ok ? (j.message || "Cập nhật thành công") : `${j.errorCode}: ${j.error}`);
+  if (res.ok) { document.getElementById("editCard").classList.add("d-none"); await loadList(0); await selectItem(id); }
+});
+
 document.getElementById("detailActions").addEventListener("click", async (e) => {
   const btn = e.target.closest("button[data-act]");
   if (!btn || !selected) return;
-  const id = selected.ser_App.appId;
+  const h = selected.ser_App;
+  const id = h.appId;
+  if (btn.dataset.act === "open-edit") {
+    document.getElementById("eCavity").value = h.cavityID || "";
+    document.getElementById("eType").value = h.appTypeCode || "";
+    document.getElementById("eDateFrom").value = (h.appDateTimeFrom || "").slice(0, 10);
+    document.getElementById("eTimeFrom").value = h.appTimeFrom || "09:00:00";
+    document.getElementById("eDateTo").value = (h.appDateTime || "").slice(0, 10);
+    document.getElementById("eTimeTo").value = h.appTime || "16:00:00";
+    document.getElementById("eReq").value = h.cusRequest || "";
+    document.getElementById("editCard").classList.remove("d-none");
+    return;
+  }
   const res = await fetch(`${API}/${id}/${btn.dataset.act}`, { method: "POST" });
   const j = await res.json();
   showAlert(res.ok, res.ok ? (j.message || "OK") : `${j.errorCode}: ${j.error}`);

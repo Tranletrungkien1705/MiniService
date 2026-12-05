@@ -295,14 +295,14 @@ public class SerCampaignMarketingService(AppDbContext db) : ISerCampaignMarketin
     public SerApiResult<object> ValidateImportVin(List<string>? vins)
     {
         if (vins == null || vins.Count == 0)
-            return Fail(400, "ErridNCarService.Ser_CampaignMarketing_ImportVIN_InvalidExcelFile", "Danh sách VIN trống.");
+            return Fail(400, "ErrCarSv.Ser_CampaignMarketing_ImportVIN_InvalidExcelFile", "Danh sách VIN trống.");
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var clean = new List<string>();
         foreach (var v in vins)
         {
             var code = (v ?? "").Trim().ToUpperInvariant();
-            if (string.IsNullOrWhiteSpace(code)) return Fail(400, "ErridNCarService.Ser_CampaignMarketing_ImportVIN_InvalidVIN", "VIN không được trống.");
-            if (!seen.Add(code)) return Fail(400, "ErridNCarService.Ser_CampaignMarketing_ImportVIN_DuplicateVIN", $"VIN '{code}' bị lặp.");
+            if (string.IsNullOrWhiteSpace(code)) return Fail(400, "ErrCarSv.Ser_CampaignMarketing_ImportVIN_InvalidVIN", "VIN không được trống.");
+            if (!seen.Add(code)) return Fail(400, "ErrCarSv.Ser_CampaignMarketing_ImportVIN_DuplicateVIN", $"VIN '{code}' bị lặp.");
             clean.Add(code);
         }
         return Ok(new { items = clean.Select(x => new { fullVIN = x }).ToList() });
@@ -311,17 +311,17 @@ public class SerCampaignMarketingService(AppDbContext db) : ISerCampaignMarketin
     public SerApiResult<object> ValidateImportPart(List<SerCampaignMarketingPartDto>? parts)
     {
         if (parts == null || parts.Count == 0)
-            return Fail(400, "ErridNCarService.Ser_CampaignMarketing_ImportPart_InvalidExcelFile", "Danh sách phụ tùng trống.");
+            return Fail(400, "ErrCarSv.Ser_CampaignMarketing_ImportPart_InvalidExcelFile", "Danh sách phụ tùng trống.");
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var clean = new List<object>();
         foreach (var p in parts)
         {
             var code = (p.PartCode ?? "").Trim().ToUpperInvariant();
-            if (string.IsNullOrWhiteSpace(code)) return Fail(400, "ErridNCarService.Ser_CampaignMarketing_ImportPart_InvalidPart", "Mã phụ tùng trống.");
-            if (!p.PercentDiscount.HasValue) return Fail(400, "ErridNCarService.Ser_CampaignMarketing_ImportPart_PercentDiscountIsEmpty", $"Chưa nhập % giảm giá cho '{code}'.");
+            if (string.IsNullOrWhiteSpace(code)) return Fail(400, "ErrCarSv.Ser_CampaignMarketing_ImportPart_InvalidPart", "Mã phụ tùng trống.");
+            if (!p.PercentDiscount.HasValue) return Fail(400, "ErrCarSv.Ser_CampaignMarketing_ImportPart_PercentDiscountIsEmpty", $"Chưa nhập % giảm giá cho '{code}'.");
             if (p.PercentDiscount.Value < 0 || p.PercentDiscount.Value > 100)
-                return Fail(400, "ErridNCarService.Ser_CampaignMarketing_ImportPart_InvalidPercentDiscount", "Hệ số giảm (%) phải trong [0..100].");
-            if (!seen.Add(code)) return Fail(400, "ErridNCarService.Ser_CampaignMarketing_ImportPart_DuplicatePartCode", $"Mã phụ tùng '{code}' bị lặp.");
+                return Fail(400, "ErrCarSv.Ser_CampaignMarketing_ImportPart_InvalidPercentDiscount", "Hệ số giảm (%) phải trong [0..100].");
+            if (!seen.Add(code)) return Fail(400, "ErrCarSv.Ser_CampaignMarketing_ImportPart_DuplicatePartCode", $"Mã phụ tùng '{code}' bị lặp.");
             clean.Add(new { partCode = code, percentDiscount = Math.Round(p.PercentDiscount.Value, 2) });
         }
         return Ok(new { items = clean });
@@ -341,10 +341,10 @@ public class SerCampaignMarketingService(AppDbContext db) : ISerCampaignMarketin
             var code = (p.PartCode ?? "").Trim().ToUpperInvariant();
             if (string.IsNullOrWhiteSpace(code)) continue;
             if (!seen.Add(code))
-                return (false, isCreate ? "ErridNCarService.Ser_CampaignMarketing_CreateHQ_DuplicatePartCode" : "ErridNCarService.Ser_CampaignMarketing_UpdateHQ_DuplicatePartCode", $"Mã phụ tùng '{code}' bị lặp trên lưới!", null);
+                return (false, isCreate ? "ErrCarSv.Ser_CampaignMarketing_CreateHQ_DuplicatePartCode" : "ErrCarSv.Ser_CampaignMarketing_UpdateHQ_DuplicatePartCode", $"Mã phụ tùng '{code}' bị lặp trên lưới!", null);
             var disc = p.PercentDiscount ?? 0;
             if (disc < 0 || disc > 100)
-                return (false, isCreate ? "ErridNCarService.Ser_CampaignMarketing_CreateHQ_InvalidPercentDiscount" : "ErridNCarService.Ser_CampaignMarketing_UpdateHQ_InvalidPercentDiscount", "Hệ số giảm(%) phải >= 0 và <= 100!", null);
+                return (false, isCreate ? "ErrCarSv.Ser_CampaignMarketing_CreateHQ_InvalidPercentDiscount" : "ErrCarSv.Ser_CampaignMarketing_UpdateHQ_InvalidPercentDiscount", "Hệ số giảm(%) phải >= 0 và <= 100!", null);
             result.Add(new SerCampaignMarketingPart
             {
                 CamMarketingNo = no,

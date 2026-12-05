@@ -30,8 +30,10 @@
       <h1 class="h5 mb-0 fw-bold">Thư Viện Kỹ Thuật <span class="badge bg-primary">port 1:1 SerTechnicalLibraryController.cs — Ser_Technical_Library</span></h1>
       <div class="text-muted small">Trường hợp sửa chữa Thông thường (0) &amp; Phản tu (1) · IsActive=0 (Chờ HTC duyệt) → IsActive=1 (ApproveHQ)</div>
     </div>
-    <div class="d-flex gap-2">
+    <div class="d-flex gap-2 flex-wrap">
       <button id="btnOpenCreate" class="btn btn-sm btn-success">+ Thêm hồ sơ KT</button>
+      <a class="btn btn-sm btn-outline-primary" href="/api/v1/ser-technical-library/export-tpl-re-repair" target="_blank">Mẫu Phản tu</a>
+      <a class="btn btn-sm btn-outline-primary" href="/api/v1/ser-technical-library/export-tpl-normal" target="_blank">Mẫu Thông thường</a>
       <a class="btn btn-sm btn-outline-secondary" href="/api/v1/ser-technical-library/export-hq" target="_blank">Xuất CSV</a>
     </div>
   </div>
@@ -40,10 +42,14 @@
 
   <div class="card p-3 mb-3">
     <div class="row g-2 align-items-end">
+      <div class="col-md-2"><label class="form-label small mb-0">Đại lý (DealerCode)</label><input id="fDealer" class="form-control form-control-sm" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">Model</label><input id="fModel" class="form-control form-control-sm" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">Động cơ (Engine)</label><input id="fEngine" class="form-control form-control-sm" /></div>
+      <div class="col-md-1"><label class="form-label small mb-0">Đời xe</label><input id="fVersion" class="form-control form-control-sm" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">Loại</label><select id="fType" class="form-select form-select-sm"><option value="">Tất cả</option><option value="0">0 - Thông thường</option><option value="1">1 - Phản tu</option></select></div>
-      <div class="col-md-2"><label class="form-label small mb-0">Trạng thái</label><select id="fActive" class="form-select form-select-sm"><option value="">Tất cả</option><option value="1">1 - Đã duyệt</option><option value="0">0 - Chờ duyệt</option></select></div>
+      <div class="col-md-1"><label class="form-label small mb-0">TT</label><select id="fActive" class="form-select form-select-sm"><option value="">Tất cả</option><option value="1">1 - Duyệt</option><option value="0">0 - Chờ</option></select></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Từ ngày tạo</label><input id="fCreatedFrom" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Đến ngày tạo</label><input id="fCreatedTo" type="date" class="form-control form-control-sm" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">Từ khóa</label><input id="fRemark" class="form-control form-control-sm" /></div>
       <div class="col-md-2"><button id="btnSearch" class="btn btn-sm btn-primary w-100">Tìm kiếm</button></div>
     </div>
@@ -95,10 +101,14 @@ function showAlert(ok, msg) {
 
 async function loadList(page) {
   const qs = new URLSearchParams({
+    dealerCode: document.getElementById("fDealer").value.trim(),
     model: document.getElementById("fModel").value.trim(),
     engine: document.getElementById("fEngine").value.trim(),
+    version: document.getElementById("fVersion").value.trim(),
     type: document.getElementById("fType").value,
     isActive: document.getElementById("fActive").value,
+    createdDateFrom: document.getElementById("fCreatedFrom").value,
+    createdDateTo: document.getElementById("fCreatedTo").value,
     remark: document.getElementById("fRemark").value.trim(),
     ft_PageIndex: page || 0,
     ft_PageSize: 20

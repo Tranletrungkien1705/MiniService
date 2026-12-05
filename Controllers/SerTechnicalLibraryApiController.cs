@@ -69,13 +69,22 @@ public class SerTechnicalLibraryApiController(ISerTechnicalLibraryService svc) :
 
     [HttpGet("export-dl")]
     [HttpGet("export-wh-dl")]
+    public async Task<IActionResult> ExportDL(
+        [FromQuery] string? dealerCode, [FromQuery] string? userDealerCode,
+        [FromQuery] string? model, [FromQuery] string? engine,
+        [FromQuery] string? type, [FromQuery] string? isActive)
+    {
+        var csv = await svc.BuildExportCsvAsync(dealerCode, userDealerCode ?? dealerCode, true, model, engine, type, isActive);
+        return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv)).ToArray(), "text/csv; charset=utf-8", "Ser_Technical_Library.csv");
+    }
+
     [HttpGet("export-hq")]
     [HttpGet("export-wh-hq")]
-    public async Task<IActionResult> Export(
+    public async Task<IActionResult> ExportHQ(
         [FromQuery] string? dealerCode, [FromQuery] string? model, [FromQuery] string? engine,
         [FromQuery] string? type, [FromQuery] string? isActive)
     {
-        var csv = await svc.BuildExportCsvAsync(dealerCode, dealerCode, false, model, engine, type, isActive);
+        var csv = await svc.BuildExportCsvAsync(dealerCode, "HTC", false, model, engine, type, isActive);
         return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv)).ToArray(), "text/csv; charset=utf-8", "Ser_Technical_Library.csv");
     }
 

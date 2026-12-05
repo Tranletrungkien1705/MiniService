@@ -184,7 +184,7 @@ public class Wave4CanonicalTests
             }
         }, "tester");
         Assert.False(tooLong.Ok);
-        Assert.Equal("ErridNCarService.Ser_OrderComplain_CreateDL_InvalidTransportUnit", tooLong.ErrorCode);
+        Assert.Equal("ErrCarSv.Ser_OrderComplain_CreateDL_InvalidTransportUnit", tooLong.ErrorCode);
 
         var crt = await env.ComplainSvc.CreateDLAsync(new SerOrderComplainRqDto
         {
@@ -248,7 +248,7 @@ public class Wave4CanonicalTests
             }
         }, "tester");
         Assert.False(pastErr.Ok);
-        Assert.Equal("ErridNCarService.SerAppCreateDL_InvaliddtDateTimeFrom", pastErr.ErrorCode);
+        Assert.Equal("ErrCarSv.SerAppCreateDL_InvaliddtDateTimeFrom", pastErr.ErrorCode);
 
         // Guard dtFrom > dtTo
         var tomorrow = DateTime.Now.Date.AddDays(2);
@@ -262,7 +262,7 @@ public class Wave4CanonicalTests
             }
         }, "tester");
         Assert.False(rangeErr.Ok);
-        Assert.Equal("ErridNCarService.SerAppCreateDL_InvaliddtDateTimeTo", rangeErr.ErrorCode);
+        Assert.Equal("ErrCarSv.SerAppCreateDL_InvaliddtDateTimeTo", rangeErr.ErrorCode);
 
         // Tạo lịch hẹn hợp lệ
         var crt = await env.AppSvc.CreateDLAsync(new SerAppRqDto
@@ -366,7 +366,7 @@ public class Wave4CanonicalTests
             ]
         }, "htc");
         Assert.False(dupPart.Ok);
-        Assert.Equal("ErridNCarService.Ser_CampaignMarketing_CreateHQ_DuplicatePartCode", dupPart.ErrorCode);
+        Assert.Equal("ErrCarSv.Ser_CampaignMarketing_CreateHQ_DuplicatePartCode", dupPart.ErrorCode);
 
         // CreateHQ hợp lệ với đầy đủ bảng con
         var crt = await env.CamMktSvc.CreateHQAsync(new SerCampaignMarketingRqDto

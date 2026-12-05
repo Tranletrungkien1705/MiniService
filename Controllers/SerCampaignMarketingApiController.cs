@@ -27,15 +27,22 @@ public class SerCampaignMarketingApiController(ISerCampaignMarketingService svc)
         => Ok(new { ok = true, errorCode = "0", data = await svc.GetSeqAsync() });
 
     [HttpGet("search-hq")]
-    [HttpGet("search-dl")]
     [HttpGet("search-wh-hq")]
-    [HttpGet("search-wh-dl")]
-    public async Task<IActionResult> Search(
+    public async Task<IActionResult> SearchHQ(
         [FromQuery] string? camMarketingNo, [FromQuery] string? camMarketingName,
         [FromQuery] string? conditionDealer, [FromQuery] string? status,
         [FromQuery] DateTime? effFrom, [FromQuery] DateTime? effTo,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
         => Ok(await svc.SearchAsync(camMarketingNo, camMarketingName, conditionDealer, status, effFrom, effTo, ft_PageIndex, ft_PageSize));
+
+    [HttpGet("search-dl")]
+    [HttpGet("search-wh-dl")]
+    public async Task<IActionResult> SearchDL(
+        [FromQuery] string? camMarketingNo, [FromQuery] string? camMarketingName,
+        [FromQuery] string? conditionDealer,
+        [FromQuery] DateTime? effFrom, [FromQuery] DateTime? effTo,
+        [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
+        => Ok(await svc.SearchAsync(camMarketingNo, camMarketingName, conditionDealer, "A", effFrom, effTo, ft_PageIndex, ft_PageSize));
 
     [HttpGet("{camMarketingNo}")]
     [HttpGet("{camMarketingNo}/hq")]

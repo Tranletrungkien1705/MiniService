@@ -323,13 +323,13 @@ public class SerOrderComplainService(AppDbContext db) : ISerOrderComplainService
     private static SerApiResult<object>? ValidateStringLengths(SerOrderComplainDto dto)
     {
         if (!string.IsNullOrEmpty(dto.TransportUnit) && dto.TransportUnit.Length > 50)
-            return Fail(400, "ErridNCarService.Ser_OrderComplain_CreateDL_InvalidTransportUnit", "Đơn vị vận tải vượt quá 50 ký tự.");
+            return Fail(400, "ErrCarSv.Ser_OrderComplain_CreateDL_InvalidTransportUnit", "Đơn vị vận tải vượt quá 50 ký tự.");
         if (!string.IsNullOrEmpty(dto.DeliveryBy) && dto.DeliveryBy.Length > 50)
-            return Fail(400, "ErridNCarService.Ser_OrderComplain_CreateDL_InvalidDeliveryBy", "Người giao nhận vượt quá 50 ký tự.");
+            return Fail(400, "ErrCarSv.Ser_OrderComplain_CreateDL_InvalidDeliveryBy", "Người giao nhận vượt quá 50 ký tự.");
         if (!string.IsNullOrEmpty(dto.DeliveryLocation) && dto.DeliveryLocation.Length > 200)
-            return Fail(400, "ErridNCarService.Ser_OrderComplain_CreateDL_InvalidDeliveryLocation", "Địa chỉ giao hàng vượt quá 200 ký tự.");
+            return Fail(400, "ErrCarSv.Ser_OrderComplain_CreateDL_InvalidDeliveryLocation", "Địa chỉ giao hàng vượt quá 200 ký tự.");
         if (!string.IsNullOrEmpty(dto.ReceiveBy) && dto.ReceiveBy.Length > 50)
-            return Fail(400, "ErridNCarService.Ser_OrderComplain_CreateDL_InvalidReceiveBy", "Người nhận hàng vượt quá 50 ký tự.");
+            return Fail(400, "ErrCarSv.Ser_OrderComplain_CreateDL_InvalidReceiveBy", "Người nhận hàng vượt quá 50 ký tự.");
         return null;
     }
 

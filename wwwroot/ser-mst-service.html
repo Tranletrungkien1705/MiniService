@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Danh Mục Công Việc Dịch Vụ 1:1 (Ser_MST_Service) — MiniService</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background: #f4f6fb; font-size: 13px; }
+    .card { border: none; box-shadow: 0 2px 8px rgba(15,23,42,.06); border-radius: 10px; }
+    .table th { font-size: 11px; text-transform: uppercase; color: #64748b; background: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-dark bg-dark px-3 py-2">
+  <div class="container-fluid d-flex justify-content-between align-items-center">
+    <a class="navbar-brand fs-6 mb-0" href="/">MiniService · <span class="text-info">Wave 5 1:1</span></a>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-light" href="/ser-mst-part.html">Phụ tùng</a>
+      <a class="btn btn-sm btn-outline-light" href="/ser-mst-supplier.html">Nhà cung cấp</a>
+      <a class="btn btn-sm btn-outline-light" href="/">← Dashboard</a>
+    </div>
+  </div>
+</nav>
+
+<main class="container-fluid py-3 px-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="h5 mb-0 fw-bold">Danh Mục Công Việc Dịch Vụ <span class="badge bg-primary">port 1:1 SerMSTServiceController.cs — Ser_MST_Service</span></h1>
+      <div class="text-muted small">Ser_MST_Service (21 cột) + Ser_Mst_ServiceType · Create / Update (partial anti-wipe) / Delete / Import / Export</div>
+    </div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="/api/v1/ser-mst-service/export-template">Tải mẫu CSV</a>
+      <button id="btnExport" class="btn btn-sm btn-outline-secondary">Xuất CSV</button>
+      <button id="btnOpenCreate" class="btn btn-sm btn-success">+ Thêm công việc</button>
+    </div>
+  </div>
+
+  <div id="alertBox" class="alert d-none py-2 mb-3"></div>
+
+  <div class="card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-2"><label class="form-label small mb-0">Mã CV (SerCode)</label><input id="fCode" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-3"><label class="form-label small mb-0">Tên công việc</label><input id="fName" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Đại lý</label><input id="fDealer" class="form-control form-control-sm" /></div>
+      <div class="col-md-2">
+        <label class="form-label small mb-0">Loại DV (ROType)</label>
+        <select id="fRoType" class="form-select form-select-sm"><option value="">Tất cả</option><option value="BDD">BDD</option><option value="SCC">SCC</option><option value="SCD">SCD</option><option value="SCS">SCS</option><option value="PDI">PDI</option><option value="SPK">SPK</option></select>
+      </div>
+      <div class="col-md-1">
+        <label class="form-label small mb-0">Active</label>
+        <select id="fActive" class="form-select form-select-sm"><option value="">All</option><option value="1">1</option><option value="0">0</option></select>
+      </div>
+      <div class="col-md-2"><button id="btnSearch" class="btn btn-sm btn-primary w-100">Tìm kiếm</button></div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="card p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold">Danh sách Công việc</span>
+          <span id="pagingInfo" class="small text-muted"></span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead><tr><th>Mã CV</th><th>Tên công việc</th><th>ROType</th><th>Giờ ĐM</th><th>Giá bán</th><th>VAT</th><th>BH</th><th>Thao tác</th></tr></thead>
+            <tbody id="srvTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="card p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold" id="formTitle">Thêm / Sửa Công Việc</span>
+          <button id="btnReset" class="btn btn-sm btn-outline-secondary">Làm mới</button>
+        </div>
+        <input id="cSerId" type="hidden" />
+        <div class="row g-2 mb-2">
+          <div class="col-md-4"><label class="form-label small mb-0">Mã CV*</label><input id="cCode" class="form-control form-control-sm mono" /></div>
+          <div class="col-md-8"><label class="form-label small mb-0">Tên công việc*</label><input id="cName" class="form-control form-control-sm" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">ROType*</label><select id="cRoType" class="form-select form-select-sm"><option value="SCC">SCC</option><option value="BDD">BDD</option><option value="SCD">SCD</option><option value="SCS">SCS</option><option value="PDI">PDI</option><option value="SPK">SPK</option></select></div>
+          <div class="col-md-4"><label class="form-label small mb-0">Giờ định mức*</label><input id="cStd" type="number" step="0.1" class="form-control form-control-sm" value="1" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">Đại lý</label><input id="cDealer" class="form-control form-control-sm" value="VNN054" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">Giá định mức*</label><input id="cCost" type="number" class="form-control form-control-sm" value="200000" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">Giá bán*</label><input id="cPrice" type="number" class="form-control form-control-sm" value="350000" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">VAT (%)*</label><input id="cVat" type="number" class="form-control form-control-sm" value="10" /></div>
+          <div class="col-md-6"><label class="form-label small mb-0">Model xe</label><input id="cModel" class="form-control form-control-sm" value="All" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">BH (0/1)</label><select id="cWarr" class="form-select form-select-sm"><option value="0">0</option><option value="1">1</option></select></div>
+          <div class="col-md-3"><label class="form-label small mb-0">Active</label><select id="cAct" class="form-select form-select-sm"><option value="1">1</option><option value="0">0</option></select></div>
+          <div class="col-md-12"><label class="form-label small mb-0">Ghi chú</label><input id="cNote" class="form-control form-control-sm" /></div>
+        </div>
+        <div class="d-flex justify-content-end"><button id="btnSubmit" class="btn btn-sm btn-success">Lưu công việc</button></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const API = "/api/v1/ser-mst-service";
+let currentRows = [];
+function esc(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function showAlert(ok, msg) {
+  const b = document.getElementById("alertBox");
+  b.className = "alert py-2 mb-3 " + (ok ? "alert-success" : "alert-danger");
+  b.textContent = msg;
+}
+function qsFilter() {
+  return new URLSearchParams({
+    serCode: document.getElementById("fCode").value.trim(),
+    serName: document.getElementById("fName").value.trim(),
+    dealerCode: document.getElementById("fDealer").value.trim(),
+    roType: document.getElementById("fRoType").value,
+    isActive: document.getElementById("fActive").value
+  });
+}
+
+async function loadList(page) {
+  const qs = qsFilter();
+  qs.set("ft_PageIndex", page || 0);
+  qs.set("ft_PageSize", 30);
+  const r = await fetch(`${API}/search-hq?${qs}`);
+  const d = await r.json();
+  currentRows = d.items || [];
+  document.getElementById("pagingInfo").textContent = `${currentRows.length} / ${d.itemCount ?? currentRows.length} công việc`;
+  document.getElementById("srvTbody").innerHTML = currentRows.map(s => `
+    <tr>
+      <td class="mono fw-semibold">${esc(s.serCode)}</td>
+      <td>${esc(s.serName)}</td>
+      <td><span class="badge bg-light text-dark border">${esc(s.roType)}</span></td>
+      <td>${esc(s.stdManHour)}</td>
+      <td>${Number(s.price || 0).toLocaleString("vi-VN")}</td>
+      <td>${esc(s.vat)}%</td>
+      <td>${esc(s.flagWarranty)}</td>
+      <td class="text-nowrap">
+        <button data-act="edit" data-serid="${esc(s.serID)}" class="btn btn-xs btn-outline-primary btn-sm py-0 px-2">Sửa</button>
+        <button data-act="delete" data-serid="${esc(s.serID)}" class="btn btn-xs btn-outline-danger btn-sm py-0 px-2">Xóa</button>
+      </td>
+    </tr>`).join("") || '<tr><td colspan="8" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
+}
+
+function resetForm() {
+  document.getElementById("formTitle").textContent = "Thêm Công Việc Mới";
+  document.getElementById("cSerId").value = "";
+  document.getElementById("cCode").value = "";
+  document.getElementById("cName").value = "";
+  document.getElementById("cNote").value = "";
+}
+
+async function submitForm() {
+  const serId = document.getElementById("cSerId").value.trim();
+  const payload = {
+    serID: serId || null,
+    serCode: document.getElementById("cCode").value.trim(),
+    serName: document.getElementById("cName").value.trim(),
+    roType: document.getElementById("cRoType").value,
+    stdManHour: Number(document.getElementById("cStd").value),
+    dealerCode: document.getElementById("cDealer").value.trim(),
+    cost: Number(document.getElementById("cCost").value),
+    price: Number(document.getElementById("cPrice").value),
+    vat: Number(document.getElementById("cVat").value),
+    model: document.getElementById("cModel").value.trim(),
+    flagWarranty: document.getElementById("cWarr").value,
+    isActive: document.getElementById("cAct").value,
+    note: document.getElementById("cNote").value.trim()
+  };
+  const r = await fetch(serId ? `${API}/update` : `${API}/create`, {
+    method: serId ? "PUT" : "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const j = await r.json();
+  if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+  showAlert(true, j.message || "Thành công");
+  resetForm();
+  await loadList(0);
+}
+
+document.getElementById("srvTbody").addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-act]");
+  if (!btn) return;
+  const sid = btn.dataset.serid;
+  if (btn.dataset.act === "edit") {
+    const s = currentRows.find(x => x.serID === sid);
+    if (!s) return;
+    document.getElementById("formTitle").textContent = `Sửa ${s.serCode}`;
+    document.getElementById("cSerId").value = s.serID;
+    document.getElementById("cCode").value = s.serCode;
+    document.getElementById("cName").value = s.serName;
+    document.getElementById("cRoType").value = s.roType || "SCC";
+    document.getElementById("cStd").value = s.stdManHour;
+    document.getElementById("cDealer").value = s.dealerCode || "VNN054";
+    document.getElementById("cCost").value = s.cost;
+    document.getElementById("cPrice").value = s.price;
+    document.getElementById("cVat").value = s.vat;
+    document.getElementById("cModel").value = s.model || "";
+    document.getElementById("cWarr").value = s.flagWarranty || "0";
+    document.getElementById("cAct").value = s.isActive || "1";
+    document.getElementById("cNote").value = s.note || "";
+  } else if (btn.dataset.act === "delete") {
+    const r = await fetch(`${API}/${encodeURIComponent(sid)}`, { method: "DELETE" });
+    const j = await r.json();
+    if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+    showAlert(true, j.message);
+    await loadList(0);
+  }
+});
+document.getElementById("btnOpenCreate").addEventListener("click", resetForm);
+document.getElementById("btnReset").addEventListener("click", resetForm);
+document.getElementById("btnSubmit").addEventListener("click", submitForm);
+document.getElementById("btnSearch").addEventListener("click", () => loadList(0));
+document.getElementById("btnExport").addEventListener("click", () => { window.location.href = `${API}/export-hq?${qsFilter()}`; });
+loadList(0);
+</script>
+</body>
+</html>
