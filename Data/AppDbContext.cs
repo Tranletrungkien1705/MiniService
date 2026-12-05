@@ -113,6 +113,15 @@ public class AppDbContext : DbContext
     // Bảng 1:1 Wave 10 từ SerGroupRepair, SerMstLocation
     public DbSet<SerGroupRepair> SerGroupRepairs => Set<SerGroupRepair>();
     public DbSet<SerMstLocation> SerMstLocations => Set<SerMstLocation>();
+    // Bảng 1:1 Wave 11 từ SerMstTradeMark, SerMstModel, SerMSTCustomerType, SerMstCusServiceFactor, SerMSTROMaintanceSetting, SerMSTROWarrantyPhotoType, SerMSTROWarrantyTypePhotoType, SerMSTROWarrantyWork
+    public DbSet<SerMstTradeMark> SerMstTradeMarks => Set<SerMstTradeMark>();
+    public DbSet<SerMstModel> SerMstModels => Set<SerMstModel>();
+    public DbSet<SerMstCustomerType> SerMstCustomerTypes => Set<SerMstCustomerType>();
+    public DbSet<SerMstCusServiceFactor> SerMstCusServiceFactors => Set<SerMstCusServiceFactor>();
+    public DbSet<SerMstROMaintanceSetting> SerMstROMaintanceSettings => Set<SerMstROMaintanceSetting>();
+    public DbSet<SerMstROWarrantyPhotoType> SerMstROWarrantyPhotoTypes => Set<SerMstROWarrantyPhotoType>();
+    public DbSet<SerMstROWarrantyTypePhotoType> SerMstROWarrantyTypePhotoTypes => Set<SerMstROWarrantyTypePhotoType>();
+    public DbSet<SerMstROWarrantyWork> SerMstROWarrantyWorks => Set<SerMstROWarrantyWork>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -756,6 +765,53 @@ public class AppDbContext : DbContext
         b.Entity<SerMstLocation>(e =>
         {
             e.HasIndex(x => new { x.OrgId, x.DealerCode, x.LocationCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        // ===== WAVE 11 =====
+        b.Entity<SerMstTradeMark>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.TradeMarkCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerMstModel>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.TradeMarkCode, x.ModelName });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerMstCustomerType>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.CusTypeName }).IsUnique();
+            e.Property(x => x.CusFactor).HasPrecision(18, 4);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerMstCusServiceFactor>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.SerID, x.CusTypeID }).IsUnique();
+            e.Property(x => x.Factor).HasPrecision(18, 4);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerMstROMaintanceSetting>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.Km }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerMstROWarrantyPhotoType>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ROWPTCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerMstROWarrantyTypePhotoType>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ROWTID, x.ROWPTCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerMstROWarrantyWork>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ROWWorkCode }).IsUnique();
+            e.Property(x => x.Price).HasPrecision(18, 2);
+            e.Property(x => x.RatePrice).HasPrecision(18, 2);
+            e.Property(x => x.RateHour).HasPrecision(18, 2);
+            e.Property(x => x.VAT).HasPrecision(18, 2);
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
     }

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Công Việc Bảo Hành 1:1 (Ser_MST_ROWarrantyWork) — MiniService</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background: #f4f6fb; font-size: 13px; }
+    .card { border: none; box-shadow: 0 2px 8px rgba(15,23,42,.06); border-radius: 10px; }
+    .table th { font-size: 11px; text-transform: uppercase; color: #64748b; background: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-dark bg-dark px-3 py-2">
+  <div class="container-fluid d-flex justify-content-between align-items-center">
+    <a class="navbar-brand fs-6 mb-0" href="/">MiniService · <span class="text-info">Wave 11 1:1</span></a>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-light" href="/ser-mst-ro-warranty-type.html">Loại BH</a>
+      <a class="btn btn-sm btn-outline-light" href="/ser-mst-service.html">Dịch vụ</a>
+      <a class="btn btn-sm btn-outline-light" href="/">← Dashboard</a>
+    </div>
+  </div>
+</nav>
+
+<main class="container-fluid py-3 px-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="h5 mb-0 fw-bold">Danh Mục Công Việc Bảo Hành <span class="badge bg-primary">port 1:1 SerMSTROWarrantyWorkController.cs — Ser_MST_ROWarrantyWork</span></h1>
+      <div class="text-muted small">Search · GetByROWWorkCode · Save · SaveDealer · Delete · DeleteDealer · Import/Export</div>
+    </div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="/api/v1/ser-mst-ro-warranty-work/export-template">Template CSV</a>
+      <a class="btn btn-sm btn-outline-success" href="/api/v1/ser-mst-ro-warranty-work/export">Export CSV</a>
+    </div>
+  </div>
+
+  <div id="alertBox" class="alert d-none py-2 mb-3"></div>
+
+  <div class="card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-2"><label class="form-label small mb-0">ROWWorkCode (LIKE)</label><input id="fCode" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-3"><label class="form-label small mb-0">ROWWorkName (LIKE)</label><input id="fName" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Model (LIKE)</label><input id="fModel" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">FlagActive</label><select id="fActive" class="form-select form-select-sm"><option value="">Tất cả</option><option value="1">1</option><option value="0">0</option></select></div>
+      <div class="col-md-3"><button id="btnSearch" class="btn btn-sm btn-primary">Search</button></div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="card p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold">Danh sách Ser_MST_ROWarrantyWork (15 cột)</span>
+          <span id="pagingInfo" class="small text-muted"></span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead><tr><th>STT</th><th>ROWWorkCode</th><th>ROWWorkName</th><th>Model</th><th>Price</th><th>RateHour</th><th>VAT</th><th>Active</th><th>Thao tác</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="card p-3">
+        <div class="fw-bold text-success mb-2">Thêm / Cập nhật Công việc bảo hành (Save)</div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-4"><label class="form-label small mb-0">ROWWorkCode*</label><input id="cCode" class="form-control form-control-sm mono" /></div>
+          <div class="col-md-8"><label class="form-label small mb-0">ROWWorkName*</label><input id="cName" class="form-control form-control-sm" /></div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-4"><label class="form-label small mb-0">Model</label><input id="cModel" class="form-control form-control-sm mono" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">AppTypeCode</label><input id="cAppType" class="form-control form-control-sm mono" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">FlagActive</label><select id="cActive" class="form-select form-select-sm"><option value="1">1</option><option value="0">0</option></select></div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-3"><label class="form-label small mb-0">Price</label><input id="cPrice" type="number" class="form-control form-control-sm mono" value="0" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">RatePrice</label><input id="cRatePrice" type="number" class="form-control form-control-sm mono" value="0" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">RateHour</label><input id="cRateHour" type="number" step="0.1" class="form-control form-control-sm mono" value="1" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">VAT</label><input id="cVat" type="number" class="form-control form-control-sm mono" value="10" /></div>
+        </div>
+        <div class="mb-2"><label class="form-label small mb-0">Remark</label><input id="cRemark" class="form-control form-control-sm" /></div>
+        <div class="d-flex justify-content-end gap-2">
+          <button id="btnReset" class="btn btn-sm btn-outline-secondary">Làm mới</button>
+          <button id="btnSyncDealer" class="btn btn-sm btn-outline-info">Đồng bộ DL</button>
+          <button id="btnSave" class="btn btn-sm btn-success">Lưu (Save)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const API = "/api/v1/ser-mst-ro-warranty-work";
+function esc(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function showAlert(ok, msg) {
+  const b = document.getElementById("alertBox");
+  b.className = "alert py-2 mb-3 " + (ok ? "alert-success" : "alert-danger");
+  b.textContent = msg;
+}
+async function loadData() {
+  const qs = new URLSearchParams({
+    rowWorkCode: document.getElementById("fCode").value.trim(),
+    rowWorkName: document.getElementById("fName").value.trim(),
+    modelCode: document.getElementById("fModel").value.trim(),
+    flagActive: document.getElementById("fActive").value,
+    ft_PageIndex: 0, ft_PageSize: 50
+  });
+  const r = await fetch(`${API}/search?${qs}`);
+  const d = await r.json();
+  const list = d.items || [];
+  document.getElementById("pagingInfo").textContent = `${list.length} / ${d.itemCount ?? list.length} dòng`;
+  document.getElementById("tbody").innerHTML = list.map(x => `
+    <tr data-item="${esc(JSON.stringify(x))}" style="cursor:pointer">
+      <td class="mono">${esc(x.stt)}</td>
+      <td class="mono fw-semibold">${esc(x.rowWorkCode)}</td>
+      <td>${esc(x.rowWorkName)}</td>
+      <td class="mono">${esc(x.model)}</td>
+      <td class="mono">${esc(x.price)}</td>
+      <td class="mono">${esc(x.rateHour)}</td>
+      <td class="mono">${esc(x.vat)}</td>
+      <td>${esc(x.flagActive)}</td>
+      <td><button type="button" class="btn btn-xs btn-outline-danger btn-del" data-code="${esc(x.rowWorkCode)}">Xóa</button></td>
+    </tr>`).join("") || '<tr><td colspan="9" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
+}
+document.getElementById("btnSearch").addEventListener("click", loadData);
+document.getElementById("btnReset").addEventListener("click", () => {
+  document.getElementById("cCode").value = "";
+  document.getElementById("cName").value = "";
+  document.getElementById("cModel").value = "";
+  document.getElementById("cAppType").value = "";
+  document.getElementById("cRemark").value = "";
+});
+document.getElementById("btnSave").addEventListener("click", async () => {
+  const payload = {
+    Lst_Ser_MST_ROWarrantyWork: [{
+      ROWWorkCode: document.getElementById("cCode").value.trim(),
+      ROWWorkName: document.getElementById("cName").value.trim(),
+      Model: document.getElementById("cModel").value.trim(),
+      AppTypeCode: document.getElementById("cAppType").value.trim(),
+      Price: Number(document.getElementById("cPrice").value) || 0,
+      RatePrice: Number(document.getElementById("cRatePrice").value) || 0,
+      RateHour: Number(document.getElementById("cRateHour").value) || 1,
+      VAT: Number(document.getElementById("cVat").value) || 0,
+      Remark: document.getElementById("cRemark").value.trim(),
+      FlagActive: document.getElementById("cActive").value
+    }]
+  };
+  const r = await fetch(`${API}/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  const j = await r.json();
+  if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+  showAlert(true, `Đã lưu ${j.data.count} công việc bảo hành.`);
+  await loadData();
+});
+document.getElementById("btnSyncDealer").addEventListener("click", async () => {
+  const code = document.getElementById("cCode").value.trim();
+  const r = await fetch(`${API}/save-dealer?dealerCode=VNN054`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ Lst_Ser_MST_ROWarrantyWork: [{ ROWWorkCode: code }] }) });
+  const j = await r.json();
+  if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+  showAlert(true, `Đã đồng bộ công việc ${code} sang Ser_Mst_Service đại lý.`);
+});
+document.getElementById("tbody").addEventListener("click", async e => {
+  const delBtn = e.target.closest(".btn-del");
+  if (delBtn) {
+    e.stopPropagation();
+    const r = await fetch(`${API}/delete`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ Lst_Ser_MST_ROWarrantyWork: [{ ROWWorkCode: delBtn.dataset.code }] }) });
+    const j = await r.json();
+    if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+    showAlert(true, `Đã xóa ${delBtn.dataset.code}.`);
+    return loadData();
+  }
+  const tr = e.target.closest("tr[data-item]");
+  if (!tr) return;
+  const x = JSON.parse(tr.dataset.item);
+  document.getElementById("cCode").value = x.rowWorkCode || "";
+  document.getElementById("cName").value = x.rowWorkName || "";
+  document.getElementById("cModel").value = x.model || "";
+  document.getElementById("cAppType").value = x.appTypeCode || "";
+  document.getElementById("cPrice").value = x.price ?? 0;
+  document.getElementById("cRatePrice").value = x.ratePrice ?? 0;
+  document.getElementById("cRateHour").value = x.rateHour ?? 1;
+  document.getElementById("cVat").value = x.vat ?? 10;
+  document.getElementById("cRemark").value = x.remark || "";
+  document.getElementById("cActive").value = x.flagActive || "1";
+});
+loadData();
+</script>
+</body>
+</html>

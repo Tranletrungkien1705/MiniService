@@ -119,6 +119,15 @@ builder.Services.AddScoped<ISerMstPartGroupService, SerMstPartGroupService>();
 builder.Services.AddScoped<ISerMstPartTypeService, SerMstPartTypeService>();
 builder.Services.AddScoped<ISerMstROComplaintDiagnosticErrorService, SerMstROComplaintDiagnosticErrorService>();
 builder.Services.AddScoped<ISerMstLocationService, SerMstLocationService>();
+// Wave 11 services
+builder.Services.AddScoped<ISerMstTradeMarkService, SerMstTradeMarkService>();
+builder.Services.AddScoped<ISerMstModelService, SerMstModelService>();
+builder.Services.AddScoped<ISerMstCustomerTypeService, SerMstCustomerTypeService>();
+builder.Services.AddScoped<ISerMstCusServiceFactorService, SerMstCusServiceFactorService>();
+builder.Services.AddScoped<ISerMstROMaintanceSettingService, SerMstROMaintanceSettingService>();
+builder.Services.AddScoped<ISerMstROWarrantyTypeService, SerMstROWarrantyTypeService>();
+builder.Services.AddScoped<ISerMstROWarrantyPhotoTypeService, SerMstROWarrantyPhotoTypeService>();
+builder.Services.AddScoped<ISerMstROWarrantyWorkService, SerMstROWarrantyWorkService>();
 // SSO chung: tin token MiniSSO (OIDC RS256).
 var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>

@@ -907,6 +907,90 @@ public static class Seeder
                 new SerMstLocation { LocationCode = "B-02-01", LocationName = "Khu B2 (Dầu nhớt & Hóa chất)", LocationType = 2, LocationSurface = 8, LocationHight = 3, StockNo = "KHO01", DealerCode = "VNN054", IsActive = "1", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
             await db.SaveChangesAsync();
         }
+        // Wave 11: Demo Ser_Mst_TradeMark
+        if (!await db.SerMstTradeMarks.AnyAsync())
+        {
+            db.SerMstTradeMarks.AddRange(
+                new SerMstTradeMark { TradeMarkCode = "HYUNDAI", DealerCode = "VNN054", TradeMarkName = "Hyundai", IsActive = "1", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new SerMstTradeMark { TradeMarkCode = "KIA", DealerCode = "VNN054", TradeMarkName = "Kia Motors", IsActive = "1", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new SerMstTradeMark { TradeMarkCode = "TOYOTA", DealerCode = "VNN054", TradeMarkName = "Toyota", IsActive = "1", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 11: Demo Ser_Mst_Model
+        if (!await db.SerMstModels.AnyAsync())
+        {
+            db.SerMstModels.AddRange(
+                new SerMstModel { DealerCode = "VNN054", TradeMarkCode = "HYUNDAI", ProductionCode = "HC-ACC24", ModelName = "Accent 1.5 AT 2024", ModelCode = "ACCENT", IsActive = "1", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new SerMstModel { DealerCode = "VNN054", TradeMarkCode = "HYUNDAI", ProductionCode = "NX4-TUC24", ModelName = "Tucson 2.0 Đặc biệt 2024", ModelCode = "TUCSON", IsActive = "1", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new SerMstModel { DealerCode = "VNN054", TradeMarkCode = "KIA", ProductionCode = "MQ4-SOR", ModelName = "Kia Sorento Signature", ModelCode = "OTHER", IsActive = "1", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 11: Demo Ser_MST_CustomerType
+        if (!await db.SerMstCustomerTypes.AnyAsync())
+        {
+            db.SerMstCustomerTypes.AddRange(
+                new SerMstCustomerType { DealerCode = "VNN054", CusTypeName = "Khách hàng cá nhân", CusFactor = 1.00m, IsActive = "1", CusPersonType = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new SerMstCustomerType { DealerCode = "VNN054", CusTypeName = "Khách hàng doanh nghiệp / Hãng xe", CusFactor = 0.95m, IsActive = "1", CusPersonType = "2", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new SerMstCustomerType { DealerCode = "VNN054", CusTypeName = "Khách hàng VIP", CusFactor = 0.90m, IsActive = "1", CusPersonType = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 11: Demo Ser_Mst_CusServiceFactor
+        if (!await db.SerMstCusServiceFactors.AnyAsync())
+        {
+            var firstSvc = await db.SerMstServices.OrderBy(x => x.Id).FirstOrDefaultAsync();
+            var firstCt = await db.SerMstCustomerTypes.OrderBy(x => x.Id).FirstOrDefaultAsync();
+            if (firstSvc != null && firstCt != null)
+            {
+                db.SerMstCusServiceFactors.Add(new SerMstCusServiceFactor
+                {
+                    DealerCode = "VNN054",
+                    SerID = firstSvc.Id,
+                    CusTypeID = firstCt.Id,
+                    Factor = 1.05m,
+                    CreatedDate = DateTime.Now,
+                    CreatedBy = "seed",
+                    LogLUDateTime = DateTime.Now,
+                    LogLUBy = "seed"
+                });
+                await db.SaveChangesAsync();
+            }
+        }
+        // Wave 11: Demo Ser_MST_ROMaintanceSetting
+        if (!await db.SerMstROMaintanceSettings.AnyAsync())
+        {
+            db.SerMstROMaintanceSettings.AddRange(
+                new SerMstROMaintanceSetting { STT = 1, Km = 1000, Maintances = 1, FlagActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new SerMstROMaintanceSetting { STT = 2, Km = 5000, Maintances = 2, FlagActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new SerMstROMaintanceSetting { STT = 3, Km = 10000, Maintances = 3, FlagActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 11: Demo Ser_MST_ROWarrantyPhotoType & map
+        if (!await db.SerMstROWarrantyPhotoTypes.AnyAsync())
+        {
+            db.SerMstROWarrantyPhotoTypes.AddRange(
+                new SerMstROWarrantyPhotoType { ROWPTCode = "TTHH", ROWPTName = "Ảnh tổn thất / bộ phận hư hỏng", FlagActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new SerMstROWarrantyPhotoType { ROWPTCode = "SKSM", ROWPTName = "Ảnh số khung / số máy", FlagActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new SerMstROWarrantyPhotoType { ROWPTCode = "ODO", ROWPTName = "Ảnh đồng hồ công tơ mét (ODO)", FlagActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new SerMstROWarrantyPhotoType { ROWPTCode = "KHAC", ROWPTName = "Ảnh chứng từ khác", FlagActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        if (!await db.SerMstROWarrantyTypePhotoTypes.AnyAsync())
+        {
+            db.SerMstROWarrantyTypePhotoTypes.AddRange(
+                new SerMstROWarrantyTypePhotoType { ROWTID = "4", ROWPTCode = "TTHH", ROWPTName = "Ảnh tổn thất / bộ phận hư hỏng" },
+                new SerMstROWarrantyTypePhotoType { ROWTID = "4", ROWPTCode = "SKSM", ROWPTName = "Ảnh số khung / số máy" },
+                new SerMstROWarrantyTypePhotoType { ROWTID = "8", ROWPTCode = "TTHH", ROWPTName = "Ảnh tổn thất / bộ phận hư hỏng" },
+                new SerMstROWarrantyTypePhotoType { ROWTID = "8", ROWPTCode = "ODO", ROWPTName = "Ảnh đồng hồ công tơ mét (ODO)" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 11: Demo Ser_MST_ROWarrantyWork
+        if (!await db.SerMstROWarrantyWorks.AnyAsync())
+        {
+            db.SerMstROWarrantyWorks.AddRange(
+                new SerMstROWarrantyWork { STT = 1, ROWWorkCode = "BH001", ROWWorkName = "Thay thế cụm đèn pha LED bảo hành", Model = "ACCENT", AppTypeCode = "ELEC-01", Price = 4500000m, RatePrice = 3500000m, RateHour = 1.5m, VAT = 10m, Remark = "Động cơ Gamma 1.5", FlagActive = "1", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new SerMstROWarrantyWork { STT = 2, ROWWorkCode = "BH002", ROWWorkName = "Kiểm tra và thay thế ắc quy 12V", Model = "TUCSON", AppTypeCode = "BATT-02", Price = 2200000m, RatePrice = 1800000m, RateHour = 0.8m, VAT = 10m, Remark = "Động cơ Smartstream 2.0", FlagActive = "1", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
     }
 
     /// <summary>
@@ -1428,7 +1512,43 @@ public static class Seeder
                 ""LocationType"" INTEGER NOT NULL DEFAULT 0, ""LocationSurface"" INTEGER NOT NULL DEFAULT 0, ""LocationHight"" INTEGER NOT NULL DEFAULT 0,
                 ""StockNo"" TEXT NOT NULL DEFAULT '', ""DealerCode"" TEXT NOT NULL DEFAULT '', ""IsActive"" TEXT NOT NULL DEFAULT '1',
                 ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
-            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstLocations_OrgId_DealerCode_LocationCode"" ON ""SerMstLocations"" (""OrgId"", ""DealerCode"", ""LocationCode"")"
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstLocations_OrgId_DealerCode_LocationCode"" ON ""SerMstLocations"" (""OrgId"", ""DealerCode"", ""LocationCode"")",
+            // Wave 11 SQLite tables & indexes
+            $@"CREATE TABLE IF NOT EXISTS ""SerMstTradeMarks"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""TradeMarkCode"" TEXT NOT NULL DEFAULT '', ""DealerCode"" TEXT NOT NULL DEFAULT '', ""TradeMarkName"" TEXT NOT NULL DEFAULT '',
+                ""IsActive"" TEXT NOT NULL DEFAULT '1', ""Logo"" TEXT,
+                ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstTradeMarks_OrgId_DealerCode_TradeMarkCode"" ON ""SerMstTradeMarks"" (""OrgId"", ""DealerCode"", ""TradeMarkCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerMstModels"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""DealerCode"" TEXT NOT NULL DEFAULT '', ""TradeMarkCode"" TEXT NOT NULL DEFAULT '', ""ProductionCode"" TEXT,
+                ""ModelName"" TEXT NOT NULL DEFAULT '', ""ModelCode"" TEXT NOT NULL DEFAULT '', ""IsActive"" TEXT NOT NULL DEFAULT '1',
+                ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE INDEX IF NOT EXISTS ""IX_SerMstModels_OrgId_DealerCode_TradeMarkCode_ModelName"" ON ""SerMstModels"" (""OrgId"", ""DealerCode"", ""TradeMarkCode"", ""ModelName"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerMstCustomerTypes"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""DealerCode"" TEXT NOT NULL DEFAULT '', ""CusTypeName"" TEXT NOT NULL DEFAULT '', ""CusFactor"" REAL NOT NULL DEFAULT 1,
+                ""IsActive"" TEXT NOT NULL DEFAULT '1', ""CusPersonType"" TEXT, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstCustomerTypes_OrgId_DealerCode_CusTypeName"" ON ""SerMstCustomerTypes"" (""OrgId"", ""DealerCode"", ""CusTypeName"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerMstCusServiceFactors"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""DealerCode"" TEXT NOT NULL DEFAULT '', ""CusTypeID"" INTEGER NOT NULL DEFAULT 0, ""SerID"" INTEGER NOT NULL DEFAULT 0,
+                ""Factor"" REAL NOT NULL DEFAULT 1, ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstCusServiceFactors_OrgId_DealerCode_SerID_CusTypeID"" ON ""SerMstCusServiceFactors"" (""OrgId"", ""DealerCode"", ""SerID"", ""CusTypeID"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerMstROMaintanceSettings"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""STT"" INTEGER NOT NULL DEFAULT 0, ""Km"" INTEGER NOT NULL DEFAULT 0, ""Maintances"" INTEGER NOT NULL DEFAULT 0,
+                ""FlagActive"" TEXT NOT NULL DEFAULT '1', ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstROMaintanceSettings_OrgId_Km"" ON ""SerMstROMaintanceSettings"" (""OrgId"", ""Km"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerMstROWarrantyPhotoTypes"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""ROWPTCode"" TEXT NOT NULL DEFAULT '', ""ROWPTName"" TEXT NOT NULL DEFAULT '', ""FlagActive"" TEXT NOT NULL DEFAULT '1',
+                ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstROWarrantyPhotoTypes_OrgId_ROWPTCode"" ON ""SerMstROWarrantyPhotoTypes"" (""OrgId"", ""ROWPTCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerMstROWarrantyTypePhotoTypes"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""ROWTID"" TEXT NOT NULL DEFAULT '', ""ROWPTCode"" TEXT NOT NULL DEFAULT '', ""ROWPTName"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstROWarrantyTypePhotoTypes_OrgId_ROWTID_ROWPTCode"" ON ""SerMstROWarrantyTypePhotoTypes"" (""OrgId"", ""ROWTID"", ""ROWPTCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerMstROWarrantyWorks"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""STT"" INTEGER NOT NULL DEFAULT 0, ""ROWWorkCode"" TEXT NOT NULL DEFAULT '', ""ROWWorkName"" TEXT NOT NULL DEFAULT '',
+                ""Model"" TEXT, ""AppTypeCode"" TEXT, ""Price"" REAL NOT NULL DEFAULT 0, ""RatePrice"" REAL NOT NULL DEFAULT 0,
+                ""RateHour"" REAL NOT NULL DEFAULT 0, ""VAT"" REAL NOT NULL DEFAULT 0, ""Remark"" TEXT, ""FlagActive"" TEXT NOT NULL DEFAULT '1',
+                ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstROWarrantyWorks_OrgId_ROWWorkCode"" ON ""SerMstROWarrantyWorks"" (""OrgId"", ""ROWWorkCode"")"
         };
         foreach (var s in createSql)
             await db.Database.ExecuteSqlRawAsync(s);
@@ -1620,6 +1740,13 @@ public static class Seeder
         };
         foreach (var (col, ddl) in diagErrCols)
             await AddSqliteColumnIfMissingAsync(db, "SerMstROComplaintDiagnosticErrors", col, ddl);
+
+        var rowTypeCols = new (string col, string ddl)[]
+        {
+            ("ROWPhotoType", "TEXT"), ("LogLUDateTime", "TEXT"), ("LogLUBy", "TEXT")
+        };
+        foreach (var (col, ddl) in rowTypeCols)
+            await AddSqliteColumnIfMissingAsync(db, "SerMstROWarrantyTypes", col, ddl);
     }
 
     private static async Task AddSqliteColumnIfMissingAsync(AppDbContext db, string table, string column, string ddlType)
@@ -2155,6 +2282,42 @@ public static class Seeder
             ""StockNo"" text NOT NULL DEFAULT '', ""DealerCode"" text NOT NULL DEFAULT '', ""IsActive"" text NOT NULL DEFAULT '1',
             ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
         sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstLocations_OrgId_DealerCode_LocationCode"" ON miniservice.""SerMstLocations"" (""OrgId"", ""DealerCode"", ""LocationCode"")");
+        // Wave 11 Postgres tables & indexes
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerMstTradeMarks"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""TradeMarkCode"" text NOT NULL DEFAULT '', ""DealerCode"" text NOT NULL DEFAULT '', ""TradeMarkName"" text NOT NULL DEFAULT '',
+            ""IsActive"" text NOT NULL DEFAULT '1', ""Logo"" text,
+            ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstTradeMarks_OrgId_DealerCode_TradeMarkCode"" ON miniservice.""SerMstTradeMarks"" (""OrgId"", ""DealerCode"", ""TradeMarkCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerMstModels"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""DealerCode"" text NOT NULL DEFAULT '', ""TradeMarkCode"" text NOT NULL DEFAULT '', ""ProductionCode"" text,
+            ""ModelName"" text NOT NULL DEFAULT '', ""ModelCode"" text NOT NULL DEFAULT '', ""IsActive"" text NOT NULL DEFAULT '1',
+            ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE INDEX IF NOT EXISTS ""IX_SerMstModels_OrgId_DealerCode_TradeMarkCode_ModelName"" ON miniservice.""SerMstModels"" (""OrgId"", ""DealerCode"", ""TradeMarkCode"", ""ModelName"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerMstCustomerTypes"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""DealerCode"" text NOT NULL DEFAULT '', ""CusTypeName"" text NOT NULL DEFAULT '', ""CusFactor"" numeric(18,4) NOT NULL DEFAULT 1,
+            ""IsActive"" text NOT NULL DEFAULT '1', ""CusPersonType"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstCustomerTypes_OrgId_DealerCode_CusTypeName"" ON miniservice.""SerMstCustomerTypes"" (""OrgId"", ""DealerCode"", ""CusTypeName"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerMstCusServiceFactors"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""DealerCode"" text NOT NULL DEFAULT '', ""CusTypeID"" integer NOT NULL DEFAULT 0, ""SerID"" integer NOT NULL DEFAULT 0,
+            ""Factor"" numeric(18,4) NOT NULL DEFAULT 1, ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstCusServiceFactors_OrgId_DealerCode_SerID_CusTypeID"" ON miniservice.""SerMstCusServiceFactors"" (""OrgId"", ""DealerCode"", ""SerID"", ""CusTypeID"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerMstROMaintanceSettings"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""STT"" integer NOT NULL DEFAULT 0, ""Km"" integer NOT NULL DEFAULT 0, ""Maintances"" integer NOT NULL DEFAULT 0,
+            ""FlagActive"" text NOT NULL DEFAULT '1', ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstROMaintanceSettings_OrgId_Km"" ON miniservice.""SerMstROMaintanceSettings"" (""OrgId"", ""Km"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerMstROWarrantyPhotoTypes"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""ROWPTCode"" text NOT NULL DEFAULT '', ""ROWPTName"" text NOT NULL DEFAULT '', ""FlagActive"" text NOT NULL DEFAULT '1',
+            ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstROWarrantyPhotoTypes_OrgId_ROWPTCode"" ON miniservice.""SerMstROWarrantyPhotoTypes"" (""OrgId"", ""ROWPTCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerMstROWarrantyTypePhotoTypes"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""ROWTID"" text NOT NULL DEFAULT '', ""ROWPTCode"" text NOT NULL DEFAULT '', ""ROWPTName"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstROWarrantyTypePhotoTypes_OrgId_ROWTID_ROWPTCode"" ON miniservice.""SerMstROWarrantyTypePhotoTypes"" (""OrgId"", ""ROWTID"", ""ROWPTCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerMstROWarrantyWorks"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""STT"" integer NOT NULL DEFAULT 0, ""ROWWorkCode"" text NOT NULL DEFAULT '', ""ROWWorkName"" text NOT NULL DEFAULT '',
+            ""Model"" text, ""AppTypeCode"" text, ""Price"" numeric(18,2) NOT NULL DEFAULT 0, ""RatePrice"" numeric(18,2) NOT NULL DEFAULT 0,
+            ""RateHour"" numeric(18,2) NOT NULL DEFAULT 0, ""VAT"" numeric(18,2) NOT NULL DEFAULT 0, ""Remark"" text, ""FlagActive"" text NOT NULL DEFAULT '1',
+            ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstROWarrantyWorks_OrgId_ROWWorkCode"" ON miniservice.""SerMstROWarrantyWorks"" (""OrgId"", ""ROWWorkCode"")");
 
         // Cột bổ sung Postgres (Customers / Cars / ROs / Lines)
         var pgAlters = new (string tbl, string col, string typ)[]
@@ -2264,7 +2427,9 @@ public static class Seeder
             ("SerMstPartTypes","LogLUDateTime","timestamp"),("SerMstPartTypes","LogLUBy","text"),("SerMstPartTypes","TypeCodeTST","text"),
             ("SerMstROComplaintDiagnosticErrors","ErrorDesc","text"),("SerMstROComplaintDiagnosticErrors","Remark","text"),
             ("SerMstROComplaintDiagnosticErrors","CreatedDate","timestamp NOT NULL DEFAULT now()"),("SerMstROComplaintDiagnosticErrors","CreatedBy","text"),
-            ("SerMstROComplaintDiagnosticErrors","LogLUDateTime","timestamp"),("SerMstROComplaintDiagnosticErrors","LogLUBy","text")
+            ("SerMstROComplaintDiagnosticErrors","LogLUDateTime","timestamp"),("SerMstROComplaintDiagnosticErrors","LogLUBy","text"),
+            // Wave 11 mở rộng cột chuẩn 1:1
+            ("SerMstROWarrantyTypes","ROWPhotoType","text"),("SerMstROWarrantyTypes","LogLUDateTime","timestamp"),("SerMstROWarrantyTypes","LogLUBy","text")
         };
         foreach (var (tbl, col, typ) in pgAlters)
             sql.Add($"ALTER TABLE miniservice.\"{tbl}\" ADD COLUMN IF NOT EXISTS \"{col}\" {typ}");

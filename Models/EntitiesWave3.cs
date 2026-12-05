@@ -139,7 +139,10 @@ public class SerMstROWarrantyType : IOrgOwned
     public string ROWTypeName { get; set; } = "";     // ROWTypeName — Tên loại BCBH
     public string ROWTypeDtlCode { get; set; } = "";  // ROWTypeDtlCode — A/B/P/W/S/R/C
     public string ROWTypeDtlName { get; set; } = "";  // ROWTypeDtlName — Tên chi tiết loại BCBH
+    public string? ROWPhotoType { get; set; }         // ROWPhotoType — Các loại ảnh bắt buộc
     public string FlagActive { get; set; } = "1";     // FlagActive — Hoạt động ("1"/"0")
+    public DateTime? LogLUDateTime { get; set; }      // LogLUDateTime — Thời gian cập nhật cuối
+    public string? LogLUBy { get; set; }              // LogLUBy — Người cập nhật cuối
 }
 
 /// <summary>

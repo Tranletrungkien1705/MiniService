@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hệ Số Dịch Vụ Khách Hàng 1:1 (Ser_Mst_CusServiceFactor) — MiniService</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background: #f4f6fb; font-size: 13px; }
+    .card { border: none; box-shadow: 0 2px 8px rgba(15,23,42,.06); border-radius: 10px; }
+    .table th { font-size: 11px; text-transform: uppercase; color: #64748b; background: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-dark bg-dark px-3 py-2">
+  <div class="container-fluid d-flex justify-content-between align-items-center">
+    <a class="navbar-brand fs-6 mb-0" href="/">MiniService · <span class="text-info">Wave 11 1:1</span></a>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-light" href="/ser-mst-customer-type.html">Loại KH</a>
+      <a class="btn btn-sm btn-outline-light" href="/ser-mst-service.html">Dịch vụ</a>
+      <a class="btn btn-sm btn-outline-light" href="/">← Dashboard</a>
+    </div>
+  </div>
+</nav>
+
+<main class="container-fluid py-3 px-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="h5 mb-0 fw-bold">Hệ Số Dịch Vụ Theo Loại Khách Hàng <span class="badge bg-primary">port 1:1 SerMstCusServiceFactorController.cs — Ser_Mst_CusServiceFactor</span></h1>
+      <div class="text-muted small">SearchHQ/DL · Update (Batch Factor theo SerID + CusTypeID)</div>
+    </div>
+  </div>
+
+  <div id="alertBox" class="alert d-none py-2 mb-3"></div>
+
+  <div class="card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-2"><label class="form-label small mb-0">SerID</label><input id="fSerId" type="number" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">CusTypeID</label><input id="fCusTypeId" type="number" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">DealerCode*</label><input id="fDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
+      <div class="col-md-6 d-flex gap-1">
+        <button id="btnSearchDL" class="btn btn-sm btn-primary">SearchDL</button>
+        <button id="btnSearchHQ" class="btn btn-sm btn-outline-primary">SearchHQ</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-8">
+      <div class="card p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold">Bảng hệ số &amp; giá tính theo loại KH</span>
+          <span id="pagingInfo" class="small text-muted"></span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead><tr><th>SerID</th><th>SerCode</th><th>SerName</th><th>CusTypeID</th><th>CusTypeName</th><th>BasePrice</th><th>Factor</th><th>Price</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="card p-3">
+        <div class="fw-bold text-success mb-2">Cập nhật Hệ số (Update)</div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-4"><label class="form-label small mb-0">SerID*</label><input id="cSerId" type="number" class="form-control form-control-sm mono" value="1" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">CusTypeID*</label><input id="cCusTypeId" type="number" class="form-control form-control-sm mono" value="1" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">Factor*</label><input id="cFactor" type="number" step="0.01" class="form-control form-control-sm mono" value="1.10" /></div>
+        </div>
+        <div class="mb-2"><label class="form-label small mb-0">DealerCode*</label><input id="cDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
+        <div class="d-flex justify-content-end">
+          <button id="btnUpdate" class="btn btn-sm btn-warning">Lưu hệ số</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const API = "/api/v1/ser-mst-cus-service-factor";
+function esc(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function showAlert(ok, msg) {
+  const b = document.getElementById("alertBox");
+  b.className = "alert py-2 mb-3 " + (ok ? "alert-success" : "alert-danger");
+  b.textContent = msg;
+}
+async function loadData(mode = "dl") {
+  const qs = new URLSearchParams({
+    serId: document.getElementById("fSerId").value.trim(),
+    cusTypeId: document.getElementById("fCusTypeId").value.trim(),
+    dealerCode: document.getElementById("fDealer").value.trim(),
+    ft_PageIndex: 0, ft_PageSize: 50
+  });
+  const r = await fetch(`${API}/${mode === "hq" ? "search-hq" : "search-dl"}?${qs}`);
+  const d = await r.json();
+  if (d.ok === false) return showAlert(false, `[${d.errorCode}] ${d.error}`);
+  const list = d.items || [];
+  document.getElementById("pagingInfo").textContent = `${list.length} / ${d.itemCount ?? list.length} dòng`;
+  document.getElementById("tbody").innerHTML = list.map(x => `
+    <tr data-item="${esc(JSON.stringify(x))}" style="cursor:pointer">
+      <td class="mono">${esc(x.serID)}</td>
+      <td class="mono">${esc(x.serCode)}</td>
+      <td>${esc(x.serName)}</td>
+      <td class="mono">${esc(x.cusTypeID)}</td>
+      <td>${esc(x.cusTypeName)}</td>
+      <td class="mono">${esc(x.basePrice)}</td>
+      <td class="mono fw-semibold">${esc(x.factor)}</td>
+      <td class="mono text-primary">${esc(x.price)}</td>
+    </tr>`).join("") || '<tr><td colspan="8" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
+}
+document.getElementById("btnSearchDL").addEventListener("click", () => loadData("dl"));
+document.getElementById("btnSearchHQ").addEventListener("click", () => loadData("hq"));
+document.getElementById("btnUpdate").addEventListener("click", async () => {
+  const payload = {
+    SerID: Number(document.getElementById("cSerId").value) || 0,
+    DealerCode: document.getElementById("cDealer").value.trim(),
+    Lst_Ser_Mst_CusServiceFactor: [{
+      CusTypeID: Number(document.getElementById("cCusTypeId").value) || 0,
+      Factor: Number(document.getElementById("cFactor").value) || 0
+    }]
+  };
+  const r = await fetch(`${API}/update`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  const j = await r.json();
+  if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+  showAlert(true, `Đã cập nhật hệ số cho SerID=${payload.SerID}.`);
+  await loadData("dl");
+});
+document.getElementById("tbody").addEventListener("click", e => {
+  const tr = e.target.closest("tr[data-item]");
+  if (!tr) return;
+  const x = JSON.parse(tr.dataset.item);
+  document.getElementById("cSerId").value = x.serID || "";
+  document.getElementById("cCusTypeId").value = x.cusTypeID || "";
+  document.getElementById("cFactor").value = x.factor ?? "1";
+  document.getElementById("cDealer").value = x.dealerCode || "VNN054";
+});
+loadData("dl");
+</script>
+</body>
+</html>
