@@ -49,15 +49,15 @@ public class ReqPartPriceApiController(IReqPartPriceService svc) : ControllerBas
     [HttpPut("update-dl")]
     [HttpPost("update-dl")]
     public async Task<IActionResult> UpdateDL([FromBody] ReqPartPriceSaveRqDto? rq)
-        => ToActionResult(await svc.UpdateDLAsync(rq, Actor));
+        => ToActionResult(await svc.UpdateDLAsync(rq, Actor, ResolveDealerScope(null)));
 
     [HttpDelete("delete-dl/{reqPartPriceNo}")]
     public async Task<IActionResult> DeleteDL(string reqPartPriceNo)
-        => ToActionResult(await svc.DeleteDLAsync(reqPartPriceNo));
+        => ToActionResult(await svc.DeleteDLAsync(reqPartPriceNo, ResolveDealerScope(null)));
 
     [HttpPost("send-dl/{reqPartPriceNo}")]
     public async Task<IActionResult> SendDL(string reqPartPriceNo)
-        => ToActionResult(await svc.SendDLAsync(reqPartPriceNo, Actor));
+        => ToActionResult(await svc.SendDLAsync(reqPartPriceNo, Actor, ResolveDealerScope(null)));
 
     [HttpGet("search-dl")]
     public async Task<IActionResult> SearchDL(
@@ -77,11 +77,11 @@ public class ReqPartPriceApiController(IReqPartPriceService svc) : ControllerBas
 
     [HttpGet("by-no-dl/{reqPartPriceNo}")]
     public async Task<IActionResult> GetByReqPartPriceNoDL(string reqPartPriceNo)
-        => ToActionResult(await svc.GetByNoAsync(reqPartPriceNo, isWh: false));
+        => ToActionResult(await svc.GetByNoAsync(reqPartPriceNo, isWh: false, ResolveDealerScope(null)));
 
     [HttpGet("by-no-wh-dl/{reqPartPriceNo}")]
     public async Task<IActionResult> GetByReqPartPriceNoWHDL(string reqPartPriceNo)
-        => ToActionResult(await svc.GetByNoAsync(reqPartPriceNo, isWh: true));
+        => ToActionResult(await svc.GetByNoAsync(reqPartPriceNo, isWh: true, ResolveDealerScope(null)));
 
     [HttpGet("export-dl")]
     public async Task<IActionResult> ExportDL(

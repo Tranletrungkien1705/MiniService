@@ -179,8 +179,10 @@ public class OSHCCService(AppDbContext db) : IOSHCCService
         if (start < 0) start = 0;
         if (count <= 0) count = 20;
 
-        // OSHCCController.cs L569-590: DealerCode ==, CusName/PlateNo/FrameNo/Mobile LIKE
-        var q = db.Cars.AsNoTracking().Include(c => c.Customer).AsQueryable();
+        // OSHCCController.cs L569-590 + BizCarSv.HCC.cs L1030,1035: IsActive=="1", DealerCode ==, CusName/PlateNo/FrameNo/Mobile LIKE
+        var q = db.Cars.AsNoTracking().Include(c => c.Customer)
+            .Where(c => c.IsActive == "1" && c.Customer.IsActive == "1")
+            .AsQueryable();
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
             var dc = dealerCode.Trim();
@@ -258,7 +260,9 @@ public class OSHCCService(AppDbContext db) : IOSHCCService
         if (start < 0) start = 0;
         if (count <= 0) count = 20;
 
-        var q = db.Cars.AsNoTracking().Include(c => c.Customer).AsQueryable();
+        var q = db.Cars.AsNoTracking().Include(c => c.Customer)
+            .Where(c => c.IsActive == "1")
+            .AsQueryable();
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
             var dc = dealerCode.Trim();
@@ -511,8 +515,8 @@ public class OSHCCService(AppDbContext db) : IOSHCCService
         var dealers = await db.MstDealers.AsNoTracking().ToDictionaryAsync(d => d.DealerCode, d => d.DealerName);
         var plateColors = await db.MstPlateColors.AsNoTracking().ToDictionaryAsync(p => p.PlateColorCode, p => p.PlateColorName);
 
-        // BizCarSv.HCC.cs L4267: t.QtyService >= 2
-        var minQty = qtyFrom ?? 2;
+        // BizCarSv.HCC.cs L4267,4312: t.QtyService >= 2 (không cho hạ ngưỡng dưới 2)
+        var minQty = Math.Max(2, qtyFrom ?? 2);
         var grouped = ros
             .GroupBy(r => r.PlateNo ?? r.Car.Plate)
             .Select(g => new { Plate = g.Key, Qty = g.Count(), Latest = g.OrderByDescending(x => x.Id).First() })

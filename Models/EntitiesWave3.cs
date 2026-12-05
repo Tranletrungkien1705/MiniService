@@ -152,7 +152,13 @@ public class SerMstROComplaintDiagnosticError : IOrgOwned
     public string ErrorCode { get; set; } = "";       // ErrorCode — Mã lỗi
     public string ErrorName { get; set; } = "";       // ErrorName — Tên lỗi
     public string ErrorTypeCode { get; set; } = "";   // ErrorTypeCode — "PN" (Phàn nàn) hoặc "CD" (Chẩn đoán)
+    public string? ErrorDesc { get; set; }            // ErrorDesc — Mô tả chi tiết mã lỗi
+    public string? Remark { get; set; }               // Remark — Ghi chú
     public string FlagActive { get; set; } = "1";     // FlagActive — Hoạt động ("1"/"0")
+    public DateTime CreatedDate { get; set; } = DateTime.Now; // CreatedDate — Ngày tạo
+    public string? CreatedBy { get; set; }            // CreatedBy — Người tạo
+    public DateTime? LogLUDateTime { get; set; }      // LogLUDateTime — Thời gian cập nhật cuối
+    public string? LogLUBy { get; set; }              // LogLUBy — Người cập nhật cuối
 }
 
 /// <summary>

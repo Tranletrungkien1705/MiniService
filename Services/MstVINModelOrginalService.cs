@@ -92,7 +92,7 @@ public partial class MstVINModelOrginalService(AppDbContext db) : IMstVINModelOr
             .Where(x => x.FlagActive == "1")
             .OrderBy(x => x.VINCode)
             .ToListAsync();
-        var items = rows.Select(Project).ToList();
+        var items = rows.DistinctBy(x => x.ModelCode, StringComparer.OrdinalIgnoreCase).Select(Project).ToList();
         return new SerPagedData<object>(items, 0, items.Count, items.Count, items.Count > 0 ? 1 : 0);
     }
 

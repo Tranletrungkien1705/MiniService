@@ -7,13 +7,18 @@ public class SerMstPartGroup : IOrgOwned
 {
     public int Id { get; set; }
     public Guid OrgId { get; set; }
-    public string PartGroupID { get; set; } = "";   // Mã nhóm phụ tùng (VD: PG01)
-    public string? DealerCode { get; set; }         // Mã đại lý
-    public string GroupCode { get; set; } = "";     // Mã code nhóm
-    public string GroupName { get; set; } = "";     // Tên nhóm vật tư
-    public string IsActive { get; set; } = "1";     // Trạng thái hoạt động ("1"/"0")
+    public string PartGroupID { get; set; } = "";   // PartGroupID — Mã nhóm phụ tùng (VD: PG01)
+    public string? DealerCode { get; set; }         // DealerCode — Mã đại lý
+    public int? ParentID { get; set; }              // ParentID — ID nhóm cha (0 hoặc null = gốc)
+    public string? FamilyID { get; set; }           // FamilyID — Chuỗi phân cấp phả hệ
+    public int? OrderID { get; set; }               // OrderID — Thứ tự hiển thị
+    public string GroupCode { get; set; } = "";     // GroupCode — Mã code nhóm
+    public string GroupName { get; set; } = "";     // GroupName — Tên nhóm vật tư
+    public string IsActive { get; set; } = "1";     // IsActive — Trạng thái hoạt động ("1"/"0")
     public DateTime CreatedDate { get; set; } = DateTime.Now;
     public string? CreatedBy { get; set; }
+    public DateTime? LogLUDateTime { get; set; }    // LogLUDateTime — Thời gian cập nhật cuối
+    public string? LogLUBy { get; set; }            // LogLUBy — Người cập nhật cuối
 }
 
 /// <summary>
@@ -23,12 +28,15 @@ public class SerMstPartType : IOrgOwned
 {
     public int Id { get; set; }
     public Guid OrgId { get; set; }
-    public string PartTypeID { get; set; } = "";    // Mã loại hàng (VD: PT01)
-    public string? DealerCode { get; set; }         // Mã đại lý
-    public string TypeName { get; set; } = "";      // Tên loại hàng
-    public string IsActive { get; set; } = "1";     // Trạng thái hoạt động ("1"/"0")
+    public string PartTypeID { get; set; } = "";    // PartTypeID — Mã loại hàng (VD: PT01)
+    public string? DealerCode { get; set; }         // DealerCode — Mã đại lý
+    public string TypeName { get; set; } = "";      // TypeName — Tên loại hàng
+    public string IsActive { get; set; } = "1";     // IsActive — Trạng thái hoạt động ("1"/"0")
     public DateTime CreatedDate { get; set; } = DateTime.Now;
     public string? CreatedBy { get; set; }
+    public DateTime? LogLUDateTime { get; set; }    // LogLUDateTime — Thời gian cập nhật cuối
+    public string? LogLUBy { get; set; }            // LogLUBy — Người cập nhật cuối
+    public string? TypeCodeTST { get; set; }        // TypeCodeTST — Mã loại hàng đồng bộ TST
 }
 
 /// <summary>

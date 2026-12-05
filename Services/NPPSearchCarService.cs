@@ -18,9 +18,11 @@ public class NPPSearchCarService(AppDbContext db) : INPPSearchCarService
 {
     private IQueryable<Models.Car> BuildQuery(string? dealerCode, string? plateNo, string? frameNo, string? isHyundai)
     {
-        // NPPSearchCarController.cs L159-162:
-        // DealerCode ==, PlateNo LIKE, FrameNo LIKE, IsHyundai=="1" => TradeMarkCode == "Hyundai" (LIKE)
-        var q = db.Cars.AsNoTracking().Include(c => c.Customer).AsQueryable();
+        // NPPSearchCarController.cs L159-162 + BizCarSv.Master.cs L9276,9281:
+        // DealerCode ==, PlateNo LIKE, FrameNo LIKE, IsHyundai=="1" => TradeMarkCode == "Hyundai" (LIKE), IsActive=="1"
+        var q = db.Cars.AsNoTracking().Include(c => c.Customer)
+            .Where(c => c.IsActive == "1" && c.Customer.IsActive == "1")
+            .AsQueryable();
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
             var dc = dealerCode.Trim();

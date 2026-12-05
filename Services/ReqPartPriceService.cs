@@ -35,11 +35,11 @@ public interface IReqPartPriceService
 {
     Task<string> GetReqPartPriceNoAsync(string? dealerCode);
     Task<SerPagedData<object>> SearchDLAsync(string? reqPartPriceNo, DateTime? createFrom, DateTime? createTo, string? dmsStatus, string? tstStatus, string? dmsPartCode, string? dealerCode, int pageIndex, int pageSize, bool isWh = false);
-    Task<SerApiResult<object>> GetByNoAsync(string? reqPartPriceNo, bool isWh = false);
+    Task<SerApiResult<object>> GetByNoAsync(string? reqPartPriceNo, bool isWh = false, string? dealerScope = null);
     Task<SerApiResult<object>> CreateDLAsync(ReqPartPriceSaveRqDto? rq, string actor);
-    Task<SerApiResult<object>> UpdateDLAsync(ReqPartPriceSaveRqDto? rq, string actor);
-    Task<SerApiResult<object>> DeleteDLAsync(string? reqPartPriceNo);
-    Task<SerApiResult<object>> SendDLAsync(string? reqPartPriceNo, string actor);
+    Task<SerApiResult<object>> UpdateDLAsync(ReqPartPriceSaveRqDto? rq, string actor, string? dealerScope = null);
+    Task<SerApiResult<object>> DeleteDLAsync(string? reqPartPriceNo, string? dealerScope = null);
+    Task<SerApiResult<object>> SendDLAsync(string? reqPartPriceNo, string actor, string? dealerScope = null);
     Task<string> BuildExportCsvAsync(string? reqPartPriceNo, DateTime? createFrom, DateTime? createTo, string? dmsStatus, string? tstStatus, string? dmsPartCode, string? dealerCode, bool isWh = false);
 }
 
@@ -156,13 +156,19 @@ public partial class ReqPartPriceService(AppDbContext db) : IReqPartPriceService
         return new SerPagedData<object>(rows.Select(ProjectHeader).ToList(), pageIndex, pageSize, total, pageCount);
     }
 
-    public async Task<SerApiResult<object>> GetByNoAsync(string? reqPartPriceNo, bool isWh = false)
+    public async Task<SerApiResult<object>> GetByNoAsync(string? reqPartPriceNo, bool isWh = false, string? dealerScope = null)
     {
         if (string.IsNullOrWhiteSpace(reqPartPriceNo))
             return new(false, 400, isWh ? "ErrCarSv.Req_PartPrice_Get_WH_DL" : "ErrCarSv.Req_PartPrice_Get_DL", "Số đề nghị (ReqPartPriceNo) không được trống.", null);
 
         var no = reqPartPriceNo.Trim().ToUpperInvariant();
-        var item = await db.ReqPartPrices.AsNoTracking().Include(x => x.Details).FirstOrDefaultAsync(x => x.ReqPartPriceNo == no);
+        var q = db.ReqPartPrices.AsNoTracking().Include(x => x.Details).Where(x => x.ReqPartPriceNo == no);
+        if (!string.IsNullOrWhiteSpace(dealerScope))
+        {
+            var dc = dealerScope.Trim().ToUpperInvariant();
+            q = q.Where(x => x.DealerCode == dc);
+        }
+        var item = await q.FirstOrDefaultAsync();
         if (item == null)
             return new(false, 404, "ErrCarSv.Req_PartPrice_CheckDB_ReqPartPriceNotFound", $"Không tìm thấy đề nghị cung cấp giá '{no}'.", null);
 
@@ -287,13 +293,19 @@ public partial class ReqPartPriceService(AppDbContext db) : IReqPartPriceService
         return new(true, 200, "0", "OK", new { req_PartPrice = ProjectHeader(entity), lst_Req_PartPriceDtl = entity.Details.Select(ProjectDetail).ToList() });
     }
 
-    public async Task<SerApiResult<object>> UpdateDLAsync(ReqPartPriceSaveRqDto? rq, string actor)
+    public async Task<SerApiResult<object>> UpdateDLAsync(ReqPartPriceSaveRqDto? rq, string actor, string? dealerScope = null)
     {
         if (rq?.Req_PartPrice == null || string.IsNullOrWhiteSpace(rq.Req_PartPrice.ReqPartPriceNo))
             return new(false, 400, "ErrCarSv.Req_PartPrice_Save", "Số đề nghị (ReqPartPriceNo) không được trống.", null);
 
         var no = rq.Req_PartPrice.ReqPartPriceNo.Trim().ToUpperInvariant();
-        var entity = await db.ReqPartPrices.Include(x => x.Details).FirstOrDefaultAsync(x => x.ReqPartPriceNo == no);
+        var q = db.ReqPartPrices.Include(x => x.Details).Where(x => x.ReqPartPriceNo == no);
+        if (!string.IsNullOrWhiteSpace(dealerScope))
+        {
+            var dc = dealerScope.Trim().ToUpperInvariant();
+            q = q.Where(x => x.DealerCode == dc);
+        }
+        var entity = await q.FirstOrDefaultAsync();
         if (entity == null)
             return new(false, 404, "ErrCarSv.Req_PartPrice_CheckDB_ReqPartPriceNotFound", $"Không tìm thấy đề nghị '{no}'.", null);
 
@@ -319,13 +331,19 @@ public partial class ReqPartPriceService(AppDbContext db) : IReqPartPriceService
         return new(true, 200, "0", "OK", new { req_PartPrice = ProjectHeader(entity), lst_Req_PartPriceDtl = entity.Details.Select(ProjectDetail).ToList() });
     }
 
-    public async Task<SerApiResult<object>> DeleteDLAsync(string? reqPartPriceNo)
+    public async Task<SerApiResult<object>> DeleteDLAsync(string? reqPartPriceNo, string? dealerScope = null)
     {
         if (string.IsNullOrWhiteSpace(reqPartPriceNo))
             return new(false, 400, "ErrCarSv.ReqPartPrice_DeleteDL_ReqPartPriceNoNotFound", "Số đề nghị (ReqPartPriceNo) không được trống.", null);
 
         var no = reqPartPriceNo.Trim().ToUpperInvariant();
-        var entity = await db.ReqPartPrices.Include(x => x.Details).FirstOrDefaultAsync(x => x.ReqPartPriceNo == no);
+        var q = db.ReqPartPrices.Include(x => x.Details).Where(x => x.ReqPartPriceNo == no);
+        if (!string.IsNullOrWhiteSpace(dealerScope))
+        {
+            var dc = dealerScope.Trim().ToUpperInvariant();
+            q = q.Where(x => x.DealerCode == dc);
+        }
+        var entity = await q.FirstOrDefaultAsync();
         if (entity == null)
             return new(false, 404, "ErrCarSv.ReqPartPrice_DeleteDL_ReqPartPriceNoNotFound", $"Không tìm thấy đề nghị '{no}'.", null);
 
@@ -341,18 +359,26 @@ public partial class ReqPartPriceService(AppDbContext db) : IReqPartPriceService
         return new(true, 200, "0", "OK", new { deleted = no });
     }
 
-    public async Task<SerApiResult<object>> SendDLAsync(string? reqPartPriceNo, string actor)
+    public async Task<SerApiResult<object>> SendDLAsync(string? reqPartPriceNo, string actor, string? dealerScope = null)
     {
         if (string.IsNullOrWhiteSpace(reqPartPriceNo))
             return new(false, 400, "ErrCarSv.Req_PartPrice_SentTST", "Số đề nghị (ReqPartPriceNo) không được trống.", null);
 
         var no = reqPartPriceNo.Trim().ToUpperInvariant();
-        var entity = await db.ReqPartPrices.Include(x => x.Details).FirstOrDefaultAsync(x => x.ReqPartPriceNo == no);
+        var q = db.ReqPartPrices.Include(x => x.Details).Where(x => x.ReqPartPriceNo == no);
+        if (!string.IsNullOrWhiteSpace(dealerScope))
+        {
+            var dc = dealerScope.Trim().ToUpperInvariant();
+            q = q.Where(x => x.DealerCode == dc);
+        }
+        var entity = await q.FirstOrDefaultAsync();
         if (entity == null)
             return new(false, 404, "ErrCarSv.Req_PartPrice_CheckDB_ReqPartPriceNotFound", $"Không tìm thấy đề nghị '{no}'.", null);
 
-        if (entity.DMSReqPartPriceStatus != "P" || entity.TSTReqPartPriceStatus != "1")
-            return new(false, 400, "ErrCarSv.Req_PartPrice_CheckDB_DMSReqPartPriceStatusNotMatch", "Chỉ được gửi NCC khi đề nghị đang ở trạng thái Mới tạo (P) và TST Chờ duyệt (1).", null);
+        if (entity.DMSReqPartPriceStatus != "P")
+            return new(false, 400, "ErrCarSv.Req_PartPrice_CheckDB_DMSReqPartPriceStatusNotMatch", "Chỉ được gửi NCC khi đề nghị đang ở trạng thái Mới tạo (P).", null);
+        if (entity.TSTReqPartPriceStatus != "1")
+            return new(false, 400, "ErrCarSv.Req_PartPrice_CheckDB_TSTReqPartPriceStatusNotMatch", "Chỉ được gửi NCC khi trạng thái TST đang là Chờ duyệt (1).", null);
 
         var now = DateTime.Now;
         entity.DMSReqPartPriceStatus = "A";

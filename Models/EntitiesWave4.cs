@@ -192,7 +192,7 @@ public class MstSerAppType : IOrgOwned
     public string AppTypeName { get; set; } = "";              // AppTypeName — Tên loại cuộc hẹn
 }
 
-/// <summary>Danh mục khoang sửa chữa xưởng — port 1:1 Ser_Cavity.</summary>
+/// <summary>Danh mục khoang sửa chữa xưởng — port 1:1 Ser_Cavity (15 cột nghiệp vụ).</summary>
 public class SerCavity : IOrgOwned
 {
     public int Id { get; set; }                                // CavityID
@@ -200,9 +200,17 @@ public class SerCavity : IOrgOwned
     public string CavityNo { get; set; } = "";                 // CavityNo — Mã khoang
     public string CavityName { get; set; } = "";               // CavityName — Tên khoang
     public string? CavityType { get; set; }                    // CavityType — Loại khoang (SCC/BDD/SCD)
+    public string? NewCavityType { get; set; }                 // NewCavityType — Tên loại khoang (từ Mst_Compartment)
     public string? DealerCode { get; set; }                    // DealerCode — Mã đại lý
+    public string? Status { get; set; } = "1";                 // Status — Trạng thái sử dụng ("1": Sẵn sàng, "2": Đang sửa, "0": Ngừng)
     public string IsActive { get; set; } = "1";                // IsActive — Hoạt động ("1"/"0")
     public string? Note { get; set; }                          // Note — Ghi chú
+    public DateTime? StartUseDate { get; set; }                // StartUseDate — Ngày bắt đầu sử dụng
+    public DateTime? FinishUseDate { get; set; }               // FinishUseDate — Ngày ngừng sử dụng
+    public DateTime CreatedDate { get; set; } = DateTime.Now;  // CreatedDate — Ngày tạo
+    public string? CreatedBy { get; set; }                     // CreatedBy — Người tạo
+    public DateTime? LogLUDateTime { get; set; }               // LogLUDateTime — Thời gian cập nhật cuối
+    public string? LogLUBy { get; set; }                       // LogLUBy — Người cập nhật cuối
 }
 
 /// <summary>

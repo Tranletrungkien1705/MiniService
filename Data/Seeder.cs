@@ -282,9 +282,9 @@ public static class Seeder
         if (!await db.SerCavities.AnyAsync())
         {
             db.SerCavities.AddRange(
-                new SerCavity { CavityNo = "K01", CavityName = "Khoang Bảo dưỡng nhanh 01", CavityType = "BDD", DealerCode = "VNN054", IsActive = "1" },
-                new SerCavity { CavityNo = "K02", CavityName = "Khoang Sửa chữa chung 02", CavityType = "SCC", DealerCode = "VNN054", IsActive = "1" },
-                new SerCavity { CavityNo = "K03", CavityName = "Khoang Đồng sơn 03", CavityType = "SCD", DealerCode = "VNN054", IsActive = "1" });
+                new SerCavity { CavityNo = "K01", CavityName = "Khoang Bảo dưỡng nhanh 01", CavityType = "BDD", NewCavityType = "Bảo dưỡng định kỳ", DealerCode = "VNN054", Status = "1", IsActive = "1", StartUseDate = new DateTime(2025, 1, 1), CreatedDate = DateTime.Now, CreatedBy = "seed" },
+                new SerCavity { CavityNo = "K02", CavityName = "Khoang Sửa chữa chung 02", CavityType = "SCC", NewCavityType = "Sửa chữa chung", DealerCode = "VNN054", Status = "1", IsActive = "1", StartUseDate = new DateTime(2025, 1, 1), CreatedDate = DateTime.Now, CreatedBy = "seed" },
+                new SerCavity { CavityNo = "K03", CavityName = "Khoang Đồng sơn 03", CavityType = "SCD", NewCavityType = "Đồng sơn", DealerCode = "VNN054", Status = "1", IsActive = "1", StartUseDate = new DateTime(2025, 1, 1), CreatedDate = DateTime.Now, CreatedBy = "seed" });
             await db.SaveChangesAsync();
         }
         // Wave 4: Demo Phiếu nhập kho (Ser_Inv_StockIn)
@@ -889,6 +889,24 @@ public static class Seeder
             db.ReqPartPrices.Add(req);
             await db.SaveChangesAsync();
         }
+        // Wave 10: Demo Ser_GroupRepair
+        if (!await db.SerGroupRepairs.AnyAsync())
+        {
+            db.SerGroupRepairs.AddRange(
+                new SerGroupRepair { GroupRNo = "TO01", DealerCode = "VNN054", GroupRName = "Tổ Cố vấn dịch vụ", Note = "Tiếp nhận & tư vấn sửa chữa", IsActive = "1", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new SerGroupRepair { GroupRNo = "TO02", DealerCode = "VNN054", GroupRName = "Tổ Sửa chữa chung", Note = "Bảo dưỡng định kỳ & máy gầm điện", IsActive = "1", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new SerGroupRepair { GroupRNo = "TO03", DealerCode = "VNN054", GroupRName = "Tổ Đồng sơn", Note = "Gò hàn & sơn thân vỏ", IsActive = "1", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 10: Demo Ser_Mst_Location
+        if (!await db.SerMstLocations.AnyAsync())
+        {
+            db.SerMstLocations.AddRange(
+                new SerMstLocation { LocationCode = "A-01-01", LocationName = "Kệ A1 tầng 1 (Lọc dầu / Bugi)", LocationType = 1, LocationSurface = 4, LocationHight = 2, StockNo = "KHO01", DealerCode = "VNN054", IsActive = "1", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new SerMstLocation { LocationCode = "A-01-02", LocationName = "Kệ A1 tầng 2 (Má phanh / Đĩa phanh)", LocationType = 1, LocationSurface = 4, LocationHight = 2, StockNo = "KHO01", DealerCode = "VNN054", IsActive = "1", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new SerMstLocation { LocationCode = "B-02-01", LocationName = "Khu B2 (Dầu nhớt & Hóa chất)", LocationType = 2, LocationSurface = 8, LocationHight = 3, StockNo = "KHO01", DealerCode = "VNN054", IsActive = "1", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
     }
 
     /// <summary>
@@ -1398,7 +1416,19 @@ public static class Seeder
                 ""DMSPartCode"" TEXT NOT NULL DEFAULT '', ""VieName"" TEXT, ""ReqPartPriceDtlStatus"" TEXT NOT NULL DEFAULT 'P',
                 ""TSTPrice"" TEXT NOT NULL DEFAULT '0', ""DateEffect"" TEXT, ""TSTPartCode"" TEXT, ""Remark"" TEXT,
                 ""LogLUDTime"" TEXT, ""LogLUBy"" TEXT)",
-            @"CREATE INDEX IF NOT EXISTS ""IX_ReqPartPriceDtls_OrgId_ReqPartPriceId_DMSPartCode"" ON ""ReqPartPriceDtls"" (""OrgId"", ""ReqPartPriceId"", ""DMSPartCode"")"
+            @"CREATE INDEX IF NOT EXISTS ""IX_ReqPartPriceDtls_OrgId_ReqPartPriceId_DMSPartCode"" ON ""ReqPartPriceDtls"" (""OrgId"", ""ReqPartPriceId"", ""DMSPartCode"")",
+            // Wave 10 SQLite tables & unique indexes
+            $@"CREATE TABLE IF NOT EXISTS ""SerGroupRepairs"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""GroupRNo"" TEXT NOT NULL DEFAULT '', ""DealerCode"" TEXT NOT NULL DEFAULT '', ""GroupRName"" TEXT NOT NULL DEFAULT '',
+                ""Note"" TEXT, ""IsActive"" TEXT NOT NULL DEFAULT '1',
+                ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerGroupRepairs_OrgId_DealerCode_GroupRNo"" ON ""SerGroupRepairs"" (""OrgId"", ""DealerCode"", ""GroupRNo"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerMstLocations"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""LocationCode"" TEXT NOT NULL DEFAULT '', ""LocationName"" TEXT NOT NULL DEFAULT '',
+                ""LocationType"" INTEGER NOT NULL DEFAULT 0, ""LocationSurface"" INTEGER NOT NULL DEFAULT 0, ""LocationHight"" INTEGER NOT NULL DEFAULT 0,
+                ""StockNo"" TEXT NOT NULL DEFAULT '', ""DealerCode"" TEXT NOT NULL DEFAULT '', ""IsActive"" TEXT NOT NULL DEFAULT '1',
+                ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstLocations_OrgId_DealerCode_LocationCode"" ON ""SerMstLocations"" (""OrgId"", ""DealerCode"", ""LocationCode"")"
         };
         foreach (var s in createSql)
             await db.Database.ExecuteSqlRawAsync(s);
@@ -1555,6 +1585,41 @@ public static class Seeder
         };
         foreach (var (col, ddl) in serviceCols)
             await AddSqliteColumnIfMissingAsync(db, "SerMstServices", col, ddl);
+
+        // Wave 10: mở rộng cột chuẩn 1:1 cho SerCavities, SerMstPartGroups, SerMstPartTypes, SerMstROComplaintDiagnosticErrors
+        var cavityCols = new (string col, string ddl)[]
+        {
+            ("NewCavityType", "TEXT"), ("Status", "TEXT DEFAULT '1'"),
+            ("StartUseDate", "TEXT"), ("FinishUseDate", "TEXT"),
+            ("CreatedDate", "TEXT NOT NULL DEFAULT '2026-01-01 00:00:00'"), ("CreatedBy", "TEXT"),
+            ("LogLUDateTime", "TEXT"), ("LogLUBy", "TEXT")
+        };
+        foreach (var (col, ddl) in cavityCols)
+            await AddSqliteColumnIfMissingAsync(db, "SerCavities", col, ddl);
+
+        var partGroupCols = new (string col, string ddl)[]
+        {
+            ("ParentID", "INTEGER"), ("FamilyID", "TEXT"), ("OrderID", "INTEGER"),
+            ("LogLUDateTime", "TEXT"), ("LogLUBy", "TEXT")
+        };
+        foreach (var (col, ddl) in partGroupCols)
+            await AddSqliteColumnIfMissingAsync(db, "SerMstPartGroups", col, ddl);
+
+        var partTypeCols = new (string col, string ddl)[]
+        {
+            ("LogLUDateTime", "TEXT"), ("LogLUBy", "TEXT"), ("TypeCodeTST", "TEXT")
+        };
+        foreach (var (col, ddl) in partTypeCols)
+            await AddSqliteColumnIfMissingAsync(db, "SerMstPartTypes", col, ddl);
+
+        var diagErrCols = new (string col, string ddl)[]
+        {
+            ("ErrorDesc", "TEXT"), ("Remark", "TEXT"),
+            ("CreatedDate", "TEXT NOT NULL DEFAULT '2026-01-01 00:00:00'"), ("CreatedBy", "TEXT"),
+            ("LogLUDateTime", "TEXT"), ("LogLUBy", "TEXT")
+        };
+        foreach (var (col, ddl) in diagErrCols)
+            await AddSqliteColumnIfMissingAsync(db, "SerMstROComplaintDiagnosticErrors", col, ddl);
     }
 
     private static async Task AddSqliteColumnIfMissingAsync(AppDbContext db, string table, string column, string ddlType)
@@ -2078,6 +2143,18 @@ public static class Seeder
             ""TSTPrice"" numeric(18,2) NOT NULL DEFAULT 0, ""DateEffect"" timestamp, ""TSTPartCode"" text, ""Remark"" text,
             ""LogLUDTime"" timestamp, ""LogLUBy"" text)");
         sql.Add(@"CREATE INDEX IF NOT EXISTS ""IX_ReqPartPriceDtls_OrgId_ReqPartPriceId_DMSPartCode"" ON miniservice.""ReqPartPriceDtls"" (""OrgId"", ""ReqPartPriceId"", ""DMSPartCode"")");
+        // Wave 10 Postgres tables & unique indexes
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerGroupRepairs"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""GroupRNo"" text NOT NULL DEFAULT '', ""DealerCode"" text NOT NULL DEFAULT '', ""GroupRName"" text NOT NULL DEFAULT '',
+            ""Note"" text, ""IsActive"" text NOT NULL DEFAULT '1',
+            ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerGroupRepairs_OrgId_DealerCode_GroupRNo"" ON miniservice.""SerGroupRepairs"" (""OrgId"", ""DealerCode"", ""GroupRNo"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerMstLocations"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""LocationCode"" text NOT NULL DEFAULT '', ""LocationName"" text NOT NULL DEFAULT '',
+            ""LocationType"" integer NOT NULL DEFAULT 0, ""LocationSurface"" integer NOT NULL DEFAULT 0, ""LocationHight"" integer NOT NULL DEFAULT 0,
+            ""StockNo"" text NOT NULL DEFAULT '', ""DealerCode"" text NOT NULL DEFAULT '', ""IsActive"" text NOT NULL DEFAULT '1',
+            ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SerMstLocations_OrgId_DealerCode_LocationCode"" ON miniservice.""SerMstLocations"" (""OrgId"", ""DealerCode"", ""LocationCode"")");
 
         // Cột bổ sung Postgres (Customers / Cars / ROs / Lines)
         var pgAlters = new (string tbl, string col, string typ)[]
@@ -2176,7 +2253,18 @@ public static class Seeder
             ("SerMstServices","IsActive","text NOT NULL DEFAULT '1'"),("SerMstServices","Factor","numeric(18,4) NOT NULL DEFAULT 1"),
             ("SerMstServices","ROType","text DEFAULT 'SCC'"),("SerMstServices","CreatedDate","timestamp NOT NULL DEFAULT now()"),
             ("SerMstServices","CreatedDTime","timestamp"),("SerMstServices","CreatedBy","text"),
-            ("SerMstServices","LogLUDateTime","timestamp"),("SerMstServices","LogLUBy","text")
+            ("SerMstServices","LogLUDateTime","timestamp"),("SerMstServices","LogLUBy","text"),
+            // Wave 10 mở rộng cột chuẩn 1:1
+            ("SerCavities","NewCavityType","text"),("SerCavities","Status","text DEFAULT '1'"),
+            ("SerCavities","StartUseDate","timestamp"),("SerCavities","FinishUseDate","timestamp"),
+            ("SerCavities","CreatedDate","timestamp NOT NULL DEFAULT now()"),("SerCavities","CreatedBy","text"),
+            ("SerCavities","LogLUDateTime","timestamp"),("SerCavities","LogLUBy","text"),
+            ("SerMstPartGroups","ParentID","integer"),("SerMstPartGroups","FamilyID","text"),("SerMstPartGroups","OrderID","integer"),
+            ("SerMstPartGroups","LogLUDateTime","timestamp"),("SerMstPartGroups","LogLUBy","text"),
+            ("SerMstPartTypes","LogLUDateTime","timestamp"),("SerMstPartTypes","LogLUBy","text"),("SerMstPartTypes","TypeCodeTST","text"),
+            ("SerMstROComplaintDiagnosticErrors","ErrorDesc","text"),("SerMstROComplaintDiagnosticErrors","Remark","text"),
+            ("SerMstROComplaintDiagnosticErrors","CreatedDate","timestamp NOT NULL DEFAULT now()"),("SerMstROComplaintDiagnosticErrors","CreatedBy","text"),
+            ("SerMstROComplaintDiagnosticErrors","LogLUDateTime","timestamp"),("SerMstROComplaintDiagnosticErrors","LogLUBy","text")
         };
         foreach (var (tbl, col, typ) in pgAlters)
             sql.Add($"ALTER TABLE miniservice.\"{tbl}\" ADD COLUMN IF NOT EXISTS \"{col}\" {typ}");

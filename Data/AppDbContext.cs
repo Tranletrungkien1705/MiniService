@@ -110,6 +110,9 @@ public class AppDbContext : DbContext
     public DbSet<SerEngineer> SerEngineers => Set<SerEngineer>();
     public DbSet<ReqPartPrice> ReqPartPrices => Set<ReqPartPrice>();
     public DbSet<ReqPartPriceDtl> ReqPartPriceDtls => Set<ReqPartPriceDtl>();
+    // Bảng 1:1 Wave 10 từ SerGroupRepair, SerMstLocation
+    public DbSet<SerGroupRepair> SerGroupRepairs => Set<SerGroupRepair>();
+    public DbSet<SerMstLocation> SerMstLocations => Set<SerMstLocation>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -742,6 +745,17 @@ public class AppDbContext : DbContext
             e.HasIndex(x => new { x.OrgId, x.ReqPartPriceId, x.DMSPartCode });
             e.Property(x => x.TSTPrice).HasPrecision(18, 2);
             e.HasOne(x => x.ReqPartPrice).WithMany(x => x.Details).HasForeignKey(x => x.ReqPartPriceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        // ===== WAVE 10 =====
+        b.Entity<SerGroupRepair>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.GroupRNo }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerMstLocation>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.LocationCode }).IsUnique();
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
     }
