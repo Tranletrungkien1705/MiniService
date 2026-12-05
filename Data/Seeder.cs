@@ -487,6 +487,129 @@ public static class Seeder
                 await db.SaveChangesAsync();
             }
         }
+        // Wave 6: Demo Gia hạn bảo hành (Ser_MST_ROWarrantyRenewal) + cập nhật thông tin BH cho xe mẫu
+        if (!await db.SerMstROWarrantyRenewals.AnyAsync())
+        {
+            var car1 = await db.Cars.OrderBy(c => c.Id).FirstOrDefaultAsync();
+            if (car1 != null && !car1.WarrantyRegistrationDate.HasValue)
+            {
+                car1.WarrantyRegistrationDate = DateTime.Now.Date.AddYears(-1);
+                car1.WarrantyExpiresDate = DateTime.Now.Date.AddYears(4);
+                car1.CusConfirmedWarrantyDate = DateTime.Now.Date.AddYears(-1);
+                car1.WarrantyKM = 100000;
+                car1.BatteryNo = car1.BatteryNo ?? "BAT-AC-001";
+                car1.SerialNo = car1.SerialNo ?? "AVN-AC-001";
+            }
+            db.SerMstROWarrantyRenewals.AddRange(
+                new SerMstROWarrantyRenewal
+                {
+                    VIN = "RLHXXAC001", WrtReneCateCode = "EXT2Y",
+                    WrtReneCateName = "Gia hạn bảo hành 2 năm / 40.000 km",
+                    WrtReneDate = DateTime.Now.Date.AddMonths(-2),
+                    Remark = "Gói gia hạn chính hãng Hyundai", DealerCode = "VNN054",
+                    IsActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed"
+                },
+                new SerMstROWarrantyRenewal
+                {
+                    VIN = "RLHXXTC002", WrtReneCateCode = "EXT1Y",
+                    WrtReneCateName = "Gia hạn bảo hành 1 năm / 20.000 km",
+                    WrtReneDate = DateTime.Now.Date.AddMonths(-1),
+                    Remark = "Gia hạn khách hàng thân thiết", DealerCode = "VNN054",
+                    IsActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed"
+                });
+            await db.SaveChangesAsync();
+        }
+        // Wave 6: Demo Khiếu nại iCIC (Claim_ByPlateNo)
+        if (!await db.IcicClaimByPlateNos.AnyAsync())
+        {
+            db.IcicClaimByPlateNos.AddRange(
+                new IcicClaimByPlateNo
+                {
+                    ClaimNo = "KN-2026-0001", PlateNo = "30A-123.45", FrameNo = "RLHXXAC001",
+                    CreatDate = DateTime.Now.AddDays(-10), ReceiveDate = DateTime.Now.AddDays(-9),
+                    DealerCode = "VNN054", CusRequest = "Kiểm tra tiếng ồn gầm trước bên phụ",
+                    ProcessDetail = "Đã siết lại thanh cân bằng và bàn giao xe cho khách"
+                });
+            await db.SaveChangesAsync();
+        }
+        // Wave 6: Demo Yêu cầu PDI (Dlr_PDIRequest + Dlr_PDIRequestDtl)
+        if (!await db.DlrPDIRequests.AnyAsync())
+        {
+            db.DlrPDIRequests.Add(new DlrPDIRequest
+            {
+                DealerCode = "VNN054", DlrPDIReqNo = "PDI-VNN054-261201",
+                CreatedDate = DateTime.Now.AddDays(-2), ApprovedDate = DateTime.Now.AddDays(-1),
+                Remark = "Yêu cầu PDI xe giao tháng 12", DlrPDIReqStatus = "A",
+                CreatedBy = "seed", FlagAccessory = "1", VinTotal = 1, VinFTotal = 0,
+                Details =
+                [
+                    new DlrPDIRequestDtl
+                    {
+                        DlrPDIReqNo = "PDI-VNN054-261201", VIN = "RLHXXPDI202600001",
+                        CVModelCode = "ACCENT24", MCMModelName = "Hyundai Accent 1.5 AT",
+                        CVSpecCode = "AC15AT", MCSSpecDescription = "Accent 1.5 AT Đặc biệt",
+                        MCCColorNameVn = "Trắng", DCDDlvExpectedDate = DateTime.Now.AddDays(3),
+                        DlrContractNo = "HD-2026-088", DDCFullName = "Lê Minh Hoàng",
+                        DlrPDIReqDtlStatus = "A", CVSerialNo = "AVN-PDI-001", CVBatteryNo = "BAT-PDI-001"
+                    }
+                ]
+            });
+            await db.SaveChangesAsync();
+        }
+        // Wave 6: Demo Định mức vật tư BOM (Mst_BOM + Mst_BOMDtl)
+        if (!await db.MstBOMs.AnyAsync())
+        {
+            db.MstBOMs.AddRange(
+                new MstBOM
+                {
+                    BOMCode = "BOM-BD20K", BOMDesc = "Định mức bảo dưỡng cấp 20.000km",
+                    Remark = "Áp dụng xe xăng 1.4-1.6L", FlagActive = "1",
+                    LogLUDateTime = DateTime.Now, LogLUBy = "seed",
+                    Details =
+                    [
+                        new MstBOMDtl { BOMCode = "BOM-BD20K", PartCode = "PT001", PartName = "Dầu động cơ Hyundai 5W-30 (4L)", Unit = "bình", QtyMin = 1, LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                        new MstBOMDtl { BOMCode = "BOM-BD20K", PartCode = "PT002", PartName = "Lọc dầu", Unit = "cái", QtyMin = 1, LogLUDateTime = DateTime.Now, LogLUBy = "seed" }
+                    ]
+                },
+                new MstBOM
+                {
+                    BOMCode = "BOM-BD40K", BOMDesc = "Định mức bảo dưỡng cấp 40.000km",
+                    Remark = "Bảo dưỡng cấp lớn", FlagActive = "1",
+                    LogLUDateTime = DateTime.Now, LogLUBy = "seed",
+                    Details =
+                    [
+                        new MstBOMDtl { BOMCode = "BOM-BD40K", PartCode = "PT001", PartName = "Dầu động cơ Hyundai 5W-30 (4L)", Unit = "bình", QtyMin = 1, LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                        new MstBOMDtl { BOMCode = "BOM-BD40K", PartCode = "PT003", PartName = "Lọc gió động cơ", Unit = "cái", QtyMin = 1, LogLUDateTime = DateTime.Now, LogLUBy = "seed" }
+                    ]
+                });
+            await db.SaveChangesAsync();
+        }
+        // Wave 6: Demo Lịch làm việc (Mst_Calendar)
+        if (!await db.MstCalendars.AnyAsync())
+        {
+            var yr = DateTime.Now.Year;
+            var calRows = new List<MstCalendar>();
+            for (var d = new DateTime(yr, 1, 1); d <= new DateTime(yr, 1, 14); d = d.AddDays(1))
+            {
+                calRows.Add(new MstCalendar
+                {
+                    CalendarType = "SERVICE", Date = d.ToString("yyyy-MM-dd"),
+                    StatusValue = d.DayOfWeek == DayOfWeek.Sunday ? "0" : "1",
+                    LogLUDateTime = DateTime.Now, LogLUBy = "seed"
+                });
+            }
+            db.MstCalendars.AddRange(calRows);
+            await db.SaveChangesAsync();
+        }
+        // Wave 6: Demo Loại khoang sửa chữa (Mst_Compartment)
+        if (!await db.MstCompartments.AnyAsync())
+        {
+            db.MstCompartments.AddRange(
+                new MstCompartment { CompartmentCode = "KH-BD", CompartmentName = "Khoang bảo dưỡng nhanh", FlagActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new MstCompartment { CompartmentCode = "KH-SCC", CompartmentName = "Khoang sửa chữa chung", FlagActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new MstCompartment { CompartmentCode = "KH-DS", CompartmentName = "Khoang đồng sơn", FlagActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
     }
 
     /// <summary>
@@ -813,7 +936,46 @@ public static class Seeder
                 ""QtyPay"" TEXT NOT NULL DEFAULT '0', ""Price"" TEXT NOT NULL DEFAULT '0', ""VAT"" TEXT NOT NULL DEFAULT '0',
                 ""PriceAfterVAT"" TEXT NOT NULL DEFAULT '0', ""QtyInventory"" TEXT NOT NULL DEFAULT '0',
                 ""LocationID"" TEXT, ""LocationCode"" TEXT, ""LocationName"" TEXT,
-                ""SupplierPaymentDtlStatus"" TEXT NOT NULL DEFAULT 'P', ""LogLUDTime"" TEXT, ""LogLUBy"" TEXT)"
+                ""SupplierPaymentDtlStatus"" TEXT NOT NULL DEFAULT 'P', ""LogLUDTime"" TEXT, ""LogLUBy"" TEXT)",
+            // Wave 6 SQLite tables & unique indexes
+            $@"CREATE TABLE IF NOT EXISTS ""SerMstROWarrantyRenewals"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""VIN"" TEXT NOT NULL DEFAULT '', ""WrtReneCateCode"" TEXT NOT NULL DEFAULT '', ""WrtReneCateName"" TEXT NOT NULL DEFAULT '',
+                ""WrtReneDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""Remark"" TEXT, ""DealerCode"" TEXT, ""IsActive"" TEXT NOT NULL DEFAULT '1',
+                ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE INDEX IF NOT EXISTS ""IX_SerMstROWarrantyRenewals_OrgId_VIN_WrtReneCateCode"" ON ""SerMstROWarrantyRenewals"" (""OrgId"", ""VIN"", ""WrtReneCateCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""IcicClaimByPlateNos"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""ClaimNo"" TEXT NOT NULL DEFAULT '', ""PlateNo"" TEXT NOT NULL DEFAULT '', ""FrameNo"" TEXT,
+                ""CreatDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""ReceiveDate"" TEXT, ""DealerCode"" TEXT,
+                ""CusRequest"" TEXT, ""ProcessDetail"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_IcicClaimByPlateNos_OrgId_ClaimNo"" ON ""IcicClaimByPlateNos"" (""OrgId"", ""ClaimNo"")",
+            $@"CREATE TABLE IF NOT EXISTS ""DlrPDIRequests"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""DealerCode"" TEXT NOT NULL DEFAULT '', ""DlrPDIReqNo"" TEXT NOT NULL DEFAULT '',
+                ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""ApprovedDate"" TEXT, ""Remark"" TEXT,
+                ""DlrPDIReqStatus"" TEXT NOT NULL DEFAULT 'A', ""CreatedBy"" TEXT, ""FlagAccessory"" TEXT NOT NULL DEFAULT '0',
+                ""VinTotal"" INTEGER NOT NULL DEFAULT 0, ""VinFTotal"" INTEGER NOT NULL DEFAULT 0)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_DlrPDIRequests_OrgId_DlrPDIReqNo"" ON ""DlrPDIRequests"" (""OrgId"", ""DlrPDIReqNo"")",
+            $@"CREATE TABLE IF NOT EXISTS ""DlrPDIRequestDtls"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""DlrPDIRequestId"" INTEGER NOT NULL DEFAULT 0, ""DlrPDIReqNo"" TEXT NOT NULL DEFAULT '', ""VIN"" TEXT NOT NULL DEFAULT '',
+                ""CVModelCode"" TEXT, ""MCMModelName"" TEXT, ""CVSpecCode"" TEXT, ""MCSSpecDescription"" TEXT, ""MCCColorNameVn"" TEXT,
+                ""DCDDlvExpectedDate"" TEXT, ""DlrContractNo"" TEXT, ""DDCFullName"" TEXT, ""RONo"" TEXT, ""ROCreatedDate"" TEXT, ""ROStatus"" TEXT,
+                ""DlrPDIReqDtlStatus"" TEXT NOT NULL DEFAULT 'A', ""CVSerialNo"" TEXT, ""CVBatteryNo"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_DlrPDIRequestDtls_OrgId_DlrPDIRequestId_VIN"" ON ""DlrPDIRequestDtls"" (""OrgId"", ""DlrPDIRequestId"", ""VIN"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MstBOMs"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""BOMCode"" TEXT NOT NULL DEFAULT '', ""BOMDesc"" TEXT NOT NULL DEFAULT '', ""Remark"" TEXT,
+                ""FlagActive"" TEXT NOT NULL DEFAULT '1', ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstBOMs_OrgId_BOMCode"" ON ""MstBOMs"" (""OrgId"", ""BOMCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MstBOMDtls"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""BOMId"" INTEGER NOT NULL DEFAULT 0, ""BOMCode"" TEXT NOT NULL DEFAULT '', ""PartCode"" TEXT NOT NULL DEFAULT '',
+                ""PartName"" TEXT, ""Unit"" TEXT, ""QtyMin"" TEXT NOT NULL DEFAULT '0', ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstBOMDtls_OrgId_BOMId_PartCode"" ON ""MstBOMDtls"" (""OrgId"", ""BOMId"", ""PartCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MstCalendars"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""CalendarType"" TEXT NOT NULL DEFAULT 'DEFAULT', ""Date"" TEXT NOT NULL DEFAULT '', ""StatusValue"" TEXT NOT NULL DEFAULT '1',
+                ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstCalendars_OrgId_CalendarType_Date"" ON ""MstCalendars"" (""OrgId"", ""CalendarType"", ""Date"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MstCompartments"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""CompartmentCode"" TEXT NOT NULL DEFAULT '', ""CompartmentName"" TEXT NOT NULL DEFAULT '', ""FlagActive"" TEXT NOT NULL DEFAULT '1',
+                ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstCompartments_OrgId_CompartmentCode"" ON ""MstCompartments"" (""OrgId"", ""CompartmentCode"")"
         };
         foreach (var s in createSql)
             await db.Database.ExecuteSqlRawAsync(s);
@@ -1312,6 +1474,44 @@ public static class Seeder
             ""PriceAfterVAT"" numeric(18,2) NOT NULL DEFAULT 0, ""QtyInventory"" numeric(18,2) NOT NULL DEFAULT 0,
             ""LocationID"" text, ""LocationCode"" text, ""LocationName"" text,
             ""SupplierPaymentDtlStatus"" text NOT NULL DEFAULT 'P', ""LogLUDTime"" timestamp, ""LogLUBy"" text)");
+        // Wave 6 Postgres tables & unique indexes
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerMstROWarrantyRenewals"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""VIN"" text NOT NULL DEFAULT '', ""WrtReneCateCode"" text NOT NULL DEFAULT '', ""WrtReneCateName"" text NOT NULL DEFAULT '',
+            ""WrtReneDate"" timestamp NOT NULL DEFAULT now(), ""Remark"" text, ""DealerCode"" text, ""IsActive"" text NOT NULL DEFAULT '1',
+            ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""IcicClaimByPlateNos"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""ClaimNo"" text NOT NULL DEFAULT '', ""PlateNo"" text NOT NULL DEFAULT '', ""FrameNo"" text,
+            ""CreatDate"" timestamp NOT NULL DEFAULT now(), ""ReceiveDate"" timestamp, ""DealerCode"" text,
+            ""CusRequest"" text, ""ProcessDetail"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_IcicClaimByPlateNos_OrgId_ClaimNo"" ON miniservice.""IcicClaimByPlateNos"" (""OrgId"", ""ClaimNo"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""DlrPDIRequests"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""DealerCode"" text NOT NULL DEFAULT '', ""DlrPDIReqNo"" text NOT NULL DEFAULT '',
+            ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""ApprovedDate"" timestamp, ""Remark"" text,
+            ""DlrPDIReqStatus"" text NOT NULL DEFAULT 'A', ""CreatedBy"" text, ""FlagAccessory"" text NOT NULL DEFAULT '0',
+            ""VinTotal"" integer NOT NULL DEFAULT 0, ""VinFTotal"" integer NOT NULL DEFAULT 0)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_DlrPDIRequests_OrgId_DlrPDIReqNo"" ON miniservice.""DlrPDIRequests"" (""OrgId"", ""DlrPDIReqNo"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""DlrPDIRequestDtls"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""DlrPDIRequestId"" integer NOT NULL DEFAULT 0, ""DlrPDIReqNo"" text NOT NULL DEFAULT '', ""VIN"" text NOT NULL DEFAULT '',
+            ""CVModelCode"" text, ""MCMModelName"" text, ""CVSpecCode"" text, ""MCSSpecDescription"" text, ""MCCColorNameVn"" text,
+            ""DCDDlvExpectedDate"" timestamp, ""DlrContractNo"" text, ""DDCFullName"" text, ""RONo"" text, ""ROCreatedDate"" timestamp, ""ROStatus"" text,
+            ""DlrPDIReqDtlStatus"" text NOT NULL DEFAULT 'A', ""CVSerialNo"" text, ""CVBatteryNo"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_DlrPDIRequestDtls_OrgId_DlrPDIRequestId_VIN"" ON miniservice.""DlrPDIRequestDtls"" (""OrgId"", ""DlrPDIRequestId"", ""VIN"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstBOMs"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""BOMCode"" text NOT NULL DEFAULT '', ""BOMDesc"" text NOT NULL DEFAULT '', ""Remark"" text,
+            ""FlagActive"" text NOT NULL DEFAULT '1', ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstBOMs_OrgId_BOMCode"" ON miniservice.""MstBOMs"" (""OrgId"", ""BOMCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstBOMDtls"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""BOMId"" integer NOT NULL DEFAULT 0, ""BOMCode"" text NOT NULL DEFAULT '', ""PartCode"" text NOT NULL DEFAULT '',
+            ""PartName"" text, ""Unit"" text, ""QtyMin"" numeric(18,2) NOT NULL DEFAULT 0, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstBOMDtls_OrgId_BOMId_PartCode"" ON miniservice.""MstBOMDtls"" (""OrgId"", ""BOMId"", ""PartCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstCalendars"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""CalendarType"" text NOT NULL DEFAULT 'DEFAULT', ""Date"" text NOT NULL DEFAULT '', ""StatusValue"" text NOT NULL DEFAULT '1',
+            ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstCalendars_OrgId_CalendarType_Date"" ON miniservice.""MstCalendars"" (""OrgId"", ""CalendarType"", ""Date"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstCompartments"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""CompartmentCode"" text NOT NULL DEFAULT '', ""CompartmentName"" text NOT NULL DEFAULT '', ""FlagActive"" text NOT NULL DEFAULT '1',
+            ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstCompartments_OrgId_CompartmentCode"" ON miniservice.""MstCompartments"" (""OrgId"", ""CompartmentCode"")");
 
         // Cột bổ sung Postgres (Customers / Cars / ROs / Lines)
         var pgAlters = new (string tbl, string col, string typ)[]

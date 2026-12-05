@@ -70,6 +70,15 @@ public class AppDbContext : DbContext
     public DbSet<BtlBulletinVIN> BtlBulletinVINs => Set<BtlBulletinVIN>();
     public DbSet<SerSupplierPayment> SerSupplierPayments => Set<SerSupplierPayment>();
     public DbSet<SerSupplierPaymentDtl> SerSupplierPaymentDtls => Set<SerSupplierPaymentDtl>();
+    // Bảng 1:1 Wave 6 từ CarWarrantyInformation, DealerHistoryShareMng, DlrPDIRequest, MstBOM, MstCalendar, MstCompartment
+    public DbSet<SerMstROWarrantyRenewal> SerMstROWarrantyRenewals => Set<SerMstROWarrantyRenewal>();
+    public DbSet<IcicClaimByPlateNo> IcicClaimByPlateNos => Set<IcicClaimByPlateNo>();
+    public DbSet<DlrPDIRequest> DlrPDIRequests => Set<DlrPDIRequest>();
+    public DbSet<DlrPDIRequestDtl> DlrPDIRequestDtls => Set<DlrPDIRequestDtl>();
+    public DbSet<MstBOM> MstBOMs => Set<MstBOM>();
+    public DbSet<MstBOMDtl> MstBOMDtls => Set<MstBOMDtl>();
+    public DbSet<MstCalendar> MstCalendars => Set<MstCalendar>();
+    public DbSet<MstCompartment> MstCompartments => Set<MstCompartment>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -508,6 +517,51 @@ public class AppDbContext : DbContext
             e.Property(x => x.PriceAfterVAT).HasPrecision(18, 2);
             e.Property(x => x.QtyInventory).HasPrecision(18, 2);
             e.HasOne(x => x.Payment).WithMany(x => x.Details).HasForeignKey(x => x.SupplierPaymentId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        // ===== WAVE 6 =====
+        b.Entity<SerMstROWarrantyRenewal>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.VIN, x.WrtReneCateCode });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<IcicClaimByPlateNo>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ClaimNo }).IsUnique();
+            e.HasIndex(x => new { x.OrgId, x.PlateNo });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<DlrPDIRequest>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DlrPDIReqNo }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<DlrPDIRequestDtl>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DlrPDIRequestId, x.VIN }).IsUnique();
+            e.HasOne(x => x.Request).WithMany(x => x.Details).HasForeignKey(x => x.DlrPDIRequestId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MstBOM>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.BOMCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MstBOMDtl>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.BOMId, x.PartCode }).IsUnique();
+            e.Property(x => x.QtyMin).HasPrecision(18, 2);
+            e.HasOne(x => x.Bom).WithMany(x => x.Details).HasForeignKey(x => x.BOMId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MstCalendar>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.CalendarType, x.Date }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MstCompartment>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.CompartmentCode }).IsUnique();
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
     }

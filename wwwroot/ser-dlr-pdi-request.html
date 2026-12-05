@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yêu Cầu PDI Giao Xe 1:1 (Dlr_PDIRequest) — MiniService</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background: #f4f6fb; font-size: 13px; }
+    .card { border: none; box-shadow: 0 2px 8px rgba(15,23,42,.06); border-radius: 10px; }
+    .table th { font-size: 11px; text-transform: uppercase; color: #64748b; background: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-dark bg-dark px-3 py-2">
+  <div class="container-fluid d-flex justify-content-between align-items-center">
+    <a class="navbar-brand fs-6 mb-0" href="/">MiniService · <span class="text-info">Wave 6 1:1</span></a>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-light" href="/ser-ro.html">Lệnh SC 1:1</a>
+      <a class="btn btn-sm btn-outline-light" href="/">← Dashboard</a>
+    </div>
+  </div>
+</nav>
+
+<main class="container-fluid py-3 px-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="h5 mb-0 fw-bold">Quản Lý Yêu Cầu PDI Giao Xe <span class="badge bg-primary">port 1:1 DlrPDIRequestController.cs — Dlr_PDIRequest</span></h1>
+      <div class="text-muted small">SearchDL/HQ/WH · GetByDlrPDIReqNo · GetROForCreateDL (đồng bộ KH/Xe &amp; tạo RO PDI) · Export CSV</div>
+    </div>
+    <div class="d-flex gap-2">
+      <button id="btnExportDL" class="btn btn-sm btn-outline-secondary">Xuất CSV DL</button>
+      <button id="btnExportHQ" class="btn btn-sm btn-outline-secondary">Xuất CSV HQ</button>
+    </div>
+  </div>
+
+  <div id="alertBox" class="alert d-none py-2 mb-3"></div>
+
+  <div class="card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-2"><label class="form-label small mb-0">Số YC PDI</label><input id="fNo" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Số VIN</label><input id="fVin" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Số hợp đồng</label><input id="fCtr" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Đại lý</label><input id="fDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
+      <div class="col-md-4 d-flex gap-2">
+        <button id="btnSearchDL" class="btn btn-sm btn-primary">SearchDL</button>
+        <button id="btnSearchHQ" class="btn btn-sm btn-outline-primary">SearchHQ</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-5">
+      <div class="card p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold">Danh sách yêu cầu PDI</span>
+          <span id="pagingInfo" class="small text-muted"></span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead><tr><th>Số YC PDI</th><th>Đại lý</th><th>TT</th><th>SL xe</th><th>Phụ kiện</th></tr></thead>
+            <tbody id="pdiTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-7">
+      <div class="card p-3">
+        <div class="fw-bold mb-2" id="dtlTitle">Chi tiết xe trong Yêu cầu PDI</div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead><tr><th>VIN</th><th>Model</th><th>Màu</th><th>Hợp đồng</th><th>Khách hàng</th><th>RO</th><th>Thao tác</th></tr></thead>
+            <tbody id="dtlTbody"></tbody>
+          </table>
+        </div>
+        <div id="roPrefill" class="small mt-2 p-2 bg-light rounded d-none"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const API = "/api/v1/dlr-pdi-request";
+let currentMode = "dl";
+function esc(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function showAlert(ok, msg) {
+  const b = document.getElementById("alertBox");
+  b.className = "alert py-2 mb-3 " + (ok ? "alert-success" : "alert-danger");
+  b.textContent = msg;
+}
+function qs() {
+  return new URLSearchParams({
+    dealerCode: document.getElementById("fDealer").value.trim(),
+    dlrPDIReqNo: document.getElementById("fNo").value.trim(),
+    vin: document.getElementById("fVin").value.trim(),
+    dlrContractNo: document.getElementById("fCtr").value.trim(),
+    ft_PageIndex: 0, ft_PageSize: 20
+  });
+}
+async function loadList(mode) {
+  currentMode = mode;
+  const r = await fetch(`${API}/search-${mode}?${qs()}`);
+  const d = await r.json();
+  const list = d.items || [];
+  document.getElementById("pagingInfo").textContent = `${list.length} / ${d.itemCount ?? list.length} YC`;
+  document.getElementById("pdiTbody").innerHTML = list.map(x => `
+    <tr data-no="${esc(x.dlrPDIReqNo)}" style="cursor:pointer">
+      <td class="mono fw-semibold">${esc(x.dlrPDIReqNo)}</td>
+      <td class="mono">${esc(x.dealerCode)}</td>
+      <td><span class="badge bg-success">${esc(x.dlrPDIReqStatus)}</span></td>
+      <td>${esc(x.vinFTotal)}/${esc(x.vinTotal)}</td>
+      <td>${x.flagAccessory === "1" ? "Có" : "Không"}</td>
+    </tr>`).join("") || '<tr><td colspan="5" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
+  if (list.length > 0) loadDetail(list[0].dlrPDIReqNo);
+}
+async function loadDetail(reqNo) {
+  const r = await fetch(`${API}/by-no-${currentMode}?${new URLSearchParams({ dlrPDIReqNo: reqNo, dealerCode: document.getElementById("fDealer").value.trim() })}`);
+  const j = await r.json();
+  if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+  const dtls = j.data?.lst_Dlr_PDIRequestDtl || [];
+  document.getElementById("dtlTitle").textContent = `Chi tiết YC PDI: ${reqNo}`;
+  document.getElementById("dtlTbody").innerHTML = dtls.map(d => `
+    <tr>
+      <td class="mono">${esc(d.vin)}</td>
+      <td>${esc(d.mcmModelName || d.cvModelCode)}</td>
+      <td>${esc(d.mccColorNameVn)}</td>
+      <td class="mono">${esc(d.dlrContractNo)}</td>
+      <td>${esc(d.ddcFullName)}</td>
+      <td class="mono">${esc(d.roNo || "-")}</td>
+      <td><button data-req="${esc(d.dlrPDIReqNo)}" data-vin="${esc(d.vin)}" class="btn btn-sm btn-outline-success py-0 px-1">Tạo RO PDI</button></td>
+    </tr>`).join("") || '<tr><td colspan="7" class="text-center text-muted py-2">Không có xe</td></tr>';
+}
+async function createRoPrefill(reqNo, vin) {
+  const r = await fetch(`${API}/get-ro-for-create-dl?${new URLSearchParams({ dlrPDIReqNo: reqNo, vin, dealerCode: document.getElementById("fDealer").value.trim() })}`, { method: "POST" });
+  const j = await r.json();
+  if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+  const ro = j.data?.ser_RO;
+  const box = document.getElementById("roPrefill");
+  box.classList.remove("d-none");
+  box.innerHTML = `<strong>Dữ liệu đồng bộ Ser_RO:</strong> CusID=${esc(ro.cusID)}, CarID=${esc(ro.carID)}, VIN=${esc(ro.frameNo)}, Yêu cầu=${esc(ro.cusRequest)}`;
+  showAlert(true, `Đã đồng bộ KH/Xe và chuẩn bị dữ liệu tạo RO PDI cho VIN ${vin}.`);
+}
+document.getElementById("btnSearchDL").addEventListener("click", () => loadList("dl"));
+document.getElementById("btnSearchHQ").addEventListener("click", () => loadList("hq"));
+document.getElementById("btnExportDL").addEventListener("click", () => { window.location.href = `${API}/export-dl?${qs()}`; });
+document.getElementById("btnExportHQ").addEventListener("click", () => { window.location.href = `${API}/export-hq?${qs()}`; });
+document.getElementById("pdiTbody").addEventListener("click", e => {
+  const tr = e.target.closest("tr[data-no]");
+  if (tr) loadDetail(tr.dataset.no);
+});
+document.getElementById("dtlTbody").addEventListener("click", e => {
+  const btn = e.target.closest("button[data-req]");
+  if (btn) createRoPrefill(btn.dataset.req, btn.dataset.vin);
+});
+loadList("dl");
+</script>
+</body>
+</html>
