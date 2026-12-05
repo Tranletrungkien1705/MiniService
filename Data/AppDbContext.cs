@@ -94,6 +94,16 @@ public class AppDbContext : DbContext
     public DbSet<MstCarModelStd> MstCarModelStds => Set<MstCarModelStd>();
     public DbSet<MstDealerBankAccount> MstDealerBankAccounts => Set<MstDealerBankAccount>();
     public DbSet<MstDealer> MstDealers => Set<MstDealer>();
+    // Bảng 1:1 Wave 8 từ MstDealerTarget, MstDealerTargetType, MstDeliveryLocation, MstDistrict, MstParam, MstPlateColor, MstProvince, MstStaff
+    public DbSet<MstDealerTargetType> MstDealerTargetTypes => Set<MstDealerTargetType>();
+    public DbSet<MstDealerTarget> MstDealerTargets => Set<MstDealerTarget>();
+    public DbSet<MstDealerTargetDetail> MstDealerTargetDetails => Set<MstDealerTargetDetail>();
+    public DbSet<MstDeliveryLocation> MstDeliveryLocations => Set<MstDeliveryLocation>();
+    public DbSet<MstDistrict> MstDistricts => Set<MstDistrict>();
+    public DbSet<MstParam> MstParams => Set<MstParam>();
+    public DbSet<MstPlateColor> MstPlateColors => Set<MstPlateColor>();
+    public DbSet<MstProvince> MstProvinces => Set<MstProvince>();
+    public DbSet<MstStaff> MstStaffs => Set<MstStaff>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -651,6 +661,53 @@ public class AppDbContext : DbContext
         b.Entity<MstDealer>(e =>
         {
             e.HasIndex(x => new { x.OrgId, x.DealerCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        // ===== WAVE 8 =====
+        b.Entity<MstDealerTargetType>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.TargetTypeCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MstDealerTarget>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.TargetYear }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MstDealerTargetDetail>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerTargetId, x.DealerCode, x.TargetMonth, x.TargetTypeCode }).IsUnique();
+            e.HasOne(x => x.Target).WithMany(x => x.Details).HasForeignKey(x => x.DealerTargetId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MstDeliveryLocation>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.DeliveryLocationCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MstDistrict>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ProvinceCode, x.DistrictCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MstParam>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.ParamType, x.ParamCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MstPlateColor>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.PlateColorCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MstProvince>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ProvinceCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MstStaff>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.StaffCode }).IsUnique();
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
     }

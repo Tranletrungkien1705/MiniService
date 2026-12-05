@@ -763,6 +763,86 @@ public static class Seeder
                 });
             await db.SaveChangesAsync();
         }
+        // Wave 8: Demo Mst_DealerTargetType
+        if (!await db.MstDealerTargetTypes.AnyAsync())
+        {
+            db.MstDealerTargetTypes.AddRange(
+                new MstDealerTargetType { TargetTypeCode = "RO_COUNT", Idx = 1, TargetTypeName = "Số lượt xe vào xưởng (RO)", FlagActive = "1", Remark = "Chỉ tiêu lượt xe sửa chữa", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new MstDealerTargetType { TargetTypeCode = "PART_REV", Idx = 2, TargetTypeName = "Doanh thu phụ tùng (VNĐ)", FlagActive = "1", Remark = "Chỉ tiêu doanh thu phụ tùng chính hãng", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new MstDealerTargetType { TargetTypeCode = "LAB_REV", Idx = 3, TargetTypeName = "Doanh thu công lao động (VNĐ)", FlagActive = "1", Remark = "Chỉ tiêu doanh thu dịch vụ", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 8: Demo Mst_DealerTarget + Mst_DealerTargetDetail
+        if (!await db.MstDealerTargets.AnyAsync())
+        {
+            var tgt = new MstDealerTarget
+            {
+                TargetYear = "2026", CreatedBy = "htc-admin", CreatedDateTime = DateTime.Now,
+                UpdateBy = "htc-admin", UpdateDateTime = DateTime.Now, LogLUBy = "seed", LogLUDateTime = DateTime.Now
+            };
+            db.MstDealerTargets.Add(tgt);
+            await db.SaveChangesAsync();
+
+            db.MstDealerTargetDetails.AddRange(
+                new MstDealerTargetDetail { DealerTargetId = tgt.Id, TargetYear = "2026", DealerCode = "VNN054", DealerName = "Hyundai Giải Phóng", TargetMonth = "2026-01-01", TargetTypeCode = "RO_COUNT", TargetValue = 1200, CreatedBy = "htc-admin", CreatedDateTime = DateTime.Now, LogLUBy = "seed", LogLUDateTime = DateTime.Now },
+                new MstDealerTargetDetail { DealerTargetId = tgt.Id, TargetYear = "2026", DealerCode = "VNN054", DealerName = "Hyundai Giải Phóng", TargetMonth = "2026-01-01", TargetTypeCode = "PART_REV", TargetValue = 2500000000, CreatedBy = "htc-admin", CreatedDateTime = DateTime.Now, LogLUBy = "seed", LogLUDateTime = DateTime.Now },
+                new MstDealerTargetDetail { DealerTargetId = tgt.Id, TargetYear = "2026", DealerCode = "VNN001", DealerName = "Hyundai Cầu Diễn", TargetMonth = "2026-01-01", TargetTypeCode = "RO_COUNT", TargetValue = 950, CreatedBy = "htc-admin", CreatedDateTime = DateTime.Now, LogLUBy = "seed", LogLUDateTime = DateTime.Now });
+            await db.SaveChangesAsync();
+        }
+        // Wave 8: Demo Mst_DeliveryLocation
+        if (!await db.MstDeliveryLocations.AnyAsync())
+        {
+            db.MstDeliveryLocations.AddRange(
+                new MstDeliveryLocation { DeliveryLocationCode = "DL_VNN054_01", DeliveryLocationName = "Kho phụ tùng Giải Phóng - Thanh Trì", DealerCode = "VNN054", DealerName = "Hyundai Giải Phóng", FlagActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new MstDeliveryLocation { DeliveryLocationCode = "DL_VNN054_02", DeliveryLocationName = "Xưởng Đồng Sơn Ngọc Hồi", DealerCode = "VNN054", DealerName = "Hyundai Giải Phóng", FlagActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new MstDeliveryLocation { DeliveryLocationCode = "DL_VNN001_01", DeliveryLocationName = "Kho Cầu Diễn - Hoài Đức", DealerCode = "VNN001", DealerName = "Hyundai Cầu Diễn", FlagActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 8: Demo Mst_Province
+        if (!await db.MstProvinces.AnyAsync())
+        {
+            db.MstProvinces.AddRange(
+                new MstProvince { ProvinceCode = "01", AreaCode = "MB", ProvinceName = "Thành phố Hà Nội", FlagActive = "1", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new MstProvince { ProvinceCode = "79", AreaCode = "MN", ProvinceName = "Thành phố Hồ Chí Minh", FlagActive = "1", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new MstProvince { ProvinceCode = "48", AreaCode = "MT", ProvinceName = "Thành phố Đà Nẵng", FlagActive = "1", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 8: Demo Mst_District
+        if (!await db.MstDistricts.AnyAsync())
+        {
+            db.MstDistricts.AddRange(
+                new MstDistrict { ProvinceCode = "01", DistrictCode = "001", DistrictName = "Quận Ba Đình", FlagActive = "1", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new MstDistrict { ProvinceCode = "01", DistrictCode = "020", DistrictName = "Huyện Thanh Trì", FlagActive = "1", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new MstDistrict { ProvinceCode = "79", DistrictCode = "760", DistrictName = "Quận 1", FlagActive = "1", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 8: Demo Mst_Param
+        if (!await db.MstParams.AnyAsync())
+        {
+            db.MstParams.AddRange(
+                new MstParam { ParamCode = "VAT_DEFAULT", DealerCode = "VNN054", ParamValue = "10", ParamType = "TAX", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new MstParam { ParamCode = "RO_PRINT_TEMPLATE", DealerCode = "VNN054", ParamValue = "TEMP_RO_A4", ParamType = "PRINT", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new MstParam { ParamCode = "WARRANTY_MAX_DAY", DealerCode = "HTC", ParamValue = "30", ParamType = "WARRANTY", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 8: Demo Mst_PlateColor
+        if (!await db.MstPlateColors.AnyAsync())
+        {
+            db.MstPlateColors.AddRange(
+                new MstPlateColor { PlateColorCode = "WHITE", PlateColorName = "Biển trắng", ColorHexCode = "#FFFFFF" },
+                new MstPlateColor { PlateColorCode = "YELLOW", PlateColorName = "Biển vàng", ColorHexCode = "#FACC15" },
+                new MstPlateColor { PlateColorCode = "BLUE", PlateColorName = "Biển xanh", ColorHexCode = "#2563EB" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 8: Demo Mst_Staff
+        if (!await db.MstStaffs.AnyAsync())
+        {
+            db.MstStaffs.AddRange(
+                new MstStaff { StaffCode = "NV001", StaffName = "Nguyễn Văn An", FlagActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new MstStaff { StaffCode = "NV002", StaffName = "Trần Thị Bình", FlagActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new MstStaff { StaffCode = "NV003", StaffName = "Lê Hoàng Cường", FlagActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
     }
 
     /// <summary>
@@ -1201,7 +1281,48 @@ public static class Seeder
                 ""GarageManagerName"" TEXT, ""GarageManagerPhoneNo"" TEXT, ""GarageManagerEmail"" TEXT, ""TaxCode"" TEXT, ""ContactName"" TEXT,
                 ""Remark"" TEXT, ""FlagActive"" TEXT NOT NULL DEFAULT '1', ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT,
                 ""FlagDealerHTC"" TEXT NOT NULL DEFAULT '1', ""ProvinceCode"" TEXT, ""FlagHQ"" TEXT NOT NULL DEFAULT '0', ""WarrantyStaffInCharge"" TEXT)",
-            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstDealers_OrgId_DealerCode"" ON ""MstDealers"" (""OrgId"", ""DealerCode"")"
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstDealers_OrgId_DealerCode"" ON ""MstDealers"" (""OrgId"", ""DealerCode"")",
+            // Wave 8 SQLite tables & unique indexes
+            $@"CREATE TABLE IF NOT EXISTS ""MstDealerTargetTypes"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""TargetTypeCode"" TEXT NOT NULL DEFAULT '', ""Idx"" INTEGER NOT NULL DEFAULT 0, ""TargetTypeName"" TEXT NOT NULL DEFAULT '',
+                ""FlagActive"" TEXT NOT NULL DEFAULT '1', ""Remark"" TEXT, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstDealerTargetTypes_OrgId_TargetTypeCode"" ON ""MstDealerTargetTypes"" (""OrgId"", ""TargetTypeCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MstDealerTargets"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""TargetYear"" TEXT NOT NULL DEFAULT '', ""CreatedBy"" TEXT, ""CreatedDateTime"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ""UpdateBy"" TEXT, ""UpdateDateTime"" TEXT, ""LogLUBy"" TEXT, ""LogLUDateTime"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstDealerTargets_OrgId_TargetYear"" ON ""MstDealerTargets"" (""OrgId"", ""TargetYear"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MstDealerTargetDetails"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""DealerTargetId"" INTEGER NOT NULL DEFAULT 0, ""TargetYear"" TEXT NOT NULL DEFAULT '', ""DealerCode"" TEXT NOT NULL DEFAULT '',
+                ""DealerName"" TEXT, ""TargetMonth"" TEXT NOT NULL DEFAULT '', ""TargetTypeCode"" TEXT NOT NULL DEFAULT '',
+                ""TargetValue"" INTEGER NOT NULL DEFAULT 0, ""CreatedBy"" TEXT, ""CreatedDateTime"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ""LogLUBy"" TEXT, ""LogLUDateTime"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstDealerTargetDetails_OrgId_DealerTargetId_DealerCode_TargetMonth_TargetTypeCode"" ON ""MstDealerTargetDetails"" (""OrgId"", ""DealerTargetId"", ""DealerCode"", ""TargetMonth"", ""TargetTypeCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MstDeliveryLocations"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""DeliveryLocationCode"" TEXT NOT NULL DEFAULT '', ""DeliveryLocationName"" TEXT NOT NULL DEFAULT '',
+                ""DealerCode"" TEXT NOT NULL DEFAULT '', ""DealerName"" TEXT, ""FlagActive"" TEXT NOT NULL DEFAULT '1',
+                ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstDeliveryLocations_OrgId_DealerCode_DeliveryLocationCode"" ON ""MstDeliveryLocations"" (""OrgId"", ""DealerCode"", ""DeliveryLocationCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MstDistricts"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""ProvinceCode"" TEXT NOT NULL DEFAULT '', ""DistrictCode"" TEXT NOT NULL DEFAULT '', ""DistrictName"" TEXT NOT NULL DEFAULT '',
+                ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT, ""FlagActive"" TEXT NOT NULL DEFAULT '1',
+                ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstDistricts_OrgId_ProvinceCode_DistrictCode"" ON ""MstDistricts"" (""OrgId"", ""ProvinceCode"", ""DistrictCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MstParams"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""ParamCode"" TEXT NOT NULL DEFAULT '', ""DealerCode"" TEXT NOT NULL DEFAULT '', ""ParamValue"" TEXT NOT NULL DEFAULT '',
+                ""ParamType"" TEXT NOT NULL DEFAULT '', ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstParams_OrgId_DealerCode_ParamType_ParamCode"" ON ""MstParams"" (""OrgId"", ""DealerCode"", ""ParamType"", ""ParamCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MstPlateColors"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""PlateColorCode"" TEXT NOT NULL DEFAULT '', ""PlateColorName"" TEXT NOT NULL DEFAULT '', ""ColorHexCode"" TEXT NOT NULL DEFAULT '')",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstPlateColors_OrgId_PlateColorCode"" ON ""MstPlateColors"" (""OrgId"", ""PlateColorCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MstProvinces"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""ProvinceCode"" TEXT NOT NULL DEFAULT '', ""AreaCode"" TEXT, ""ProvinceName"" TEXT NOT NULL DEFAULT '',
+                ""FlagActive"" TEXT NOT NULL DEFAULT '1', ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT,
+                ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstProvinces_OrgId_ProvinceCode"" ON ""MstProvinces"" (""OrgId"", ""ProvinceCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MstStaffs"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""StaffCode"" TEXT NOT NULL DEFAULT '', ""StaffName"" TEXT NOT NULL DEFAULT '', ""FlagActive"" TEXT NOT NULL DEFAULT '1',
+                ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstStaffs_OrgId_StaffCode"" ON ""MstStaffs"" (""OrgId"", ""StaffCode"")"
         };
         foreach (var s in createSql)
             await db.Database.ExecuteSqlRawAsync(s);
@@ -1810,6 +1931,47 @@ public static class Seeder
             ""Remark"" TEXT, ""FlagActive"" text NOT NULL DEFAULT '1', ""LogLUDateTime"" timestamp, ""LogLUBy"" text,
             ""FlagDealerHTC"" text NOT NULL DEFAULT '1', ""ProvinceCode"" text, ""FlagHQ"" text NOT NULL DEFAULT '0', ""WarrantyStaffInCharge"" text)");
         sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstDealers_OrgId_DealerCode"" ON miniservice.""MstDealers"" (""OrgId"", ""DealerCode"")");
+        // Wave 8 Postgres tables & unique indexes
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstDealerTargetTypes"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""TargetTypeCode"" text NOT NULL DEFAULT '', ""Idx"" integer NOT NULL DEFAULT 0, ""TargetTypeName"" text NOT NULL DEFAULT '',
+            ""FlagActive"" text NOT NULL DEFAULT '1', ""Remark"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstDealerTargetTypes_OrgId_TargetTypeCode"" ON miniservice.""MstDealerTargetTypes"" (""OrgId"", ""TargetTypeCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstDealerTargets"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""TargetYear"" text NOT NULL DEFAULT '', ""CreatedBy"" text, ""CreatedDateTime"" timestamp NOT NULL DEFAULT now(),
+            ""UpdateBy"" text, ""UpdateDateTime"" timestamp, ""LogLUBy"" text, ""LogLUDateTime"" timestamp)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstDealerTargets_OrgId_TargetYear"" ON miniservice.""MstDealerTargets"" (""OrgId"", ""TargetYear"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstDealerTargetDetails"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""DealerTargetId"" integer NOT NULL DEFAULT 0, ""TargetYear"" text NOT NULL DEFAULT '', ""DealerCode"" text NOT NULL DEFAULT '',
+            ""DealerName"" text, ""TargetMonth"" text NOT NULL DEFAULT '', ""TargetTypeCode"" text NOT NULL DEFAULT '',
+            ""TargetValue"" bigint NOT NULL DEFAULT 0, ""CreatedBy"" text, ""CreatedDateTime"" timestamp NOT NULL DEFAULT now(),
+            ""LogLUBy"" text, ""LogLUDateTime"" timestamp)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstDealerTargetDetails_OrgId_DealerTargetId_DealerCode_TargetMonth_TargetTypeCode"" ON miniservice.""MstDealerTargetDetails"" (""OrgId"", ""DealerTargetId"", ""DealerCode"", ""TargetMonth"", ""TargetTypeCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstDeliveryLocations"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""DeliveryLocationCode"" text NOT NULL DEFAULT '', ""DeliveryLocationName"" text NOT NULL DEFAULT '',
+            ""DealerCode"" text NOT NULL DEFAULT '', ""DealerName"" text, ""FlagActive"" text NOT NULL DEFAULT '1',
+            ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstDeliveryLocations_OrgId_DealerCode_DeliveryLocationCode"" ON miniservice.""MstDeliveryLocations"" (""OrgId"", ""DealerCode"", ""DeliveryLocationCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstDistricts"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""ProvinceCode"" text NOT NULL DEFAULT '', ""DistrictCode"" text NOT NULL DEFAULT '', ""DistrictName"" text NOT NULL DEFAULT '',
+            ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text, ""FlagActive"" text NOT NULL DEFAULT '1',
+            ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstDistricts_OrgId_ProvinceCode_DistrictCode"" ON miniservice.""MstDistricts"" (""OrgId"", ""ProvinceCode"", ""DistrictCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstParams"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""ParamCode"" text NOT NULL DEFAULT '', ""DealerCode"" text NOT NULL DEFAULT '', ""ParamValue"" text NOT NULL DEFAULT '',
+            ""ParamType"" text NOT NULL DEFAULT '', ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstParams_OrgId_DealerCode_ParamType_ParamCode"" ON miniservice.""MstParams"" (""OrgId"", ""DealerCode"", ""ParamType"", ""ParamCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstPlateColors"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""PlateColorCode"" text NOT NULL DEFAULT '', ""PlateColorName"" text NOT NULL DEFAULT '', ""ColorHexCode"" text NOT NULL DEFAULT '')");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstPlateColors_OrgId_PlateColorCode"" ON miniservice.""MstPlateColors"" (""OrgId"", ""PlateColorCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstProvinces"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""ProvinceCode"" text NOT NULL DEFAULT '', ""AreaCode"" text, ""ProvinceName"" text NOT NULL DEFAULT '',
+            ""FlagActive"" text NOT NULL DEFAULT '1', ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text,
+            ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstProvinces_OrgId_ProvinceCode"" ON miniservice.""MstProvinces"" (""OrgId"", ""ProvinceCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstStaffs"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""StaffCode"" text NOT NULL DEFAULT '', ""StaffName"" text NOT NULL DEFAULT '', ""FlagActive"" text NOT NULL DEFAULT '1',
+            ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstStaffs_OrgId_StaffCode"" ON miniservice.""MstStaffs"" (""OrgId"", ""StaffCode"")");
 
         // Cột bổ sung Postgres (Customers / Cars / ROs / Lines)
         var pgAlters = new (string tbl, string col, string typ)[]

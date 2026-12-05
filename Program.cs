@@ -92,6 +92,15 @@ builder.Services.AddScoped<IMapSGSUService, MapSGSUService>();
 builder.Services.AddScoped<IMstCarModelStdService, MstCarModelStdService>();
 builder.Services.AddScoped<IMstDealerBankAccountService, MstDealerBankAccountService>();
 builder.Services.AddScoped<IMstDealerService, MstDealerService>();
+// Wave 8 services
+builder.Services.AddScoped<IMstDealerTargetTypeService, MstDealerTargetTypeService>();
+builder.Services.AddScoped<IMstDealerTargetService, MstDealerTargetService>();
+builder.Services.AddScoped<IMstDeliveryLocationService, MstDeliveryLocationService>();
+builder.Services.AddScoped<IMstDistrictService, MstDistrictService>();
+builder.Services.AddScoped<IMstParamService, MstParamService>();
+builder.Services.AddScoped<IMstPlateColorService, MstPlateColorService>();
+builder.Services.AddScoped<IMstProvinceService, MstProvinceService>();
+builder.Services.AddScoped<IMstStaffService, MstStaffService>();
 // SSO chung: tin token MiniSSO (OIDC RS256).
 var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
