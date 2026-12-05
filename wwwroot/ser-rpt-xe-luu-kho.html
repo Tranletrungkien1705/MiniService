@@ -34,10 +34,13 @@
   <div class="card p-3 mb-3">
     <div class="row g-2 align-items-end">
       <div class="col-md-2"><label class="form-label small mb-0" for="fDealer">DealerCode</label><input id="fDealer" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-1"><label class="form-label small mb-0" for="fOrg">Xuất xứ</label><input id="fOrg" class="form-control form-control-sm mono" placeholder="VN/KR" /></div>
       <div class="col-md-2"><label class="form-label small mb-0" for="fModel">ModelCode</label><input id="fModel" class="form-control form-control-sm mono" /></div>
       <div class="col-md-2"><label class="form-label small mb-0" for="fVin">VIN</label><input id="fVin" class="form-control form-control-sm mono" /></div>
       <div class="col-md-2"><label class="form-label small mb-0" for="fSFrom">Nhập kho từ</label><input id="fSFrom" type="date" class="form-control form-control-sm" /></div>
       <div class="col-md-2"><label class="form-label small mb-0" for="fSTo">Nhập kho đến</label><input id="fSTo" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0" for="fDFrom">Ngày giao từ</label><input id="fDFrom" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0" for="fDTo">Ngày giao đến</label><input id="fDTo" type="date" class="form-control form-control-sm" /></div>
       <div class="col-md-2"><button id="btnSearch" type="button" class="btn btn-sm btn-primary w-100">SearchHQ</button></div>
     </div>
   </div>
@@ -66,10 +69,13 @@ function showAlert(ok, msg) {
 function buildQs() {
   return new URLSearchParams({
     dealerCode: document.getElementById("fDealer").value.trim(),
+    orginal: document.getElementById("fOrg").value.trim(),
     modelCode: document.getElementById("fModel").value.trim(),
     vin: document.getElementById("fVin").value.trim(),
     storeDateFrom: document.getElementById("fSFrom").value,
-    storeDateTo: document.getElementById("fSTo").value
+    storeDateTo: document.getElementById("fSTo").value,
+    deliveryDateFrom: document.getElementById("fDFrom").value,
+    deliveryDateTo: document.getElementById("fDTo").value
   });
 }
 async function search() {

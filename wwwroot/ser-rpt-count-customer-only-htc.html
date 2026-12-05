@@ -48,7 +48,7 @@
   <div class="card p-3">
     <div class="table-responsive">
       <table class="table table-sm table-hover align-middle mb-0">
-        <thead><tr><th>Mã KH</th><th>Khách hàng</th><th>Điện thoại</th><th>Biển số</th><th>Số R/O</th><th>Model</th><th>Số VIN</th><th>Ngày SC</th><th>Nội dung BD/SC</th></tr></thead>
+        <thead><tr><th>Mã KH</th><th>Khách hàng</th><th>Địa chỉ</th><th>Điện thoại</th><th>Biển số</th><th>Số R/O</th><th>Model</th><th>Số VIN</th><th>Ngày SC</th><th>Nội dung BD/SC</th></tr></thead>
         <tbody id="tbody"></tbody>
       </table>
     </div>
@@ -86,11 +86,11 @@ async function search() {
   const rows = d.data?.lst_Ser_Count_Customer_OnlyHTC || [];
   document.getElementById("tbody").innerHTML = rows.map(x => `
     <tr>
-      <td class="mono">${esc(x.cusID)}</td><td>${esc(x.cusName)}</td><td class="mono">${esc(x.phone)}</td>
+      <td class="mono">${esc(x.cusID)}</td><td>${esc(x.cusName)}</td><td>${esc(x.address)}</td><td class="mono">${esc(x.phone)}</td>
       <td class="mono">${esc(x.plateNo)}</td><td class="mono">${esc(x.rono)}</td>
       <td>${esc(x.tradeMarkNameModel)}</td><td class="mono">${esc(x.frameNo)}</td>
       <td class="mono">${esc((x.checkInDate || "").slice(0, 10))}</td><td>${esc(x.cusRequest)}</td>
-    </tr>`).join("") || '<tr><td colspan="9" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
+    </tr>`).join("") || '<tr><td colspan="10" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
   showAlert(true, `Đã tải ${rows.length} lượt dịch vụ.`);
 }
 async function doExport() {

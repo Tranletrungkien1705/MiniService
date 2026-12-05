@@ -42,6 +42,7 @@
       <div class="col-md-1"><label class="form-label small mb-0" for="fRotFrom">Ngày từ</label><input id="fRotFrom" type="number" class="form-control form-control-sm" /></div>
       <div class="col-md-1"><label class="form-label small mb-0" for="fRotTo">Ngày đến</label><input id="fRotTo" type="number" class="form-control form-control-sm" /></div>
       <div class="col-md-2"><label class="form-label small mb-0" for="fTrFrom">GD từ</label><input id="fTrFrom" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0" for="fTrTo">GD đến</label><input id="fTrTo" type="date" class="form-control form-control-sm" /></div>
       <div class="col-md-2 d-flex gap-1">
         <button id="btnSearchDL" type="button" class="btn btn-sm btn-primary">SearchDL</button>
         <button id="btnSearchHQ" type="button" class="btn btn-sm btn-outline-primary">SearchHQ</button>
@@ -72,7 +73,8 @@ function buildQs() {
     vieName: document.getElementById("fName").value.trim(),
     rotationTimeValueFrom: document.getElementById("fRotFrom").value,
     rotationTimeValueTo: document.getElementById("fRotTo").value,
-    tradingDateFrom: document.getElementById("fTrFrom").value
+    tradingDateFrom: document.getElementById("fTrFrom").value,
+    tradingDateTo: document.getElementById("fTrTo").value
   });
 }
 async function search(isHq) {

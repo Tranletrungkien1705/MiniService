@@ -117,6 +117,18 @@ internal static class TurboBWave2Helper
         return v.StartsWith("RL", StringComparison.OrdinalIgnoreCase) ? "VN" : "KR";
     }
 
+    internal static string ResolveModelCode(string? vin, IReadOnlyDictionary<string, MstVINModelOrginal> vinMap, string? fallback)
+    {
+        if (!string.IsNullOrWhiteSpace(vin))
+        {
+            var v = vin.Trim().ToUpperInvariant();
+            if (v.Length >= 5 && vinMap.TryGetValue(v[..5], out var m5) && !string.IsNullOrWhiteSpace(m5.ModelCode)) return m5.ModelCode;
+            if (v.Length >= 4 && vinMap.TryGetValue(v[..4], out var m4) && !string.IsNullOrWhiteSpace(m4.ModelCode)) return m4.ModelCode;
+            if (v.Length >= 3 && vinMap.TryGetValue(v[..3], out var m3) && !string.IsNullOrWhiteSpace(m3.ModelCode)) return m3.ModelCode;
+        }
+        return fallback ?? "";
+    }
+
     internal static int GetMonthsBetween(DateTime from, DateTime to)
     {
         if (to < from) return 0;
@@ -188,6 +200,9 @@ public class TurboBWave2RptDMSSerWarrantyMainPartService(AppDbContext db) : ITur
             .Where(d => d.FlagDealerHTC == "1")
             .ToDictionaryAsync(d => d.DealerCode.ToUpperInvariant(), d => d.DealerName);
         var cars = await db.Cars.AsNoTracking().ToDictionaryAsync(c => c.Id);
+        var vinOrginals = await db.MstVINModelOrginals.AsNoTracking()
+            .Where(v => v.FlagActive == "1")
+            .ToDictionaryAsync(v => v.VINCode.ToUpperInvariant(), v => v);
 
         IQueryable<SerROWarrantyReportPartItem> partItemFilter = db.SerROWarrantyReportPartItems.AsNoTracking();
         HashSet<int>? matchedPartItemIds = null;
@@ -200,25 +215,28 @@ public class TurboBWave2RptDMSSerWarrantyMainPartService(AppDbContext db) : ITur
                 .ToListAsync()).ToHashSet();
         }
 
-        var rows = new List<RptDMSSerWarrantyMainPartRow>();
+        var rawRows = new List<RptDMSSerWarrantyMainPartRow>();
         foreach (var r in reports)
         {
             var dc = TurboBWave2Helper.NormalizeDealer(r.DealerCode);
             if (!dealers.TryGetValue(dc, out var dName)) continue;
             cars.TryGetValue(r.CarId, out var car);
             var mainParts = r.PartItems
-                .Where(p => p.FlagMainPart == "1" || string.Equals(p.ROWPartType, SerROWPartTypeCode.PTC, StringComparison.OrdinalIgnoreCase))
+                .Where(p => p.WarrantyStatus == SerWarrantyStatusCode.Accepted
+                         && (p.FlagMainPart == "1" || string.Equals(p.ROWPartType, SerROWPartTypeCode.PTC, StringComparison.OrdinalIgnoreCase)))
                 .ToList();
 
+            var vin = r.FrameNo ?? car?.Vin ?? "";
+            var modelCarSv = TurboBWave2Helper.ResolveModelCode(vin, vinOrginals, car?.Model ?? r.ModelName ?? "");
             foreach (var p in mainParts)
             {
                 if (matchedPartItemIds != null && !matchedPartItemIds.Contains(p.Id)) continue;
                 var amount = p.Amount > 0 ? p.Amount : Math.Round(p.Factor * p.Price * p.Quantity * (1m + p.VAT / 100m), 2);
-                rows.Add(new RptDMSSerWarrantyMainPartRow(
+                rawRows.Add(new RptDMSSerWarrantyMainPartRow(
                     r.Id,
                     dc,
                     dName,
-                    r.FrameNo ?? car?.Vin ?? "",
+                    vin,
                     p.PartCode ?? r.PartCodePTC ?? "",
                     p.VieName ?? "",
                     r.ROWNo,
@@ -232,11 +250,24 @@ public class TurboBWave2RptDMSSerWarrantyMainPartService(AppDbContext db) : ITur
                     p.Quantity,
                     p.VAT,
                     amount,
-                    car?.Model ?? r.ModelName ?? "",
+                    modelCarSv,
                     r.Km,
                     r.WarrantyRegistrationDate ?? car?.WarrantyRegistrationDate));
             }
         }
+
+        var rows = rawRows
+            .GroupBy(x => new { x.ROWID, x.DealerCode, x.FrameNo, x.PartCode, x.PartID, x.Price, x.Factor, x.VAT })
+            .Select(g =>
+            {
+                var first = g.First();
+                return first with
+                {
+                    Quantity = g.Sum(x => x.Quantity),
+                    Amount_Part = Math.Round(g.Sum(x => x.Amount_Part), 2)
+                };
+            })
+            .ToList();
 
         return new(true, 200, "0", null, rows);
     }
@@ -343,20 +374,12 @@ public class TurboBWave2RptDMSSerXeConHanBaoHanhService(AppDbContext db) : ITurb
 
         var today = DateTime.Today;
         var q = db.Cars.AsNoTracking()
-            .Where(c => c.WarrantyRegistrationDate != null && c.WarrantyRegistrationDate >= wsFrom.Date)
-            .Where(c => c.WarrantyExpiresDate != null && c.WarrantyExpiresDate >= today);
+            .Where(c => c.WarrantyRegistrationDate != null && c.WarrantyRegistrationDate >= wsFrom.Date);
 
         if (wsTo.HasValue) q = q.Where(c => c.WarrantyRegistrationDate <= wsTo.Value);
-        if (weFrom.HasValue) q = q.Where(c => c.WarrantyExpiresDate >= weFrom.Value);
-        if (weTo.HasValue) q = q.Where(c => c.WarrantyExpiresDate <= weTo.Value);
 
         var dc = TurboBWave2Helper.NormalizeDealer(dealerCode);
         if (TurboBWave2Helper.IsSpecificDealer(dc)) q = q.Where(c => c.DealerCode == dc);
-        if (!string.IsNullOrWhiteSpace(modelCode))
-        {
-            var mc = modelCode.Trim().ToUpperInvariant();
-            q = q.Where(c => c.ModelCode == mc || c.ModelID == mc);
-        }
         if (!string.IsNullOrWhiteSpace(vin))
         {
             var pat = TurboBWave2Helper.LikePattern(vin);
@@ -370,27 +393,44 @@ public class TurboBWave2RptDMSSerXeConHanBaoHanhService(AppDbContext db) : ITurb
             .ToDictionaryAsync(v => v.VINCode.ToUpperInvariant(), v => v);
 
         var orgFilter = string.IsNullOrWhiteSpace(orginal) ? "" : orginal.Trim().ToUpperInvariant();
+        var mcFilter = string.IsNullOrWhiteSpace(modelCode) ? "" : modelCode.Trim().ToUpperInvariant();
         var rows = new List<RptDMSSerXeConHanBaoHanhRow>();
         foreach (var c in cars)
         {
+            var regDt = c.WarrantyRegistrationDate!.Value;
+            var modelUpper = (c.Model ?? "").ToUpperInvariant();
+            var years = (modelUpper.Contains("SOLATI") || modelUpper.Contains("PORTER") || modelUpper.Contains("MIGHTY")) ? 2
+                      : (regDt.Year >= 2021 ? 5 : 3);
+            var expDt = c.WarrantyExpiresDate ?? regDt.AddYears(years);
+            if (expDt < today) continue;
+            if (weFrom.HasValue && expDt < weFrom.Value) continue;
+            if (weTo.HasValue && expDt > weTo.Value) continue;
+
             var cDc = TurboBWave2Helper.NormalizeDealer(c.DealerCode);
             dealers.TryGetValue(cDc, out var dName);
             var orgCode = TurboBWave2Helper.ResolveOrginalCode(c.Vin, vinOrginals);
             if (!string.IsNullOrEmpty(orgFilter) && !string.Equals(orgCode, orgFilter, StringComparison.OrdinalIgnoreCase))
                 continue;
 
+            var modelCarSv = TurboBWave2Helper.ResolveModelCode(c.Vin, vinOrginals, c.Model);
+            if (!string.IsNullOrEmpty(mcFilter)
+                && !string.Equals(c.ModelCode, mcFilter, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(c.ModelID, mcFilter, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(modelCarSv, mcFilter, StringComparison.OrdinalIgnoreCase))
+                continue;
+
             rows.Add(new RptDMSSerXeConHanBaoHanhRow(
                 cDc,
                 dName ?? cDc,
                 c.ModelCode ?? c.ModelID ?? "",
-                c.Model,
+                c.Model ?? "",
                 c.Vin ?? "",
                 c.WarrantyRegistrationDate,
                 c.CreatedDate,
                 orgCode,
-                c.Model,
+                modelCarSv,
                 c.CurrentKm,
-                c.WarrantyExpiresDate));
+                expDt));
         }
 
         return new(true, 200, "0", null, rows);
@@ -532,7 +572,7 @@ public class TurboBWave2RptDMSSerXeLuuKhoService(AppDbContext db) : ITurboBWave2
                 c.WarrantyRegistrationDate ?? c.DateBuyCar,
                 c.CreatedDate,
                 orgCode,
-                c.Model,
+                TurboBWave2Helper.ResolveModelCode(c.Vin, vinOrginals, c.Model),
                 c.CurrentKm,
                 c.WarrantyExpiresDate));
         }
@@ -618,13 +658,15 @@ public class TurboBWave2RptInventoryBalanceGroupByPartService(AppDbContext db) :
             {
                 dealers.TryGetValue(g.Key, out var d);
                 var qty = g.Sum(x => x.InStockQuantity > 0 ? x.InStockQuantity : x.OnHand);
-                return new RptInventoryBalanceGroupByPartRow(
+                return (Qty: qty, Row: new RptInventoryBalanceGroupByPartRow(
                     g.Key,
                     d?.DealerName ?? g.Key,
                     d?.CompanyAddress ?? "",
                     d?.PhoneNo ?? "",
-                    isHq ? qty : null);
+                    isHq ? qty : null));
             })
+            .Where(x => x.Qty != 0m)
+            .Select(x => x.Row)
             .ToList();
 
         return new(true, 200, "0", null, rows);
@@ -841,7 +883,8 @@ public class TurboBWave2RptSerCamMarketingHTCSummaryService(AppDbContext db) : I
         var cmNo = camMarketingNo.Trim().ToUpperInvariant();
         var dc = TurboBWave2Helper.NormalizeDealer(dealerCode);
 
-        var q = db.ROs.AsNoTracking().Include(r => r.Lines).AsQueryable();
+        var q = db.ROs.AsNoTracking().Include(r => r.Lines)
+            .Where(r => r.Status == ROStatus.Paid || r.Status == ROStatus.Finished);
         if (TurboBWave2Helper.IsSpecificDealer(dc)) q = q.Where(r => r.DealerCode == dc);
         if (fromDt.HasValue) q = q.Where(r => (r.IntakeAt ?? r.CreatedAt) >= fromDt.Value);
         if (toDt.HasValue) q = q.Where(r => (r.IntakeAt ?? r.CreatedAt) <= toDt.Value);
@@ -859,6 +902,9 @@ public class TurboBWave2RptSerCamMarketingHTCSummaryService(AppDbContext db) : I
 
                 decimal SumRev(IEnumerable<RepairOrder> list) => list.SelectMany(r => r.Lines).Sum(TurboBWave2Helper.LineAfterVat);
                 decimal SumPart(IEnumerable<RepairOrder> list) => list.SelectMany(r => r.Lines).Where(l => l.Type == LineType.Part).Sum(TurboBWave2Helper.LineAfterVat);
+                decimal SumCamPart(IEnumerable<RepairOrder> list) => list.SelectMany(r => r.Lines)
+                    .Where(l => l.Type == LineType.Part && string.Equals(l.CamMarketingNo?.Trim(), cmNo, StringComparison.OrdinalIgnoreCase))
+                    .Sum(TurboBWave2Helper.LineAfterVat);
                 bool IsOil(RepairLine l)
                 {
                     if (l.PartId.HasValue && partsById.TryGetValue(l.PartId.Value, out var p))
@@ -870,8 +916,13 @@ public class TurboBWave2RptSerCamMarketingHTCSummaryService(AppDbContext db) : I
                     return n.Contains("DẦU") || n.Contains("NHỚT") || n.Contains("OIL");
                 }
                 decimal SumOil(IEnumerable<RepairOrder> list) => list.SelectMany(r => r.Lines).Where(l => l.Type == LineType.Part && IsOil(l)).Sum(TurboBWave2Helper.LineAfterVat);
+                decimal SumCamOil(IEnumerable<RepairOrder> list) => list.SelectMany(r => r.Lines)
+                    .Where(l => l.Type == LineType.Part && IsOil(l) && string.Equals(l.CamMarketingNo?.Trim(), cmNo, StringComparison.OrdinalIgnoreCase))
+                    .Sum(TurboBWave2Helper.LineAfterVat);
                 decimal SumGiftQty(IEnumerable<RepairOrder> list) => list.SelectMany(r => r.Lines)
-                    .Where(l => l.Type == LineType.Part && string.Equals(l.CamMarketingNo?.Trim(), cmNo, StringComparison.OrdinalIgnoreCase) && l.UnitPrice == 0m)
+                    .Where(l => l.Type == LineType.Part
+                             && string.Equals(l.CamMarketingNo?.Trim(), cmNo, StringComparison.OrdinalIgnoreCase)
+                             && (l.ItemCode ?? "").Trim().StartsWith("QT00", StringComparison.OrdinalIgnoreCase))
                     .Sum(l => l.Quantity);
 
                 return new RptSerCamMarketingHTCSummaryRow(
@@ -883,9 +934,9 @@ public class TurboBWave2RptSerCamMarketingHTCSummaryService(AppDbContext db) : I
                     Math.Round(SumRev(camRos), 2),
                     Math.Round(SumRev(noCamRos), 2),
                     Math.Round(SumPart(g), 2),
-                    Math.Round(SumPart(camRos), 2),
+                    Math.Round(SumCamPart(camRos), 2),
                     Math.Round(SumOil(g), 2),
-                    Math.Round(SumOil(camRos), 2),
+                    Math.Round(SumCamOil(camRos), 2),
                     SumGiftQty(camRos));
             })
             .ToList();
@@ -962,7 +1013,7 @@ public interface ITurboBWave2RptSerRODetailService
 
 public class TurboBWave2RptSerRODetailService(AppDbContext db) : ITurboBWave2RptSerRODetailService
 {
-    private const int MaxMonths = 12;
+    private const int MaxMonths = 2;
 
     private async Task<SerApiResult<List<RptSerRODetailRow>>> QueryAsync(
         string? dealerCode, string? checkInDateFrom, string? checkInDateTo,
@@ -1002,15 +1053,17 @@ public class TurboBWave2RptSerRODetailService(AppDbContext db) : ITurboBWave2Rpt
             adTo = dt.Date.AddDays(1).AddTicks(-1);
         }
 
+        if ((!ciFrom.HasValue || !ciTo.HasValue) && (!adFrom.HasValue || !adTo.HasValue))
+            return new(false, 400, "ErrCarSv.CommonQueryData_DateQueryNotMatch", "Phải chọn ít nhất 1 khoảng ngày (CheckIn hoặc Giao xe).", null);
         if (ciFrom.HasValue && ciTo.HasValue)
         {
             if (ciFrom.Value > ciTo.Value || TurboBWave2Helper.GetMonthsBetween(ciFrom.Value, ciTo.Value) > MaxMonths)
-                return new(false, 400, "ErrCarSv.CommonQueryData_DateQueryNotMatch", "Khoảng ngày vào xưởng không hợp lệ hoặc vượt quá 12 tháng.", null);
+                return new(false, 400, "ErrCarSv.CommonQueryData_DateQueryNotMatch", "Khoảng ngày vào xưởng không hợp lệ hoặc vượt quá 2 tháng.", null);
         }
         if (adFrom.HasValue && adTo.HasValue)
         {
             if (adFrom.Value > adTo.Value || TurboBWave2Helper.GetMonthsBetween(adFrom.Value, adTo.Value) > MaxMonths)
-                return new(false, 400, "ErrCarSv.CommonQueryData_DateQueryNotMatch", "Khoảng ngày giao xe không hợp lệ hoặc vượt quá 12 tháng.", null);
+                return new(false, 400, "ErrCarSv.CommonQueryData_DateQueryNotMatch", "Khoảng ngày giao xe không hợp lệ hoặc vượt quá 2 tháng.", null);
         }
 
         var q = db.ROs.AsNoTracking()
@@ -1367,14 +1420,18 @@ public class TurboBWave2RptVehicleServiceFrequencyService(AppDbContext db) : ITu
         var q = db.ROs.AsNoTracking()
             .Include(r => r.Car)
             .Include(r => r.Customer)
-            .Where(r => r.Status != ROStatus.Rejected)
+            .Where(r => r.Status == ROStatus.Finished)
             .Where(r => (r.IntakeAt ?? r.CreatedAt) >= fDt.Date && (r.IntakeAt ?? r.CreatedAt) <= tDt);
 
         if (TurboBWave2Helper.IsSpecificDealer(dc)) q = q.Where(r => r.DealerCode == dc);
         var ros = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).ToListAsync();
 
-        var summaryRows = ros
-            .GroupBy(r => new { Dealer = TurboBWave2Helper.NormalizeDealer(r.DealerCode), r.CarId })
+        var groups = ros
+            .GroupBy(r => new { Dealer = TurboBWave2Helper.NormalizeDealer(r.DealerCode), Plate = (r.PlateNo ?? r.Car.Plate).Trim().ToUpperInvariant() })
+            .ToList();
+
+        var frequentGroups = groups.Where(g => g.Count() >= 2).ToList();
+        var summaryRows = frequentGroups
             .Select(g =>
             {
                 var first = g.First();
@@ -1389,7 +1446,8 @@ public class TurboBWave2RptVehicleServiceFrequencyService(AppDbContext db) : ITu
             .ThenBy(x => x.PlateNo)
             .ToList();
 
-        var detailRows = ros.Select(r => new RptVehicleServiceFrequencyDtlRow(
+        var frequentRos = frequentGroups.SelectMany(g => g).OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).ToList();
+        var detailRows = frequentRos.Select(r => new RptVehicleServiceFrequencyDtlRow(
             TurboBWave2Helper.NormalizeDealer(r.DealerCode),
             r.Code,
             r.CusName ?? r.Customer.Name,
@@ -1402,8 +1460,8 @@ public class TurboBWave2RptVehicleServiceFrequencyService(AppDbContext db) : ITu
             r.FinishedAt,
             r.CustomerRequest ?? "")).ToList();
 
-        var totalCar = summaryRows.Count;
-        var totalRo = detailRows.Count;
+        var totalCar = groups.Count;
+        var totalRo = ros.Count;
         var avf = totalCar > 0 ? Math.Round((double)totalRo / totalCar, 2) : 0d;
 
         return new(true, 200, "0", null, new FreqResult(totalCar, totalRo, avf, summaryRows, detailRows));
@@ -1636,7 +1694,7 @@ public class TurboBWave2SerCampaignDealerRptService(AppDbContext db) : ITurboBWa
             .Include(r => r.Car)
             .Include(r => r.Customer)
             .Include(r => r.Lines)
-            .Where(r => r.DealerCode == dc)
+            .Where(r => r.DealerCode == dc && r.Status == ROStatus.Finished)
             .ToListAsync();
 
         var camRos = ros
@@ -1803,7 +1861,7 @@ public class TurboBWave2SerCountCustomerService(AppDbContext db) : ITurboBWave2S
         var q = db.ROs.AsNoTracking()
             .Include(r => r.Car)
             .Include(r => r.Customer)
-            .Where(r => r.Status != ROStatus.Rejected);
+            .Where(r => r.Status == ROStatus.Paid || r.Status == ROStatus.Finished);
 
         if (!string.IsNullOrEmpty(dc)) q = q.Where(r => r.DealerCode == dc);
         if (fDt.HasValue) q = q.Where(r => (r.IntakeAt ?? r.CreatedAt) >= fDt.Value);
@@ -1959,7 +2017,7 @@ public class TurboBWave2SerCountCustomerOnlyHTCService(AppDbContext db) : ITurbo
         var q = db.ROs.AsNoTracking()
             .Include(r => r.Car)
             .Include(r => r.Customer)
-            .Where(r => r.Status != ROStatus.Rejected);
+            .Where(r => r.Status == ROStatus.Paid || r.Status == ROStatus.Finished);
         if (TurboBWave2Helper.IsSpecificDealer(dc)) q = q.Where(r => r.DealerCode == dc);
 
         if (fDt.HasValue) q = q.Where(r => (r.IntakeAt ?? r.CreatedAt) >= fDt.Value);
@@ -2104,7 +2162,7 @@ public class TurboBWave2SerCountCustomerToHTCService(AppDbContext db) : ITurboBW
         var q = db.ROs.AsNoTracking()
             .Include(r => r.Car)
             .Include(r => r.Customer)
-            .Where(r => r.Status != ROStatus.Rejected);
+            .Where(r => r.Status == ROStatus.Paid || r.Status == ROStatus.Finished);
 
         if (!string.IsNullOrEmpty(dc)) q = q.Where(r => r.DealerCode == dc);
         if (fDt.HasValue) q = q.Where(r => (r.IntakeAt ?? r.CreatedAt) >= fDt.Value);
@@ -2220,12 +2278,15 @@ public class TurboBWave2SerCustomerCareRptService(AppDbContext db) : ITurboBWave
         var qbth = db.SerCustomerCareBths.AsNoTracking().AsQueryable();
         var qmace = db.SerCustomerCareMaces.AsNoTracking().AsQueryable();
 
+        var qcam = db.SerCamContacts.AsNoTracking().Include(c => c.Campaign).AsQueryable();
+
         if (!string.IsNullOrEmpty(dc))
         {
             q24 = q24.Where(x => x.DealerCode == dc);
             q72 = q72.Where(x => x.DealerCode == dc);
             qbth = qbth.Where(x => x.DealerCode == dc);
             qmace = qmace.Where(x => x.DealerCode == dc);
+            qcam = qcam.Where(x => x.Campaign != null && x.Campaign.DealerCode == dc);
         }
 
         if (fDt.HasValue)
@@ -2234,6 +2295,7 @@ public class TurboBWave2SerCustomerCareRptService(AppDbContext db) : ITurboBWave
             q72 = q72.Where(x => (x.ContactDate ?? x.CreatedDate) >= fDt.Value);
             qbth = qbth.Where(x => (x.ContactDate ?? x.CreatedDate) >= fDt.Value);
             qmace = qmace.Where(x => (x.ContactDate ?? x.CreatedDate) >= fDt.Value);
+            qcam = qcam.Where(x => (x.ContactDate ?? x.Campaign!.StartDate) >= fDt.Value);
         }
         if (tDt.HasValue)
         {
@@ -2241,6 +2303,7 @@ public class TurboBWave2SerCustomerCareRptService(AppDbContext db) : ITurboBWave
             q72 = q72.Where(x => (x.ContactDate ?? x.CreatedDate) <= tDt.Value);
             qbth = qbth.Where(x => (x.ContactDate ?? x.CreatedDate) <= tDt.Value);
             qmace = qmace.Where(x => (x.ContactDate ?? x.CreatedDate) <= tDt.Value);
+            qcam = qcam.Where(x => (x.ContactDate ?? x.Campaign!.StartDate) <= tDt.Value);
         }
 
         static SerCustomerCareRptRow Summarize(string label, IEnumerable<string> statuses)
@@ -2254,12 +2317,21 @@ public class TurboBWave2SerCustomerCareRptService(AppDbContext db) : ITurboBWave
                 list.Count(s => s == "REJ"));
         }
 
+        var camStatuses = await qcam.Select(x => x.Status).ToListAsync();
+        var camRow = new SerCustomerCareRptRow(
+            "Thông báo khuyến mãi",
+            camStatuses.Count,
+            camStatuses.Count(s => s == "2" || s == "0"),
+            camStatuses.Count(s => s == "1"),
+            camStatuses.Count(s => s == "3"));
+
         var rows = new List<SerCustomerCareRptRow>
         {
             Summarize("24h", await q24.Select(x => x.Status).ToListAsync()),
             Summarize("72h", await q72.Select(x => x.Status).ToListAsync()),
             Summarize("Sinh nhật", await qbth.Select(x => x.Status).ToListAsync()),
-            Summarize("Bảo dưỡng định kỳ", await qmace.Select(x => x.Status).ToListAsync())
+            Summarize("Bảo dưỡng định kỳ", await qmace.Select(x => x.Status).ToListAsync()),
+            camRow
         };
 
         return new(true, 200, "0", null, new { Lst_Ser_CustomerCareRpt = rows });

@@ -138,7 +138,27 @@ public class TurboBWave2ReportTests
                 new RepairLine { Type = LineType.Part, PartId = part01.Id, ItemCode = part01.Code, Name = part01.Name, Unit = part01.Unit, Quantity = 1, Need = 1, UnitPrice = 200000, Factor = 1, VAT = 10, ROType = "BDD", ExpenseType = "ROREPAIR", CamId = "CAM-2026", CamMarketingNo = "MKT-2026" }
             ]
         };
-        db.ROs.AddRange(ro54, ro01);
+        var ro54b = new RepairOrder
+        {
+            Code = "RO-TB2-54B", DealerCode = "VNN054", CarId = car54.Id, CustomerId = cus54.Id,
+            Status = ROStatus.Finished, Odometer = 26000, ROType = "BDD",
+            ServiceAdvisor = "CVDV Nam", CreatedBy = "test",
+            IntakeAt = DateTime.Today.AddDays(-1), FinishedAt = DateTime.Today,
+            CusName = cus54.Name, PlateNo = car54.Plate, FrameNo = car54.Vin,
+            ModelName = car54.Model, TradeMarkCode = "HYUNDAI", TradeMarkName = "Hyundai",
+            CustomerRequest = "Bảo dưỡng lần 2"
+        };
+        var ro01b = new RepairOrder
+        {
+            Code = "RO-TB2-01B", DealerCode = "VNN001", CarId = car01.Id, CustomerId = cus01.Id,
+            Status = ROStatus.Finished, Odometer = 13000, ROType = "BDD",
+            ServiceAdvisor = "CVDV Tuấn", CreatedBy = "test",
+            IntakeAt = DateTime.Today.AddDays(-1), FinishedAt = DateTime.Today,
+            CusName = cus01.Name, PlateNo = car01.Plate, FrameNo = car01.Vin,
+            ModelName = car01.Model, TradeMarkCode = "HYUNDAI", TradeMarkName = "Hyundai",
+            CustomerRequest = "Bảo dưỡng lần 2 VNN001"
+        };
+        db.ROs.AddRange(ro54, ro01, ro54b, ro01b);
         db.SaveChanges();
 
         // Báo cáo bảo hành phụ tùng chính (WarrantyStatus = ACCE + FlagMainPart = 1)
@@ -154,26 +174,35 @@ public class TurboBWave2ReportTests
                 {
                     PartId = part1.Id, PartCode = part1.Code, VieName = part1.Name, Unit = part1.Unit,
                     Quantity = 1, Need = 1, Price = 863636m, VAT = 10m, Amount = 950000m,
-                    FlagMainPart = "1", ROWPartType = "PTC"
+                    FlagMainPart = "1", ROWPartType = "PTC", WarrantyStatus = SerWarrantyStatusCode.Accepted
                 }
             ]
         });
 
-        // Công nợ VNN001 + CSKH VNN001 để test cross-dealer DL
+        // Công nợ VNN001 + CSKH VNN001/VNN054 để test cross-dealer DL & status thật
         db.SerCusDebits.Add(new SerCusDebit
         {
             DealerCode = "VNN001", CusId = cus01.Id, ROId = ro01.Id, RONo = ro01.Code, PlateNo = car01.Plate,
             DebitAmount = 3100000m, DebitDate = DateTime.Today, DebitType = "1", Note = "Công nợ VNN001",
             CreatedDate = DateTime.Now, CreatedBy = "test", LogLUDateTime = DateTime.Now, LogLUBy = "test"
         });
-        db.SerCustomerCare24hs.Add(new SerCustomerCare24h
-        {
-            DealerCode = "VNN001", CusID = cus01.Id, ROID = ro01.Id, CusName = cus01.Name,
-            Mobile = cus01.Phone, RONO = ro01.Code, PlateNo = car01.Plate, FrameNo = car01.Vin,
-            ModelName = car01.Model, TradeMarkCode = "HYUNDAI", LoaiDichVu = "Bảo dưỡng",
-            Status = "DONE", StatusText = "Đã liên hệ", DanhGiaCuaKH = "Good",
-            CreatedDate = DateTime.Today, CreatedBy = "test", LogLUDateTime = DateTime.Now, LogLUBy = "test"
-        });
+        db.SerCustomerCare24hs.AddRange(
+            new SerCustomerCare24h
+            {
+                DealerCode = "VNN001", CusID = cus01.Id, ROID = ro01.Id, CusName = cus01.Name,
+                Mobile = cus01.Phone, RONO = ro01.Code, PlateNo = car01.Plate, FrameNo = car01.Vin,
+                ModelName = car01.Model, TradeMarkCode = "HYUNDAI", LoaiDichVu = "Bảo dưỡng",
+                Status = "CIFB", StatusText = "Đã liên hệ", DanhGiaCuaKH = "Good",
+                CreatedDate = DateTime.Today, CreatedBy = "test", LogLUDateTime = DateTime.Now, LogLUBy = "test"
+            },
+            new SerCustomerCare24h
+            {
+                DealerCode = "VNN054", CusID = cus54.Id, ROID = ro54.Id, CusName = cus54.Name,
+                Mobile = cus54.Phone, RONO = ro54.Code, PlateNo = car54.Plate, FrameNo = car54.Vin,
+                ModelName = car54.Model, TradeMarkCode = "HYUNDAI", LoaiDichVu = "Sửa chữa",
+                Status = "CIFB", StatusText = "Đã liên hệ", DanhGiaCuaKH = "Rất tốt",
+                CreatedDate = DateTime.Today, CreatedBy = "test", LogLUDateTime = DateTime.Now, LogLUBy = "test"
+            });
 
         db.SaveChanges();
         return new TestEnv(db, cn);
@@ -561,9 +590,12 @@ public class TurboBWave2ReportTests
         using (var d = AsDoc(await careCtrl.SearchDL("VNN001", from, to, null)))
         {
             var arr = d.RootElement.GetProperty("data").GetProperty("lst_Ser_CustomerCareRpt");
-            Assert.NotEmpty(arr.EnumerateArray());
+            var types = arr.EnumerateArray().Select(x => x.GetProperty("careType").GetString()).ToList();
+            Assert.Equal(5, types.Count);
+            Assert.Contains("Thông báo khuyến mãi", types);
             var r24 = arr.EnumerateArray().First(x => x.GetProperty("careType").GetString() == "24h");
             Assert.True(r24.GetProperty("total").GetInt32() >= 1);
+            Assert.True(r24.GetProperty("isContact").GetInt32() >= 1);
         }
     }
 }
