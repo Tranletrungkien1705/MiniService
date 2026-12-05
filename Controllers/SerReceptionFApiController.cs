@@ -15,14 +15,16 @@ public class SerReceptionFApiController(ISerReceptionFService svc) : SerWave14Co
     [HttpGet("search-dl")]
     public async Task<IActionResult> SearchDL(
         [FromQuery] string? receptionFNo, [FromQuery] string? dealerCode, [FromQuery] string? plateNo, [FromQuery] string? cusName, [FromQuery] string? status,
+        [FromQuery] DateTime? createdDateTimeFrom = null, [FromQuery] DateTime? createdDateTimeTo = null,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.SearchAsync(receptionFNo, ResolveDealerScope(dealerCode), plateNo, cusName, status, dealerExact: true, ft_PageIndex, ft_PageSize));
+        => Ok(await svc.SearchAsync(receptionFNo, ResolveDealerScope(dealerCode), plateNo, cusName, status, dealerExact: true, ft_PageIndex, ft_PageSize, createdDateTimeFrom, createdDateTimeTo));
 
     [HttpGet("search-hq")]
     public async Task<IActionResult> SearchHQ(
         [FromQuery] string? receptionFNo, [FromQuery] string? dealerCode, [FromQuery] string? plateNo, [FromQuery] string? cusName, [FromQuery] string? status,
+        [FromQuery] DateTime? createdDateTimeFrom = null, [FromQuery] DateTime? createdDateTimeTo = null,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => DenyIfDealer() ?? Ok(await svc.SearchAsync(receptionFNo, dealerCode, plateNo, cusName, status, dealerExact: false, ft_PageIndex, ft_PageSize));
+        => DenyIfDealer() ?? Ok(await svc.SearchAsync(receptionFNo, dealerCode, plateNo, cusName, status, dealerExact: false, ft_PageIndex, ft_PageSize, createdDateTimeFrom, createdDateTimeTo));
 
     [HttpGet("get-ro-for-create-dl")]
     public async Task<IActionResult> GetROForCreateDL([FromQuery] string? receptionFNo, [FromQuery] string? dealerCode)

@@ -94,6 +94,12 @@ public class SerCustomerCare72h : IOrgOwned
     public string? LoaiDichVu { get; set; }                     // LoaiDichVu — Loại dịch vụ
     public string Status { get; set; } = "PEND";                // Status — Mã trạng thái (PEND/CINFB/CIFB/REJ)
     public string? StatusText { get; set; }                     // StatusText — Tình trạng
+    public string? YourCarProblem { get; set; }                 // YourCarProblem — Câu 1: Xe có gặp vấn đề gì không
+    public string? YourSatisfyQSv { get; set; }                 // YourSatisfyQSv — Câu 2: Hài lòng chất lượng dịch vụ
+    public string? FyourCSSH { get; set; }                      // FyourCSSH — Câu 3: Thái độ phục vụ
+    public string? YourRIWN { get; set; }                       // YourRIWN — Câu 4: Sẵn sàng quay lại
+    public string? WFBasicNeeds { get; set; }                   // WFBasicNeeds — Câu 5: Cơ sở vật chất
+    public string? YourHopeOfOur { get; set; }                  // YourHopeOfOur — Câu 6: Mong muốn của KH
     public DateTime CreatedDate { get; set; } = DateTime.Now;   // CreatedDate — Ngày tạo
     public string? CreatedBy { get; set; }                      // CreatedBy — Người tạo
     public DateTime? LogLUDateTime { get; set; }                // LogLUDateTime — Thời gian cập nhật cuối
@@ -115,9 +121,10 @@ public class SerCustomerCareBth : IOrgOwned
     public string? Mobile { get; set; }                         // Mobile — Di động
     public string? Email { get; set; }                          // Email — Email
     public string? PlateNo { get; set; }                        // PlateNo — Biển số xe
+    public string? FrameNo { get; set; }                        // FrameNo — Số khung (VIN)
     public string? TradeMarkCode { get; set; }                  // TradeMarkCode — Hiệu xe
     public string? ModelName { get; set; }                      // ModelName — Model xe
-    public string Status { get; set; } = "PEND";                // Status — Mã trạng thái (PEND/CINFB/CIFB/REJ)
+    public string Status { get; set; } = "0";                   // Status — Mã trạng thái ("0": Chưa liên hệ, "1": Đã liên hệ, "2": Không liên hệ)
     public string? StatusText { get; set; }                     // StatusText — Tình trạng
     public DateTime? ContactDate { get; set; }                  // ContactDate — Ngày liên hệ
     public string? Remark { get; set; }                         // Remark — Ghi chú
@@ -166,7 +173,7 @@ public class SerCustomerCareMace : IOrgOwned
     public string? TradeMarkCode { get; set; }                  // TradeMarkCode — Hiệu xe
     public string? ModelName { get; set; }                      // ModelName — Model xe
     public DateTime? ContactDate { get; set; }                  // ContactDate — Ngày liên hệ
-    public string Status { get; set; } = "PEND";                // Status — Mã trạng thái
+    public string Status { get; set; } = "0";                   // Status — Mã trạng thái ("0": Chưa liên hệ, "1": Đã liên hệ, "2": Không liên hệ)
     public string? StatusText { get; set; }                     // StatusText — Tình trạng
     public string? C72Note { get; set; }                        // C72Note — Ghi chú CSKH 72h
     public string? YourCarProblem { get; set; }                 // YourCarProblem — Câu 1 khảo sát

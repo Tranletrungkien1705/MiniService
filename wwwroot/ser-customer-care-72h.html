@@ -35,9 +35,14 @@
   <div class="card p-3 mb-3">
     <div class="row g-2 align-items-end">
       <div class="col-md-2"><label class="form-label small mb-0">DealerCode</label><input id="fDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
-      <div class="col-md-3"><label class="form-label small mb-0">Tên KH (LIKE)</label><input id="fCus" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Tên KH (LIKE)</label><input id="fCus" class="form-control form-control-sm" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">Biển số (LIKE)</label><input id="fPlate" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Số khung (VIN)</label><input id="fFrame" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Địa chỉ (LIKE)</label><input id="fAddress" class="form-control form-control-sm" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">Trạng thái</label><select id="fStatus" class="form-select form-select-sm"><option value="">Mặc định</option><option value="PEND">PEND</option><option value="CINFB">CINFB</option><option value="CIFB">CIFB</option><option value="REJ">REJ</option></select></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Giới tính</label><select id="fSex" class="form-select form-select-sm"><option value="">Tất cả</option><option value="1">Nam</option><option value="0">Nữ</option></select></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Hãng xe</label><input id="fTrademark" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Model</label><input id="fModel" class="form-control form-control-sm" /></div>
       <div class="col-md-3 d-flex gap-1">
         <button id="btnSearchDL" type="button" class="btn btn-sm btn-primary">SearchDL</button>
         <button id="btnSearchWHDL" type="button" class="btn btn-sm btn-outline-primary">SearchWHDL</button>
@@ -65,6 +70,14 @@
           <div class="col-md-4"><label class="form-label small mb-0">ContactDate</label><input id="cDate" type="date" class="form-control form-control-sm" /></div>
         </div>
         <div class="mb-2"><label class="form-label small mb-0">Đánh giá của KH</label><input id="cEval" class="form-control form-control-sm" placeholder="Rất hài lòng / Bình thường" /></div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-6"><label class="form-label small mb-0">Q1. Xe gặp vấn đề?</label><input id="q1" class="form-control form-control-sm" /></div>
+          <div class="col-md-6"><label class="form-label small mb-0">Q2. Hài lòng chất lượng?</label><input id="q2" class="form-control form-control-sm" /></div>
+          <div class="col-md-6"><label class="form-label small mb-0">Q3. Thái độ nhân viên?</label><input id="q3" class="form-control form-control-sm" /></div>
+          <div class="col-md-6"><label class="form-label small mb-0">Q4. Sẵn sàng quay lại?</label><input id="q4" class="form-control form-control-sm" /></div>
+          <div class="col-md-6"><label class="form-label small mb-0">Q5. Cơ sở vật chất?</label><input id="q5" class="form-control form-control-sm" /></div>
+          <div class="col-md-6"><label class="form-label small mb-0">Q6. Mong muốn của KH</label><input id="q6" class="form-control form-control-sm" /></div>
+        </div>
         <div class="mb-2"><label class="form-label small mb-0">Ý kiến đóng góp của KH</label><textarea id="cNote" rows="2" class="form-control form-control-sm"></textarea></div>
         <div class="d-flex justify-content-end gap-2">
           <button id="btnNeedFB" type="button" class="btn btn-sm btn-warning">Chưa PH (CINFB)</button>
@@ -88,11 +101,17 @@ async function loadData(wh = false) {
     dealerCode: document.getElementById("fDealer").value.trim(),
     cusName: document.getElementById("fCus").value.trim(),
     plateNo: document.getElementById("fPlate").value.trim(),
+    frameNo: document.getElementById("fFrame").value.trim(),
+    address: document.getElementById("fAddress").value.trim(),
+    sex: document.getElementById("fSex").value,
+    tradeMarkCode: document.getElementById("fTrademark").value.trim(),
+    modelName: document.getElementById("fModel").value.trim(),
     status: document.getElementById("fStatus").value,
     ft_PageIndex: 0, ft_PageSize: 50
   });
   const r = await fetch(`${API}/${wh ? "search-wh-dl" : "search-dl"}?${qs}`);
   const d = await r.json();
+  if (!r.ok || d.ok === false) return showAlert(false, `[${d.errorCode || r.status}] ${d.error || "Lỗi tải dữ liệu"}`);
   const list = d.items || [];
   document.getElementById("pagingInfo").textContent = `${list.length} / ${d.itemCount ?? list.length} dòng`;
   document.getElementById("tbody").innerHTML = list.map(x => `
@@ -108,11 +127,17 @@ async function updateStatus(action) {
     DealerCode: document.getElementById("cDealer").value.trim(),
     ContactDate: document.getElementById("cDate").value || null,
     DanhGiaCuaKH: document.getElementById("cEval").value.trim() || null,
+    YourCarProblem24: document.getElementById("q1").value.trim() || null,
+    YourSatisfyQSv24: document.getElementById("q2").value.trim() || null,
+    FyourCSSH24: document.getElementById("q3").value.trim() || null,
+    YourRIWN24: document.getElementById("q4").value.trim() || null,
+    WFBasicNeeds24: document.getElementById("q5").value.trim() || null,
+    YourHopeOfOur24: document.getElementById("q6").value.trim() || null,
     YKienCuaKH: document.getElementById("cNote").value.trim() || null
   };
   const r = await fetch(`${API}/${action}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
   const j = await r.json();
-  if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+  if (!r.ok || !j.ok) return showAlert(false, `[${j.errorCode || r.status}] ${j.error}`);
   showAlert(true, `Đã cập nhật CSKH 72h ID ${j.data.cusCareID} -> ${j.data.status}.`);
   await loadData(true);
 }
@@ -129,6 +154,12 @@ document.getElementById("tbody").addEventListener("click", e => {
   document.getElementById("cDealer").value = x.dealerCode || "";
   document.getElementById("cDate").value = x.contactDate ? String(x.contactDate).slice(0, 10) : "";
   document.getElementById("cEval").value = x.danhGiaCuaKH || "";
+  document.getElementById("q1").value = x.yourCarProblem || "";
+  document.getElementById("q2").value = x.yourSatisfyQSv || "";
+  document.getElementById("q3").value = x.fyourCSSH || "";
+  document.getElementById("q4").value = x.yourRIWN || "";
+  document.getElementById("q5").value = x.wfBasicNeeds || "";
+  document.getElementById("q6").value = x.yourHopeOfOur || "";
   document.getElementById("cNote").value = x.yKienCuaKH || "";
 });
 loadData(false);

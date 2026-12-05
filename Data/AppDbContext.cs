@@ -157,6 +157,13 @@ public class AppDbContext : DbContext
     public DbSet<SerPartOO> SerPartOOs => Set<SerPartOO>();
     public DbSet<SerMstPartSP> SerMstPartSPs => Set<SerMstPartSP>();
     public DbSet<SPSharePartDetail> SPSharePartDetails => Set<SPSharePartDetail>();
+    // Bảng 1:1 Wave 15 từ SerROHistory, SerInvStockOutOrderStockOut, TSTPart (Mst_Product_Lookup*, Shp_ShippingNoteDtl)
+    public DbSet<SerROHistory> SerROHistories => Set<SerROHistory>();
+    public DbSet<SerInvStockOutOrderStockOut> SerInvStockOutOrderStockOuts => Set<SerInvStockOutOrderStockOut>();
+    public DbSet<MstProductLookup> MstProductLookups => Set<MstProductLookup>();
+    public DbSet<MstProductLookupPrice> MstProductLookupPrices => Set<MstProductLookupPrice>();
+    public DbSet<MstProductLookupInv> MstProductLookupInvs => Set<MstProductLookupInv>();
+    public DbSet<ShpShippingNoteDtl> ShpShippingNoteDtls => Set<ShpShippingNoteDtl>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -1065,6 +1072,49 @@ public class AppDbContext : DbContext
             e.Property(x => x.SOPrice).HasPrecision(18, 2);
             e.Property(x => x.InStockQuantity).HasPrecision(18, 2);
             e.Property(x => x.MinQuantity).HasPrecision(18, 2);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        // Wave 15 entities
+        b.Entity<SerROHistory>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.ROID, x.Status });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerInvStockOutOrderStockOut>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.ROID });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MstProductLookup>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ProductCodeUser }).IsUnique();
+            e.Property(x => x.QtyOrderMin).HasPrecision(18, 2);
+            e.Property(x => x.VATRate).HasPrecision(18, 2);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MstProductLookupPrice>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ProductCodeUser, x.OrderType });
+            e.Property(x => x.PriceBeforeVAT).HasPrecision(18, 2);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MstProductLookupInv>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ProductCodeUser }).IsUnique();
+            e.Property(x => x.QtyDA).HasPrecision(18, 2);
+            e.Property(x => x.QtyCM).HasPrecision(18, 2);
+            e.Property(x => x.QtyHM).HasPrecision(18, 2);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<ShpShippingNoteDtl>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.ShpNoteNo, x.ProductCodeUser });
+            e.Property(x => x.VATRate).HasPrecision(18, 2);
+            e.Property(x => x.Quantity).HasPrecision(18, 2);
+            e.Property(x => x.UPAfterDC).HasPrecision(18, 2);
+            e.Property(x => x.TPAfterDC).HasPrecision(18, 2);
+            e.Property(x => x.ValVAT).HasPrecision(18, 2);
+            e.Property(x => x.TPAfterVAT).HasPrecision(18, 2);
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
     }

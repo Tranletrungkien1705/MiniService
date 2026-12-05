@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Khách Hàng &amp; Xe (SerCustomerCar) 1:1 — MiniService</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background: #f4f6fb; font-size: 13px; }
+    .card { border: none; box-shadow: 0 2px 8px rgba(15,23,42,.06); border-radius: 10px; }
+    .table th { font-size: 11px; text-transform: uppercase; color: #64748b; background: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-dark bg-dark px-3 py-2">
+  <div class="container-fluid d-flex justify-content-between align-items-center">
+    <a class="navbar-brand fs-6 mb-0" href="/">MiniService · <span class="text-info">Wave 15 1:1</span></a>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-light" href="/ser-customer.html">SerCustomer</a>
+      <a class="btn btn-sm btn-outline-light" href="/">← Dashboard</a>
+    </div>
+  </div>
+</nav>
+<main class="container-fluid py-3 px-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="h5 mb-0 fw-bold">Quản Lý Khách Hàng &amp; Xe (13 Actions) <span class="badge bg-primary">port 1:1 SerCustomerCarController.cs — Ser_Customer / Ser_Car</span></h1>
+      <div class="text-muted small">SearchDL/AllDL · SearchPublicDL · GetRepairHistoryDL · CheckTruyVanDL · SearchForCampDL · ExportRepairHistoryDL · SaveDL · DeleteDL</div>
+    </div>
+    <a class="btn btn-sm btn-outline-success" id="lnkExport" href="/api/v1/ser-customer-car/export-repair-history-dl?plateNo=30A-12345">Export Lịch Sử SC</a>
+  </div>
+  <div id="alertBox" class="alert d-none py-2 mb-3"></div>
+  <div class="card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-2"><label class="form-label small mb-0">DealerCode</label><input id="fDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Tên KH</label><input id="fCus" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Biển số</label><input id="fPlate" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Số khung (VIN)</label><input id="fFrame" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-4 d-flex gap-1 flex-wrap">
+        <button id="btnSearchDL" type="button" class="btn btn-sm btn-primary">SearchDL</button>
+        <button id="btnPublic" type="button" class="btn btn-sm btn-outline-primary">Public</button>
+        <button id="btnHist" type="button" class="btn btn-sm btn-outline-info">Lịch sử SC</button>
+        <button id="btnTruyVan" type="button" class="btn btn-sm btn-outline-secondary">Truy vấn MBS</button>
+      </div>
+    </div>
+  </div>
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="card p-3">
+        <div class="d-flex justify-content-between mb-2"><span class="fw-bold">Danh sách Khách hàng &amp; Xe</span><span id="pagingInfo" class="small text-muted"></span></div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead><tr><th>CusID</th><th>CarID</th><th>Dealer</th><th>CusName</th><th>PlateNo</th><th>FrameNo</th><th>Model</th><th>Active</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="card p-3">
+        <div class="fw-bold text-success mb-2">Lưu Khách hàng &amp; Xe (SaveDL)</div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-4"><label class="form-label small mb-0">CusID (0=Tạo)</label><input id="cCusId" type="number" class="form-control form-control-sm" value="0" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">CarID (0=Tạo)</label><input id="cCarId" type="number" class="form-control form-control-sm" value="0" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">DealerCode</label><input id="cDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-6"><label class="form-label small mb-0">CusName*</label><input id="cName" class="form-control form-control-sm" value="Lê Minh Tuấn" /></div>
+          <div class="col-md-6"><label class="form-label small mb-0">Mobile</label><input id="cPhone" class="form-control form-control-sm mono" value="0912345678" /></div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-6"><label class="form-label small mb-0">PlateNo*</label><input id="cPlate" class="form-control form-control-sm mono" value="30H-12345" /></div>
+          <div class="col-md-6"><label class="form-label small mb-0">FrameNo (VIN)*</label><input id="cFrame" class="form-control form-control-sm mono" value="RLHXXCC0000000099" /></div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-6"><label class="form-label small mb-0">ModelName</label><input id="cModel" class="form-control form-control-sm" value="Creta" /></div>
+          <div class="col-md-6"><label class="form-label small mb-0">Address</label><input id="cAddr" class="form-control form-control-sm" value="Hà Nội" /></div>
+        </div>
+        <div class="d-flex justify-content-end gap-2">
+          <button id="btnSave" type="button" class="btn btn-sm btn-success">SaveDL</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+const API = "/api/v1/ser-customer-car";
+function esc(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function showAlert(ok, msg) {
+  const b = document.getElementById("alertBox");
+  b.className = "alert py-2 mb-3 " + (ok ? "alert-success" : "alert-danger");
+  b.textContent = msg;
+}
+async function searchDl() {
+  const qs = new URLSearchParams({
+    dealerCode: document.getElementById("fDealer").value.trim(),
+    cusName: document.getElementById("fCus").value.trim(),
+    plateNo: document.getElementById("fPlate").value.trim(),
+    frameNo: document.getElementById("fFrame").value.trim(),
+    ft_PageIndex: 0, ft_PageSize: 50
+  });
+  const r = await fetch(`${API}/search-dl?${qs}`);
+  const d = await r.json();
+  if (!r.ok || d.ok === false) return showAlert(false, `[${d.errorCode || r.status}] ${d.error}`);
+  const list = d.items || [];
+  document.getElementById("pagingInfo").textContent = `${list.length} / ${d.itemCount ?? list.length} dòng`;
+  document.getElementById("tbody").innerHTML = list.map(x => `
+    <tr data-item="${esc(JSON.stringify(x))}" style="cursor:pointer">
+      <td class="mono">${esc(x.cusID)}</td><td class="mono">${esc(x.carID)}</td><td class="mono">${esc(x.dealerCode)}</td>
+      <td>${esc(x.cusName)}</td><td class="mono fw-semibold">${esc(x.plateNo)}</td><td class="mono">${esc(x.frameNo)}</td>
+      <td>${esc(x.modelName)}</td><td>${esc(x.isActive)}</td>
+    </tr>`).join("") || '<tr><td colspan="8" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
+}
+document.getElementById("btnSearchDL").addEventListener("click", searchDl);
+document.getElementById("btnPublic").addEventListener("click", async () => {
+  const qs = new URLSearchParams({ plateNo: document.getElementById("fPlate").value.trim(), frameNo: document.getElementById("fFrame").value.trim() });
+  const r = await fetch(`${API}/search-public-dl?${qs}`);
+  const j = await r.json();
+  if (!r.ok || !j.ok) return showAlert(false, `[${j.errorCode || r.status}] ${j.error}`);
+  showAlert(true, `SearchPublicDL: tìm thấy ${j.data.itemCount} xe.`);
+});
+document.getElementById("btnHist").addEventListener("click", async () => {
+  const qs = new URLSearchParams({ plateNo: document.getElementById("fPlate").value.trim(), frameNo: document.getElementById("fFrame").value.trim(), dealerCode: document.getElementById("fDealer").value.trim() });
+  const r = await fetch(`${API}/repair-history-dl?${qs}`);
+  const j = await r.json();
+  if (!r.ok || !j.ok) return showAlert(false, `[${j.errorCode || r.status}] ${j.error}`);
+  showAlert(true, `Lịch sử sửa chữa: ${j.data.itemCount} phiếu RO.`);
+});
+document.getElementById("btnTruyVan").addEventListener("click", async () => {
+  const qs = new URLSearchParams({ plateNo: document.getElementById("fPlate").value.trim(), frameNo: document.getElementById("fFrame").value.trim(), dealerCode: document.getElementById("fDealer").value.trim() });
+  const r = await fetch(`${API}/check-truy-van-dl?${qs}`);
+  const j = await r.json();
+  if (!r.ok || !j.ok) return showAlert(false, `[${j.errorCode || r.status}] ${j.error}`);
+  showAlert(true, `FlagTruyVan=${j.data.flagTruyVan}, MemberNo=${j.data.memberNo || "(none)"}`);
+});
+document.getElementById("btnSave").addEventListener("click", async () => {
+  const payload = {
+    CusID: Number(document.getElementById("cCusId").value || 0) || null,
+    CarID: Number(document.getElementById("cCarId").value || 0) || null,
+    DealerCode: document.getElementById("cDealer").value.trim(),
+    CusName: document.getElementById("cName").value.trim(),
+    Mobile: document.getElementById("cPhone").value.trim(),
+    PlateNo: document.getElementById("cPlate").value.trim(),
+    FrameNo: document.getElementById("cFrame").value.trim(),
+    ModelName: document.getElementById("cModel").value.trim(),
+    Address: document.getElementById("cAddr").value.trim()
+  };
+  const r = await fetch(`${API}/save-dl`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  const j = await r.json();
+  if (!r.ok || !j.ok) return showAlert(false, `[${j.errorCode || r.status}] ${j.error}`);
+  showAlert(true, `Đã lưu KH CusID=${j.data.cusID}, CarID=${j.data.carID}.`);
+  await searchDl();
+});
+document.getElementById("tbody").addEventListener("click", e => {
+  const tr = e.target.closest("tr[data-item]");
+  if (!tr) return;
+  const x = JSON.parse(tr.dataset.item);
+  document.getElementById("cCusId").value = x.cusID || 0;
+  document.getElementById("cCarId").value = x.carID || 0;
+  document.getElementById("cDealer").value = x.dealerCode || "";
+  document.getElementById("cName").value = x.cusName || "";
+  document.getElementById("cPhone").value = x.mobile || "";
+  document.getElementById("cPlate").value = x.plateNo || "";
+  document.getElementById("cFrame").value = x.frameNo || "";
+  document.getElementById("cModel").value = x.modelName || "";
+  document.getElementById("cAddr").value = x.address || "";
+});
+searchDl();
+</script>
+</body>
+</html>

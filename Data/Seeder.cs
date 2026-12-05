@@ -1472,15 +1472,15 @@ public static class Seeder
                 new SerCustomerCareBth
                 {
                     DealerCode = "VNN054", CusName = "Nguyễn Văn An", DateBth = DateTime.Today, Mobile = "0901234567",
-                    Email = "an.nv@demo.vn", PlateNo = "30A-12345", TradeMarkCode = "HYUNDAI", ModelName = "Accent 1.4 AT",
-                    Status = "PEND", StatusText = "Chưa liên hệ", Remark = "Sinh nhật khách hàng thân thiết",
+                    Email = "an.nv@demo.vn", PlateNo = "30A-12345", FrameNo = "RLHXXAC0000000001", TradeMarkCode = "HYUNDAI", ModelName = "Accent 1.4 AT",
+                    Status = "0", StatusText = "Chưa liên hệ", Remark = "Sinh nhật khách hàng thân thiết",
                     CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed"
                 },
                 new SerCustomerCareBth
                 {
                     DealerCode = "VNN001", CusName = "Trần Thị Bình", DateBth = DateTime.Today.AddDays(1), Mobile = "0902345678",
-                    PlateNo = "30F-99999", TradeMarkCode = "HYUNDAI", ModelName = "Tucson",
-                    Status = "PEND", StatusText = "Chưa liên hệ", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed"
+                    PlateNo = "30F-99999", FrameNo = "KMHXXTC0000000002", TradeMarkCode = "HYUNDAI", ModelName = "Tucson",
+                    Status = "0", StatusText = "Chưa liên hệ", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed"
                 });
             await db.SaveChangesAsync();
         }
@@ -1493,7 +1493,7 @@ public static class Seeder
                     MaceRecomentDate = DateTime.Today.AddDays(5), CarID = 1, CusID = 1, ROID = 1,
                     CusName = "Nguyễn Văn An", Mobile = "0901234567", RONo = "RO-VNN054-001",
                     PlateNo = "30A-12345", FrameNo = "RLHXXAC0000000001", TradeMarkCode = "HYUNDAI", ModelName = "Accent 1.4 AT",
-                    Status = "PEND", StatusText = "Chưa liên hệ", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed"
+                    Status = "0", StatusText = "Chưa liên hệ", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed"
                 },
                 new SerCustomerCareMace
                 {
@@ -1501,7 +1501,7 @@ public static class Seeder
                     MaceRecomentDate = DateTime.Today.AddDays(7), CarID = 2, CusID = 2, ROID = 2,
                     CusName = "Trần Thị Bình", Mobile = "0902345678", RONo = "RO-VNN001-001",
                     PlateNo = "30F-99999", FrameNo = "KMHXXTC0000000002", TradeMarkCode = "HYUNDAI", ModelName = "Tucson",
-                    Status = "PEND", StatusText = "Chưa liên hệ", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed"
+                    Status = "0", StatusText = "Chưa liên hệ", CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed"
                 });
             await db.SaveChangesAsync();
         }
@@ -1631,6 +1631,101 @@ public static class Seeder
                     DealerCode = "VNN001", DealerName = "Hyundai Cầu Diễn", SOPrice = 950000m,
                     InStockQuantity = 12m, MinQuantity = 2m, Remark = "Chia sẻ khu vực Hà Nội",
                     CreatedDate = DateTime.Now, CreatedBy = "seed", LogLUDateTime = DateTime.Now, LogLUBy = "seed"
+                });
+            await db.SaveChangesAsync();
+        }
+        // Wave 15: Demo SerROHistory, SerInvStockOutOrderStockOut, TSTPart (MstProductLookup*, ShpShippingNoteDtl)
+        if (!await db.SerROHistories.AnyAsync())
+        {
+            var ros = await db.ROs.OrderBy(r => r.Id).Take(2).ToListAsync();
+            var ro1 = ros.FirstOrDefault();
+            var ro2 = ros.Skip(1).FirstOrDefault();
+            db.SerROHistories.AddRange(
+                new SerROHistory
+                {
+                    DealerCode = ro1?.DealerCode ?? "VNN054", ROID = ro1?.Id ?? 1, RONo = ro1?.Code ?? "RO-001",
+                    Status = "REJ", HistoryDate = DateTime.Now.AddDays(-2), Note = "Khách đổi lịch hẹn bảo dưỡng",
+                    CreatedBy = "seed", CreatedDate = DateTime.Now.AddDays(-2)
+                },
+                new SerROHistory
+                {
+                    DealerCode = "VNN001", ROID = (ro2?.Id ?? 2) + 50, RONo = "RO-VNN001-REJ",
+                    Status = "REJ", HistoryDate = DateTime.Now.AddDays(-1), Note = "Đại lý VNN001 hủy báo giá",
+                    CreatedBy = "seed", CreatedDate = DateTime.Now.AddDays(-1)
+                });
+            await db.SaveChangesAsync();
+        }
+        if (!await db.SerInvStockOutOrderStockOuts.AnyAsync())
+        {
+            var ro1 = await db.ROs.OrderBy(r => r.Id).FirstOrDefaultAsync();
+            var soo1 = await db.SerInvStockOutOrders.OrderBy(s => s.Id).FirstOrDefaultAsync();
+            db.SerInvStockOutOrderStockOuts.AddRange(
+                new SerInvStockOutOrderStockOut
+                {
+                    DealerCode = ro1?.DealerCode ?? "VNN054", ROID = ro1?.Id ?? 1,
+                    StockOutOrderID = soo1?.Id ?? 1, StockOutOrderNo = soo1?.StockOutOrderNo ?? "SOO-001",
+                    StockOutID = 1, StockOutNo = "SO-VNN054-001", CreatedBy = "seed", CreatedDate = DateTime.Now
+                },
+                new SerInvStockOutOrderStockOut
+                {
+                    DealerCode = "VNN001", ROID = 999,
+                    StockOutOrderID = 999, StockOutOrderNo = "SOO-VNN001-999",
+                    StockOutID = 999, StockOutNo = "SO-VNN001-999", CreatedBy = "seed", CreatedDate = DateTime.Now
+                });
+            await db.SaveChangesAsync();
+        }
+        if (!await db.MstProductLookups.AnyAsync())
+        {
+            db.MstProductLookups.AddRange(
+                new MstProductLookup
+                {
+                    ProductCodeUser = "26300-35505", ProductName = "Lọc dầu động cơ Hyundai",
+                    UnitCode = "CAI", UnitName = "Cái", QtyOrderMin = 5m, VATRate = 10m,
+                    Remark = "Phụ tùng bảo dưỡng định kỳ", ProductCodeUserOld = "26300-35504", ProductCodeUserNew = "26300-35505", CarType = "Accent/Elantra"
+                },
+                new MstProductLookup
+                {
+                    ProductCodeUser = "58101-F2A10", ProductName = "Má phanh trước Elantra",
+                    UnitCode = "BO", UnitName = "Bộ", QtyOrderMin = 2m, VATRate = 10m,
+                    Remark = "Hàng chính hãng Mobis", ProductCodeUserOld = "", ProductCodeUserNew = "", CarType = "Elantra"
+                });
+            await db.SaveChangesAsync();
+        }
+        if (!await db.MstProductLookupPrices.AnyAsync())
+        {
+            db.MstProductLookupPrices.AddRange(
+                new MstProductLookupPrice { ProductCodeUser = "26300-35505", OrderType = "VOR", OrderTypeName = "Đơn khẩn", ChannelCode = "DMS", PriceBeforeVAT = 145000m },
+                new MstProductLookupPrice { ProductCodeUser = "26300-35505", OrderType = "STK", OrderTypeName = "Đơn tồn kho", ChannelCode = "DMS", PriceBeforeVAT = 138000m },
+                new MstProductLookupPrice { ProductCodeUser = "58101-F2A10", OrderType = "STK", OrderTypeName = "Đơn tồn kho", ChannelCode = "DMS", PriceBeforeVAT = 1120000m });
+            await db.SaveChangesAsync();
+        }
+        if (!await db.MstProductLookupInvs.AnyAsync())
+        {
+            db.MstProductLookupInvs.AddRange(
+                new MstProductLookupInv { ProductCodeUser = "26300-35505", QtyDA = 120m, QtyCM = 45m, QtyHM = 88m },
+                new MstProductLookupInv { ProductCodeUser = "58101-F2A10", QtyDA = 30m, QtyCM = 12m, QtyHM = 25m });
+            await db.SaveChangesAsync();
+        }
+        if (!await db.ShpShippingNoteDtls.AnyAsync())
+        {
+            db.ShpShippingNoteDtls.AddRange(
+                new ShpShippingNoteDtl
+                {
+                    ProductCodeUser = "26300-35505", ProductName = "Lọc dầu động cơ Hyundai", UnitCode = "CAI", UnitName = "Cái",
+                    VATRate = 10m, ShpNoteNo = "SHP-2026-001", PackageCode = "PKG-01", ProductCode = "26300-35505",
+                    OrderDLNoSys = "ORD-SYS-001", OrderDLNo = "ORD-VNN054-001", Quantity = 10m, IF_InvOutNo = "XK-HTC-001",
+                    VATRateCode = "VAT10", ActualReceiptDTimeUTC = DateTime.Today.AddDays(-2), UPAfterDC = 138000m,
+                    TPAfterDC = 1380000m, ValVAT = 138000m, TPAfterVAT = 1518000m, ApprDTimeUTC = DateTime.Today.AddDays(-3),
+                    DealerCode = "VNN054", DealerName = "Hyundai Giải Phóng", PartID = 1, BalanceLocationCode = "KHO-A1", BalanceLocationID = 1
+                },
+                new ShpShippingNoteDtl
+                {
+                    ProductCodeUser = "58101-F2A10", ProductName = "Má phanh trước Elantra", UnitCode = "BO", UnitName = "Bộ",
+                    VATRate = 10m, ShpNoteNo = "SHP-2026-002", PackageCode = "PKG-02", ProductCode = "58101-F2A10",
+                    OrderDLNoSys = "ORD-SYS-002", OrderDLNo = "ORD-VNN001-002", Quantity = 4m, IF_InvOutNo = "XK-HTC-002",
+                    VATRateCode = "VAT10", ActualReceiptDTimeUTC = DateTime.Today.AddDays(-1), UPAfterDC = 1120000m,
+                    TPAfterDC = 4480000m, ValVAT = 448000m, TPAfterVAT = 4928000m, ApprDTimeUTC = DateTime.Today.AddDays(-2),
+                    DealerCode = "VNN001", DealerName = "Hyundai Cầu Diễn", PartID = 2, BalanceLocationCode = "KHO-B1", BalanceLocationID = 2
                 });
             await db.SaveChangesAsync();
         }
@@ -2333,11 +2428,12 @@ public static class Seeder
                 ""ContMobile"" TEXT, ""ContTel"" TEXT, ""PlateNo"" TEXT, ""FrameNo"" TEXT, ""TradeMarkCode"" TEXT, ""ModelName"" TEXT,
                 ""ProvinceCode"" TEXT, ""DistrictCode"" TEXT, ""IDCardNo"" TEXT, ""ContactDate"" TEXT, ""DanhGiaCuaKH"" TEXT, ""YKienCuaKH"" TEXT,
                 ""LoaiDichVu"" TEXT, ""Status"" TEXT NOT NULL DEFAULT 'PEND', ""StatusText"" TEXT,
+                ""YourCarProblem"" TEXT, ""YourSatisfyQSv"" TEXT, ""FyourCSSH"" TEXT, ""YourRIWN"" TEXT, ""WFBasicNeeds"" TEXT, ""YourHopeOfOur"" TEXT,
                 ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
             @"CREATE INDEX IF NOT EXISTS ""IX_SerCustomerCare72hs_OrgId_DealerCode_Status"" ON ""SerCustomerCare72hs"" (""OrgId"", ""DealerCode"", ""Status"")",
             $@"CREATE TABLE IF NOT EXISTS ""SerCustomerCareBths"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
                 ""DealerCode"" TEXT NOT NULL DEFAULT '', ""CusName"" TEXT, ""DateBth"" TEXT, ""Tel"" TEXT, ""Mobile"" TEXT, ""Email"" TEXT,
-                ""PlateNo"" TEXT, ""TradeMarkCode"" TEXT, ""ModelName"" TEXT, ""Status"" TEXT NOT NULL DEFAULT 'PEND', ""StatusText"" TEXT,
+                ""PlateNo"" TEXT, ""FrameNo"" TEXT, ""TradeMarkCode"" TEXT, ""ModelName"" TEXT, ""Status"" TEXT NOT NULL DEFAULT '0', ""StatusText"" TEXT,
                 ""ContactDate"" TEXT, ""Remark"" TEXT, ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
             @"CREATE INDEX IF NOT EXISTS ""IX_SerCustomerCareBths_OrgId_DealerCode_Status"" ON ""SerCustomerCareBths"" (""OrgId"", ""DealerCode"", ""Status"")",
             $@"CREATE TABLE IF NOT EXISTS ""SerCustomerCareMaces"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
@@ -2346,7 +2442,7 @@ public static class Seeder
                 ""CusName"" TEXT, ""CusSex"" TEXT, ""Sex"" TEXT, ""Address"" TEXT, ""Tel"" TEXT, ""Mobile"" TEXT, ""Email"" TEXT,
                 ""ContName"" TEXT, ""ContAddress"" TEXT, ""ContTel"" TEXT, ""ContMobile"" TEXT, ""ContEmail"" TEXT, ""RONo"" TEXT,
                 ""CheckInDate"" TEXT, ""ActualDeliveryDate"" TEXT, ""PlateNo"" TEXT, ""FrameNo"" TEXT, ""TradeMarkCode"" TEXT, ""ModelName"" TEXT,
-                ""ContactDate"" TEXT, ""Status"" TEXT NOT NULL DEFAULT 'PEND', ""StatusText"" TEXT, ""C72Note"" TEXT, ""YourCarProblem"" TEXT,
+                ""ContactDate"" TEXT, ""Status"" TEXT NOT NULL DEFAULT '0', ""StatusText"" TEXT, ""C72Note"" TEXT, ""YourCarProblem"" TEXT,
                 ""YourSatisfyQSv"" TEXT, ""FyourCSSH"" TEXT, ""YourRIWN"" TEXT, ""WFBasicNeeds"" TEXT,
                 ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
             @"CREATE INDEX IF NOT EXISTS ""IX_SerCustomerCareMaces_OrgId_DealerCode_Status"" ON ""SerCustomerCareMaces"" (""OrgId"", ""DealerCode"", ""Status"")",
@@ -2391,7 +2487,38 @@ public static class Seeder
                 ""Unit"" TEXT, ""QuantityShare"" TEXT NOT NULL DEFAULT '0', ""DealerCode"" TEXT NOT NULL DEFAULT '', ""DealerName"" TEXT, ""Remark"" TEXT,
                 ""SOPrice"" TEXT NOT NULL DEFAULT '0', ""InStockQuantity"" TEXT NOT NULL DEFAULT '0', ""MinQuantity"" TEXT NOT NULL DEFAULT '0',
                 ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
-            @"CREATE INDEX IF NOT EXISTS ""IX_SPSharePartDetails_OrgId_DealerCode_PartID"" ON ""SPSharePartDetails"" (""OrgId"", ""DealerCode"", ""PartID"")"
+            @"CREATE INDEX IF NOT EXISTS ""IX_SPSharePartDetails_OrgId_DealerCode_PartID"" ON ""SPSharePartDetails"" (""OrgId"", ""DealerCode"", ""PartID"")",
+            // Wave 15 SQLite DDL
+            $@"CREATE TABLE IF NOT EXISTS ""SerROHistories"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""DealerCode"" TEXT NOT NULL DEFAULT '', ""ROID"" INTEGER NOT NULL DEFAULT 0, ""RONo"" TEXT NOT NULL DEFAULT '',
+                ""Status"" TEXT NOT NULL DEFAULT '', ""HistoryDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""Note"" TEXT,
+                ""CreatedBy"" TEXT, ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+            @"CREATE INDEX IF NOT EXISTS ""IX_SerROHistories_OrgId_DealerCode_ROID_Status"" ON ""SerROHistories"" (""OrgId"", ""DealerCode"", ""ROID"", ""Status"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SerInvStockOutOrderStockOuts"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""DealerCode"" TEXT NOT NULL DEFAULT '', ""ROID"" INTEGER NOT NULL DEFAULT 0, ""StockOutOrderID"" INTEGER NOT NULL DEFAULT 0,
+                ""StockOutOrderNo"" TEXT NOT NULL DEFAULT '', ""StockOutID"" INTEGER NOT NULL DEFAULT 0, ""StockOutNo"" TEXT NOT NULL DEFAULT '',
+                ""CreatedBy"" TEXT, ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+            @"CREATE INDEX IF NOT EXISTS ""IX_SerInvStockOutOrderStockOuts_OrgId_DealerCode_ROID"" ON ""SerInvStockOutOrderStockOuts"" (""OrgId"", ""DealerCode"", ""ROID"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MstProductLookups"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""ProductCodeUser"" TEXT NOT NULL DEFAULT '', ""ProductName"" TEXT NOT NULL DEFAULT '', ""UnitCode"" TEXT, ""UnitName"" TEXT,
+                ""QtyOrderMin"" TEXT NOT NULL DEFAULT '0', ""VATRate"" TEXT NOT NULL DEFAULT '0', ""Remark"" TEXT,
+                ""ProductCodeUserOld"" TEXT, ""ProductCodeUserNew"" TEXT, ""CarType"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstProductLookups_OrgId_ProductCodeUser"" ON ""MstProductLookups"" (""OrgId"", ""ProductCodeUser"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MstProductLookupPrices"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""ProductCodeUser"" TEXT NOT NULL DEFAULT '', ""OrderType"" TEXT NOT NULL DEFAULT '', ""OrderTypeName"" TEXT, ""ChannelCode"" TEXT,
+                ""PriceBeforeVAT"" TEXT NOT NULL DEFAULT '0')",
+            @"CREATE INDEX IF NOT EXISTS ""IX_MstProductLookupPrices_OrgId_ProductCodeUser_OrderType"" ON ""MstProductLookupPrices"" (""OrgId"", ""ProductCodeUser"", ""OrderType"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MstProductLookupInvs"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""ProductCodeUser"" TEXT NOT NULL DEFAULT '', ""QtyDA"" TEXT NOT NULL DEFAULT '0', ""QtyCM"" TEXT NOT NULL DEFAULT '0', ""QtyHM"" TEXT NOT NULL DEFAULT '0')",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstProductLookupInvs_OrgId_ProductCodeUser"" ON ""MstProductLookupInvs"" (""OrgId"", ""ProductCodeUser"")",
+            $@"CREATE TABLE IF NOT EXISTS ""ShpShippingNoteDtls"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""ProductCodeUser"" TEXT NOT NULL DEFAULT '', ""ProductName"" TEXT NOT NULL DEFAULT '', ""UnitCode"" TEXT, ""UnitName"" TEXT,
+                ""VATRate"" TEXT NOT NULL DEFAULT '0', ""ShpNoteNo"" TEXT NOT NULL DEFAULT '', ""PackageCode"" TEXT, ""ProductCode"" TEXT,
+                ""OrderDLNoSys"" TEXT, ""OrderDLNo"" TEXT, ""Quantity"" TEXT NOT NULL DEFAULT '0', ""IF_InvOutNo"" TEXT, ""VATRateCode"" TEXT,
+                ""ActualReceiptDTimeUTC"" TEXT, ""UPAfterDC"" TEXT NOT NULL DEFAULT '0', ""TPAfterDC"" TEXT NOT NULL DEFAULT '0',
+                ""ValVAT"" TEXT NOT NULL DEFAULT '0', ""TPAfterVAT"" TEXT NOT NULL DEFAULT '0', ""ApprDTimeUTC"" TEXT,
+                ""DealerCode"" TEXT NOT NULL DEFAULT '', ""DealerName"" TEXT, ""PartID"" INTEGER, ""BalanceLocationCode"" TEXT, ""BalanceLocationID"" INTEGER)",
+            @"CREATE INDEX IF NOT EXISTS ""IX_ShpShippingNoteDtls_OrgId_DealerCode_ShpNoteNo_ProductCodeUser"" ON ""ShpShippingNoteDtls"" (""OrgId"", ""DealerCode"", ""ShpNoteNo"", ""ProductCodeUser"")"
         };
         foreach (var s in createSql)
             await db.Database.ExecuteSqlRawAsync(s);
@@ -2590,6 +2717,11 @@ public static class Seeder
         };
         foreach (var (col, ddl) in rowTypeCols)
             await AddSqliteColumnIfMissingAsync(db, "SerMstROWarrantyTypes", col, ddl);
+
+        // Wave 14 AUDIT_FIX: cột khảo sát 72h + FrameNo cho Bth
+        foreach (var col in new[] { "YourCarProblem", "YourSatisfyQSv", "FyourCSSH", "YourRIWN", "WFBasicNeeds", "YourHopeOfOur" })
+            await AddSqliteColumnIfMissingAsync(db, "SerCustomerCare72hs", col, "TEXT");
+        await AddSqliteColumnIfMissingAsync(db, "SerCustomerCareBths", "FrameNo", "TEXT");
     }
 
     private static async Task AddSqliteColumnIfMissingAsync(AppDbContext db, string table, string column, string ddlType)
@@ -3302,11 +3434,12 @@ public static class Seeder
             ""ContMobile"" text, ""ContTel"" text, ""PlateNo"" text, ""FrameNo"" text, ""TradeMarkCode"" text, ""ModelName"" text,
             ""ProvinceCode"" text, ""DistrictCode"" text, ""IDCardNo"" text, ""ContactDate"" timestamp, ""DanhGiaCuaKH"" text, ""YKienCuaKH"" text,
             ""LoaiDichVu"" text, ""Status"" text NOT NULL DEFAULT 'PEND', ""StatusText"" text,
+            ""YourCarProblem"" text, ""YourSatisfyQSv"" text, ""FyourCSSH"" text, ""YourRIWN"" text, ""WFBasicNeeds"" text, ""YourHopeOfOur"" text,
             ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
         sql.Add(@"CREATE INDEX IF NOT EXISTS ""IX_SerCustomerCare72hs_OrgId_DealerCode_Status"" ON miniservice.""SerCustomerCare72hs"" (""OrgId"", ""DealerCode"", ""Status"")");
         sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerCustomerCareBths"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
             ""DealerCode"" text NOT NULL DEFAULT '', ""CusName"" text, ""DateBth"" timestamp, ""Tel"" text, ""Mobile"" text, ""Email"" text,
-            ""PlateNo"" text, ""TradeMarkCode"" text, ""ModelName"" text, ""Status"" text NOT NULL DEFAULT 'PEND', ""StatusText"" text,
+            ""PlateNo"" text, ""FrameNo"" text, ""TradeMarkCode"" text, ""ModelName"" text, ""Status"" text NOT NULL DEFAULT '0', ""StatusText"" text,
             ""ContactDate"" timestamp, ""Remark"" text, ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
         sql.Add(@"CREATE INDEX IF NOT EXISTS ""IX_SerCustomerCareBths_OrgId_DealerCode_Status"" ON miniservice.""SerCustomerCareBths"" (""OrgId"", ""DealerCode"", ""Status"")");
         sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerCustomerCareMaces"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
@@ -3315,7 +3448,7 @@ public static class Seeder
             ""CusName"" text, ""CusSex"" text, ""Sex"" text, ""Address"" text, ""Tel"" text, ""Mobile"" text, ""Email"" text,
             ""ContName"" text, ""ContAddress"" text, ""ContTel"" text, ""ContMobile"" text, ""ContEmail"" text, ""RONo"" text,
             ""CheckInDate"" timestamp, ""ActualDeliveryDate"" timestamp, ""PlateNo"" text, ""FrameNo"" text, ""TradeMarkCode"" text, ""ModelName"" text,
-            ""ContactDate"" timestamp, ""Status"" text NOT NULL DEFAULT 'PEND', ""StatusText"" text, ""C72Note"" text, ""YourCarProblem"" text,
+            ""ContactDate"" timestamp, ""Status"" text NOT NULL DEFAULT '0', ""StatusText"" text, ""C72Note"" text, ""YourCarProblem"" text,
             ""YourSatisfyQSv"" text, ""FyourCSSH"" text, ""YourRIWN"" text, ""WFBasicNeeds"" text,
             ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
         sql.Add(@"CREATE INDEX IF NOT EXISTS ""IX_SerCustomerCareMaces_OrgId_DealerCode_Status"" ON miniservice.""SerCustomerCareMaces"" (""OrgId"", ""DealerCode"", ""Status"")");
@@ -3361,6 +3494,37 @@ public static class Seeder
             ""SOPrice"" numeric(18,2) NOT NULL DEFAULT 0, ""InStockQuantity"" numeric(18,2) NOT NULL DEFAULT 0, ""MinQuantity"" numeric(18,2) NOT NULL DEFAULT 0,
             ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
         sql.Add(@"CREATE INDEX IF NOT EXISTS ""IX_SPSharePartDetails_OrgId_DealerCode_PartID"" ON miniservice.""SPSharePartDetails"" (""OrgId"", ""DealerCode"", ""PartID"")");
+        // Wave 15 Postgres tables & indexes
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerROHistories"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""DealerCode"" text NOT NULL DEFAULT '', ""ROID"" integer NOT NULL DEFAULT 0, ""RONo"" text NOT NULL DEFAULT '',
+            ""Status"" text NOT NULL DEFAULT '', ""HistoryDate"" timestamp NOT NULL DEFAULT now(), ""Note"" text,
+            ""CreatedBy"" text, ""CreatedDate"" timestamp NOT NULL DEFAULT now())");
+        sql.Add(@"CREATE INDEX IF NOT EXISTS ""IX_SerROHistories_OrgId_DealerCode_ROID_Status"" ON miniservice.""SerROHistories"" (""OrgId"", ""DealerCode"", ""ROID"", ""Status"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SerInvStockOutOrderStockOuts"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""DealerCode"" text NOT NULL DEFAULT '', ""ROID"" integer NOT NULL DEFAULT 0, ""StockOutOrderID"" integer NOT NULL DEFAULT 0,
+            ""StockOutOrderNo"" text NOT NULL DEFAULT '', ""StockOutID"" integer NOT NULL DEFAULT 0, ""StockOutNo"" text NOT NULL DEFAULT '',
+            ""CreatedBy"" text, ""CreatedDate"" timestamp NOT NULL DEFAULT now())");
+        sql.Add(@"CREATE INDEX IF NOT EXISTS ""IX_SerInvStockOutOrderStockOuts_OrgId_DealerCode_ROID"" ON miniservice.""SerInvStockOutOrderStockOuts"" (""OrgId"", ""DealerCode"", ""ROID"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstProductLookups"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""ProductCodeUser"" text NOT NULL DEFAULT '', ""ProductName"" text NOT NULL DEFAULT '', ""UnitCode"" text, ""UnitName"" text,
+            ""QtyOrderMin"" numeric(18,2) NOT NULL DEFAULT 0, ""VATRate"" numeric(18,2) NOT NULL DEFAULT 0, ""Remark"" text,
+            ""ProductCodeUserOld"" text, ""ProductCodeUserNew"" text, ""CarType"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstProductLookups_OrgId_ProductCodeUser"" ON miniservice.""MstProductLookups"" (""OrgId"", ""ProductCodeUser"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstProductLookupPrices"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""ProductCodeUser"" text NOT NULL DEFAULT '', ""OrderType"" text NOT NULL DEFAULT '', ""OrderTypeName"" text, ""ChannelCode"" text,
+            ""PriceBeforeVAT"" numeric(18,2) NOT NULL DEFAULT 0)");
+        sql.Add(@"CREATE INDEX IF NOT EXISTS ""IX_MstProductLookupPrices_OrgId_ProductCodeUser_OrderType"" ON miniservice.""MstProductLookupPrices"" (""OrgId"", ""ProductCodeUser"", ""OrderType"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstProductLookupInvs"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""ProductCodeUser"" text NOT NULL DEFAULT '', ""QtyDA"" numeric(18,2) NOT NULL DEFAULT 0, ""QtyCM"" numeric(18,2) NOT NULL DEFAULT 0, ""QtyHM"" numeric(18,2) NOT NULL DEFAULT 0)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstProductLookupInvs_OrgId_ProductCodeUser"" ON miniservice.""MstProductLookupInvs"" (""OrgId"", ""ProductCodeUser"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""ShpShippingNoteDtls"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""ProductCodeUser"" text NOT NULL DEFAULT '', ""ProductName"" text NOT NULL DEFAULT '', ""UnitCode"" text, ""UnitName"" text,
+            ""VATRate"" numeric(18,2) NOT NULL DEFAULT 0, ""ShpNoteNo"" text NOT NULL DEFAULT '', ""PackageCode"" text, ""ProductCode"" text,
+            ""OrderDLNoSys"" text, ""OrderDLNo"" text, ""Quantity"" numeric(18,2) NOT NULL DEFAULT 0, ""IF_InvOutNo"" text, ""VATRateCode"" text,
+            ""ActualReceiptDTimeUTC"" timestamp, ""UPAfterDC"" numeric(18,2) NOT NULL DEFAULT 0, ""TPAfterDC"" numeric(18,2) NOT NULL DEFAULT 0,
+            ""ValVAT"" numeric(18,2) NOT NULL DEFAULT 0, ""TPAfterVAT"" numeric(18,2) NOT NULL DEFAULT 0, ""ApprDTimeUTC"" timestamp,
+            ""DealerCode"" text NOT NULL DEFAULT '', ""DealerName"" text, ""PartID"" integer, ""BalanceLocationCode"" text, ""BalanceLocationID"" integer)");
+        sql.Add(@"CREATE INDEX IF NOT EXISTS ""IX_ShpShippingNoteDtls_OrgId_DealerCode_ShpNoteNo_ProductCodeUser"" ON miniservice.""ShpShippingNoteDtls"" (""OrgId"", ""DealerCode"", ""ShpNoteNo"", ""ProductCodeUser"")");
 
         // Cột bổ sung Postgres (Customers / Cars / ROs / Lines)
         var pgAlters = new (string tbl, string col, string typ)[]
@@ -3472,7 +3636,12 @@ public static class Seeder
             ("SerMstROComplaintDiagnosticErrors","CreatedDate","timestamp NOT NULL DEFAULT now()"),("SerMstROComplaintDiagnosticErrors","CreatedBy","text"),
             ("SerMstROComplaintDiagnosticErrors","LogLUDateTime","timestamp"),("SerMstROComplaintDiagnosticErrors","LogLUBy","text"),
             // Wave 11 mở rộng cột chuẩn 1:1
-            ("SerMstROWarrantyTypes","ROWPhotoType","text"),("SerMstROWarrantyTypes","LogLUDateTime","timestamp"),("SerMstROWarrantyTypes","LogLUBy","text")
+            ("SerMstROWarrantyTypes","ROWPhotoType","text"),("SerMstROWarrantyTypes","LogLUDateTime","timestamp"),("SerMstROWarrantyTypes","LogLUBy","text"),
+            // Wave 14 AUDIT_FIX
+            ("SerCustomerCare72hs","YourCarProblem","text"),("SerCustomerCare72hs","YourSatisfyQSv","text"),
+            ("SerCustomerCare72hs","FyourCSSH","text"),("SerCustomerCare72hs","YourRIWN","text"),
+            ("SerCustomerCare72hs","WFBasicNeeds","text"),("SerCustomerCare72hs","YourHopeOfOur","text"),
+            ("SerCustomerCareBths","FrameNo","text")
         };
         foreach (var (tbl, col, typ) in pgAlters)
             sql.Add($"ALTER TABLE miniservice.\"{tbl}\" ADD COLUMN IF NOT EXISTS \"{col}\" {typ}");

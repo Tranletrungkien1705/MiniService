@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yêu Cầu Xuất Kho Dịch Vụ 1:1 — MiniService</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background: #f4f6fb; font-size: 13px; }
+    .card { border: none; box-shadow: 0 2px 8px rgba(15,23,42,.06); border-radius: 10px; }
+    .table th { font-size: 11px; text-transform: uppercase; color: #64748b; background: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-dark bg-dark px-3 py-2">
+  <div class="container-fluid d-flex justify-content-between align-items-center">
+    <a class="navbar-brand fs-6 mb-0" href="/">MiniService · <span class="text-info">Wave 15 1:1</span></a>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-light" href="/ser-inv-stock-out-order.html">Lệnh Xuất Kho</a>
+      <a class="btn btn-sm btn-outline-light" href="/ser-inv-stock-out-order-stock-out.html">Liên Kết Phiếu Xuất</a>
+      <a class="btn btn-sm btn-outline-light" href="/">← Dashboard</a>
+    </div>
+  </div>
+</nav>
+<main class="container-fluid py-3 px-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="h5 mb-0 fw-bold">Yêu Cầu Xuất Kho Dịch Vụ (StockService) <span class="badge bg-primary">port 1:1 SerInvStockOutOrderServiceController.cs — Ser_Inv_StockOutOrder</span></h1>
+      <div class="text-muted small">SearchDL · SearchWHDL (StockOutType = "1")</div>
+    </div>
+  </div>
+  <div id="alertBox" class="alert d-none py-2 mb-3"></div>
+  <div class="card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-2"><label class="form-label small mb-0">DealerCode</label><input id="fDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Số YC xuất (LIKE)</label><input id="fNo" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Tên KH (LIKE)</label><input id="fCus" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Từ ngày</label><input id="fFrom" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Đến ngày</label><input id="fTo" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-2 d-flex gap-1">
+        <button id="btnDL" type="button" class="btn btn-sm btn-primary">SearchDL</button>
+        <button id="btnWH" type="button" class="btn btn-sm btn-outline-primary">SearchWHDL</button>
+      </div>
+    </div>
+    <div class="d-flex flex-wrap gap-3 mt-2 small">
+      <label><input id="flgPending" type="checkbox" checked /> Mới tạo (1)</label>
+      <label><input id="flgAccept" type="checkbox" checked /> Đã tạo PX (2/6)</label>
+      <label><input id="flgRejected" type="checkbox" /> Đã hủy (3/5)</label>
+      <label><input id="flgFinish" type="checkbox" /> Kết thúc (7)</label>
+    </div>
+  </div>
+  <div class="card p-3">
+    <div class="d-flex justify-content-between mb-2"><span class="fw-bold">Danh sách lệnh xuất dịch vụ</span><span id="pagingInfo" class="small text-muted"></span></div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0">
+        <thead><tr><th>ID</th><th>StockOutOrderNo</th><th>DealerCode</th><th>RONo</th><th>PlateNo</th><th>CusName</th><th>StockOutType</th><th>Status</th><th>Thời gian YC</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+<script>
+const API = "/api/v1/ser-inv-stock-out-order-service";
+function esc(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function showAlert(ok, msg) {
+  const b = document.getElementById("alertBox");
+  b.className = "alert py-2 mb-3 " + (ok ? "alert-success" : "alert-danger");
+  b.textContent = msg;
+}
+async function loadData(wh = false) {
+  const qs = new URLSearchParams({
+    dealerCode: document.getElementById("fDealer").value.trim(),
+    stockOutOrderNo: document.getElementById("fNo").value.trim(),
+    cusName: document.getElementById("fCus").value.trim(),
+    stockOutOrderTimeFrom: document.getElementById("fFrom").value,
+    stockOutOrderTimeTo: document.getElementById("fTo").value,
+    flagPending: document.getElementById("flgPending").checked ? "1" : "0",
+    flagAccept: document.getElementById("flgAccept").checked ? "1" : "0",
+    flagRejected: document.getElementById("flgRejected").checked ? "1" : "0",
+    flagFinish: document.getElementById("flgFinish").checked ? "1" : "0",
+    ft_PageIndex: 0, ft_PageSize: 50
+  });
+  const r = await fetch(`${API}/${wh ? "search-wh-dl" : "search-dl"}?${qs}`);
+  const d = await r.json();
+  if (!r.ok || d.ok === false) return showAlert(false, `[${d.errorCode || r.status}] ${d.error || "Lỗi tải dữ liệu"}`);
+  const list = d.items || [];
+  document.getElementById("pagingInfo").textContent = `${list.length} / ${d.itemCount ?? list.length} dòng`;
+  document.getElementById("tbody").innerHTML = list.map(x => `
+    <tr>
+      <td class="mono">${esc(x.stockOutOrderID)}</td><td class="mono fw-semibold">${esc(x.stockOutOrderNo)}</td><td class="mono">${esc(x.dealerCode)}</td>
+      <td class="mono">${esc(x.roNo)}</td><td class="mono">${esc(x.plateNo)}</td><td>${esc(x.cusName)}</td>
+      <td class="mono">${esc(x.stockOutType)}</td><td><span class="badge bg-info text-dark">${esc(x.status)}</span></td>
+      <td class="mono">${esc(String(x.stockOutOrderTime || "").slice(0, 16))}</td>
+    </tr>`).join("") || '<tr><td colspan="9" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
+}
+document.getElementById("btnDL").addEventListener("click", () => loadData(false));
+document.getElementById("btnWH").addEventListener("click", () => loadData(true));
+loadData(false);
+</script>
+</body>
+</html>

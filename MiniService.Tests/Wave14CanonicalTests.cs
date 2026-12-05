@@ -104,31 +104,35 @@ public class Wave14CanonicalTests
         Assert.Equal(404, (await env.Care24h.GetByIdAsync(c24.Id, "VNN001", false)).HttpStatus);
         Assert.Equal(404, (await env.Care24h.UpdateStatusAsync(new SerCustomerCareSurveyDto { CusCareID = c24.Id }, "VNN001", "REJ", "dl")).HttpStatus);
 
-        // 72h: UpdateContactedIFNoBDL -> CIFB, cross-dealer -> 404
+        // 72h: UpdateContactedIFNoBDL -> CIFB + survey fields, cross-dealer -> 404
         var c72 = await env.Db.SerCustomerCare72hs.FirstAsync(x => x.DealerCode == "VNN054");
         var upd72 = await env.Care72h.UpdateStatusAsync(new SerCustomerCareSurveyDto
         {
-            CusCareID = c72.Id, DanhGiaCuaKH = "Tốt", YKienCuaKH = "Nhanh gọn"
+            CusCareID = c72.Id, DanhGiaCuaKH = "Tốt", YKienCuaKH = "Nhanh gọn",
+            YourCarProblem24 = "Không", YourSatisfyQSv24 = "Rất hài lòng", YourHopeOfOur24 = "Giữ chất lượng"
         }, "VNN054", "CIFB", "dl");
         Assert.Equal(200, upd72.HttpStatus);
         Assert.Equal("CIFB", Prop<string>(upd72.Data!, "status"));
+        Assert.Equal("Không", Prop<string>(upd72.Data!, "yourCarProblem"));
         Assert.Equal(404, (await env.Care72h.GetByIdAsync(c72.Id, "VNN001", false)).HttpStatus);
 
-        // Bth: missing ContactDate -> 400; valid -> 200; cross-dealer -> 404
+        // Bth: missing ContactDate when Status="1" -> 400; Status="2" without ContactDate -> 200; valid -> 200; cross-dealer -> 404
         var bth = await env.Db.SerCustomerCareBths.FirstAsync(x => x.DealerCode == "VNN054");
-        var badBth = await env.CareBth.UpdateDLAsync(new SerCustomerCareBthUpdateDto { CareBthId = bth.Id, Status = "CIFB" }, "VNN054", "dl");
+        var badBth = await env.CareBth.UpdateDLAsync(new SerCustomerCareBthUpdateDto { CareBthId = bth.Id, Status = "1" }, "VNN054", "dl");
         Assert.Equal(400, badBth.HttpStatus);
         Assert.Equal("ErridNCarService.SerCustomerCareBth_UpdateDL_InvalidContactDateNullOrEmpty", badBth.ErrorCode);
 
-        var okBth = await env.CareBth.UpdateDLAsync(new SerCustomerCareBthUpdateDto { CareBthId = bth.Id, Status = "CIFB", ContactDate = DateTime.Today, Remark = "Đã chúc mừng" }, "VNN054", "dl");
+        var okBthSkip = await env.CareBth.UpdateDLAsync(new SerCustomerCareBthUpdateDto { CareBthId = bth.Id, Status = "2", Remark = "Không nghe máy" }, "VNN054", "dl");
+        Assert.Equal(200, okBthSkip.HttpStatus);
+        var okBth = await env.CareBth.UpdateDLAsync(new SerCustomerCareBthUpdateDto { CareBthId = bth.Id, Status = "1", ContactDate = DateTime.Today, Remark = "Đã chúc mừng" }, "VNN054", "dl");
         Assert.Equal(200, okBth.HttpStatus);
-        Assert.Equal(404, (await env.CareBth.UpdateDLAsync(new SerCustomerCareBthUpdateDto { CareBthId = bth.Id, Status = "CIFB", ContactDate = DateTime.Today }, "VNN001", "dl")).HttpStatus);
+        Assert.Equal(404, (await env.CareBth.UpdateDLAsync(new SerCustomerCareBthUpdateDto { CareBthId = bth.Id, Status = "1", ContactDate = DateTime.Today }, "VNN001", "dl")).HttpStatus);
 
-        // Mace: UpdateDL + cross-dealer 404
+        // Mace: UpdateDL ("1") + cross-dealer 404
         var mace = await env.Db.SerCustomerCareMaces.FirstAsync(x => x.DealerCode == "VNN054");
-        var okMace = await env.CareMace.UpdateDLAsync(new SerCustomerCareMaceUpdateDto { MaceId = mace.Id, Status = "CIFB", ApointDate = DateTime.Today.AddDays(2), ContactDate = DateTime.Today, Remark = "Đã hẹn" }, "VNN054", "dl");
+        var okMace = await env.CareMace.UpdateDLAsync(new SerCustomerCareMaceUpdateDto { MaceId = mace.Id, Status = "1", ApointDate = DateTime.Today.AddDays(2), ContactDate = DateTime.Today, Remark = "Đã hẹn" }, "VNN054", "dl");
         Assert.Equal(200, okMace.HttpStatus);
-        Assert.Equal("CIFB", Prop<string>(okMace.Data!, "status"));
+        Assert.Equal("1", Prop<string>(okMace.Data!, "status"));
         Assert.Equal(404, (await env.CareMace.GetByIdAsync(mace.Id, "VNN001")).HttpStatus);
     }
 
@@ -159,6 +163,9 @@ public class Wave14CanonicalTests
         var updVid = await env.VideoSvc.UpdateAsync(new SerMstFilePathVideoDto { FilePathVideoCode = "VID_NEW", Remark = "Updated" }, "hq");
         Assert.Equal(200, updVid.HttpStatus);
         Assert.Equal("/v.mp4", Prop<string>(updVid.Data!, "filePathVideo"));
+        var badIdxVid = await env.VideoSvc.UpdateAsync(new SerMstFilePathVideoDto { FilePathVideoCode = "VID_NEW", IdxView = 0 }, "hq");
+        Assert.Equal(400, badIdxVid.HttpStatus);
+        Assert.Equal("ErrCarSv.Ser_Mst_FilePathVideo_Update_IdxViewIsEmpty", badIdxVid.ErrorCode);
         Assert.Equal(200, (await env.VideoSvc.DeleteAsync("VID_NEW")).HttpStatus);
 
         // ModelAudImage: Create, duplicate 409, anti-wipe Update, Delete
@@ -185,15 +192,34 @@ public class Wave14CanonicalTests
         Assert.Equal(403, Assert.IsType<ObjectResult>(await warCtrl.UpdateHQ(new SerCarWarrantyDateBatchDto())).StatusCode);
         Assert.Equal(403, Assert.IsType<ObjectResult>(await warCtrl.ImportExcelHQ(new SerCarWarrantyDateBatchDto())).StatusCode);
 
-        // ReceptionF GetROForCreateDL: empty 400, valid P -> 200, status A (cross-dealer or A) -> 400/404
-        Assert.Equal(400, (await env.ReceptionSvc.GetROForCreateDLAsync("", "VNN054")).HttpStatus);
+        // ReceptionF GetROForCreateDL: empty 400 (ErrCarSv), valid P -> 200, status A (cross-dealer or A) -> 400/404, Delete with RONo -> 409 ExistRONotDelete
+        var emptyRec = await env.ReceptionSvc.GetROForCreateDLAsync("", "VNN054");
+        Assert.Equal(400, emptyRec.HttpStatus);
+        Assert.Equal("ErrCarSv.SerReceptionF_GetROForCreateDL_ReceptionFNoEmpty", emptyRec.ErrorCode);
         var roReady = await env.ReceptionSvc.GetROForCreateDLAsync("PTN-VNN054-261205-001", "VNN054");
         Assert.Equal(200, roReady.HttpStatus);
         Assert.Equal(404, (await env.ReceptionSvc.GetROForCreateDLAsync("PTN-VNN054-261205-001", "VNN001")).HttpStatus);
         Assert.Equal(400, (await env.ReceptionSvc.GetROForCreateDLAsync("PTN-VNN001-261205-001", "VNN001")).HttpStatus);
 
-        // CarUpdateWarrantyDate: future date -> 400, missing VIN -> 404, HQ update -> 200, DL cross-dealer -> 404
+        var recCreate = await env.ReceptionSvc.CreateDLAsync(new SerReceptionFCreateDto { ReceptionFNo = "PTN-VNN054-DEL-01", RONo = "RO-LOCK-1" }, "VNN054", "dl");
+        Assert.Equal(200, recCreate.HttpStatus);
+        var recLockDel = await env.ReceptionSvc.DeleteDLAsync("PTN-VNN054-DEL-01", "VNN054");
+        Assert.Equal(409, recLockDel.HttpStatus);
+        Assert.Equal("ErrCarSv.Ser_ReceptionF_DeleteX_ExistRONotDelete", recLockDel.ErrorCode);
+        Assert.Equal(200, (await env.ReceptionSvc.PrintAsync("PTN-VNN054-DEL-01", "VNN054", true)).HttpStatus);
+        Assert.True((await env.ReceptionSvc.SearchAsync("DEL-01", "VNN054", null, null, null, true, 0, 10)).ItemCount >= 1);
+
+        // CarUpdateWarrantyDate: future date -> 400, DateBuyCar > WarrantyRegistrationDate -> 400, missing VIN -> 404, HQ & DL update -> 200, DL cross-dealer -> 404
         var car = await env.Db.Cars.FirstAsync(c => c.DealerCode == "VNN054");
+        car.DateBuyCar = new DateTime(2025, 6, 1);
+        await env.Db.SaveChangesAsync();
+        var earlyReg = await env.CarWarrantySvc.UpdateHQAsync(new SerCarWarrantyDateBatchDto
+        {
+            Lst_Ser_Car = [new SerCarWarrantyDateItemDto { FrameNo = car.Vin, WarrantyRegistrationDate = "2025-05-01" }]
+        }, "hq");
+        Assert.Equal(400, earlyReg.HttpStatus);
+        Assert.Equal("ErrCarSv.Ser_Car_HTCUpdateWarrantyDate_InvalidWarrantyRegistrationDate", earlyReg.ErrorCode);
+
         var futureRes = await env.CarWarrantySvc.UpdateHQAsync(new SerCarWarrantyDateBatchDto
         {
             Lst_Ser_Car = [new SerCarWarrantyDateItemDto { FrameNo = car.Vin, WarrantyRegistrationDate = DateTime.Today.AddDays(5).ToString("yyyy-MM-dd") }]
@@ -205,6 +231,12 @@ public class Wave14CanonicalTests
             Lst_Ser_Car = [new SerCarWarrantyDateItemDto { FrameNo = car.Vin, WarrantyRegistrationDate = "2026-01-10" }]
         }, "hq");
         Assert.Equal(200, okHq.HttpStatus);
+
+        var okDl = await env.CarWarrantySvc.UpdateDLAsync(new SerCarWarrantyDateBatchDto
+        {
+            Lst_Ser_Car = [new SerCarWarrantyDateItemDto { FrameNo = car.Vin, WarrantyRegistrationDate = "2026-01-11" }]
+        }, "VNN054", "dl");
+        Assert.Equal(200, okDl.HttpStatus);
 
         var crossDl = await env.CarWarrantySvc.UpdateDLAsync(new SerCarWarrantyDateBatchDto
         {
@@ -218,7 +250,10 @@ public class Wave14CanonicalTests
     {
         using var env = CreateEnv();
 
-        // PartOO: SoLuongTra > SoLuongNo -> 400; CreateDL -> 200; UpdateDL anti-wipe -> 200; cross-dealer -> 404
+        // PartOO: SoLuongNo <= 0 -> 400; SoLuongTra > SoLuongNo -> 400; CreateDL -> 200; UpdateDL anti-wipe -> 200; cross-dealer -> 404
+        var zeroOo = await env.PartOoSvc.CreateDLAsync(new SerPartOODto { OOPlateNo = "30A-55555", PartCode = "PT001", SoLuongNo = 0 }, "VNN054", "dl");
+        Assert.Equal(400, zeroOo.HttpStatus);
+        Assert.Equal("ErridNCarService.Ser_Part_OO_Create_Invalid_SoLuongNo01", zeroOo.ErrorCode);
         var badOo = await env.PartOoSvc.CreateDLAsync(new SerPartOODto
         {
             OOPlateNo = "30A-55555", PartCode = "PT001", SoLuongNo = 2, SoLuongTra = 3
@@ -239,8 +274,14 @@ public class Wave14CanonicalTests
         Assert.Equal("Nam", Prop<string>(updOo.Data!, "cvdv"));
         Assert.Equal(404, (await env.PartOoSvc.GetByKeyAsync("VNN001", "30A-55555", "PT001")).HttpStatus);
 
-        // PartSP CreateDL: Qty > (InStock - Min) -> 400; valid -> 200 updates SPSharePartDetail
+        // PartSP CreateDL: duplicate PartID -> 400; Qty > (InStock - Min) -> 400; valid -> 200 updates SPSharePartDetail
         var sp = await env.Db.SerMstPartSPs.FirstAsync(x => x.DealerCode == "VNN054");
+        var dupShare = await env.PartSpSvc.CreateDLAsync(new SerMstPartSPCreateDto
+        {
+            Lst_SP_SharePart_Detail = [new SerMstPartSPShareItemDto { PartID = sp.PartID, QuantityShare = 1 }, new SerMstPartSPShareItemDto { PartID = sp.PartID, QuantityShare = 1 }]
+        }, "VNN054", "dl");
+        Assert.Equal(400, dupShare.HttpStatus);
+        Assert.Equal("ErridNCarService.SP_SharePart_Create_DuplicateKeyDetail", dupShare.ErrorCode);
         var badShare = await env.PartSpSvc.CreateDLAsync(new SerMstPartSPCreateDto
         {
             Lst_SP_SharePart_Detail = [new SerMstPartSPShareItemDto { PartID = sp.PartID, QuantityShare = sp.InStockQuantity + 10 }]
@@ -257,10 +298,10 @@ public class Wave14CanonicalTests
         Assert.True(sharedPage.ItemCount >= 1);
         Assert.NotEmpty(await env.SharePartSvc.GetDealerAsync());
 
-        // SerMSTROWarrantyTypePhotoType: empty -> 400; XM+W -> ROWTID=4 with photo types
+        // SerMSTROWarrantyTypePhotoType: empty -> 400 (ErrCarSv); XM+W -> ROWTID=4 with photo types
         var badWt = await env.WarrantyPhotoSvc.GetByROWTIDAsync("", null, null);
         Assert.Equal(400, badWt.HttpStatus);
-        Assert.Equal("ErridNCarService.SerMSTROWarrantyTypePhotoTypeGetByROWTID_ROWTIDInvalid", badWt.ErrorCode);
+        Assert.Equal("ErrCarSv.SerMSTROWarrantyTypePhotoTypeGetByROWTID_ROWTIDInvalid", badWt.ErrorCode);
 
         var okWt = await env.WarrantyPhotoSvc.GetByROWTIDAsync(null, "XM", "W");
         Assert.Equal(200, okWt.HttpStatus);

@@ -15,14 +15,20 @@ public class SerCustomerCare72hApiController(ISerCustomerCare72hService svc) : S
     [HttpGet("search-dl")]
     public async Task<IActionResult> SearchDL(
         [FromQuery] string? dealerCode, [FromQuery] string? cusName, [FromQuery] string? plateNo, [FromQuery] string? frameNo, [FromQuery] string? status,
+        [FromQuery] string? address = null, [FromQuery] DateTime? checkInDateFrom = null, [FromQuery] DateTime? checkInDateTo = null,
+        [FromQuery] DateTime? actualDeliveryDateFrom = null, [FromQuery] DateTime? actualDeliveryDateTo = null,
+        [FromQuery] string? sex = null, [FromQuery] string? tradeMarkCode = null, [FromQuery] string? modelName = null,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.SearchAsync(ResolveDealerScope(dealerCode), cusName, plateNo, frameNo, status, isWarehouse: false, ft_PageIndex, ft_PageSize));
+        => Ok(await svc.SearchAsync(ResolveDealerScope(dealerCode), cusName, plateNo, frameNo, status, isWarehouse: false, ft_PageIndex, ft_PageSize, address, checkInDateFrom, checkInDateTo, actualDeliveryDateFrom, actualDeliveryDateTo, sex, tradeMarkCode, modelName));
 
     [HttpGet("search-wh-dl")]
     public async Task<IActionResult> SearchWHDL(
         [FromQuery] string? dealerCode, [FromQuery] string? cusName, [FromQuery] string? plateNo, [FromQuery] string? frameNo, [FromQuery] string? status,
+        [FromQuery] string? address = null, [FromQuery] DateTime? checkInDateFrom = null, [FromQuery] DateTime? checkInDateTo = null,
+        [FromQuery] DateTime? actualDeliveryDateFrom = null, [FromQuery] DateTime? actualDeliveryDateTo = null,
+        [FromQuery] string? sex = null, [FromQuery] string? tradeMarkCode = null, [FromQuery] string? modelName = null,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.SearchAsync(ResolveDealerScope(dealerCode), cusName, plateNo, frameNo, status, isWarehouse: true, ft_PageIndex, ft_PageSize));
+        => Ok(await svc.SearchAsync(ResolveDealerScope(dealerCode), cusName, plateNo, frameNo, status, isWarehouse: true, ft_PageIndex, ft_PageSize, address, checkInDateFrom, checkInDateTo, actualDeliveryDateFrom, actualDeliveryDateTo, sex, tradeMarkCode, modelName));
 
     [HttpGet("by-id-dl/{cusCareId:int}")]
     public async Task<IActionResult> GetByCusCareIDDL(int cusCareId, [FromQuery] string? dealerCode)

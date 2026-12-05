@@ -15,14 +15,16 @@ public class SerCustomerCareMaceApiController(ISerCustomerCareMaceService svc) :
     [HttpGet("search-dl")]
     public async Task<IActionResult> SearchDL(
         [FromQuery] string? dealerCode, [FromQuery] string? cusName, [FromQuery] string? plateNo, [FromQuery] string? frameNo, [FromQuery] string? status,
+        [FromQuery] DateTime? maceRecomentDateFrom = null, [FromQuery] DateTime? maceRecomentDateTo = null,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.SearchAsync(ResolveDealerScope(dealerCode), cusName, plateNo, frameNo, status, isWarehouse: false, ft_PageIndex, ft_PageSize));
+        => Ok(await svc.SearchAsync(ResolveDealerScope(dealerCode), cusName, plateNo, frameNo, status, isWarehouse: false, ft_PageIndex, ft_PageSize, maceRecomentDateFrom, maceRecomentDateTo));
 
     [HttpGet("search-wh-dl")]
     public async Task<IActionResult> SearchWHDL(
         [FromQuery] string? dealerCode, [FromQuery] string? cusName, [FromQuery] string? plateNo, [FromQuery] string? frameNo, [FromQuery] string? status,
+        [FromQuery] DateTime? maceRecomentDateFrom = null, [FromQuery] DateTime? maceRecomentDateTo = null,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.SearchAsync(ResolveDealerScope(dealerCode), cusName, plateNo, frameNo, status, isWarehouse: true, ft_PageIndex, ft_PageSize));
+        => Ok(await svc.SearchAsync(ResolveDealerScope(dealerCode), cusName, plateNo, frameNo, status, isWarehouse: true, ft_PageIndex, ft_PageSize, maceRecomentDateFrom, maceRecomentDateTo));
 
     [HttpGet("by-id-dl/{maceId:int}")]
     public async Task<IActionResult> GetByMaceIdDL(int maceId, [FromQuery] string? dealerCode)

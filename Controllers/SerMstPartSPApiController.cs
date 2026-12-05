@@ -14,15 +14,15 @@ public class SerMstPartSPApiController(ISerMstPartSPService svc) : SerWave14Cont
 {
     [HttpGet("search-dl")]
     public async Task<IActionResult> SearchDL(
-        [FromQuery] string? dealerCode, [FromQuery] string? partCode, [FromQuery] string? vieName, [FromQuery] int? notRotateFrom,
+        [FromQuery] string? dealerCode, [FromQuery] string? partCode, [FromQuery] string? vieName, [FromQuery] int? notRotateFrom, [FromQuery] int? notRotateTo = null,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.SearchAsync(ResolveDealerScope(dealerCode), partCode, vieName, notRotateFrom, isWarehouse: false, ft_PageIndex, ft_PageSize));
+        => Ok(await svc.SearchAsync(ResolveDealerScope(dealerCode), partCode, vieName, notRotateFrom, isWarehouse: false, ft_PageIndex, ft_PageSize, notRotateTo));
 
     [HttpGet("search-wh-dl")]
     public async Task<IActionResult> SearchWHDL(
-        [FromQuery] string? dealerCode, [FromQuery] string? partCode, [FromQuery] string? vieName, [FromQuery] int? notRotateFrom,
+        [FromQuery] string? dealerCode, [FromQuery] string? partCode, [FromQuery] string? vieName, [FromQuery] int? notRotateFrom, [FromQuery] int? notRotateTo = null,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.SearchAsync(ResolveDealerScope(dealerCode), partCode, vieName, notRotateFrom, isWarehouse: true, ft_PageIndex, ft_PageSize));
+        => Ok(await svc.SearchAsync(ResolveDealerScope(dealerCode), partCode, vieName, notRotateFrom, isWarehouse: true, ft_PageIndex, ft_PageSize, notRotateTo));
 
     [HttpPost("create-dl")]
     public async Task<IActionResult> CreateDL([FromBody] SerMstPartSPCreateDto? rq)

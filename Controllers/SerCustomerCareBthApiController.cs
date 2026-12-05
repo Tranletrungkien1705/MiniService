@@ -15,14 +15,16 @@ public class SerCustomerCareBthApiController(ISerCustomerCareBthService svc) : S
     [HttpGet("search-dl")]
     public async Task<IActionResult> SearchDL(
         [FromQuery] string? dealerCode, [FromQuery] string? cusName, [FromQuery] string? plateNo, [FromQuery] string? status,
+        [FromQuery] DateTime? dobFrom = null, [FromQuery] DateTime? dobTo = null, [FromQuery] string? frameNo = null,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.SearchAsync(ResolveDealerScope(dealerCode), cusName, plateNo, status, isWarehouse: false, ft_PageIndex, ft_PageSize));
+        => Ok(await svc.SearchAsync(ResolveDealerScope(dealerCode), cusName, plateNo, status, isWarehouse: false, ft_PageIndex, ft_PageSize, dobFrom, dobTo, frameNo));
 
     [HttpGet("search-wh-dl")]
     public async Task<IActionResult> SearchWHDL(
         [FromQuery] string? dealerCode, [FromQuery] string? cusName, [FromQuery] string? plateNo, [FromQuery] string? status,
+        [FromQuery] DateTime? dobFrom = null, [FromQuery] DateTime? dobTo = null, [FromQuery] string? frameNo = null,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.SearchAsync(ResolveDealerScope(dealerCode), cusName, plateNo, status, isWarehouse: true, ft_PageIndex, ft_PageSize));
+        => Ok(await svc.SearchAsync(ResolveDealerScope(dealerCode), cusName, plateNo, status, isWarehouse: true, ft_PageIndex, ft_PageSize, dobFrom, dobTo, frameNo));
 
     [HttpGet("by-id-dl/{careBthId:int}")]
     public async Task<IActionResult> GetByCareBthIdDL(int careBthId, [FromQuery] string? dealerCode)

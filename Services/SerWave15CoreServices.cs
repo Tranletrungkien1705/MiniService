@@ -1,0 +1,803 @@
+using Microsoft.EntityFrameworkCore;
+using MiniService.Data;
+using MiniService.Models;
+
+namespace MiniService.Services;
+
+// =========================================================================
+// 1. DashboardController -> IDashboardCanonicalService
+// =========================================================================
+public interface IDashboardCanonicalService
+{
+    Task<SerApiResult<object>> GetDLAsync(string? dealerCode);
+}
+
+/// <summary>
+/// Port 1:1 DashboardController.cs (GetDL) — Tổng hợp chỉ số Dashboard (DAY/MONTH/QUARTER/YEAR + 12 tháng).
+/// </summary>
+public class DashboardCanonicalService(AppDbContext db) : IDashboardCanonicalService
+{
+    public async Task<SerApiResult<object>> GetDLAsync(string? dealerCode)
+    {
+        var dc = SerDebitPaymentCore.NormalizeDealer(dealerCode);
+        var now = DateTime.Now;
+        var year = now.Year.ToString();
+
+        var rosQ = db.ROs.AsNoTracking().Include(r => r.Lines).AsQueryable();
+        var quotesQ = db.SerInvQuotes.AsNoTracking().Include(q => q.Items).AsQueryable();
+        var targetsQ = db.MstDealerTargetDetails.AsNoTracking().Where(t => t.TargetYear == year);
+
+        if (!string.IsNullOrWhiteSpace(dc))
+        {
+            rosQ = rosQ.Where(r => r.DealerCode == dc);
+            quotesQ = quotesQ.Where(q => q.DealerCode == dc);
+            targetsQ = targetsQ.Where(t => t.DealerCode == dc);
+        }
+
+        var ros = await rosQ.ToListAsync();
+        var quotes = await quotesQ.ToListAsync();
+        var targets = await targetsQ.ToListAsync();
+
+        var monthStart = new DateTime(now.Year, now.Month, 1);
+        var qMonth = ((now.Month - 1) / 3) * 3 + 1;
+        var quarterStart = new DateTime(now.Year, qMonth, 1);
+        var yearStart = new DateTime(now.Year, 1, 1);
+
+        object BuildBucket(string type, DateTime from, DateTime to)
+        {
+            var rCreated = ros.Where(r => r.CreatedAt >= from && r.CreatedAt <= to).ToList();
+            var rFin = ros.Where(r => (r.FinishedAt ?? r.FinishedDate ?? r.CreatedAt) >= from
+                                   && (r.FinishedAt ?? r.FinishedDate ?? r.CreatedAt) <= to
+                                   && (r.Status == ROStatus.Finished || r.Status == ROStatus.Paid)).ToList();
+
+            decimal svcBefore = 0m, svcAfter = 0m, partBefore = 0m, partAfter = 0m;
+            foreach (var r in rFin)
+            {
+                foreach (var l in r.Lines)
+                {
+                    var sub = l.Quantity * l.UnitPrice * l.Factor;
+                    var vatAmt = sub * (l.VAT / 100m);
+                    if (l.Type == LineType.Labor) { svcBefore += sub; svcAfter += sub + vatAmt; }
+                    else { partBefore += sub; partAfter += sub + vatAmt; }
+                }
+            }
+
+            var qBucket = quotes.Where(q => q.CreatedDate >= from && q.CreatedDate <= to).ToList();
+            decimal qBefore = 0m, qAfter = 0m;
+            foreach (var q in qBucket)
+            {
+                foreach (var p in q.Items)
+                {
+                    var sub = p.Quantity * p.Price * p.Factor;
+                    qBefore += sub;
+                    qAfter += sub + sub * (p.VAT / 100m);
+                }
+            }
+
+            var mFrom = from.ToString("yyyy-MM-01");
+            var mTo = to.ToString("yyyy-MM-01");
+            var tBucket = targets.Where(t => string.CompareOrdinal(t.TargetMonth, mFrom) >= 0 && string.CompareOrdinal(t.TargetMonth, mTo) <= 0).ToList();
+            var tLdv = (decimal)tBucket.Where(t => t.TargetTypeCode == "LDV").Sum(t => t.TargetValue);
+            var tDtdv = (decimal)tBucket.Where(t => t.TargetTypeCode == "DTDVSC").Sum(t => t.TargetValue);
+            var tDtpt = (decimal)tBucket.Where(t => t.TargetTypeCode == "DTPTBN").Sum(t => t.TargetValue);
+
+            var totalAmt = svcAfter + partAfter;
+            return new
+            {
+                DealerCode = string.IsNullOrWhiteSpace(dc) ? "ALL" : dc,
+                Type = type,
+                QtyROCreated = rCreated.Count,
+                QtyROFinished = rFin.Count,
+                TotalAmountService = Math.Round(svcBefore, 2),
+                TotalAmountServiceVAT = Math.Round(svcAfter, 2),
+                TotalAmountPart = Math.Round(partBefore, 2),
+                TotalAmountPartVAT = Math.Round(partAfter, 2),
+                TotalAmount = Math.Round(totalAmt, 2),
+                TotalAmountPartQuote = Math.Round(qBefore, 2),
+                TotalAmountPartQuoteVAT = Math.Round(qAfter, 2),
+                TargetLDV = tLdv,
+                TargetDTDVSC = tDtdv,
+                TargetDTPTBN = tDtpt,
+                TargetPercentLDV = tLdv > 0 ? Math.Round(rFin.Count * 100m / tLdv, 2) : 0m,
+                TargetPercentDTDVSC = tDtdv > 0 ? Math.Round(totalAmt * 100m / tDtdv, 2) : 0m,
+                TargetPercentDTPTBN = tDtpt > 0 ? Math.Round(qAfter * 100m / tDtpt, 2) : 0m
+            };
+        }
+
+        var listDashboard = new List<object>
+        {
+            BuildBucket("DAY", now.Date, now.Date.AddDays(1).AddTicks(-1)),
+            BuildBucket("MONTH", monthStart, monthStart.AddMonths(1).AddTicks(-1)),
+            BuildBucket("QUARTER", quarterStart, quarterStart.AddMonths(3).AddTicks(-1)),
+            BuildBucket("YEAR", yearStart, yearStart.AddYears(1).AddTicks(-1))
+        };
+
+        var listMonth = new List<object>();
+        for (int m = 1; m <= 12; m++)
+        {
+            var mStart = new DateTime(now.Year, m, 1);
+            var mEnd = mStart.AddMonths(1).AddTicks(-1);
+            var mKey = mStart.ToString("yyyy-MM-01");
+            var rFin = ros.Where(r => (r.FinishedAt ?? r.FinishedDate ?? r.CreatedAt) >= mStart
+                                   && (r.FinishedAt ?? r.FinishedDate ?? r.CreatedAt) <= mEnd
+                                   && (r.Status == ROStatus.Finished || r.Status == ROStatus.Paid)).ToList();
+            decimal amt = 0m;
+            foreach (var r in rFin)
+                foreach (var l in r.Lines)
+                {
+                    var sub = l.Quantity * l.UnitPrice * l.Factor;
+                    amt += sub + sub * (l.VAT / 100m);
+                }
+            var qBucket = quotes.Where(q => q.CreatedDate >= mStart && q.CreatedDate <= mEnd).ToList();
+            decimal qAfter = 0m;
+            foreach (var q in qBucket)
+                foreach (var p in q.Items)
+                {
+                    var sub = p.Quantity * p.Price * p.Factor;
+                    qAfter += sub + sub * (p.VAT / 100m);
+                }
+
+            var tLdv = (decimal)targets.Where(t => t.TargetMonth == mKey && t.TargetTypeCode == "LDV").Sum(t => t.TargetValue);
+            var tDtdv = (decimal)targets.Where(t => t.TargetMonth == mKey && t.TargetTypeCode == "DTDVSC").Sum(t => t.TargetValue);
+
+            listMonth.Add(new
+            {
+                DealerCode = string.IsNullOrWhiteSpace(dc) ? "ALL" : dc,
+                MonthCode = $"T{m:00}",
+                DateMonth = mStart.ToString("MM/yyyy"),
+                TargetLDV = tLdv,
+                TargetDTDVSC = tDtdv,
+                QtyROFinished = rFin.Count,
+                TotalAmount = Math.Round(amt, 2),
+                TotalAmountPartQuoteVAT = Math.Round(qAfter, 2)
+            });
+        }
+
+        return new(true, 200, "0", null, new { List_Dashboard = listDashboard, List_Dashboard_Month = listMonth });
+    }
+}
+
+// =========================================================================
+// 2. SerROHistoryController -> ISerROHistoryService
+// =========================================================================
+public class SerROHistoryCreateDto
+{
+    public string? DealerCode { get; set; }
+    public int ROID { get; set; }
+    public string? RONo { get; set; }
+    public string? Status { get; set; }
+    public DateTime? HistoryDate { get; set; }
+    public string? Note { get; set; }
+}
+
+public interface ISerROHistoryService
+{
+    Task<SerApiResult<object>> GetForRORejectAsync(int? roId, string? status, string? dealerCode);
+    Task<SerApiResult<object>> CreateDLAsync(SerROHistoryCreateDto? rq, string? scopedDealer, string actor);
+}
+
+/// <summary>
+/// Port 1:1 SerROHistoryController.cs (GetForROReject) — Lịch sử báo giá bị từ chối / chuyển trạng thái (Ser_ROHistory).
+/// </summary>
+public class SerROHistoryService(AppDbContext db) : ISerROHistoryService
+{
+    public async Task<SerApiResult<object>> GetForRORejectAsync(int? roId, string? status, string? dealerCode)
+    {
+        var dc = SerDebitPaymentCore.NormalizeDealer(dealerCode);
+        if (roId.HasValue && roId.Value > 0 && !string.IsNullOrWhiteSpace(dc))
+        {
+            var roExists = await db.ROs.AsNoTracking().AnyAsync(r => r.Id == roId.Value && r.DealerCode == dc);
+            var histExists = await db.SerROHistories.AsNoTracking().AnyAsync(h => h.ROID == roId.Value && h.DealerCode == dc);
+            if (!roExists && !histExists)
+                return new(false, 404, "ErrCarSv.Ser_ROHistory_NotFound", $"Không tìm thấy lịch sử báo giá ROID={roId.Value} thuộc đại lý {dc}.", null);
+        }
+
+        var q = db.SerROHistories.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(dc)) q = q.Where(x => x.DealerCode == dc);
+        if (roId.HasValue && roId.Value > 0) q = q.Where(x => x.ROID == roId.Value);
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var st = status.Trim().ToUpperInvariant();
+            q = q.Where(x => x.Status == st);
+        }
+
+        var items = await q.OrderByDescending(x => x.HistoryDate).ThenByDescending(x => x.Id)
+            .Select(x => new
+            {
+                x.Id,
+                x.DealerCode,
+                x.ROID,
+                x.RONo,
+                x.Status,
+                x.HistoryDate,
+                x.Note,
+                x.CreatedBy,
+                x.CreatedDate
+            }).ToListAsync();
+
+        return new(true, 200, "0", null, new { lst_Ser_ROHistory = items });
+    }
+
+    public async Task<SerApiResult<object>> CreateDLAsync(SerROHistoryCreateDto? rq, string? scopedDealer, string actor)
+    {
+        if (rq == null || rq.ROID <= 0)
+            return new(false, 400, "ErrCarSv.Ser_RO_NotFound", "ROID không hợp lệ.", null);
+
+        var dc = SerDebitPaymentCore.NormalizeDealer(scopedDealer ?? rq.DealerCode);
+        await using var tx = await db.Database.BeginTransactionAsync();
+        try
+        {
+            var roQ = db.ROs.Where(r => r.Id == rq.ROID);
+            if (!string.IsNullOrWhiteSpace(dc)) roQ = roQ.Where(r => r.DealerCode == dc);
+            var ro = await roQ.FirstOrDefaultAsync();
+            if (ro == null)
+                return new(false, 404, "ErrCarSv.Ser_RO_NotFound", $"Không tìm thấy ROID={rq.ROID}.", null);
+
+            var entity = new SerROHistory
+            {
+                DealerCode = string.IsNullOrWhiteSpace(dc) ? (ro.DealerCode ?? "") : dc,
+                ROID = ro.Id,
+                RONo = string.IsNullOrWhiteSpace(rq.RONo) ? ro.Code : rq.RONo.Trim(),
+                Status = string.IsNullOrWhiteSpace(rq.Status) ? "REJ" : rq.Status.Trim().ToUpperInvariant(),
+                HistoryDate = rq.HistoryDate ?? DateTime.Now,
+                Note = rq.Note?.Trim(),
+                CreatedBy = actor,
+                CreatedDate = DateTime.Now
+            };
+            db.SerROHistories.Add(entity);
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+
+            return new(true, 200, "0", "Đã ghi lịch sử báo giá.", new
+            {
+                entity.Id,
+                entity.DealerCode,
+                entity.ROID,
+                entity.RONo,
+                entity.Status,
+                entity.HistoryDate,
+                entity.Note
+            });
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            db.ChangeTracker.Clear();
+            throw;
+        }
+    }
+}
+
+// =========================================================================
+// 3. SerInvStockOutOrderServiceController -> ISerInvStockOutOrderServiceService
+// =========================================================================
+public interface ISerInvStockOutOrderServiceService
+{
+    Task<SerPagedData<object>> SearchAsync(
+        string? dealerCode, string? stockOutOrderNo, string? cusName,
+        DateTime? stockOutOrderTimeFrom, DateTime? stockOutOrderTimeTo,
+        string? flagPending, string? flagAccept, string? flagRejected, string? flagFinish,
+        bool isWh, int pageIndex, int pageSize);
+}
+
+/// <summary>
+/// Port 1:1 SerInvStockOutOrderServiceController.cs (SearchDL, SearchWHDL) — Yêu cầu xuất kho cho dịch vụ (StockOutType = "1").
+/// </summary>
+public class SerInvStockOutOrderServiceService(AppDbContext db) : ISerInvStockOutOrderServiceService
+{
+    public async Task<SerPagedData<object>> SearchAsync(
+        string? dealerCode, string? stockOutOrderNo, string? cusName,
+        DateTime? stockOutOrderTimeFrom, DateTime? stockOutOrderTimeTo,
+        string? flagPending, string? flagAccept, string? flagRejected, string? flagFinish,
+        bool isWh, int pageIndex, int pageSize)
+    {
+        if (pageSize <= 0) pageSize = 10;
+        if (pageIndex < 0) pageIndex = 0;
+
+        var q = db.SerInvStockOutOrders.AsNoTracking()
+            .Where(x => x.StockOutType == "1"); // TConst.Ser_StockOutType.StockService = "1"
+
+        if (!string.IsNullOrWhiteSpace(dealerCode))
+        {
+            var dc = SerDebitPaymentCore.NormalizeDealer(dealerCode);
+            q = q.Where(x => x.DealerCode == dc);
+        }
+        if (!string.IsNullOrWhiteSpace(stockOutOrderNo))
+        {
+            var pat = SerDebitPaymentCore.LikePattern(stockOutOrderNo);
+            q = q.Where(x => EF.Functions.Like(x.StockOutOrderNo, pat, "\\"));
+        }
+        if (!string.IsNullOrWhiteSpace(cusName))
+        {
+            var pat = SerDebitPaymentCore.LikePattern(cusName);
+            q = q.Where(x => x.CusName != null && EF.Functions.Like(x.CusName, pat, "\\"));
+        }
+        if (stockOutOrderTimeFrom.HasValue)
+            q = q.Where(x => x.StockOutOrderTime >= stockOutOrderTimeFrom.Value.Date);
+        if (stockOutOrderTimeTo.HasValue)
+            q = q.Where(x => x.StockOutOrderTime <= stockOutOrderTimeTo.Value.Date.AddDays(1).AddTicks(-1));
+
+        var hasAnyFlag = flagPending == "1" || flagAccept == "1" || flagRejected == "1" || flagFinish == "1";
+        if (hasAnyFlag)
+        {
+            var allowed = new List<string>();
+            if (flagPending == "1") allowed.Add("1");
+            if (flagAccept == "1") { allowed.Add("2"); allowed.Add("6"); }
+            if (flagRejected == "1") { allowed.Add("3"); allowed.Add("5"); }
+            if (flagFinish == "1") { allowed.Add("3"); allowed.Add("7"); }
+            q = q.Where(x => allowed.Contains(x.Status));
+        }
+
+        var total = await q.CountAsync();
+        var rows = await q.OrderByDescending(x => x.StockOutOrderTime).ThenByDescending(x => x.Id)
+            .Skip(pageIndex * pageSize).Take(pageSize)
+            .Select(x => new
+            {
+                stockOutOrderID = x.Id,
+                x.Id,
+                x.DealerCode,
+                x.StockOutOrderNo,
+                x.StockOutOrderTime,
+                x.RequestDeliveryTime,
+                x.Priority,
+                x.Description,
+                x.BackOrderIndex,
+                x.Status,
+                x.UserCode,
+                x.CusID,
+                x.CusName,
+                x.ROID,
+                x.RONo,
+                x.StockOutType,
+                x.QuoteID,
+                x.StockOutID,
+                x.StockNo,
+                x.StockName,
+                x.PlateNo,
+                x.CreatedDate,
+                x.CreatedBy,
+                IsWh = isWh
+            }).ToListAsync();
+
+        var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
+        return new SerPagedData<object>(rows.Cast<object>().ToList(), pageIndex, pageSize, total, pageCount);
+    }
+}
+
+// =========================================================================
+// 4. SerInvStockOutOrderStockOutController -> ISerInvStockOutOrderStockOutService
+// =========================================================================
+public interface ISerInvStockOutOrderStockOutService
+{
+    Task<SerApiResult<object>> GetByROIDDLAsync(int? roId, string? dealerCode);
+}
+
+/// <summary>
+/// Port 1:1 SerInvStockOutOrderStockOutController.cs (GetByROIDDL) — Liên kết lệnh xuất kho và phiếu xuất kho theo ROID.
+/// </summary>
+public class SerInvStockOutOrderStockOutService(AppDbContext db) : ISerInvStockOutOrderStockOutService
+{
+    public async Task<SerApiResult<object>> GetByROIDDLAsync(int? roId, string? dealerCode)
+    {
+        if (!roId.HasValue || roId.Value <= 0)
+            return new(false, 400, "ErrCarSv.SerInvStockOutOrderStockOutOut_GetByROIDDL_ROIDEmpty", "ROID không được bỏ trống.", null);
+
+        var dc = SerDebitPaymentCore.NormalizeDealer(dealerCode);
+        if (!string.IsNullOrWhiteSpace(dc))
+        {
+            var roOwned = await db.ROs.AsNoTracking().AnyAsync(r => r.Id == roId.Value && r.DealerCode == dc);
+            var linkOwned = await db.SerInvStockOutOrderStockOuts.AsNoTracking().AnyAsync(x => x.ROID == roId.Value && x.DealerCode == dc);
+            if (!roOwned && !linkOwned)
+                return new(false, 404, "ErrCarSv.Ser_RO_NotFound", $"Không tìm thấy liên kết phiếu xuất của ROID={roId.Value} thuộc đại lý {dc}.", null);
+        }
+
+        var q = db.SerInvStockOutOrderStockOuts.AsNoTracking().Where(x => x.ROID == roId.Value);
+        if (!string.IsNullOrWhiteSpace(dc)) q = q.Where(x => x.DealerCode == dc);
+
+        var items = await q.OrderBy(x => x.Id).Select(x => new
+        {
+            stockOutOrderStockOutID = x.Id,
+            x.Id,
+            x.DealerCode,
+            x.ROID,
+            x.StockOutOrderNo,
+            x.StockOutOrderID,
+            x.StockOutNo,
+            x.StockOutID,
+            x.CreatedBy,
+            x.CreatedDate
+        }).ToListAsync();
+
+        return new(true, 200, "0", null, new { Lst_Ser_Inv_StockOutOrderStockOut = items });
+    }
+}
+
+// =========================================================================
+// 5. SupportDealerController -> ISupportDealerService
+// =========================================================================
+public class SupportUpdateModelDto
+{
+    public string? DealerCode { get; set; }
+    public int ROID { get; set; }
+    public string? ModelID { get; set; }
+}
+
+public class SupportUpdateWarrantyForRoDto
+{
+    public string? DealerCode { get; set; }
+    public string? RONo { get; set; }
+}
+
+public interface ISupportDealerService
+{
+    Task<SerApiResult<object>> UpdateModelDLAsync(SupportUpdateModelDto? rq, string? scopedDealer, string actor);
+    Task<SerApiResult<object>> UpdateWarrantyForRoDLAsync(SupportUpdateWarrantyForRoDto? rq, string? scopedDealer, string actor);
+}
+
+/// <summary>
+/// Port 1:1 SupportDealerController.cs (NPPUpdateModelDL, NPPUpdateWarrantyForRODL) — Đại lý cập nhật Model/Bảo hành cho RO.
+/// </summary>
+public class SupportDealerService(AppDbContext db) : ISupportDealerService
+{
+    public async Task<SerApiResult<object>> UpdateModelDLAsync(SupportUpdateModelDto? rq, string? scopedDealer, string actor)
+    {
+        if (rq == null)
+            return new(false, 400, "ErridNCarService.SerROWarrantyReportDealerApprAutoDL_InvalidInput", "Dữ liệu đầu vào không hợp lệ.", null);
+        if (rq.ROID <= 0)
+            return new(false, 400, "ErrCarSv.SupportNPPUpdateModel_ROIDEmpty", "ROID không được trống.", null);
+        if (string.IsNullOrWhiteSpace(rq.ModelID))
+            return new(false, 400, "ErrCarSv.SupportNPPUpdateModel_ModelIDEmpty", "ModelID không được trống.", null);
+
+        var dc = SerDebitPaymentCore.NormalizeDealer(scopedDealer ?? rq.DealerCode);
+        await using var tx = await db.Database.BeginTransactionAsync();
+        try
+        {
+            var roQ = db.ROs.Include(r => r.Car).Where(r => r.Id == rq.ROID);
+            if (!string.IsNullOrWhiteSpace(dc)) roQ = roQ.Where(r => r.DealerCode == dc);
+            var ro = await roQ.FirstOrDefaultAsync();
+            if (ro == null)
+                return new(false, 404, "ErrCarSv.Ser_RO_NotFound", $"Không tìm thấy ROID={rq.ROID}.", null);
+
+            var mid = rq.ModelID.Trim();
+            var model = await db.SerMstModels.AsNoTracking().FirstOrDefaultAsync(m => m.ModelCode == mid || m.Id.ToString() == mid);
+            ro.ModelID = mid;
+            if (model != null)
+            {
+                ro.ModelCode = model.ModelCode;
+                ro.ModelName = model.ModelName;
+                if (!string.IsNullOrWhiteSpace(model.TradeMarkCode)) ro.TradeMarkCode = model.TradeMarkCode;
+            }
+            if (ro.Car != null)
+            {
+                ro.Car.ModelID = mid;
+                if (model != null)
+                {
+                    ro.Car.ModelCode = model.ModelCode;
+                    ro.Car.Model = model.ModelName;
+                    if (!string.IsNullOrWhiteSpace(model.TradeMarkCode)) ro.Car.TradeMarkCode = model.TradeMarkCode;
+                }
+                ro.Car.LogLUBy = actor;
+                ro.Car.LogLUDateTime = DateTime.Now;
+            }
+            ro.ModifyBy = actor;
+            ro.ModifyDate = DateTime.Now;
+
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+
+            return new(true, 200, "0", "Đã cập nhật ModelID cho RO.", new
+            {
+                Lst_Ser_RO = new[]
+                {
+                    new { ro.Id, ROID = ro.Id, RONo = ro.Code, ro.DealerCode, ro.ModelID, ro.ModelCode, ro.ModelName, ro.PlateNo, ro.FrameNo }
+                }
+            });
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            db.ChangeTracker.Clear();
+            throw;
+        }
+    }
+
+    public async Task<SerApiResult<object>> UpdateWarrantyForRoDLAsync(SupportUpdateWarrantyForRoDto? rq, string? scopedDealer, string actor)
+    {
+        if (rq == null)
+            return new(false, 400, "ErridNCarService.SerROWarrantyReportDealerApprAutoDL_InvalidInput", "Dữ liệu đầu vào không hợp lệ.", null);
+        if (string.IsNullOrWhiteSpace(rq.RONo))
+            return new(false, 400, "ErrCarSv.SupportNPPUpdateWarrantyForRO_RONoEmpty", "RONo không được trống.", null);
+
+        var dc = SerDebitPaymentCore.NormalizeDealer(scopedDealer ?? rq.DealerCode);
+        var roNo = rq.RONo.Trim();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        try
+        {
+            var roQ = db.ROs.Include(r => r.Car).Where(r => r.Code == roNo);
+            if (!string.IsNullOrWhiteSpace(dc)) roQ = roQ.Where(r => r.DealerCode == dc);
+            var ro = await roQ.FirstOrDefaultAsync();
+            if (ro == null)
+                return new(false, 404, "ErrCarSv.Ser_RO_NotFound", $"Không tìm thấy báo giá {roNo}.", null);
+
+            if (ro.Car != null)
+            {
+                if (ro.Car.WarrantyRegistrationDate == null)
+                    ro.Car.WarrantyRegistrationDate = ro.Car.DateBuyCar ?? DateTime.Today.AddYears(-1);
+                if (ro.Car.WarrantyExpiresDate == null && ro.Car.WarrantyRegistrationDate != null)
+                    ro.Car.WarrantyExpiresDate = ro.Car.WarrantyRegistrationDate.Value.AddYears(5);
+                if (ro.Car.WarrantyKM == null || ro.Car.WarrantyKM <= 0)
+                    ro.Car.WarrantyKM = 100000;
+                ro.Car.LogLUBy = actor;
+                ro.Car.LogLUDateTime = DateTime.Now;
+            }
+            ro.ModifyBy = actor;
+            ro.ModifyDate = DateTime.Now;
+
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+
+            return new(true, 200, "0", "Đã đồng bộ thông tin bảo hành cho RO.", new
+            {
+                Lst_Ser_RO = new[]
+                {
+                    new
+                    {
+                        ro.Id, ROID = ro.Id, RONo = ro.Code, ro.DealerCode, ro.PlateNo, ro.FrameNo,
+                        ro.Car?.WarrantyRegistrationDate, ro.Car?.WarrantyExpiresDate, ro.Car?.WarrantyKM
+                    }
+                }
+            });
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            db.ChangeTracker.Clear();
+            throw;
+        }
+    }
+}
+
+// =========================================================================
+// 6. SupportNPPController -> ISupportNPPService
+// =========================================================================
+public interface ISupportNPPService
+{
+    Task<SerApiResult<object>> GetByQuotationNoHQAsync(string? quotationNo);
+    Task<SerApiResult<object>> UpdateModelHQAsync(int? roId, string? modelId, string actor);
+    Task<SerApiResult<object>> UpdateWarrantyForRoHQAsync(string? roNo, string actor);
+    Task<SerApiResult<object>> GetWarrantyForCarHQAsync(string? vin);
+}
+
+/// <summary>
+/// Port 1:1 SupportNPPController.cs (GetByQUATATIONNOHQ, UpdateModel, UpdateWarrantyForRO, GetWarrantyForCar) — Nghiệp vụ hỗ trợ NPP/HQ.
+/// </summary>
+public class SupportNPPService(AppDbContext db, ISupportDealerService dealerSvc) : ISupportNPPService
+{
+    public async Task<SerApiResult<object>> GetByQuotationNoHQAsync(string? quotationNo)
+    {
+        if (string.IsNullOrWhiteSpace(quotationNo))
+            return new(false, 400, "ErrCarSv.SupportNPPUpdateWarrantyForRO_RONoEmpty", "Số báo giá không được trống.", null);
+
+        var code = quotationNo.Trim();
+        var ro = await db.ROs.AsNoTracking().Include(r => r.Car).FirstOrDefaultAsync(r => r.Code == code);
+        if (ro == null)
+            return new(false, 404, "ErrCarSv.Ser_RO_NotFound", $"Không tìm thấy báo giá {code}.", null);
+
+        return new(true, 200, "0", null, new
+        {
+            Lst_Ser_RO = new[]
+            {
+                new
+                {
+                    ROID = ro.Id, RONo = ro.Code, ro.DealerCode, ro.CusName, ro.PlateNo, ro.FrameNo,
+                    ro.ModelID, ro.ModelCode, ro.ModelName, ro.Status, ro.IntakeAt,
+                    ro.Car?.WarrantyRegistrationDate, ro.Car?.WarrantyExpiresDate, ro.Car?.WarrantyKM
+                }
+            }
+        });
+    }
+
+    public Task<SerApiResult<object>> UpdateModelHQAsync(int? roId, string? modelId, string actor)
+    {
+        if (!roId.HasValue || roId.Value <= 0)
+            return Task.FromResult(new SerApiResult<object>(false, 400, "ErrCarSv.SupportNPPUpdateModel_ROIDEmpty", "ROID không được trống.", null));
+        if (string.IsNullOrWhiteSpace(modelId))
+            return Task.FromResult(new SerApiResult<object>(false, 400, "ErrCarSv.SupportNPPUpdateModel_ModelIDEmpty", "ModelID không được trống.", null));
+
+        return dealerSvc.UpdateModelDLAsync(new SupportUpdateModelDto { ROID = roId.Value, ModelID = modelId }, null, actor);
+    }
+
+    public Task<SerApiResult<object>> UpdateWarrantyForRoHQAsync(string? roNo, string actor)
+    {
+        if (string.IsNullOrWhiteSpace(roNo))
+            return Task.FromResult(new SerApiResult<object>(false, 400, "ErrCarSv.SupportNPPUpdateWarrantyForRO_RONoEmpty", "RONo không được trống.", null));
+
+        return dealerSvc.UpdateWarrantyForRoDLAsync(new SupportUpdateWarrantyForRoDto { RONo = roNo }, null, actor);
+    }
+
+    public async Task<SerApiResult<object>> GetWarrantyForCarHQAsync(string? vin)
+    {
+        if (string.IsNullOrWhiteSpace(vin))
+            return new(false, 400, "ErridNCarService.Ser_Car_HTCUpdateWarrantyDate_SerCarNotFound", "VIN không được trống.", null);
+
+        var key = vin.Trim();
+        var cars = await db.Cars.AsNoTracking()
+            .Where(c => c.Vin == key || c.Plate == key)
+            .Select(c => new
+            {
+                CarID = c.Id,
+                c.DealerCode,
+                FrameNo = c.Vin,
+                PlateNo = c.Plate,
+                c.ModelID,
+                c.ModelCode,
+                ModelName = c.Model,
+                c.DateBuyCar,
+                c.WarrantyRegistrationDate,
+                c.WarrantyExpiresDate,
+                c.CusConfirmedWarrantyDate,
+                c.WarrantyKM
+            }).ToListAsync();
+
+        if (cars.Count == 0)
+            return new(false, 404, "ErridNCarService.Ser_Car_HTCUpdateWarrantyDate_SerCarNotFound", $"Không tìm thấy xe có VIN/Biển số {key}.", null);
+
+        return new(true, 200, "0", null, new { Lst_Ser_Car = cars });
+    }
+}
+
+// =========================================================================
+// 7. TSTPartController -> ITSTPartService
+// =========================================================================
+public interface ITSTPartService
+{
+    Task<SerApiResult<object>> SearchAsync(string? partCode, bool isHq);
+    Task<SerApiResult<object>> SearchForProductDLAsync(
+        string? actualReceiptDTimeFrom, string? actualReceiptDTimeTo,
+        string? ifInvOutNo, string? orderDlNo, string? shpNoteNo, string? partCode,
+        string? dealerCode, int pageIndex, int pageSize);
+}
+
+/// <summary>
+/// Port 1:1 TSTPartController.cs (Search, SearchHQ, SearchForProductDL) — Tra cứu phụ tùng TST &amp; chi tiết giao hàng Shp_ShippingNoteDtl.
+/// </summary>
+public class TSTPartService(AppDbContext db) : ITSTPartService
+{
+    public async Task<SerApiResult<object>> SearchAsync(string? partCode, bool isHq)
+    {
+        if (string.IsNullOrWhiteSpace(partCode))
+        {
+            var err = isHq
+                ? "ErridNCarService.TSTPart_SearchHQ_InvalidPartCodeNullOrEmpty"
+                : "ErridNCarService.TSTPart_Search_InvalidPartCodeNullOrEmpty";
+            return new(false, 400, err, "Mã phụ tùng không được bỏ trống.", null);
+        }
+
+        var codes = partCode.Split(new[] { "\r\n", "\n", "," }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(x => x.Trim())
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (codes.Count == 0)
+        {
+            var err = isHq
+                ? "ErridNCarService.TSTPart_SearchHQ_InvalidTSTPartCodeListNullOrEmpty"
+                : "ErridNCarService.TSTPart_Search_InvalidTSTPartCodeListNullOrEmpty";
+            return new(false, 400, err, "Danh sách mã phụ tùng không hợp lệ.", null);
+        }
+
+        if (codes.Count > 10)
+        {
+            var err = isHq
+                ? "ErridNCarService.TSTPart_SearchHQ_TSTPartCodeIsMax"
+                : "ErridNCarService.TSTPart_Search_TSTPartCodeIsMax";
+            return new(false, 400, err, "Số lượng mã phụ tùng tra cứu tối đa là 10 mã.", null);
+        }
+
+        var lookups = await db.MstProductLookups.AsNoTracking()
+            .Where(x => codes.Contains(x.ProductCodeUser))
+            .Select(x => new
+            {
+                x.ProductCodeUser, x.ProductName, x.UnitCode, x.UnitName,
+                x.QtyOrderMin, x.VATRate, x.Remark, x.ProductCodeUserOld, x.ProductCodeUserNew, x.CarType
+            }).ToListAsync();
+
+        var prices = await db.MstProductLookupPrices.AsNoTracking()
+            .Where(x => codes.Contains(x.ProductCodeUser))
+            .Select(x => new
+            {
+                x.ProductCodeUser, x.OrderType, x.OrderTypeName, x.ChannelCode, x.PriceBeforeVAT
+            }).ToListAsync();
+
+        var invs = await db.MstProductLookupInvs.AsNoTracking()
+            .Where(x => codes.Contains(x.ProductCodeUser))
+            .Select(x => new
+            {
+                x.ProductCodeUser, x.QtyDA, x.QtyCM, x.QtyHM
+            }).ToListAsync();
+
+        return new(true, 200, "0", null, new
+        {
+            List_Mst_Product_Lookup = lookups,
+            List_Mst_Product_LookupPrice = prices,
+            List_Mst_Product_LookupInv = invs
+        });
+    }
+
+    public async Task<SerApiResult<object>> SearchForProductDLAsync(
+        string? actualReceiptDTimeFrom, string? actualReceiptDTimeTo,
+        string? ifInvOutNo, string? orderDlNo, string? shpNoteNo, string? partCode,
+        string? dealerCode, int pageIndex, int pageSize)
+    {
+        if (string.IsNullOrWhiteSpace(actualReceiptDTimeFrom))
+            return new(false, 400, "ErridNCarService.TSTPart_SearchForProductDL_ActualReceiptDTimeFromIsEmpty", "Ngày duyệt phiếu từ không được bỏ trống.", null);
+
+        if (!DateTime.TryParse(actualReceiptDTimeFrom, out var dateFrom))
+            return new(false, 400, "ErridNCarService.TSTPart_SearchForProductDL_InvalidActualReceiptDTimeFrom", "Ngày duyệt phiếu từ không hợp lệ.", null);
+
+        DateTime dateTo;
+        if (!string.IsNullOrWhiteSpace(actualReceiptDTimeTo))
+        {
+            if (!DateTime.TryParse(actualReceiptDTimeTo, out dateTo))
+                return new(false, 400, "ErridNCarService.TSTPart_SearchForProductDL_InvalidActualReceiptDTimeTo", "Ngày duyệt phiếu đến không hợp lệ.", null);
+            if (dateFrom > dateTo)
+                return new(false, 400, "ErridNCarService.TSTPart_SearchForProductDL_ActualReceiptDTimeFromIsBiggerThanActualReceiptDTimeTo", "Ngày từ không được lớn hơn ngày đến.", null);
+            if ((dateTo - dateFrom).TotalDays > 30)
+                return new(false, 400, "ErridNCarService.TSTPart_SearchForProductDL_InvalidPeriod", "Khoảng thời gian tìm kiếm tối đa 30 ngày.", null);
+        }
+        else
+        {
+            dateTo = dateFrom.AddDays(30);
+        }
+
+        if (pageSize <= 0) pageSize = 10;
+        if (pageIndex < 0) pageIndex = 0;
+
+        var dFrom = dateFrom.Date;
+        var dTo = dateTo.Date.AddDays(1).AddTicks(-1);
+        var q = db.ShpShippingNoteDtls.AsNoTracking()
+            .Where(x => x.ActualReceiptDTimeUTC >= dFrom && x.ActualReceiptDTimeUTC <= dTo);
+
+        if (!string.IsNullOrWhiteSpace(dealerCode))
+        {
+            var dc = SerDebitPaymentCore.NormalizeDealer(dealerCode);
+            q = q.Where(x => x.DealerCode == dc);
+        }
+        if (!string.IsNullOrWhiteSpace(ifInvOutNo))
+        {
+            var pat = SerDebitPaymentCore.LikePattern(ifInvOutNo);
+            q = q.Where(x => x.IF_InvOutNo != null && EF.Functions.Like(x.IF_InvOutNo, pat, "\\"));
+        }
+        if (!string.IsNullOrWhiteSpace(orderDlNo))
+        {
+            var pat = SerDebitPaymentCore.LikePattern(orderDlNo);
+            q = q.Where(x => x.OrderDLNo != null && EF.Functions.Like(x.OrderDLNo, pat, "\\"));
+        }
+        if (!string.IsNullOrWhiteSpace(shpNoteNo))
+        {
+            var pat = SerDebitPaymentCore.LikePattern(shpNoteNo);
+            q = q.Where(x => EF.Functions.Like(x.ShpNoteNo, pat, "\\"));
+        }
+        if (!string.IsNullOrWhiteSpace(partCode))
+        {
+            var pat = SerDebitPaymentCore.LikePattern(partCode);
+            q = q.Where(x => EF.Functions.Like(x.ProductCodeUser, pat, "\\"));
+        }
+
+        var total = await q.CountAsync();
+        var items = await q.OrderByDescending(x => x.ActualReceiptDTimeUTC).ThenByDescending(x => x.Id)
+            .Skip(pageIndex * pageSize).Take(pageSize)
+            .Select(x => new
+            {
+                x.ProductCodeUser, x.ProductName, x.UnitCode, x.UnitName, x.VATRate,
+                x.ShpNoteNo, x.PackageCode, x.ProductCode, x.OrderDLNoSys, x.OrderDLNo,
+                x.Quantity, x.IF_InvOutNo, x.VATRateCode, x.ActualReceiptDTimeUTC,
+                x.UPAfterDC, x.TPAfterDC, x.ValVAT, x.TPAfterVAT, x.ApprDTimeUTC,
+                x.DealerCode, x.DealerName, x.PartID, x.BalanceLocationCode, x.BalanceLocationID
+            }).ToListAsync();
+
+        var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
+        return new(true, 200, "0", null, new SerPagedData<object>(items.Cast<object>().ToList(), pageIndex, pageSize, total, pageCount));
+    }
+}

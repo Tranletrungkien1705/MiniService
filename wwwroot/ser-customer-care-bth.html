@@ -35,9 +35,12 @@
   <div class="card p-3 mb-3">
     <div class="row g-2 align-items-end">
       <div class="col-md-2"><label class="form-label small mb-0">DealerCode</label><input id="fDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
-      <div class="col-md-3"><label class="form-label small mb-0">Tên KH (LIKE)</label><input id="fCus" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Tên KH (LIKE)</label><input id="fCus" class="form-control form-control-sm" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">Biển số (LIKE)</label><input id="fPlate" class="form-control form-control-sm mono" /></div>
-      <div class="col-md-2"><label class="form-label small mb-0">Trạng thái</label><select id="fStatus" class="form-select form-select-sm"><option value="">Mặc định</option><option value="PEND">PEND</option><option value="CIFB">CIFB</option><option value="REJ">REJ</option></select></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Số khung (VIN)</label><input id="fFrame" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Sinh nhật từ</label><input id="fDobFrom" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Sinh nhật đến</label><input id="fDobTo" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Trạng thái</label><select id="fStatus" class="form-select form-select-sm"><option value="">Mặc định (0)</option><option value="0">0 - Chưa liên hệ</option><option value="1">1 - Đã liên hệ</option><option value="2">2 - Không liên hệ</option></select></div>
       <div class="col-md-3 d-flex gap-1">
         <button id="btnSearchDL" type="button" class="btn btn-sm btn-primary">SearchDL</button>
         <button id="btnSearchWHDL" type="button" class="btn btn-sm btn-outline-primary">SearchWHDL</button>
@@ -62,7 +65,7 @@
         <div class="row g-2 mb-2">
           <div class="col-md-4"><label class="form-label small mb-0">CareBthId*</label><input id="cId" type="number" class="form-control form-control-sm" readonly /></div>
           <div class="col-md-4"><label class="form-label small mb-0">DealerCode</label><input id="cDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
-          <div class="col-md-4"><label class="form-label small mb-0">Status</label><select id="cStatus" class="form-select form-select-sm"><option value="CIFB">CIFB - Đã liên hệ</option><option value="CINFB">CINFB - Chưa PH</option><option value="REJ">REJ - Bỏ qua</option></select></div>
+          <div class="col-md-4"><label class="form-label small mb-0">Status</label><select id="cStatus" class="form-select form-select-sm"><option value="1">1 - Đã liên hệ</option><option value="0">0 - Chưa liên hệ</option><option value="2">2 - Không liên hệ</option></select></div>
         </div>
         <div class="mb-2"><label class="form-label small mb-0">ContactDate*</label><input id="cDate" type="date" class="form-control form-control-sm" /></div>
         <div class="mb-2"><label class="form-label small mb-0">Remark</label><textarea id="cRemark" rows="2" class="form-control form-control-sm"></textarea></div>
@@ -86,11 +89,15 @@ async function loadData(wh = false) {
     dealerCode: document.getElementById("fDealer").value.trim(),
     cusName: document.getElementById("fCus").value.trim(),
     plateNo: document.getElementById("fPlate").value.trim(),
+    frameNo: document.getElementById("fFrame").value.trim(),
+    dobFrom: document.getElementById("fDobFrom").value,
+    dobTo: document.getElementById("fDobTo").value,
     status: document.getElementById("fStatus").value,
     ft_PageIndex: 0, ft_PageSize: 50
   });
   const r = await fetch(`${API}/${wh ? "search-wh-dl" : "search-dl"}?${qs}`);
   const d = await r.json();
+  if (!r.ok || d.ok === false) return showAlert(false, `[${d.errorCode || r.status}] ${d.error || "Lỗi tải dữ liệu"}`);
   const list = d.items || [];
   document.getElementById("pagingInfo").textContent = `${list.length} / ${d.itemCount ?? list.length} dòng`;
   document.getElementById("tbody").innerHTML = list.map(x => `
@@ -112,7 +119,7 @@ document.getElementById("btnUpdate").addEventListener("click", async () => {
   };
   const r = await fetch(`${API}/update-dl`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
   const j = await r.json();
-  if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+  if (!r.ok || !j.ok) return showAlert(false, `[${j.errorCode || r.status}] ${j.error}`);
   showAlert(true, `Đã cập nhật nhắc sinh nhật ID ${j.data.careBthId}.`);
   await loadData(true);
 });
@@ -122,7 +129,7 @@ document.getElementById("tbody").addEventListener("click", e => {
   const x = JSON.parse(tr.dataset.item);
   document.getElementById("cId").value = x.careBthId || "";
   document.getElementById("cDealer").value = x.dealerCode || "";
-  document.getElementById("cStatus").value = x.status && x.status !== "PEND" ? x.status : "CIFB";
+  document.getElementById("cStatus").value = x.status && x.status !== "0" ? x.status : "1";
   document.getElementById("cDate").value = x.contactDate ? String(x.contactDate).slice(0, 10) : new Date().toISOString().slice(0, 10);
   document.getElementById("cRemark").value = x.remark || "";
 });

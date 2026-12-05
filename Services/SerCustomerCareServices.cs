@@ -50,6 +50,13 @@ internal static class SerCustomerCareHelper
         _ => "Chưa liên hệ"
     };
 
+    internal static string MaceStatusTextOf(string? status) => status switch
+    {
+        "1" => "Đã liên hệ",
+        "2" => "Không liên hệ",
+        _ => "Chưa liên hệ"
+    };
+
     internal static string CsvCell(object? val)
     {
         var s = Convert.ToString(val) ?? "";
@@ -205,10 +212,18 @@ public class SerCustomerCare24hService(AppDbContext db) : ISerCustomerCare24hSer
 
 public interface ISerCustomerCare72hService
 {
-    Task<SerPagedData<object>> SearchAsync(string? dealerCode, string? cusName, string? plateNo, string? frameNo, string? status, bool isWarehouse, int pageIndex, int pageSize);
+    Task<SerPagedData<object>> SearchAsync(
+        string? dealerCode, string? cusName, string? plateNo, string? frameNo, string? status, bool isWarehouse, int pageIndex, int pageSize,
+        string? address = null, DateTime? checkInDateFrom = null, DateTime? checkInDateTo = null,
+        DateTime? actualDeliveryDateFrom = null, DateTime? actualDeliveryDateTo = null,
+        string? sex = null, string? tradeMarkCode = null, string? modelName = null);
     Task<SerApiResult<object>> GetByIdAsync(int cusCareId, string? dealerCode, bool isWarehouse);
     Task<SerApiResult<object>> UpdateStatusAsync(SerCustomerCareSurveyDto? rq, string? scopedDealer, string newStatus, string actor);
-    Task<byte[]> ExportCsvAsync(string? dealerCode, string? cusName, string? plateNo, string? frameNo, string? status, bool isWarehouse);
+    Task<byte[]> ExportCsvAsync(
+        string? dealerCode, string? cusName, string? plateNo, string? frameNo, string? status, bool isWarehouse,
+        string? address = null, DateTime? checkInDateFrom = null, DateTime? checkInDateTo = null,
+        DateTime? actualDeliveryDateFrom = null, DateTime? actualDeliveryDateTo = null,
+        string? sex = null, string? tradeMarkCode = null, string? modelName = null);
 }
 
 public class SerCustomerCare72hService(AppDbContext db) : ISerCustomerCare72hService
@@ -219,10 +234,15 @@ public class SerCustomerCare72hService(AppDbContext db) : ISerCustomerCare72hSer
         x.RONo, x.CheckInDate, x.ActualDeliveryDate, x.FinishedDate, x.ContName, x.ContAddress, x.ContEmail,
         x.ContMobile, x.ContTel, x.PlateNo, x.FrameNo, x.TradeMarkCode, x.ModelName, x.ProvinceCode, x.DistrictCode,
         x.IDCardNo, x.ContactDate, x.DanhGiaCuaKH, x.YKienCuaKH, x.LoaiDichVu, x.Status, x.StatusText,
+        x.YourCarProblem, x.YourSatisfyQSv, x.FyourCSSH, x.YourRIWN, x.WFBasicNeeds, x.YourHopeOfOur,
         x.CreatedDate, x.CreatedBy, x.LogLUDateTime, x.LogLUBy
     };
 
-    private IQueryable<SerCustomerCare72h> BuildQuery(string? dealerCode, string? cusName, string? plateNo, string? frameNo, string? status, bool isWarehouse)
+    private IQueryable<SerCustomerCare72h> BuildQuery(
+        string? dealerCode, string? cusName, string? plateNo, string? frameNo, string? status, bool isWarehouse,
+        string? address, DateTime? checkInDateFrom, DateTime? checkInDateTo,
+        DateTime? actualDeliveryDateFrom, DateTime? actualDeliveryDateTo,
+        string? sex, string? tradeMarkCode, string? modelName)
     {
         var q = db.SerCustomerCare72hs.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(dealerCode))
@@ -252,14 +272,46 @@ public class SerCustomerCare72hService(AppDbContext db) : ISerCustomerCare72hSer
             var pat = SerDebitPaymentCore.LikePattern(frameNo);
             q = q.Where(x => x.FrameNo != null && EF.Functions.Like(x.FrameNo, pat, "\\"));
         }
+        if (!string.IsNullOrWhiteSpace(address))
+        {
+            var pat = SerDebitPaymentCore.LikePattern(address);
+            q = q.Where(x => x.Address != null && EF.Functions.Like(x.Address, pat, "\\"));
+        }
+        if (checkInDateFrom.HasValue)
+            q = q.Where(x => x.CheckInDate >= checkInDateFrom.Value.Date);
+        if (checkInDateTo.HasValue)
+            q = q.Where(x => x.CheckInDate <= checkInDateTo.Value.Date.AddDays(1).AddTicks(-1));
+        if (actualDeliveryDateFrom.HasValue)
+            q = q.Where(x => x.ActualDeliveryDate >= actualDeliveryDateFrom.Value.Date);
+        if (actualDeliveryDateTo.HasValue)
+            q = q.Where(x => x.ActualDeliveryDate <= actualDeliveryDateTo.Value.Date.AddDays(1).AddTicks(-1));
+        if (!string.IsNullOrWhiteSpace(sex))
+        {
+            var sx = sex.Trim();
+            q = q.Where(x => x.Sex == sx || x.CusSex == sx);
+        }
+        if (!string.IsNullOrWhiteSpace(tradeMarkCode))
+        {
+            var tm = tradeMarkCode.Trim().ToUpperInvariant();
+            q = q.Where(x => x.TradeMarkCode == tm);
+        }
+        if (!string.IsNullOrWhiteSpace(modelName))
+        {
+            var pat = SerDebitPaymentCore.LikePattern(modelName);
+            q = q.Where(x => x.ModelName != null && EF.Functions.Like(x.ModelName, pat, "\\"));
+        }
         return q;
     }
 
-    public async Task<SerPagedData<object>> SearchAsync(string? dealerCode, string? cusName, string? plateNo, string? frameNo, string? status, bool isWarehouse, int pageIndex, int pageSize)
+    public async Task<SerPagedData<object>> SearchAsync(
+        string? dealerCode, string? cusName, string? plateNo, string? frameNo, string? status, bool isWarehouse, int pageIndex, int pageSize,
+        string? address = null, DateTime? checkInDateFrom = null, DateTime? checkInDateTo = null,
+        DateTime? actualDeliveryDateFrom = null, DateTime? actualDeliveryDateTo = null,
+        string? sex = null, string? tradeMarkCode = null, string? modelName = null)
     {
         if (pageSize <= 0) pageSize = 10;
         if (pageIndex < 0) pageIndex = 0;
-        var q = BuildQuery(dealerCode, cusName, plateNo, frameNo, status, isWarehouse);
+        var q = BuildQuery(dealerCode, cusName, plateNo, frameNo, status, isWarehouse, address, checkInDateFrom, checkInDateTo, actualDeliveryDateFrom, actualDeliveryDateTo, sex, tradeMarkCode, modelName);
         var total = await q.CountAsync();
         var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
         var pages = (int)Math.Ceiling(total / (double)pageSize);
@@ -305,6 +357,12 @@ public class SerCustomerCare72hService(AppDbContext db) : ISerCustomerCare72hSer
             row.ContactDate = rq.ContactDate ?? row.ContactDate ?? DateTime.Now;
             if (rq.DanhGiaCuaKH != null) row.DanhGiaCuaKH = rq.DanhGiaCuaKH.Trim();
             if (rq.YKienCuaKH != null) row.YKienCuaKH = rq.YKienCuaKH.Trim();
+            if (rq.YourCarProblem24 != null) row.YourCarProblem = rq.YourCarProblem24.Trim();
+            if (rq.YourSatisfyQSv24 != null) row.YourSatisfyQSv = rq.YourSatisfyQSv24.Trim();
+            if (rq.FyourCSSH24 != null) row.FyourCSSH = rq.FyourCSSH24.Trim();
+            if (rq.YourRIWN24 != null) row.YourRIWN = rq.YourRIWN24.Trim();
+            if (rq.WFBasicNeeds24 != null) row.WFBasicNeeds = rq.WFBasicNeeds24.Trim();
+            if (rq.YourHopeOfOur24 != null) row.YourHopeOfOur = rq.YourHopeOfOur24.Trim();
             row.LogLUDateTime = DateTime.Now;
             row.LogLUBy = actor;
 
@@ -320,9 +378,13 @@ public class SerCustomerCare72hService(AppDbContext db) : ISerCustomerCare72hSer
         }
     }
 
-    public async Task<byte[]> ExportCsvAsync(string? dealerCode, string? cusName, string? plateNo, string? frameNo, string? status, bool isWarehouse)
+    public async Task<byte[]> ExportCsvAsync(
+        string? dealerCode, string? cusName, string? plateNo, string? frameNo, string? status, bool isWarehouse,
+        string? address = null, DateTime? checkInDateFrom = null, DateTime? checkInDateTo = null,
+        DateTime? actualDeliveryDateFrom = null, DateTime? actualDeliveryDateTo = null,
+        string? sex = null, string? tradeMarkCode = null, string? modelName = null)
     {
-        var rows = await BuildQuery(dealerCode, cusName, plateNo, frameNo, status, isWarehouse).OrderByDescending(x => x.Id).ToListAsync();
+        var rows = await BuildQuery(dealerCode, cusName, plateNo, frameNo, status, isWarehouse, address, checkInDateFrom, checkInDateTo, actualDeliveryDateFrom, actualDeliveryDateTo, sex, tradeMarkCode, modelName).OrderByDescending(x => x.Id).ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("CusCareID,DealerCode,RONo,CusName,Mobile,PlateNo,FrameNo,ModelName,Status,StatusText,ContactDate,DanhGiaCuaKH,YKienCuaKH");
         foreach (var r in rows)
@@ -341,10 +403,10 @@ public class SerCustomerCare72hService(AppDbContext db) : ISerCustomerCare72hSer
 
 public interface ISerCustomerCareBthService
 {
-    Task<SerPagedData<object>> SearchAsync(string? dealerCode, string? cusName, string? plateNo, string? status, bool isWarehouse, int pageIndex, int pageSize);
+    Task<SerPagedData<object>> SearchAsync(string? dealerCode, string? cusName, string? plateNo, string? status, bool isWarehouse, int pageIndex, int pageSize, DateTime? dobFrom = null, DateTime? dobTo = null, string? frameNo = null);
     Task<SerApiResult<object>> GetByIdAsync(int careBthId, string? dealerCode);
     Task<SerApiResult<object>> UpdateDLAsync(SerCustomerCareBthUpdateDto? rq, string? scopedDealer, string actor);
-    Task<byte[]> ExportCsvAsync(string? dealerCode, string? cusName, string? plateNo, string? status, bool isWarehouse);
+    Task<byte[]> ExportCsvAsync(string? dealerCode, string? cusName, string? plateNo, string? status, bool isWarehouse, DateTime? dobFrom = null, DateTime? dobTo = null, string? frameNo = null);
 }
 
 public class SerCustomerCareBthService(AppDbContext db) : ISerCustomerCareBthService
@@ -352,11 +414,11 @@ public class SerCustomerCareBthService(AppDbContext db) : ISerCustomerCareBthSer
     private static object Project(SerCustomerCareBth x) => new
     {
         careBthId = x.Id, x.Id, x.DealerCode, x.CusName, x.DateBth, x.Tel, x.Mobile, x.Email,
-        x.PlateNo, x.TradeMarkCode, x.ModelName, x.Status, x.StatusText, x.ContactDate, x.Remark,
+        x.PlateNo, x.FrameNo, x.TradeMarkCode, x.ModelName, x.Status, x.StatusText, x.ContactDate, x.Remark,
         x.CreatedDate, x.CreatedBy, x.LogLUDateTime, x.LogLUBy
     };
 
-    private IQueryable<SerCustomerCareBth> BuildQuery(string? dealerCode, string? cusName, string? plateNo, string? status, bool isWarehouse)
+    private IQueryable<SerCustomerCareBth> BuildQuery(string? dealerCode, string? cusName, string? plateNo, string? status, bool isWarehouse, DateTime? dobFrom, DateTime? dobTo, string? frameNo)
     {
         var q = db.SerCustomerCareBths.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(dealerCode))
@@ -365,7 +427,7 @@ public class SerCustomerCareBthService(AppDbContext db) : ISerCustomerCareBthSer
             q = q.Where(x => x.DealerCode == dc);
         }
         if (!isWarehouse && string.IsNullOrWhiteSpace(status))
-            q = q.Where(x => x.Status == "PEND" || x.Status == "CINFB");
+            q = q.Where(x => x.Status == "0");
         else if (!string.IsNullOrWhiteSpace(status))
         {
             var st = status.Trim().ToUpperInvariant();
@@ -381,14 +443,23 @@ public class SerCustomerCareBthService(AppDbContext db) : ISerCustomerCareBthSer
             var pat = SerDebitPaymentCore.LikePattern(plateNo);
             q = q.Where(x => x.PlateNo != null && EF.Functions.Like(x.PlateNo, pat, "\\"));
         }
+        if (!string.IsNullOrWhiteSpace(frameNo))
+        {
+            var fn = frameNo.Trim().ToUpperInvariant();
+            q = q.Where(x => x.FrameNo == fn);
+        }
+        if (dobFrom.HasValue)
+            q = q.Where(x => x.DateBth >= dobFrom.Value.Date);
+        if (dobTo.HasValue)
+            q = q.Where(x => x.DateBth <= dobTo.Value.Date.AddDays(1).AddTicks(-1));
         return q;
     }
 
-    public async Task<SerPagedData<object>> SearchAsync(string? dealerCode, string? cusName, string? plateNo, string? status, bool isWarehouse, int pageIndex, int pageSize)
+    public async Task<SerPagedData<object>> SearchAsync(string? dealerCode, string? cusName, string? plateNo, string? status, bool isWarehouse, int pageIndex, int pageSize, DateTime? dobFrom = null, DateTime? dobTo = null, string? frameNo = null)
     {
         if (pageSize <= 0) pageSize = 10;
         if (pageIndex < 0) pageIndex = 0;
-        var q = BuildQuery(dealerCode, cusName, plateNo, status, isWarehouse);
+        var q = BuildQuery(dealerCode, cusName, plateNo, status, isWarehouse, dobFrom, dobTo, frameNo);
         var total = await q.CountAsync();
         var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
         var pages = (int)Math.Ceiling(total / (double)pageSize);
@@ -415,8 +486,9 @@ public class SerCustomerCareBthService(AppDbContext db) : ISerCustomerCareBthSer
     {
         if (rq == null || rq.CareBthId <= 0)
             return new(false, 400, "ErridNCarService.SerCustomerCareBth_UpdateDL_CareBthIdNotFound", "CareBthId không hợp lệ.", null);
-        if (rq.Status != "REJ" && !rq.ContactDate.HasValue)
-            return new(false, 400, "ErridNCarService.SerCustomerCareBth_UpdateDL_InvalidContactDateNullOrEmpty", "Ngày liên hệ (ContactDate) không được trống.", null);
+        var targetStatus = string.IsNullOrWhiteSpace(rq.Status) ? "1" : rq.Status.Trim();
+        if (targetStatus == "1" && !rq.ContactDate.HasValue)
+            return new(false, 400, "ErridNCarService.SerCustomerCareBth_UpdateDL_InvalidContactDateNullOrEmpty", "Ngày liên hệ (ContactDate) không được trống khi đã liên hệ.", null);
 
         var dealer = SerDebitPaymentCore.NormalizeDealer(scopedDealer ?? rq.DealerCode);
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -433,8 +505,8 @@ public class SerCustomerCareBthService(AppDbContext db) : ISerCustomerCareBthSer
 
             if (!string.IsNullOrWhiteSpace(rq.Status))
             {
-                row.Status = rq.Status.Trim().ToUpperInvariant();
-                row.StatusText = SerCustomerCareHelper.StatusTextOf(row.Status);
+                row.Status = targetStatus;
+                row.StatusText = SerCustomerCareHelper.MaceStatusTextOf(row.Status);
             }
             if (rq.ContactDate.HasValue) row.ContactDate = rq.ContactDate;
             if (rq.Remark != null) row.Remark = rq.Remark.Trim();
@@ -453,9 +525,9 @@ public class SerCustomerCareBthService(AppDbContext db) : ISerCustomerCareBthSer
         }
     }
 
-    public async Task<byte[]> ExportCsvAsync(string? dealerCode, string? cusName, string? plateNo, string? status, bool isWarehouse)
+    public async Task<byte[]> ExportCsvAsync(string? dealerCode, string? cusName, string? plateNo, string? status, bool isWarehouse, DateTime? dobFrom = null, DateTime? dobTo = null, string? frameNo = null)
     {
-        var rows = await BuildQuery(dealerCode, cusName, plateNo, status, isWarehouse).OrderByDescending(x => x.Id).ToListAsync();
+        var rows = await BuildQuery(dealerCode, cusName, plateNo, status, isWarehouse, dobFrom, dobTo, frameNo).OrderByDescending(x => x.Id).ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("CareBthId,DealerCode,CusName,DateBth,Mobile,PlateNo,ModelName,Status,StatusText,ContactDate,Remark");
         foreach (var r in rows)
@@ -473,10 +545,10 @@ public class SerCustomerCareBthService(AppDbContext db) : ISerCustomerCareBthSer
 
 public interface ISerCustomerCareMaceService
 {
-    Task<SerPagedData<object>> SearchAsync(string? dealerCode, string? cusName, string? plateNo, string? frameNo, string? status, bool isWarehouse, int pageIndex, int pageSize);
+    Task<SerPagedData<object>> SearchAsync(string? dealerCode, string? cusName, string? plateNo, string? frameNo, string? status, bool isWarehouse, int pageIndex, int pageSize, DateTime? maceRecomentDateFrom = null, DateTime? maceRecomentDateTo = null);
     Task<SerApiResult<object>> GetByIdAsync(int maceId, string? dealerCode);
     Task<SerApiResult<object>> UpdateDLAsync(SerCustomerCareMaceUpdateDto? rq, string? scopedDealer, string actor);
-    Task<byte[]> ExportCsvAsync(string? dealerCode, string? cusName, string? plateNo, string? frameNo, string? status, bool isWarehouse);
+    Task<byte[]> ExportCsvAsync(string? dealerCode, string? cusName, string? plateNo, string? frameNo, string? status, bool isWarehouse, DateTime? maceRecomentDateFrom = null, DateTime? maceRecomentDateTo = null);
 }
 
 public class SerCustomerCareMaceService(AppDbContext db) : ISerCustomerCareMaceService
@@ -491,7 +563,7 @@ public class SerCustomerCareMaceService(AppDbContext db) : ISerCustomerCareMaceS
         x.CreatedDate, x.CreatedBy, x.LogLUDateTime, x.LogLUBy
     };
 
-    private IQueryable<SerCustomerCareMace> BuildQuery(string? dealerCode, string? cusName, string? plateNo, string? frameNo, string? status, bool isWarehouse)
+    private IQueryable<SerCustomerCareMace> BuildQuery(string? dealerCode, string? cusName, string? plateNo, string? frameNo, string? status, bool isWarehouse, DateTime? maceRecomentDateFrom, DateTime? maceRecomentDateTo)
     {
         var q = db.SerCustomerCareMaces.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(dealerCode))
@@ -500,7 +572,7 @@ public class SerCustomerCareMaceService(AppDbContext db) : ISerCustomerCareMaceS
             q = q.Where(x => x.DealerCode == dc);
         }
         if (!isWarehouse && string.IsNullOrWhiteSpace(status))
-            q = q.Where(x => x.Status == "PEND" || x.Status == "CINFB");
+            q = q.Where(x => x.Status == "0");
         else if (!string.IsNullOrWhiteSpace(status))
         {
             var st = status.Trim().ToUpperInvariant();
@@ -518,17 +590,21 @@ public class SerCustomerCareMaceService(AppDbContext db) : ISerCustomerCareMaceS
         }
         if (!string.IsNullOrWhiteSpace(frameNo))
         {
-            var pat = SerDebitPaymentCore.LikePattern(frameNo);
-            q = q.Where(x => x.FrameNo != null && EF.Functions.Like(x.FrameNo, pat, "\\"));
+            var fn = frameNo.Trim().ToUpperInvariant();
+            q = q.Where(x => x.FrameNo == fn);
         }
+        if (maceRecomentDateFrom.HasValue)
+            q = q.Where(x => x.MaceRecomentDate >= maceRecomentDateFrom.Value.Date);
+        if (maceRecomentDateTo.HasValue)
+            q = q.Where(x => x.MaceRecomentDate <= maceRecomentDateTo.Value.Date.AddDays(1).AddTicks(-1));
         return q;
     }
 
-    public async Task<SerPagedData<object>> SearchAsync(string? dealerCode, string? cusName, string? plateNo, string? frameNo, string? status, bool isWarehouse, int pageIndex, int pageSize)
+    public async Task<SerPagedData<object>> SearchAsync(string? dealerCode, string? cusName, string? plateNo, string? frameNo, string? status, bool isWarehouse, int pageIndex, int pageSize, DateTime? maceRecomentDateFrom = null, DateTime? maceRecomentDateTo = null)
     {
         if (pageSize <= 0) pageSize = 10;
         if (pageIndex < 0) pageIndex = 0;
-        var q = BuildQuery(dealerCode, cusName, plateNo, frameNo, status, isWarehouse);
+        var q = BuildQuery(dealerCode, cusName, plateNo, frameNo, status, isWarehouse, maceRecomentDateFrom, maceRecomentDateTo);
         var total = await q.CountAsync();
         var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
         var pages = (int)Math.Ceiling(total / (double)pageSize);
@@ -572,7 +648,7 @@ public class SerCustomerCareMaceService(AppDbContext db) : ISerCustomerCareMaceS
             if (!string.IsNullOrWhiteSpace(rq.Status))
             {
                 row.Status = rq.Status.Trim().ToUpperInvariant();
-                row.StatusText = SerCustomerCareHelper.StatusTextOf(row.Status);
+                row.StatusText = SerCustomerCareHelper.MaceStatusTextOf(row.Status);
             }
             if (rq.ApointDate.HasValue) row.ApointDate = rq.ApointDate;
             if (rq.ContactDate.HasValue) row.ContactDate = rq.ContactDate;
@@ -592,9 +668,9 @@ public class SerCustomerCareMaceService(AppDbContext db) : ISerCustomerCareMaceS
         }
     }
 
-    public async Task<byte[]> ExportCsvAsync(string? dealerCode, string? cusName, string? plateNo, string? frameNo, string? status, bool isWarehouse)
+    public async Task<byte[]> ExportCsvAsync(string? dealerCode, string? cusName, string? plateNo, string? frameNo, string? status, bool isWarehouse, DateTime? maceRecomentDateFrom = null, DateTime? maceRecomentDateTo = null)
     {
-        var rows = await BuildQuery(dealerCode, cusName, plateNo, frameNo, status, isWarehouse).OrderByDescending(x => x.Id).ToListAsync();
+        var rows = await BuildQuery(dealerCode, cusName, plateNo, frameNo, status, isWarehouse, maceRecomentDateFrom, maceRecomentDateTo).OrderByDescending(x => x.Id).ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("MaceId,DealerCode,MaceType,MaceTypeText,Km,MaceRecomentDate,ApointDate,CusName,Mobile,PlateNo,Status,ContactDate,Remark");
         foreach (var r in rows)

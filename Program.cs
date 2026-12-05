@@ -159,6 +159,19 @@ builder.Services.AddScoped<ISerPartOOService, SerPartOOService>();
 builder.Services.AddScoped<ISerMstPartSPService, SerMstPartSPService>();
 builder.Services.AddScoped<ISPSharePartService, SPSharePartService>();
 builder.Services.AddScoped<ISerMSTROWarrantyTypePhotoTypeService, SerMSTROWarrantyTypePhotoTypeService>();
+// Wave 15 services
+builder.Services.AddScoped<IDashboardCanonicalService, DashboardCanonicalService>();
+builder.Services.AddScoped<ISearchROService, SearchROService>();
+builder.Services.AddScoped<ISearchRONPPService, SearchRONPPService>();
+builder.Services.AddScoped<IServiceStatusService, ServiceStatusService>();
+builder.Services.AddScoped<IStatusServiceAdminService, StatusServiceAdminService>();
+builder.Services.AddScoped<ISerROHistoryService, SerROHistoryService>();
+builder.Services.AddScoped<ISerInvStockOutOrderServiceService, SerInvStockOutOrderServiceService>();
+builder.Services.AddScoped<ISerInvStockOutOrderStockOutService, SerInvStockOutOrderStockOutService>();
+builder.Services.AddScoped<ISupportDealerService, SupportDealerService>();
+builder.Services.AddScoped<ISupportNPPService, SupportNPPService>();
+builder.Services.AddScoped<ITSTPartService, TSTPartService>();
+builder.Services.AddScoped<ISerCustomerCarCanonicalService, SerCustomerCarCanonicalService>();
 // SSO chung: tin token MiniSSO (OIDC RS256).
 var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>

@@ -85,8 +85,8 @@ public class SerMstFilePathVideoService(AppDbContext db) : ISerMstFilePathVideoS
         var q = db.SerMstFilePathVideos.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(code))
         {
-            var c = code.Trim().ToUpperInvariant();
-            q = q.Where(x => x.FilePathVideoCode == c);
+            var pat = SerDebitPaymentCore.LikePattern(code);
+            q = q.Where(x => EF.Functions.Like(x.FilePathVideoCode, pat, "\\"));
         }
         if (!string.IsNullOrWhiteSpace(name))
         {
@@ -130,7 +130,9 @@ public class SerMstFilePathVideoService(AppDbContext db) : ISerMstFilePathVideoS
         if (rq == null)
             return new(false, 400, "ErrCarSv.Ser_Mst_FilePathVideo_Create_InvalidInput", "Dữ liệu đầu vào không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.FilePathVideoCode))
-            return new(false, 400, "ErrCarSv.Ser_Mst_FilePathVideo_Create_InvalidFilePathVideoCode", "FilePathVideoCode không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_FilePathVideo_Update_InvalidFilePathVideoCode", "FilePathVideoCode không được trống.", null);
+        if (rq.IdxView.HasValue && rq.IdxView.Value <= 0)
+            return new(false, 400, "ErrCarSv.Ser_Mst_FilePathVideo_Update_IdxViewIsEmpty", "IdxView phải lớn hơn 0.", null);
         if (string.IsNullOrWhiteSpace(rq.FilePathVideoName))
             return new(false, 400, "ErrCarSv.Ser_Mst_FilePathVideo_Create_InvalidFilePathVideoName", "FilePathVideoName không được trống.", null);
         if (!rq.IdxView.HasValue || rq.IdxView.Value <= 0)
@@ -182,7 +184,9 @@ public class SerMstFilePathVideoService(AppDbContext db) : ISerMstFilePathVideoS
         if (rq == null)
             return new(false, 400, "ErrCarSv.Ser_Mst_FilePathVideo_Update_InvalidFilePathVideo", "Dữ liệu đầu vào không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.FilePathVideoCode))
-            return new(false, 400, "ErrCarSv.Ser_Mst_FilePathVideo_Create_InvalidFilePathVideoCode", "FilePathVideoCode không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_FilePathVideo_Update_InvalidFilePathVideoCode", "FilePathVideoCode không được trống.", null);
+        if (rq.IdxView.HasValue && rq.IdxView.Value <= 0)
+            return new(false, 400, "ErrCarSv.Ser_Mst_FilePathVideo_Update_IdxViewIsEmpty", "IdxView phải lớn hơn 0.", null);
 
         var code = rq.FilePathVideoCode.Trim().ToUpperInvariant();
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -457,12 +461,12 @@ public class SerMstModelAudImageService(AppDbContext db) : ISerMstModelAudImageS
 
 public interface ISerReceptionFService
 {
-    Task<SerPagedData<object>> SearchAsync(string? receptionFNo, string? dealerCode, string? plateNo, string? cusName, string? status, bool dealerExact, int pageIndex, int pageSize);
+    Task<SerPagedData<object>> SearchAsync(string? receptionFNo, string? dealerCode, string? plateNo, string? cusName, string? status, bool dealerExact, int pageIndex, int pageSize, DateTime? createdDateTimeFrom = null, DateTime? createdDateTimeTo = null);
     Task<SerApiResult<object>> GetROForCreateDLAsync(string? receptionFNo, string? dealerCode);
     Task<SerApiResult<object>> CreateDLAsync(SerReceptionFCreateDto? rq, string? scopedDealer, string actor);
     Task<SerApiResult<object>> DeleteDLAsync(string? receptionFNo, string? dealerCode);
     Task<SerApiResult<object>> PrintAsync(string? receptionFNo, string? dealerCode, bool dealerExact);
-    Task<byte[]> ExportCsvAsync(string? receptionFNo, string? dealerCode, string? plateNo, string? cusName, string? status, bool dealerExact);
+    Task<byte[]> ExportCsvAsync(string? receptionFNo, string? dealerCode, string? plateNo, string? cusName, string? status, bool dealerExact, DateTime? createdDateTimeFrom = null, DateTime? createdDateTimeTo = null);
 }
 
 public class SerReceptionFService(AppDbContext db) : ISerReceptionFService
@@ -478,7 +482,7 @@ public class SerReceptionFService(AppDbContext db) : ISerReceptionFService
         x.mp_ProvinceCode, x.mp_ProvinceName, x.mstd_DealerCode, x.mstd_DealerName
     };
 
-    private IQueryable<SerReceptionF> BuildQuery(string? receptionFNo, string? dealerCode, string? plateNo, string? cusName, string? status, bool dealerExact)
+    private IQueryable<SerReceptionF> BuildQuery(string? receptionFNo, string? dealerCode, string? plateNo, string? cusName, string? status, bool dealerExact, DateTime? createdDateTimeFrom, DateTime? createdDateTimeTo)
     {
         var q = db.SerReceptionFs.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(dealerCode))
@@ -488,9 +492,13 @@ public class SerReceptionFService(AppDbContext db) : ISerReceptionFService
         }
         if (!string.IsNullOrWhiteSpace(receptionFNo))
         {
-            var no = receptionFNo.Trim().ToUpperInvariant();
-            q = q.Where(x => x.ReceptionFNo == no);
+            var pat = SerDebitPaymentCore.LikePattern(receptionFNo);
+            q = q.Where(x => EF.Functions.Like(x.ReceptionFNo, pat, "\\"));
         }
+        if (createdDateTimeFrom.HasValue)
+            q = q.Where(x => x.CreatedDateTime >= createdDateTimeFrom.Value.Date);
+        if (createdDateTimeTo.HasValue)
+            q = q.Where(x => x.CreatedDateTime <= createdDateTimeTo.Value.Date.AddDays(1).AddTicks(-1));
         if (!string.IsNullOrWhiteSpace(plateNo))
         {
             var pat = SerDebitPaymentCore.LikePattern(plateNo);
@@ -509,11 +517,11 @@ public class SerReceptionFService(AppDbContext db) : ISerReceptionFService
         return q;
     }
 
-    public async Task<SerPagedData<object>> SearchAsync(string? receptionFNo, string? dealerCode, string? plateNo, string? cusName, string? status, bool dealerExact, int pageIndex, int pageSize)
+    public async Task<SerPagedData<object>> SearchAsync(string? receptionFNo, string? dealerCode, string? plateNo, string? cusName, string? status, bool dealerExact, int pageIndex, int pageSize, DateTime? createdDateTimeFrom = null, DateTime? createdDateTimeTo = null)
     {
         if (pageSize <= 0) pageSize = 10;
         if (pageIndex < 0) pageIndex = 0;
-        var q = BuildQuery(receptionFNo, dealerCode, plateNo, cusName, status, dealerExact);
+        var q = BuildQuery(receptionFNo, dealerCode, plateNo, cusName, status, dealerExact, createdDateTimeFrom, createdDateTimeTo);
         var total = await q.CountAsync();
         var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
@@ -522,7 +530,7 @@ public class SerReceptionFService(AppDbContext db) : ISerReceptionFService
     public async Task<SerApiResult<object>> GetROForCreateDLAsync(string? receptionFNo, string? dealerCode)
     {
         if (string.IsNullOrWhiteSpace(receptionFNo))
-            return new(false, 400, "ErridNCarService.SerReceptionF_GetROForCreateDL_ReceptionFNoEmpty", "Số phiếu tiếp nhận (ReceptionFNo) không được trống.", null);
+            return new(false, 400, "ErrCarSv.SerReceptionF_GetROForCreateDL_ReceptionFNoEmpty", "Số phiếu tiếp nhận (ReceptionFNo) không được trống.", null);
         var no = receptionFNo.Trim().ToUpperInvariant();
         var q = db.SerReceptionFs.AsNoTracking().Where(x => x.ReceptionFNo == no);
         if (!string.IsNullOrWhiteSpace(dealerCode))
@@ -532,11 +540,11 @@ public class SerReceptionFService(AppDbContext db) : ISerReceptionFService
         }
         var row = await q.FirstOrDefaultAsync();
         if (row == null)
-            return new(false, 404, "ErridNCarService.SerReceptionF_GetROForCreateDL_ReceptionFNoNotFound", $"Không tìm thấy phiếu tiếp nhận {no}.", null);
+            return new(false, 404, "ErrCarSv.SerReceptionF_GetROForCreateDL_ReceptionFNoNotFound", $"Không tìm thấy phiếu tiếp nhận {no}.", null);
         if (!string.Equals(row.ReceptionFStatus, "P", StringComparison.OrdinalIgnoreCase))
-            return new(false, 400, "ErridNCarService.SerReceptionF_GetROForCreateDL_InvalidReceptionFStatus", $"Phiếu tiếp nhận {no} không ở trạng thái Tiếp nhận (P).", null);
+            return new(false, 400, "ErrCarSv.SerReceptionF_GetROForCreateDL_InvalidReceptionFStatus", $"Phiếu tiếp nhận {no} không ở trạng thái Tiếp nhận (P).", null);
         if (!string.IsNullOrWhiteSpace(row.RONo))
-            return new(false, 409, "ErridNCarService.SerReceptionF_GetROForCreateDL_ReceptionFNoExistRONO", $"Phiếu tiếp nhận {no} đã tạo RO '{row.RONo}'.", null);
+            return new(false, 409, "ErrCarSv.SerReceptionF_GetROForCreateDL_ReceptionFNoExistRONO", $"Phiếu tiếp nhận {no} đã tạo RO '{row.RONo}'.", null);
 
         return new(true, 200, "0", "OK", new
         {
@@ -559,7 +567,7 @@ public class SerReceptionFService(AppDbContext db) : ISerReceptionFService
     public async Task<SerApiResult<object>> CreateDLAsync(SerReceptionFCreateDto? rq, string? scopedDealer, string actor)
     {
         if (rq == null || string.IsNullOrWhiteSpace(rq.ReceptionFNo))
-            return new(false, 400, "ErridNCarService.SerReceptionF_GetROForCreateDL_ReceptionFNoEmpty", "ReceptionFNo không được trống.", null);
+            return new(false, 400, "ErrCarSv.SerReceptionF_GetROForCreateDL_ReceptionFNoEmpty", "ReceptionFNo không được trống.", null);
         var dealer = SerDebitPaymentCore.NormalizeDealer(scopedDealer ?? rq.DealerCode);
         if (string.IsNullOrWhiteSpace(dealer)) dealer = "VNN054";
         var no = rq.ReceptionFNo.Trim().ToUpperInvariant();
@@ -613,7 +621,7 @@ public class SerReceptionFService(AppDbContext db) : ISerReceptionFService
     public async Task<SerApiResult<object>> DeleteDLAsync(string? receptionFNo, string? dealerCode)
     {
         if (string.IsNullOrWhiteSpace(receptionFNo))
-            return new(false, 400, "ErridNCarService.SerReceptionFDeleteDL_ReceptionFNoInvalid", "ReceptionFNo không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.SerReceptionFDeleteDL_ReceptionFNoInvalid", "ReceptionFNo không hợp lệ.", null);
         var no = receptionFNo.Trim().ToUpperInvariant();
         var dc = SerDebitPaymentCore.NormalizeDealer(dealerCode);
 
@@ -627,6 +635,11 @@ public class SerReceptionFService(AppDbContext db) : ISerReceptionFService
             {
                 await tx.RollbackAsync();
                 return new(false, 404, "ErrCarSv.Ser_ReceptionF_CheckDB_ReceptionFNoNotFound", $"Không tìm thấy phiếu tiếp nhận {no}.", null);
+            }
+            if (!string.IsNullOrWhiteSpace(row.RONo))
+            {
+                await tx.RollbackAsync();
+                return new(false, 409, "ErrCarSv.Ser_ReceptionF_DeleteX_ExistRONotDelete", $"Phiếu tiếp nhận {no} đã lập RO '{row.RONo}', không được xóa.", null);
             }
             db.SerReceptionFs.Remove(row);
             await db.SaveChangesAsync();
@@ -644,7 +657,7 @@ public class SerReceptionFService(AppDbContext db) : ISerReceptionFService
     public async Task<SerApiResult<object>> PrintAsync(string? receptionFNo, string? dealerCode, bool dealerExact)
     {
         if (string.IsNullOrWhiteSpace(receptionFNo))
-            return new(false, 400, "ErridNCarService.SerReceptionF_GetROForCreateDL_ReceptionFNoEmpty", "ReceptionFNo không được trống.", null);
+            return new(false, 400, "ErrCarSv.SerReceptionF_GetROForCreateDL_ReceptionFNoEmpty", "ReceptionFNo không được trống.", null);
         var no = receptionFNo.Trim().ToUpperInvariant();
         var q = db.SerReceptionFs.AsNoTracking()
             .Include(x => x.Details)
@@ -674,9 +687,9 @@ public class SerReceptionFService(AppDbContext db) : ISerReceptionFService
         });
     }
 
-    public async Task<byte[]> ExportCsvAsync(string? receptionFNo, string? dealerCode, string? plateNo, string? cusName, string? status, bool dealerExact)
+    public async Task<byte[]> ExportCsvAsync(string? receptionFNo, string? dealerCode, string? plateNo, string? cusName, string? status, bool dealerExact, DateTime? createdDateTimeFrom = null, DateTime? createdDateTimeTo = null)
     {
-        var rows = await BuildQuery(receptionFNo, dealerCode, plateNo, cusName, status, dealerExact).OrderByDescending(x => x.Id).ToListAsync();
+        var rows = await BuildQuery(receptionFNo, dealerCode, plateNo, cusName, status, dealerExact, createdDateTimeFrom, createdDateTimeTo).OrderByDescending(x => x.Id).ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("ReceptionFNo,DealerCode,ReceptionFStatus,PlateNo,CusName,Km,RONo,CreatedDateTime,CusRequest");
         foreach (var r in rows)
@@ -769,6 +782,11 @@ public class SerCarUpdateWarrantyDateService(AppDbContext db) : ISerCarUpdateWar
                     await tx.RollbackAsync();
                     return new(false, 404, "ErridNCarService.Ser_Car_HTCUpdateWarrantyDate_SerCarNotFound", $"Không tìm thấy xe có số VIN '{p.FrameNo}'.", null);
                 }
+                if (car.DateBuyCar.HasValue && p.RegDate < car.DateBuyCar.Value.Date)
+                {
+                    await tx.RollbackAsync();
+                    return new(false, 400, "ErrCarSv.Ser_Car_HTCUpdateWarrantyDate_InvalidWarrantyRegistrationDate", "Ngày đăng ký bảo hành không được nhỏ hơn ngày mua xe.", null);
+                }
                 car.WarrantyRegistrationDate = p.RegDate;
                 car.WarrantyExpiresDate = p.ExpDate ?? p.RegDate.AddYears(3);
                 if (p.ConfDate.HasValue) car.CusConfirmedWarrantyDate = p.ConfDate;
@@ -820,6 +838,11 @@ public class SerCarUpdateWarrantyDateService(AppDbContext db) : ISerCarUpdateWar
                     {
                         await tx.RollbackAsync();
                         return new(false, 400, "ErridNCarService.SerCarUpdateWarrantyDate_UpdateHQ_InvalidWarrantyRegistrationDateValue", "Ngày đăng ký bảo hành không hợp lệ.", null);
+                    }
+                    if (car.DateBuyCar.HasValue && regDt.Date < car.DateBuyCar.Value.Date)
+                    {
+                        await tx.RollbackAsync();
+                        return new(false, 400, "ErrCarSv.Ser_Car_HTCUpdateWarrantyDate_InvalidWarrantyRegistrationDate", "Ngày đăng ký bảo hành không được nhỏ hơn ngày mua xe.", null);
                     }
                     car.WarrantyRegistrationDate = regDt.Date;
                     car.WarrantyExpiresDate = DateTime.TryParse(item.WarrantyExpiresDate, out var e) ? e : regDt.Date.AddYears(3);

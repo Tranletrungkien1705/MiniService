@@ -1,0 +1,18 @@
+using Microsoft.AspNetCore.Mvc;
+using MiniService.Services;
+
+namespace MiniService.Controllers;
+
+/// <summary>
+/// Port 1:1 DashboardController.cs (GetDL) — Dashboard tổng hợp đại lý (Dashboard, Dashboard_Month).
+/// Nguồn canonical: 2023.H.CarServices/13.ClientGate/V10/idn.CarSv/idn.CarService.WebAPI/Controllers/DashboardController.cs
+/// </summary>
+[ApiController]
+[Route("api/v1/ser-dashboard")]
+[Produces("application/json")]
+public class DashboardApiController(IDashboardCanonicalService svc) : SerWave14ControllerBase
+{
+    [HttpGet("dl")]
+    public async Task<IActionResult> GetDL([FromQuery] string? dealerCode)
+        => ToActionResult(await svc.GetDLAsync(ResolveDealerScope(dealerCode)));
+}
