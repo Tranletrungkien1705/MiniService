@@ -159,6 +159,7 @@ builder.Services.AddScoped<ISerPartOOService, SerPartOOService>();
 builder.Services.AddScoped<ISerMstPartSPService, SerMstPartSPService>();
 builder.Services.AddScoped<ISPSharePartService, SPSharePartService>();
 builder.Services.AddScoped<ISerMSTROWarrantyTypePhotoTypeService, SerMSTROWarrantyTypePhotoTypeService>();
+builder.Services.AddTurboBWave1Reports();
 // SSO chung: tin token MiniSSO (OIDC RS256).
 var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
