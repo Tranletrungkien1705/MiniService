@@ -21,7 +21,7 @@ public class DlrPDIRequestService(AppDbContext db) : IDlrPDIRequestService
 {
     private IQueryable<DlrPDIRequest> BuildQuery(
         string? dealerCode, string? dlrPDIReqNo, DateTime? createdDateFrom, DateTime? createdDateTo,
-        string? vin, string? dlrContractNo, string? dlrPDIReqStatus, bool isHq)
+        string? vin, string? dlrContractNo, string? dlrPDIReqStatus, bool isHq, bool defaultStatusA = true)
     {
         var q = db.DlrPDIRequests.AsNoTracking().AsQueryable();
 
@@ -45,8 +45,9 @@ public class DlrPDIRequestService(AppDbContext db) : IDlrPDIRequestService
         if (createdDateFrom.HasValue) q = q.Where(x => x.CreatedDate >= createdDateFrom.Value.Date);
         if (createdDateTo.HasValue) q = q.Where(x => x.CreatedDate <= createdDateTo.Value.Date.AddDays(1).AddSeconds(-1));
 
-        var status = string.IsNullOrWhiteSpace(dlrPDIReqStatus) ? "A" : dlrPDIReqStatus.Trim();
-        q = q.Where(x => x.DlrPDIReqStatus == status);
+        var status = string.IsNullOrWhiteSpace(dlrPDIReqStatus) ? (defaultStatusA ? "A" : "") : dlrPDIReqStatus.Trim();
+        if (!string.IsNullOrEmpty(status))
+            q = q.Where(x => x.DlrPDIReqStatus == status);
 
         if (!string.IsNullOrWhiteSpace(vin))
         {
@@ -158,10 +159,11 @@ public class DlrPDIRequestService(AppDbContext db) : IDlrPDIRequestService
         var car = await db.Cars.Include(c => c.Customer).FirstOrDefaultAsync(c => c.Vin == vn);
         if (car == null)
         {
-            var cusName = string.IsNullOrWhiteSpace(dtl.DDCFullName) ? $"Khách PDI {vn[^6..]}" : dtl.DDCFullName.Trim();
+            var vnShort = vn.Length >= 6 ? vn[^6..] : vn;
+            var cusName = string.IsNullOrWhiteSpace(dtl.DDCFullName) ? $"Khách PDI {vnShort}" : dtl.DDCFullName.Trim();
             var cus = new Customer
             {
-                Code = $"KH-PDI-{vn[^6..]}",
+                Code = $"KH-PDI-{vnShort}",
                 Name = cusName,
                 DealerCode = dc,
                 IsActive = "1",
@@ -172,7 +174,7 @@ public class DlrPDIRequestService(AppDbContext db) : IDlrPDIRequestService
 
             car = new Car
             {
-                Plate = $"PDI-{vn[^6..]}",
+                Plate = $"PDI-{vnShort}",
                 Vin = vn,
                 Model = dtl.MCMModelName ?? dtl.CVModelCode ?? "Hyundai PDI",
                 ModelID = dtl.CVModelCode,
@@ -215,7 +217,7 @@ public class DlrPDIRequestService(AppDbContext db) : IDlrPDIRequestService
         string? dealerCode, string? dlrPDIReqNo, DateTime? createdDateFrom, DateTime? createdDateTo,
         string? vin, string? dlrContractNo, string? dlrPDIReqStatus, bool isHq, bool isWh)
     {
-        var rows = await BuildQuery(dealerCode, dlrPDIReqNo, createdDateFrom, createdDateTo, vin, dlrContractNo, dlrPDIReqStatus, isHq)
+        var rows = await BuildQuery(dealerCode, dlrPDIReqNo, createdDateFrom, createdDateTo, vin, dlrContractNo, dlrPDIReqStatus, isHq, defaultStatusA: false)
             .Include(x => x.Details)
             .OrderByDescending(x => x.Id)
             .Take(200)

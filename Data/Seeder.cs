@@ -610,6 +610,159 @@ public static class Seeder
                 new MstCompartment { CompartmentCode = "KH-DS", CompartmentName = "Khoang đồng sơn", FlagActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
             await db.SaveChangesAsync();
         }
+        // Wave 7: Demo Mẫu in hợp đồng / phiếu dịch vụ (Mst_TempPrintType, Mst_TempPrintGroup, Dlr_Mst_DealerContractFormPrint)
+        if (!await db.MstTempPrintTypes.AnyAsync())
+        {
+            db.MstTempPrintTypes.AddRange(
+                new MstTempPrintType { TempPrintType = "RO_PRINT", DealerCode = "VNN054", TempPrintName = "Mẫu in Lệnh sửa chữa (RO)", Remark = "In phiếu tiếp nhận & lệnh sửa chữa", FlagActive = "1", LogLUDTimeUTC = DateTime.UtcNow, LogLUBy = "seed" },
+                new MstTempPrintType { TempPrintType = "QUOTATION", DealerCode = "VNN054", TempPrintName = "Mẫu in Báo giá phụ tùng", Remark = "In báo giá dịch vụ cho KH", FlagActive = "1", LogLUDTimeUTC = DateTime.UtcNow, LogLUBy = "seed" },
+                new MstTempPrintType { TempPrintType = "CONTRACT", DealerCode = "VNN054", TempPrintName = "Mẫu in Hợp đồng dịch vụ", Remark = "Mẫu hợp đồng sửa chữa", FlagActive = "1", LogLUDTimeUTC = DateTime.UtcNow, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        if (!await db.MstTempPrintGroups.AnyAsync())
+        {
+            db.MstTempPrintGroups.AddRange(
+                new MstTempPrintGroup { TempPrintType = "RO_PRINT", DealerCode = "VNN054", TempPrint = "TMP-GRP-RO-01", TempGrpPrintBody = "{\"outputFormat\":\"pdf\",\"report\":{\"title\":\"Lệnh sửa chữa chuẩn\"}}", Remark = "Mẫu chuẩn HQ", FlagActive = "1", LinkPDF = "/files/templates/ro-print-std.pdf", LogLUDTimeUTC = DateTime.UtcNow, LogLUBy = "seed" },
+                new MstTempPrintGroup { TempPrintType = "QUOTATION", DealerCode = "VNN054", TempPrint = "TMP-GRP-QT-01", TempGrpPrintBody = "{\"outputFormat\":\"pdf\",\"report\":{\"title\":\"Báo giá dịch vụ chuẩn\"}}", Remark = "Mẫu chuẩn HQ", FlagActive = "1", LinkPDF = "/files/templates/quotation-std.pdf", LogLUDTimeUTC = DateTime.UtcNow, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        if (!await db.DlrMstDealerContractFormPrints.AnyAsync())
+        {
+            db.DlrMstDealerContractFormPrints.AddRange(
+                new DlrMstDealerContractFormPrint { TempPrint = "TP-VNN054-001", DealerCode = "VNN054", TempPrintType = "RO_PRINT", TempPrintName = "Mẫu RO Hyundai Giải Phóng", TempPrintBody = "{\"outputFormat\":\"pdf\",\"report\":{\"title\":\"RO VNN054\"}}", CreateDTimeUTC = DateTime.UtcNow, CreateBy = "seed", Remark = "Mẫu mặc định đại lý", FlagActive = "1", LogLUDTimeUTC = DateTime.UtcNow, LogLUBy = "seed" },
+                new DlrMstDealerContractFormPrint { TempPrint = "TP-VNN054-002", DealerCode = "VNN054", TempPrintType = "CONTRACT", TempPrintName = "Mẫu HĐ Bảo dưỡng định kỳ", TempPrintBody = "{\"outputFormat\":\"pdf\",\"report\":{\"title\":\"Hợp đồng VNN054\"}}", CreateDTimeUTC = DateTime.UtcNow, CreateBy = "seed", Remark = "Mẫu hợp đồng 2026", FlagActive = "1", LogLUDTimeUTC = DateTime.UtcNow, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 7: Demo FileSv_File
+        if (!await db.FileSvFiles.AnyAsync())
+        {
+            db.FileSvFiles.AddRange(
+                new FileSvFile { FileId = "FS-2026-0001", NodeID = "NODE01", NetworkID = "NET-HTC", SolutionCode = "CARSV", FileUrlLocal = "/uploads/ro/roseed-001-check.pdf", FileUrlFS = "https://files.htc.local/CARSV/FS-2026-0001.pdf", FileFullName = "roseed-001-check.pdf", FileType = ".pdf", FileSize = 184320, FileContent = "", RefNo = "ROSEED-001", RefType = "SER_RO", CreateDTimeUTC = DateTime.UtcNow, CreateBy = "seed", FlagIsDeleted = "0", FlagIsRecycle = "0", LogLUDTimeUTC = DateTime.UtcNow, LogLUBy = "seed" },
+                new FileSvFile { FileId = "FS-2026-0002", NodeID = "NODE01", NetworkID = "NET-HTC", SolutionCode = "CARSV", FileUrlLocal = "/uploads/ro/roseed-001-photo.jpg", FileUrlFS = "https://files.htc.local/CARSV/FS-2026-0002.jpg", FileFullName = "roseed-001-photo.jpg", FileType = ".jpg", FileSize = 425600, FileContent = "", RefNo = "ROSEED-001", RefType = "SER_RO_PHOTO", CreateDTimeUTC = DateTime.UtcNow, CreateBy = "seed", FlagIsDeleted = "0", FlagIsRecycle = "0", LogLUDTimeUTC = DateTime.UtcNow, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 7: Demo JDP_Mst_JDPowerTerm + Dtl
+        if (!await db.JdpMstJDPowerTerms.AnyAsync())
+        {
+            db.JdpMstJDPowerTerms.AddRange(
+                new JdpMstJDPowerTerm
+                {
+                    JDPTermCode = "JDP-2025-Q4", JDPTermName = "Khảo sát JDP Q4 2025",
+                    JDPStartDate = new DateTime(2025, 10, 1), JPDEndDate = new DateTime(2025, 12, 31),
+                    FlagActive = "0", CreatedDate = DateTime.Now.AddMonths(-3), CreatedBy = "seed",
+                    LogLUDateTime = DateTime.Now.AddMonths(-2), LogLUBy = "seed",
+                    Details = [new JdpMstJDPowerTermDtl { JDPTermCode = "JDP-2025-Q4", VIN = "RLHXXAC0000000001", LogLUDateTime = DateTime.Now.AddMonths(-3), LogLUBy = "seed" }]
+                },
+                new JdpMstJDPowerTerm
+                {
+                    JDPTermCode = "JDP-2026-Q1", JDPTermName = "Khảo sát JDP Q1 2026",
+                    JDPStartDate = new DateTime(2026, 1, 1), JPDEndDate = new DateTime(2026, 12, 31),
+                    FlagActive = "1", CreatedDate = DateTime.Now, CreatedBy = "seed",
+                    LogLUDateTime = DateTime.Now, LogLUBy = "seed",
+                    Details =
+                    [
+                        new JdpMstJDPowerTermDtl { JDPTermCode = "JDP-2026-Q1", VIN = "RLHXXAC0000000001", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                        new JdpMstJDPowerTermDtl { JDPTermCode = "JDP-2026-Q1", VIN = "RLHXXTC0000000002", LogLUDateTime = DateTime.Now, LogLUBy = "seed" }
+                    ]
+                });
+            await db.SaveChangesAsync();
+        }
+        // Wave 7: Demo Sys_Object, Sys_Group, Sys_User, Map_SG_SO, Map_SG_SU
+        if (!await db.SysObjects.AnyAsync())
+        {
+            db.SysObjects.AddRange(
+                new SysObject { ObjectCode = "MNU_RO_LIST", ObjectName = "Danh sách Lệnh sửa chữa", ServiceCode = "CARSV", ObjectType = "MENU", FlagExecModal = "0", FlagActive = "1", BizUserType = "DL", DealerCode = "VNN054", PartnerCode = "WEB" },
+                new SysObject { ObjectCode = "BTN_RO_CREATE", ObjectName = "Tạo mới Lệnh sửa chữa", ServiceCode = "CARSV", ObjectType = "BTN", FlagExecModal = "1", FlagActive = "1", BizUserType = "DL", DealerCode = "VNN054", PartnerCode = "WEB" },
+                new SysObject { ObjectCode = "MNU_INV_STOCKOUT", ObjectName = "Phiếu xuất kho phụ tùng", ServiceCode = "CARSV", ObjectType = "MENU", FlagExecModal = "0", FlagActive = "1", BizUserType = "DL", DealerCode = "VNN054", PartnerCode = "WEB" });
+            await db.SaveChangesAsync();
+        }
+        if (!await db.SysGroups.AnyAsync())
+        {
+            db.SysGroups.AddRange(
+                new SysGroup { GroupCode = "GRP_SA_VNN054", GroupName = "Cố vấn dịch vụ VNN054", DealerCode = "VNN054", PartnerCode = "WEB", FlagActive = "1" },
+                new SysGroup { GroupCode = "GRP_KTV_VNN054", GroupName = "Kỹ thuật viên VNN054", DealerCode = "VNN054", PartnerCode = "WEB", FlagActive = "1" });
+            await db.SaveChangesAsync();
+        }
+        if (!await db.SysUsers.AnyAsync())
+        {
+            db.SysUsers.AddRange(
+                new SysUser { UserCode = "cvdv01@vnn054.vn", UserName = "Nguyễn Văn CVDV", SUDealerCode = "VNN054", FlagSysAdmin = "0", SUFlagActive = "1", UserPhone = "0901000111", UserEmail = "cvdv01@vnn054.vn", PartnerCode = "WEB" },
+                new SysUser { UserCode = "ktv01@vnn054.vn", UserName = "Trần Minh KTV", SUDealerCode = "VNN054", FlagSysAdmin = "0", SUFlagActive = "1", UserPhone = "0901000222", UserEmail = "ktv01@vnn054.vn", PartnerCode = "WEB" },
+                new SysUser { UserCode = "thukho@vnn054.vn", UserName = "Lê Thị Thủ Kho", SUDealerCode = "VNN054", FlagSysAdmin = "0", SUFlagActive = "1", UserPhone = "0901000333", UserEmail = "thukho@vnn054.vn", PartnerCode = "WEB" });
+            await db.SaveChangesAsync();
+        }
+        if (!await db.MapSGSOs.AnyAsync())
+        {
+            db.MapSGSOs.AddRange(
+                new MapSGSO { GroupCode = "GRP_SA_VNN054", ObjectCode = "MNU_RO_LIST", DealerCode = "VNN054", PartnerCode = "WEB", BizUserType = "DL", so_ObjectCode = "MNU_RO_LIST", so_ObjectName = "Danh sách Lệnh sửa chữa", so_ServiceCode = "CARSV", so_ObjectType = "MENU", so_FlagExecModal = "0", so_FlagActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new MapSGSO { GroupCode = "GRP_SA_VNN054", ObjectCode = "BTN_RO_CREATE", DealerCode = "VNN054", PartnerCode = "WEB", BizUserType = "DL", so_ObjectCode = "BTN_RO_CREATE", so_ObjectName = "Tạo mới Lệnh sửa chữa", so_ServiceCode = "CARSV", so_ObjectType = "BTN", so_FlagExecModal = "1", so_FlagActive = "1", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        if (!await db.MapSGSUs.AnyAsync())
+        {
+            db.MapSGSUs.AddRange(
+                new MapSGSU { GroupCode = "GRP_SA_VNN054", GroupName = "Cố vấn dịch vụ VNN054", sg_GroupName = "Cố vấn dịch vụ VNN054", UserCode = "cvdv01@vnn054.vn", UserName = "Nguyễn Văn CVDV", su_UserName = "Nguyễn Văn CVDV", SUDealerCode = "VNN054", FlagSysAdmin = "0", SUFlagActive = "1", UserPhone = "0901000111", UserEmail = "cvdv01@vnn054.vn", PartnerCode = "WEB", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new MapSGSU { GroupCode = "GRP_KTV_VNN054", GroupName = "Kỹ thuật viên VNN054", sg_GroupName = "Kỹ thuật viên VNN054", UserCode = "ktv01@vnn054.vn", UserName = "Trần Minh KTV", su_UserName = "Trần Minh KTV", SUDealerCode = "VNN054", FlagSysAdmin = "0", SUFlagActive = "1", UserPhone = "0901000222", UserEmail = "ktv01@vnn054.vn", PartnerCode = "WEB", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 7: Demo Mst_CarModelStd
+        if (!await db.MstCarModelStds.AnyAsync())
+        {
+            db.MstCarModelStds.AddRange(
+                new MstCarModelStd { ModelCode = "ACCENT", ModelName = "Hyundai Accent", FlagActive = "1", Remark = "Sedan B tiêu chuẩn", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new MstCarModelStd { ModelCode = "CRETA", ModelName = "Hyundai Creta", FlagActive = "1", Remark = "SUV B tiêu chuẩn", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new MstCarModelStd { ModelCode = "TUCSON", ModelName = "Hyundai Tucson", FlagActive = "1", Remark = "SUV C tiêu chuẩn", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 7: Demo Mst_DealerBankAccount
+        if (!await db.MstDealerBankAccounts.AnyAsync())
+        {
+            db.MstDealerBankAccounts.AddRange(
+                new MstDealerBankAccount { DealerCode = "VNN054", AccountNo = "102888999001", Idx = 1, AccountName = "CONG TY TNHH O TO GIAI PHONG", AccountBankName = "Vietcombank - CN Hà Nội", AccountBankBin = "970436", FlagActive = "1", Remark = "TK thanh toán dịch vụ chính", LogLUDateTime = DateTime.Now, LogLUBy = "seed" },
+                new MstDealerBankAccount { DealerCode = "VNN054", AccountNo = "19033445566011", Idx = 2, AccountName = "CONG TY TNHH O TO GIAI PHONG", AccountBankName = "Techcombank - CN Giải Phóng", AccountBankBin = "970407", FlagActive = "1", Remark = "TK thu hộ bảo hiểm", LogLUDateTime = DateTime.Now, LogLUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+        // Wave 7: Demo Mst_Dealer
+        if (!await db.MstDealers.AnyAsync())
+        {
+            db.MstDealers.AddRange(
+                new MstDealer
+                {
+                    DealerCode = "VNN054", AreaCode = "MB", BUCode = "HTC", BUPattern = "HTC/MB/VNN054",
+                    DealerName = "Hyundai Giải Phóng", DealerStatus = "ACTIVE", DealerScale = "3S",
+                    CompanyName = "Công ty TNHH Ô tô Giải Phóng", CompanyAddress = "Số 510 Ngọc Hồi, Thanh Trì, Hà Nội",
+                    ShowroomAddress = "Số 510 Ngọc Hồi, Thanh Trì, Hà Nội", PhoneNo = "02436813968", FaxNo = "02436813969",
+                    GarageAddress = "Số 510 Ngọc Hồi, Thanh Trì, Hà Nội", GaragePhoneNo = "02436813970", GarageFaxNo = "02436813971",
+                    DirectorName = "Nguyễn Mạnh Hùng", DirectorPhoneNo = "0912345001", DirectorEmail = "giamdoc@hyundaigiaiphong.vn",
+                    SalesManagerName = "Phạm Văn Nam", SalesManagerPhoneNo = "0912345002", SalesManagerEmail = "sales@hyundaigiaiphong.vn",
+                    GarageManagerName = "Lê Hoàng Anh", GarageManagerPhoneNo = "0912345003", GarageManagerEmail = "service@hyundaigiaiphong.vn",
+                    TaxCode = "0102345678", ContactName = "Lê Hoàng Anh", Remark = "Đại lý 3S trọng điểm miền Bắc",
+                    FlagActive = "1", FlagDealerHTC = "1", ProvinceCode = "01", FlagHQ = "0", WarrantyStaffInCharge = "Bùi Đức Thắng",
+                    LogLUDateTime = DateTime.Now, LogLUBy = "seed"
+                },
+                new MstDealer
+                {
+                    DealerCode = "VNN001", AreaCode = "MB", BUCode = "HTC", BUPattern = "HTC/MB/VNN001",
+                    DealerName = "Hyundai Cầu Diễn", DealerStatus = "ACTIVE", DealerScale = "3S",
+                    CompanyName = "Công ty CP Ô tô Cầu Diễn", CompanyAddress = "Ô 2, Lô 1, Cụm CN Lai Xá, Hoài Đức, Hà Nội",
+                    ShowroomAddress = "Km14 Quốc lộ 32, Hoài Đức, Hà Nội", PhoneNo = "02437633999",
+                    GarageAddress = "Km14 Quốc lộ 32, Hoài Đức, Hà Nội", GaragePhoneNo = "02437633888",
+                    DirectorName = "Trần Quốc Tuấn", GarageManagerName = "Đỗ Minh Quân",
+                    TaxCode = "0105678901", ContactName = "Đỗ Minh Quân",
+                    FlagActive = "1", FlagDealerHTC = "1", ProvinceCode = "01", FlagHQ = "0", WarrantyStaffInCharge = "Nguyễn Thị Lan",
+                    LogLUDateTime = DateTime.Now, LogLUBy = "seed"
+                },
+                new MstDealer
+                {
+                    DealerCode = "HTC", AreaCode = "HQ", BUCode = "HTC", BUPattern = "HTC",
+                    DealerName = "Hyundai Thành Công Việt Nam (HQ)", DealerStatus = "ACTIVE", DealerScale = "HQ",
+                    CompanyName = "Công ty CP Liên doanh Ô tô Hyundai Thành Công", CompanyAddress = "Tầng 12 Thành Công Tower, Duy Tân, Cầu Giấy, Hà Nội",
+                    PhoneNo = "02437959595", TaxCode = "0104567890",
+                    FlagActive = "1", FlagDealerHTC = "0", ProvinceCode = "01", FlagHQ = "1", WarrantyStaffInCharge = "Phòng Bảo hành HTC",
+                    LogLUDateTime = DateTime.Now, LogLUBy = "seed"
+                });
+            await db.SaveChangesAsync();
+        }
     }
 
     /// <summary>
@@ -975,7 +1128,80 @@ public static class Seeder
             $@"CREATE TABLE IF NOT EXISTS ""MstCompartments"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
                 ""CompartmentCode"" TEXT NOT NULL DEFAULT '', ""CompartmentName"" TEXT NOT NULL DEFAULT '', ""FlagActive"" TEXT NOT NULL DEFAULT '1',
                 ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
-            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstCompartments_OrgId_CompartmentCode"" ON ""MstCompartments"" (""OrgId"", ""CompartmentCode"")"
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstCompartments_OrgId_CompartmentCode"" ON ""MstCompartments"" (""OrgId"", ""CompartmentCode"")",
+            // Wave 7 SQLite tables & unique indexes
+            $@"CREATE TABLE IF NOT EXISTS ""MstTempPrintTypes"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""TempPrintType"" TEXT NOT NULL DEFAULT '', ""DealerCode"" TEXT, ""TempPrintName"" TEXT NOT NULL DEFAULT '', ""Remark"" TEXT,
+                ""FlagActive"" TEXT NOT NULL DEFAULT '1', ""LogLUDTimeUTC"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstTempPrintTypes_OrgId_TempPrintType"" ON ""MstTempPrintTypes"" (""OrgId"", ""TempPrintType"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MstTempPrintGroups"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""TempPrintType"" TEXT NOT NULL DEFAULT '', ""DealerCode"" TEXT, ""TempGrpPrintBody"" TEXT, ""Remark"" TEXT,
+                ""FlagActive"" TEXT NOT NULL DEFAULT '1', ""LogLUDTimeUTC"" TEXT, ""LogLUBy"" TEXT, ""LinkPDF"" TEXT, ""TempPrint"" TEXT)",
+            @"CREATE INDEX IF NOT EXISTS ""IX_MstTempPrintGroups_OrgId_TempPrintType_DealerCode"" ON ""MstTempPrintGroups"" (""OrgId"", ""TempPrintType"", ""DealerCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""DlrMstDealerContractFormPrints"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""TempPrint"" TEXT NOT NULL DEFAULT '', ""DealerCode"" TEXT NOT NULL DEFAULT '', ""TempPrintType"" TEXT NOT NULL DEFAULT '',
+                ""TempPrintName"" TEXT, ""TempPrintBody"" TEXT, ""CreateDTimeUTC"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreateBy"" TEXT,
+                ""Remark"" TEXT, ""FlagActive"" TEXT NOT NULL DEFAULT '1', ""LogLUDTimeUTC"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_DlrMstDealerContractFormPrints_OrgId_TempPrint"" ON ""DlrMstDealerContractFormPrints"" (""OrgId"", ""TempPrint"")",
+            $@"CREATE TABLE IF NOT EXISTS ""FileSvFiles"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""FileId"" TEXT NOT NULL DEFAULT '', ""NodeID"" TEXT, ""NetworkID"" TEXT, ""SolutionCode"" TEXT, ""FileUrlLocal"" TEXT, ""FileUrlFS"" TEXT,
+                ""FileFullName"" TEXT NOT NULL DEFAULT '', ""FileType"" TEXT NOT NULL DEFAULT '', ""FileSize"" INTEGER NOT NULL DEFAULT 0, ""FileContent"" TEXT,
+                ""RefNo"" TEXT, ""RefType"" TEXT, ""FileIdDelete"" TEXT, ""CreateDTimeUTC"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreateBy"" TEXT,
+                ""LUDTimeUTC"" TEXT, ""LUBy"" TEXT, ""UpdDTimeUTC"" TEXT, ""UpdBy"" TEXT, ""DeleteDTimeUTC"" TEXT, ""DeleteBy"" TEXT,
+                ""FlagIsDeleted"" TEXT NOT NULL DEFAULT '0', ""FlagIsRecycle"" TEXT NOT NULL DEFAULT '0', ""LogLUDTimeUTC"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_FileSvFiles_OrgId_FileId"" ON ""FileSvFiles"" (""OrgId"", ""FileId"")",
+            $@"CREATE TABLE IF NOT EXISTS ""JdpMstJDPowerTerms"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""JDPTermCode"" TEXT NOT NULL DEFAULT '', ""JDPTermName"" TEXT NOT NULL DEFAULT '',
+                ""JDPStartDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""JPDEndDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ""FlagActive"" TEXT NOT NULL DEFAULT '1', ""CreatedDate"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, ""CreatedBy"" TEXT,
+                ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_JdpMstJDPowerTerms_OrgId_JDPTermCode"" ON ""JdpMstJDPowerTerms"" (""OrgId"", ""JDPTermCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""JdpMstJDPowerTermDtls"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""JdpTermId"" INTEGER NOT NULL DEFAULT 0, ""JDPTermCode"" TEXT NOT NULL DEFAULT '', ""VIN"" TEXT NOT NULL DEFAULT '',
+                ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_JdpMstJDPowerTermDtls_OrgId_JdpTermId_VIN"" ON ""JdpMstJDPowerTermDtls"" (""OrgId"", ""JdpTermId"", ""VIN"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SysObjects"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""ObjectCode"" TEXT NOT NULL DEFAULT '', ""ObjectName"" TEXT NOT NULL DEFAULT '', ""ServiceCode"" TEXT,
+                ""ObjectType"" TEXT NOT NULL DEFAULT 'MENU', ""FlagExecModal"" TEXT NOT NULL DEFAULT '0', ""FlagActive"" TEXT NOT NULL DEFAULT '1',
+                ""BizUserType"" TEXT, ""DealerCode"" TEXT, ""PartnerCode"" TEXT NOT NULL DEFAULT 'WEB')",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SysObjects_OrgId_ObjectCode_PartnerCode"" ON ""SysObjects"" (""OrgId"", ""ObjectCode"", ""PartnerCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MapSGSOs"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""GroupCode"" TEXT NOT NULL DEFAULT '', ""ObjectCode"" TEXT NOT NULL DEFAULT '', ""DealerCode"" TEXT, ""PartnerCode"" TEXT NOT NULL DEFAULT 'WEB',
+                ""BizUserType"" TEXT, ""so_ObjectCode"" TEXT, ""so_ObjectName"" TEXT, ""so_ServiceCode"" TEXT, ""so_ObjectType"" TEXT,
+                ""so_FlagExecModal"" TEXT, ""so_FlagActive"" TEXT, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MapSGSOs_OrgId_GroupCode_ObjectCode_DealerCode_PartnerCode"" ON ""MapSGSOs"" (""OrgId"", ""GroupCode"", ""ObjectCode"", ""DealerCode"", ""PartnerCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SysGroups"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""GroupCode"" TEXT NOT NULL DEFAULT '', ""GroupName"" TEXT NOT NULL DEFAULT '', ""DealerCode"" TEXT, ""PartnerCode"" TEXT NOT NULL DEFAULT 'WEB',
+                ""FlagActive"" TEXT NOT NULL DEFAULT '1')",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SysGroups_OrgId_GroupCode_DealerCode_PartnerCode"" ON ""SysGroups"" (""OrgId"", ""GroupCode"", ""DealerCode"", ""PartnerCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""SysUsers"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""UserCode"" TEXT NOT NULL DEFAULT '', ""UserName"" TEXT NOT NULL DEFAULT '', ""SUDealerCode"" TEXT,
+                ""FlagSysAdmin"" TEXT NOT NULL DEFAULT '0', ""SUFlagActive"" TEXT NOT NULL DEFAULT '1', ""UserPhone"" TEXT, ""UserEmail"" TEXT,
+                ""PartnerCode"" TEXT NOT NULL DEFAULT 'WEB')",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SysUsers_OrgId_UserCode_PartnerCode"" ON ""SysUsers"" (""OrgId"", ""UserCode"", ""PartnerCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MapSGSUs"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""GroupCode"" TEXT NOT NULL DEFAULT '', ""GroupName"" TEXT, ""sg_GroupName"" TEXT, ""UserCode"" TEXT NOT NULL DEFAULT '',
+                ""UserName"" TEXT, ""su_UserName"" TEXT, ""SUDealerCode"" TEXT, ""FlagSysAdmin"" TEXT, ""SUFlagActive"" TEXT,
+                ""UserPhone"" TEXT, ""UserEmail"" TEXT, ""PartnerCode"" TEXT NOT NULL DEFAULT 'WEB', ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MapSGSUs_OrgId_GroupCode_UserCode_SUDealerCode_PartnerCode"" ON ""MapSGSUs"" (""OrgId"", ""GroupCode"", ""UserCode"", ""SUDealerCode"", ""PartnerCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MstCarModelStds"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""ModelCode"" TEXT NOT NULL DEFAULT '', ""ModelName"" TEXT NOT NULL DEFAULT '', ""FlagActive"" TEXT NOT NULL DEFAULT '1',
+                ""Remark"" TEXT, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstCarModelStds_OrgId_ModelCode"" ON ""MstCarModelStds"" (""OrgId"", ""ModelCode"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MstDealerBankAccounts"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""DealerCode"" TEXT NOT NULL DEFAULT '', ""AccountNo"" TEXT NOT NULL DEFAULT '', ""Idx"" INTEGER NOT NULL DEFAULT 0,
+                ""AccountName"" TEXT NOT NULL DEFAULT '', ""AccountBankName"" TEXT NOT NULL DEFAULT '', ""AccountBankBin"" TEXT,
+                ""FlagActive"" TEXT NOT NULL DEFAULT '1', ""Remark"" TEXT, ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstDealerBankAccounts_OrgId_DealerCode_AccountNo"" ON ""MstDealerBankAccounts"" (""OrgId"", ""DealerCode"", ""AccountNo"")",
+            $@"CREATE TABLE IF NOT EXISTS ""MstDealers"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""OrgId"" TEXT NOT NULL DEFAULT '{def}',
+                ""DealerCode"" TEXT NOT NULL DEFAULT '', ""AreaCode"" TEXT, ""BUCode"" TEXT, ""BUPattern"" TEXT, ""DealerName"" TEXT NOT NULL DEFAULT '',
+                ""DealerStatus"" TEXT, ""DealerScale"" TEXT, ""CompanyName"" TEXT, ""CompanyAddress"" TEXT, ""ShowroomAddress"" TEXT,
+                ""PhoneNo"" TEXT, ""FaxNo"" TEXT, ""GarageAddress"" TEXT, ""GaragePhoneNo"" TEXT, ""GarageFaxNo"" TEXT,
+                ""DirectorName"" TEXT, ""DirectorPhoneNo"" TEXT, ""DirectorEmail"" TEXT, ""SalesManagerName"" TEXT, ""SalesManagerPhoneNo"" TEXT, ""SalesManagerEmail"" TEXT,
+                ""GarageManagerName"" TEXT, ""GarageManagerPhoneNo"" TEXT, ""GarageManagerEmail"" TEXT, ""TaxCode"" TEXT, ""ContactName"" TEXT,
+                ""Remark"" TEXT, ""FlagActive"" TEXT NOT NULL DEFAULT '1', ""LogLUDateTime"" TEXT, ""LogLUBy"" TEXT,
+                ""FlagDealerHTC"" TEXT NOT NULL DEFAULT '1', ""ProvinceCode"" TEXT, ""FlagHQ"" TEXT NOT NULL DEFAULT '0', ""WarrantyStaffInCharge"" TEXT)",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstDealers_OrgId_DealerCode"" ON ""MstDealers"" (""OrgId"", ""DealerCode"")"
         };
         foreach (var s in createSql)
             await db.Database.ExecuteSqlRawAsync(s);
@@ -1512,6 +1738,78 @@ public static class Seeder
             ""CompartmentCode"" text NOT NULL DEFAULT '', ""CompartmentName"" text NOT NULL DEFAULT '', ""FlagActive"" text NOT NULL DEFAULT '1',
             ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
         sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstCompartments_OrgId_CompartmentCode"" ON miniservice.""MstCompartments"" (""OrgId"", ""CompartmentCode"")");
+        // Wave 7 Postgres tables & unique indexes
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstTempPrintTypes"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""TempPrintType"" text NOT NULL DEFAULT '', ""DealerCode"" text, ""TempPrintName"" text NOT NULL DEFAULT '', ""Remark"" text,
+            ""FlagActive"" text NOT NULL DEFAULT '1', ""LogLUDTimeUTC"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstTempPrintTypes_OrgId_TempPrintType"" ON miniservice.""MstTempPrintTypes"" (""OrgId"", ""TempPrintType"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstTempPrintGroups"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""TempPrintType"" text NOT NULL DEFAULT '', ""DealerCode"" text, ""TempGrpPrintBody"" text, ""Remark"" text,
+            ""FlagActive"" text NOT NULL DEFAULT '1', ""LogLUDTimeUTC"" timestamp, ""LogLUBy"" text, ""LinkPDF"" text, ""TempPrint"" text)");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""DlrMstDealerContractFormPrints"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""TempPrint"" text NOT NULL DEFAULT '', ""DealerCode"" text NOT NULL DEFAULT '', ""TempPrintType"" text NOT NULL DEFAULT '',
+            ""TempPrintName"" text, ""TempPrintBody"" text, ""CreateDTimeUTC"" timestamp NOT NULL DEFAULT now(), ""CreateBy"" text,
+            ""Remark"" text, ""FlagActive"" text NOT NULL DEFAULT '1', ""LogLUDTimeUTC"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_DlrMstDealerContractFormPrints_OrgId_TempPrint"" ON miniservice.""DlrMstDealerContractFormPrints"" (""OrgId"", ""TempPrint"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""FileSvFiles"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""FileId"" text NOT NULL DEFAULT '', ""NodeID"" text, ""NetworkID"" text, ""SolutionCode"" text, ""FileUrlLocal"" text, ""FileUrlFS"" text,
+            ""FileFullName"" text NOT NULL DEFAULT '', ""FileType"" text NOT NULL DEFAULT '', ""FileSize"" bigint NOT NULL DEFAULT 0, ""FileContent"" text,
+            ""RefNo"" text, ""RefType"" text, ""FileIdDelete"" text, ""CreateDTimeUTC"" timestamp NOT NULL DEFAULT now(), ""CreateBy"" text,
+            ""LUDTimeUTC"" timestamp, ""LUBy"" text, ""UpdDTimeUTC"" timestamp, ""UpdBy"" text, ""DeleteDTimeUTC"" timestamp, ""DeleteBy"" text,
+            ""FlagIsDeleted"" text NOT NULL DEFAULT '0', ""FlagIsRecycle"" text NOT NULL DEFAULT '0', ""LogLUDTimeUTC"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_FileSvFiles_OrgId_FileId"" ON miniservice.""FileSvFiles"" (""OrgId"", ""FileId"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""JdpMstJDPowerTerms"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""JDPTermCode"" text NOT NULL DEFAULT '', ""JDPTermName"" text NOT NULL DEFAULT '',
+            ""JDPStartDate"" timestamp NOT NULL DEFAULT now(), ""JPDEndDate"" timestamp NOT NULL DEFAULT now(),
+            ""FlagActive"" text NOT NULL DEFAULT '1', ""CreatedDate"" timestamp NOT NULL DEFAULT now(), ""CreatedBy"" text,
+            ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_JdpMstJDPowerTerms_OrgId_JDPTermCode"" ON miniservice.""JdpMstJDPowerTerms"" (""OrgId"", ""JDPTermCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""JdpMstJDPowerTermDtls"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""JdpTermId"" integer NOT NULL DEFAULT 0, ""JDPTermCode"" text NOT NULL DEFAULT '', ""VIN"" text NOT NULL DEFAULT '',
+            ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_JdpMstJDPowerTermDtls_OrgId_JdpTermId_VIN"" ON miniservice.""JdpMstJDPowerTermDtls"" (""OrgId"", ""JdpTermId"", ""VIN"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SysObjects"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""ObjectCode"" text NOT NULL DEFAULT '', ""ObjectName"" text NOT NULL DEFAULT '', ""ServiceCode"" text,
+            ""ObjectType"" text NOT NULL DEFAULT 'MENU', ""FlagExecModal"" text NOT NULL DEFAULT '0', ""FlagActive"" text NOT NULL DEFAULT '1',
+            ""BizUserType"" text, ""DealerCode"" text, ""PartnerCode"" text NOT NULL DEFAULT 'WEB')");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SysObjects_OrgId_ObjectCode_PartnerCode"" ON miniservice.""SysObjects"" (""OrgId"", ""ObjectCode"", ""PartnerCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MapSGSOs"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""GroupCode"" text NOT NULL DEFAULT '', ""ObjectCode"" text NOT NULL DEFAULT '', ""DealerCode"" text, ""PartnerCode"" text NOT NULL DEFAULT 'WEB',
+            ""BizUserType"" text, ""so_ObjectCode"" text, ""so_ObjectName"" text, ""so_ServiceCode"" text, ""so_ObjectType"" text,
+            ""so_FlagExecModal"" text, ""so_FlagActive"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MapSGSOs_OrgId_GroupCode_ObjectCode_DealerCode_PartnerCode"" ON miniservice.""MapSGSOs"" (""OrgId"", ""GroupCode"", ""ObjectCode"", ""DealerCode"", ""PartnerCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SysGroups"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""GroupCode"" text NOT NULL DEFAULT '', ""GroupName"" text NOT NULL DEFAULT '', ""DealerCode"" text, ""PartnerCode"" text NOT NULL DEFAULT 'WEB',
+            ""FlagActive"" text NOT NULL DEFAULT '1')");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SysGroups_OrgId_GroupCode_DealerCode_PartnerCode"" ON miniservice.""SysGroups"" (""OrgId"", ""GroupCode"", ""DealerCode"", ""PartnerCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""SysUsers"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""UserCode"" text NOT NULL DEFAULT '', ""UserName"" text NOT NULL DEFAULT '', ""SUDealerCode"" text,
+            ""FlagSysAdmin"" text NOT NULL DEFAULT '0', ""SUFlagActive"" text NOT NULL DEFAULT '1', ""UserPhone"" text, ""UserEmail"" text,
+            ""PartnerCode"" text NOT NULL DEFAULT 'WEB')");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_SysUsers_OrgId_UserCode_PartnerCode"" ON miniservice.""SysUsers"" (""OrgId"", ""UserCode"", ""PartnerCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MapSGSUs"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""GroupCode"" text NOT NULL DEFAULT '', ""GroupName"" text, ""sg_GroupName"" text, ""UserCode"" text NOT NULL DEFAULT '',
+            ""UserName"" text, ""su_UserName"" text, ""SUDealerCode"" text, ""FlagSysAdmin"" text, ""SUFlagActive"" text,
+            ""UserPhone"" text, ""UserEmail"" text, ""PartnerCode"" text NOT NULL DEFAULT 'WEB', ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MapSGSUs_OrgId_GroupCode_UserCode_SUDealerCode_PartnerCode"" ON miniservice.""MapSGSUs"" (""OrgId"", ""GroupCode"", ""UserCode"", ""SUDealerCode"", ""PartnerCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstCarModelStds"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""ModelCode"" text NOT NULL DEFAULT '', ""ModelName"" text NOT NULL DEFAULT '', ""FlagActive"" text NOT NULL DEFAULT '1',
+            ""Remark"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstCarModelStds_OrgId_ModelCode"" ON miniservice.""MstCarModelStds"" (""OrgId"", ""ModelCode"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstDealerBankAccounts"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""DealerCode"" text NOT NULL DEFAULT '', ""AccountNo"" text NOT NULL DEFAULT '', ""Idx"" integer NOT NULL DEFAULT 0,
+            ""AccountName"" text NOT NULL DEFAULT '', ""AccountBankName"" text NOT NULL DEFAULT '', ""AccountBankBin"" text,
+            ""FlagActive"" text NOT NULL DEFAULT '1', ""Remark"" text, ""LogLUDateTime"" timestamp, ""LogLUBy"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstDealerBankAccounts_OrgId_DealerCode_AccountNo"" ON miniservice.""MstDealerBankAccounts"" (""OrgId"", ""DealerCode"", ""AccountNo"")");
+        sql.Add(@"CREATE TABLE IF NOT EXISTS miniservice.""MstDealers"" (""Id"" serial PRIMARY KEY, ""OrgId"" uuid NOT NULL DEFAULT '" + def + @"',
+            ""DealerCode"" text NOT NULL DEFAULT '', ""AreaCode"" text, ""BUCode"" text, ""BUPattern"" text, ""DealerName"" text NOT NULL DEFAULT '',
+            ""DealerStatus"" text, ""DealerScale"" text, ""CompanyName"" text, ""CompanyAddress"" text, ""ShowroomAddress"" text,
+            ""PhoneNo"" text, ""FaxNo"" text, ""GarageAddress"" text, ""GaragePhoneNo"" text, ""GarageFaxNo"" text,
+            ""DirectorName"" text, ""DirectorPhoneNo"" text, ""DirectorEmail"" text, ""SalesManagerName"" text, ""SalesManagerPhoneNo"" text, ""SalesManagerEmail"" text,
+            ""GarageManagerName"" text, ""GarageManagerPhoneNo"" text, ""GarageManagerEmail"" text, ""TaxCode"" text, ""ContactName"" text,
+            ""Remark"" TEXT, ""FlagActive"" text NOT NULL DEFAULT '1', ""LogLUDateTime"" timestamp, ""LogLUBy"" text,
+            ""FlagDealerHTC"" text NOT NULL DEFAULT '1', ""ProvinceCode"" text, ""FlagHQ"" text NOT NULL DEFAULT '0', ""WarrantyStaffInCharge"" text)");
+        sql.Add(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MstDealers_OrgId_DealerCode"" ON miniservice.""MstDealers"" (""OrgId"", ""DealerCode"")");
 
         // Cột bổ sung Postgres (Customers / Cars / ROs / Lines)
         var pgAlters = new (string tbl, string col, string typ)[]

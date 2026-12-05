@@ -51,8 +51,8 @@ public class MstBOMService(AppDbContext db) : IMstBOMService
         var q = db.MstBOMs.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(bomCode))
         {
-            var pat = $"%{bomCode.Trim()}%";
-            q = q.Where(x => EF.Functions.Like(x.BOMCode, pat));
+            var bc = bomCode.Trim().ToUpperInvariant();
+            q = q.Where(x => x.BOMCode == bc);
         }
         if (!string.IsNullOrWhiteSpace(bomDesc))
         {

@@ -67,7 +67,7 @@ public class ROSearchInfoService(AppDbContext db) : IROSearchInfoService
 
         // Lọc theo 8 cờ trạng thái RO giống hệt ROSearchInfoController.cs
         var statuses = new List<ROStatus>();
-        if (flagChoSua == "1") { statuses.Add(ROStatus.Printed); statuses.Add(ROStatus.HasRO); statuses.Add(ROStatus.Created); }
+        if (flagChoSua == "1") { statuses.Add(ROStatus.Printed); statuses.Add(ROStatus.HasRO); }
         if (flagDangSua == "1") statuses.Add(ROStatus.InGarage);
         if (flagRepaired == "1") statuses.Add(ROStatus.Repaired);
         if (flagCheckEnd == "1") statuses.Add(ROStatus.CheckEnd);

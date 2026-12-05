@@ -79,6 +79,21 @@ public class AppDbContext : DbContext
     public DbSet<MstBOMDtl> MstBOMDtls => Set<MstBOMDtl>();
     public DbSet<MstCalendar> MstCalendars => Set<MstCalendar>();
     public DbSet<MstCompartment> MstCompartments => Set<MstCompartment>();
+    // Bảng 1:1 Wave 7 từ DlrMstDealerContractFormPrint, FileSvFile, JDPMstJDPowerTerm, MapSGSO, MapSGSU, MstCarModelStd, MstDealerBankAccount, MstDealer
+    public DbSet<MstTempPrintType> MstTempPrintTypes => Set<MstTempPrintType>();
+    public DbSet<MstTempPrintGroup> MstTempPrintGroups => Set<MstTempPrintGroup>();
+    public DbSet<DlrMstDealerContractFormPrint> DlrMstDealerContractFormPrints => Set<DlrMstDealerContractFormPrint>();
+    public DbSet<FileSvFile> FileSvFiles => Set<FileSvFile>();
+    public DbSet<JdpMstJDPowerTerm> JdpMstJDPowerTerms => Set<JdpMstJDPowerTerm>();
+    public DbSet<JdpMstJDPowerTermDtl> JdpMstJDPowerTermDtls => Set<JdpMstJDPowerTermDtl>();
+    public DbSet<SysObject> SysObjects => Set<SysObject>();
+    public DbSet<MapSGSO> MapSGSOs => Set<MapSGSO>();
+    public DbSet<SysGroup> SysGroups => Set<SysGroup>();
+    public DbSet<SysUser> SysUsers => Set<SysUser>();
+    public DbSet<MapSGSU> MapSGSUs => Set<MapSGSU>();
+    public DbSet<MstCarModelStd> MstCarModelStds => Set<MstCarModelStd>();
+    public DbSet<MstDealerBankAccount> MstDealerBankAccounts => Set<MstDealerBankAccount>();
+    public DbSet<MstDealer> MstDealers => Set<MstDealer>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -562,6 +577,80 @@ public class AppDbContext : DbContext
         b.Entity<MstCompartment>(e =>
         {
             e.HasIndex(x => new { x.OrgId, x.CompartmentCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        // ===== WAVE 7 =====
+        b.Entity<MstTempPrintType>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.TempPrintType }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MstTempPrintGroup>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.TempPrintType, x.DealerCode });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<DlrMstDealerContractFormPrint>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.TempPrint }).IsUnique();
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.TempPrintType });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<FileSvFile>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.FileId }).IsUnique();
+            e.HasIndex(x => new { x.OrgId, x.RefNo, x.RefType });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<JdpMstJDPowerTerm>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.JDPTermCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<JdpMstJDPowerTermDtl>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.JdpTermId, x.VIN }).IsUnique();
+            e.HasOne(x => x.Term).WithMany(x => x.Details).HasForeignKey(x => x.JdpTermId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SysObject>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ObjectCode, x.PartnerCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MapSGSO>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.GroupCode, x.ObjectCode, x.DealerCode, x.PartnerCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SysGroup>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.GroupCode, x.DealerCode, x.PartnerCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SysUser>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.UserCode, x.PartnerCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MapSGSU>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.GroupCode, x.UserCode, x.SUDealerCode, x.PartnerCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MstCarModelStd>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ModelCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MstDealerBankAccount>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.AccountNo }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<MstDealer>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode }).IsUnique();
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
     }

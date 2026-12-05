@@ -42,8 +42,10 @@
       <div class="col-md-2"><label class="form-label small mb-0">Số YC PDI</label><input id="fNo" class="form-control form-control-sm mono" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">Số VIN</label><input id="fVin" class="form-control form-control-sm mono" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">Số hợp đồng</label><input id="fCtr" class="form-control form-control-sm mono" /></div>
-      <div class="col-md-2"><label class="form-label small mb-0">Đại lý</label><input id="fDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
-      <div class="col-md-4 d-flex gap-2">
+      <div class="col-md-1"><label class="form-label small mb-0">Đại lý</label><input id="fDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
+      <div class="col-md-1"><label class="form-label small mb-0">Từ ngày</label><input id="fDateFrom" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-1"><label class="form-label small mb-0">Đến ngày</label><input id="fDateTo" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-3 d-flex gap-2">
         <button id="btnSearchDL" class="btn btn-sm btn-primary">SearchDL</button>
         <button id="btnSearchHQ" class="btn btn-sm btn-outline-primary">SearchHQ</button>
       </div>
@@ -95,6 +97,8 @@ function qs() {
     dlrPDIReqNo: document.getElementById("fNo").value.trim(),
     vin: document.getElementById("fVin").value.trim(),
     dlrContractNo: document.getElementById("fCtr").value.trim(),
+    createdDateFrom: document.getElementById("fDateFrom").value,
+    createdDateTo: document.getElementById("fDateTo").value,
     ft_PageIndex: 0, ft_PageSize: 20
   });
 }

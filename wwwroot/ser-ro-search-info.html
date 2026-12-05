@@ -35,8 +35,10 @@
       <div class="col-md-2"><label class="form-label small mb-0">Biển số</label><input id="fPlate" class="form-control form-control-sm mono" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">Số khung VIN</label><input id="fFrame" class="form-control form-control-sm mono" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">Tên khách hàng</label><input id="fCus" class="form-control form-control-sm" /></div>
-      <div class="col-md-2"><label class="form-label small mb-0">Đại lý</label><input id="fDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
-      <div class="col-md-4 d-flex gap-2">
+      <div class="col-md-1"><label class="form-label small mb-0">Đại lý</label><input id="fDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
+      <div class="col-md-1"><label class="form-label small mb-0">Từ ngày</label><input id="fDateFrom" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-1"><label class="form-label small mb-0">Đến ngày</label><input id="fDateTo" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-3 d-flex gap-2">
         <button id="btnSearchDL" class="btn btn-sm btn-primary flex-fill">SearchDL</button>
         <button id="btnSearchWH" class="btn btn-sm btn-outline-primary flex-fill">SearchWHDL</button>
       </div>
@@ -49,6 +51,7 @@
       <label><input type="checkbox" id="chkPaid" /> Đã thanh toán (PAID)</label>
       <label><input type="checkbox" id="chkFinished" /> Hoàn tất (FNS)</label>
       <label><input type="checkbox" id="chkReject" /> Hủy (REJ)</label>
+      <label><input type="checkbox" id="chkKhongDung" /> Không dùng / Chờ PT</label>
     </div>
   </div>
 
@@ -76,6 +79,8 @@ async function searchRo(ep) {
     plateNo: document.getElementById("fPlate").value.trim(),
     frameNo: document.getElementById("fFrame").value.trim(),
     cusName: document.getElementById("fCus").value.trim(),
+    checkInDateFrom: document.getElementById("fDateFrom").value,
+    checkInDateTo: document.getElementById("fDateTo").value,
     flagChoSua: flg("chkChoSua"),
     flagDangSua: flg("chkDangSua"),
     flagRepaired: flg("chkRepaired"),
@@ -83,6 +88,7 @@ async function searchRo(ep) {
     flagPaid: flg("chkPaid"),
     flagFinished: flg("chkFinished"),
     flagReject: flg("chkReject"),
+    flagKhongDung: flg("chkKhongDung"),
     ft_PageIndex: 0, ft_PageSize: 20
   });
   const r = await fetch(`${API}/${ep}?${qs}`);
