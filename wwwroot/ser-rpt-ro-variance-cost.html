@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Báo Giá Chênh Lệch Chuẩn 1:1 — MiniService</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background: #f4f6fb; font-size: 13px; }
+    .card { border: none; box-shadow: 0 2px 8px rgba(15,23,42,.06); border-radius: 10px; }
+    .table th { font-size: 11px; text-transform: uppercase; color: #64748b; background: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-dark bg-dark px-3 py-2">
+  <div class="container-fluid d-flex justify-content-between align-items-center">
+    <a class="navbar-brand fs-6 mb-0" href="/">MiniService · <span class="text-info">Turbo-B Wave 4</span></a>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-light" href="/ser-rpt-ro-result-revenue.html">KQ Kinh doanh</a>
+      <a class="btn btn-sm btn-outline-light" href="/">← Trang chủ</a>
+    </div>
+  </div>
+</nav>
+<main class="container-fluid py-3 px-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="h5 mb-0 fw-bold">Thống Kê Báo Giá Chênh Lệch Chuẩn <span class="badge bg-primary">port 1:1 SerReportRoVarianceCostController.cs — Ser_ReportRoVarianceCost</span></h1>
+      <div class="text-muted small">SearchDL · SearchHQ · ExportSearchDL · ExportSearchHQ</div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <button id="btnExportDL" type="button" class="btn btn-sm btn-outline-success">ExportSearchDL</button>
+      <button id="btnExportHQ" type="button" class="btn btn-sm btn-outline-success">ExportSearchHQ</button>
+    </div>
+  </div>
+  <div id="alertBox" class="alert d-none py-2 mb-3"></div>
+  <div class="card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-2"><label class="form-label small mb-0" for="fDealer">DealerCode</label><input id="fDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0" for="fFrom">Từ ngày</label><input id="fFrom" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0" for="fTo">Đến ngày</label><input id="fTo" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0" for="fPlate">Biển số</label><input id="fPlate" class="form-control form-control-sm mono" placeholder="30A..." /></div>
+      <div class="col-md-2"><label class="form-label small mb-0" for="fRoNo">Số BG</label><input id="fRoNo" class="form-control form-control-sm mono" placeholder="BG-..." /></div>
+      <div class="col-md-2 d-flex gap-1">
+        <button id="btnSearchDL" type="button" class="btn btn-sm btn-primary w-50">SearchDL</button>
+        <button id="btnSearchHQ" type="button" class="btn btn-sm btn-dark w-50">SearchHQ</button>
+      </div>
+    </div>
+    <div class="form-check mt-2">
+      <input id="fStockOut" type="checkbox" class="form-check-input" />
+      <label class="form-check-label small" for="fStockOut">Lọc theo xuất kho thường (FlagStockOut = 1)</label>
+    </div>
+  </div>
+  <div class="card p-3">
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0">
+        <thead><tr><th>Số BG / PX</th><th>Ngày</th><th>Biển số</th><th>Mã PT-CV</th><th>Tên PT-CV</th><th class="text-end">Giá bán</th><th class="text-end">SL</th><th class="text-end">VAT</th><th class="text-end">Giá chuẩn</th><th class="text-end">Giá trị</th><th class="text-end">Chênh lệch</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+<script>
+const API = "/api/v1/ser-report-ro-variance-cost";
+let TOKEN = "";
+async function getToken() {
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) { const j = await r.json(); TOKEN = j.access_token || j.token || ""; }
+  } catch {}
+  return TOKEN;
+}
+function authHeaders() { return TOKEN ? { Authorization: "Bearer " + TOKEN } : {}; }
+const today = new Date().toISOString().slice(0, 10);
+const d30 = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+document.getElementById("fFrom").value = d30;
+document.getElementById("fTo").value = today;
+function esc(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function fmt(v) { return Number(v ?? 0).toLocaleString("vi-VN"); }
+function showAlert(ok, msg) {
+  const b = document.getElementById("alertBox");
+  b.className = "alert py-2 mb-3 " + (ok ? "alert-success" : "alert-danger");
+  b.textContent = msg;
+}
+function buildQs() {
+  return new URLSearchParams({
+    dealerCode: document.getElementById("fDealer").value.trim(),
+    fromDate: document.getElementById("fFrom").value,
+    toDate: document.getElementById("fTo").value,
+    plateNo: document.getElementById("fPlate").value.trim(),
+    roNo: document.getElementById("fRoNo").value.trim(),
+    flagStockOut: document.getElementById("fStockOut").checked ? "1" : "0"
+  });
+}
+async function runSearch(mode) {
+  const r = await fetch(`${API}/${mode}?${buildQs()}`, { headers: authHeaders() });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || d.ok === false) { showAlert(false, `[${r.status}] ${d.errorCode || ""} ${d.error || d.message || "Lỗi tra cứu"}`); return; }
+  const isSo = d.data?.flagStockOut === "1";
+  const rows = isSo ? (d.data?.lst_Ser_Inv_StockOutOrderStockOut || []) : (d.data?.lst_Ser_ReportRoVarianceCost || []);
+  document.getElementById("tbody").innerHTML = rows.map(x => `
+    <tr>
+      <td class="mono">${esc(isSo ? x.stockOutNo : x.roNo)}</td>
+      <td>${esc(isSo ? x.stockOutTime : x.checkInDate)}</td>
+      <td class="mono">${esc(x.plateNo || "")}</td>
+      <td class="mono">${esc(x.paSeCode)}</td><td>${esc(x.paSeName)}</td>
+      <td class="text-end">${esc(fmt(x.giaBan))}</td><td class="text-end">${esc(x.soLuong ?? "")}</td>
+      <td class="text-end">${esc(x.vatBan)}</td><td class="text-end">${esc(fmt(x.giaChuan))}</td>
+      <td class="text-end">${esc(fmt(x.triGia01))}</td><td class="text-end fw-bold">${esc(fmt(x.chenhLech))}</td>
+    </tr>`).join("") || '<tr><td colspan="11" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
+  showAlert(true, `${mode}: Đã tải ${rows.length} dòng.`);
+}
+async function runExport(mode, fn) {
+  const r = await fetch(`${API}/${mode}?${buildQs()}`, { headers: authHeaders() });
+  if (!r.ok) { const d = await r.json().catch(() => ({})); showAlert(false, `[${r.status}] ${d.errorCode || ""} ${d.error || "Lỗi xuất CSV"}`); return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = fn; a.click();
+}
+document.getElementById("btnSearchDL").addEventListener("click", () => runSearch("search-dl"));
+document.getElementById("btnSearchHQ").addEventListener("click", () => runSearch("search-hq"));
+document.getElementById("btnExportDL").addEventListener("click", () => runExport("export-search-dl", "Ser_ReportRoVarianceCost_DL.csv"));
+document.getElementById("btnExportHQ").addEventListener("click", () => runExport("export-search-hq", "Ser_ReportRoVarianceCost_HQ.csv"));
+getToken().then(() => runSearch("search-dl"));
+</script>
+</body>
+</html>

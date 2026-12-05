@@ -46,7 +46,7 @@
   <div class="card p-3">
     <div class="table-responsive">
       <table class="table table-sm table-hover align-middle mb-0">
-        <thead><tr><th>Mã PT</th><th>Tên phụ tùng</th><th>ICC</th><th class="text-end">MAD</th><th class="text-end">O/C</th><th class="text-end">L/T</th><th class="text-end">MIP</th><th class="text-end">O/H</th><th class="text-end">O/O</th><th class="text-end">SOQ</th><th class="text-end">Đơn giá</th><th class="text-end">Tồn kho NY</th></tr></thead>
+        <thead><tr><th>Mã PT</th><th>Tên phụ tùng</th><th class="text-end">MIP</th><th class="text-end">O/O</th><th class="text-end">B/O</th><th class="text-end">O/H</th><th class="text-end">SOQ</th><th class="text-end">T1</th><th class="text-end">T2</th><th class="text-end">T3</th><th class="text-end">T4</th><th class="text-end">T5</th><th class="text-end">T6</th><th class="text-end">MAD</th><th class="text-end">F</th><th>ICC</th><th>ICC1</th><th class="text-end">Target T(%)</th><th class="text-end">Max Demand</th><th class="text-end">Max F Point</th><th class="text-end">O/C</th><th class="text-end">L/T</th><th class="text-end">S/S1</th><th class="text-end">S/S2</th><th class="text-end">Đơn giá</th><th class="text-end">Tồn kho NY</th></tr></thead>
         <tbody id="tbody"></tbody>
       </table>
     </div>
@@ -90,11 +90,17 @@ async function search() {
   const rows = d.data?.dataList || [];
   document.getElementById("tbody").innerHTML = rows.map(x => `
     <tr>
-      <td class="mono">${esc(x.partCode)}</td><td>${esc(x.vieName)}</td><td class="mono">${esc(x.icc)}</td>
-      <td class="text-end">${esc(x.mad)}</td><td class="text-end">${esc(x.oc)}</td><td class="text-end">${esc(x.lt)}</td>
-      <td class="text-end">${esc(x.mip)}</td><td class="text-end">${esc(x.oh)}</td><td class="text-end">${esc(x.oo)}</td>
-      <td class="text-end fw-bold">${esc(x.soq)}</td><td class="text-end">${esc(fmt(x.price))}</td><td class="text-end fw-bold">${esc(fmt(x.tonKho))}</td>
-    </tr>`).join("") || '<tr><td colspan="12" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
+      <td class="mono">${esc(x.partCode)}</td><td>${esc(x.vieName)}</td>
+      <td class="text-end">${esc(x.mip)}</td><td class="text-end">${esc(x.oo)}</td><td class="text-end">${esc(x.bo)}</td>
+      <td class="text-end">${esc(x.oh)}</td><td class="text-end fw-bold">${esc(x.soq)}</td>
+      <td class="text-end">${esc(x.totalQtyStOutT1)}</td><td class="text-end">${esc(x.totalQtyStOutT2)}</td><td class="text-end">${esc(x.totalQtyStOutT3)}</td>
+      <td class="text-end">${esc(x.totalQtyStOutT4)}</td><td class="text-end">${esc(x.totalQtyStOutT5)}</td><td class="text-end">${esc(x.totalQtyStOutT6)}</td>
+      <td class="text-end">${esc(x.mad)}</td><td class="text-end">${esc(x.columnF)}</td>
+      <td class="mono">${esc(x.icc)}</td><td class="mono">${esc(x.icc1)}</td>
+      <td class="text-end">${esc(x.targetT)}</td><td class="text-end">${esc(x.maxDemand)}</td><td class="text-end">${esc(x.maxFPoint)}</td>
+      <td class="text-end">${esc(x.oc)}</td><td class="text-end">${esc(x.lt)}</td><td class="text-end">${esc(x.ss1)}</td><td class="text-end">${esc(x.ss2)}</td>
+      <td class="text-end">${esc(fmt(x.price))}</td><td class="text-end fw-bold">${esc(fmt(x.tonKho))}</td>
+    </tr>`).join("") || '<tr><td colspan="26" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
   showAlert(true, `Đã tải ${rows.length} / ${d.data?.itemCount ?? rows.length} phụ tùng.`);
 }
 async function doExport() {

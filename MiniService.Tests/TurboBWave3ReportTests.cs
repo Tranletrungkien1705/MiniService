@@ -173,7 +173,7 @@ public class TurboBWave3ReportTests
             Lines =
             [
                 new RepairLine { Type = LineType.Labor, ItemCode = "CV-01", Name = "Bảo dưỡng", Quantity = 1, UnitPrice = 500000m, Factor = 1, VAT = 10 },
-                new RepairLine { Type = LineType.Part, PartId = part54a.Id, ItemCode = part54a.Code, Name = part54a.Name, Quantity = 2, UnitPrice = 250000m, Factor = 1, VAT = 10 }
+                new RepairLine { Type = LineType.Part, PartId = part54a.Id, ItemCode = part54a.Code, Name = part54a.Name, Quantity = 2, UnitPrice = 250000m, Factor = 1, VAT = 10, ExpenseType = "ROINSURANCE" }
             ]
         };
         var ro01 = new RepairOrder
@@ -189,16 +189,33 @@ public class TurboBWave3ReportTests
         db.ROs.AddRange(ro54, ro01);
         db.SaveChanges();
 
+        var deb1 = new SerCusDebit { DealerCode = "VNN054", CusId = cus54.Id, ROId = ro54.Id, DebitType = "1", DebitAmount = 200000m, DebitDate = today.AddDays(-2) };
         db.SerCusDebits.AddRange(
             new SerCusDebit { DealerCode = "VNN054", CusId = cus54.Id, ROId = null, InsNo = "BH-PVI", DebitType = "2", DebitAmount = 1000000m, DebitDate = today.AddDays(-20) },
             new SerCusDebit { DealerCode = "VNN054", CusId = cus54.Id, ROId = ro54.Id, InsNo = "BH-PVI", DebitType = "2", DebitAmount = 500000m, DebitDate = today.AddDays(-2) },
-            new SerCusDebit { DealerCode = "VNN054", CusId = cus54.Id, ROId = ro54.Id, DebitType = "1", DebitAmount = 200000m, DebitDate = today.AddDays(-2) },
+            deb1,
             new SerCusDebit { DealerCode = "VNN001", CusId = cus01.Id, ROId = ro01.Id, InsNo = "BH-BV", DebitType = "2", DebitAmount = 900000m, DebitDate = today.AddDays(-1) }
         );
+        db.SaveChanges();
+        var payCus54 = new SerPayment { DealerCode = "VNN054", CusID = cus54.Id, PaymentNo = "PT-KH-54", PaymentType = "1", PaymentAmount = 50000m, PayDate = today.AddDays(-1) };
         db.SerPayments.AddRange(
+            payCus54,
             new SerPayment { DealerCode = "VNN054", InsNo = "BH-PVI", PaymentNo = "PT-BH-54", PaymentType = "2", PaymentAmount = 400000m, PayDate = today.AddDays(-1) },
             new SerPayment { DealerCode = "VNN001", InsNo = "BH-BV", PaymentNo = "PT-BH-01", PaymentType = "2", PaymentAmount = 300000m, PayDate = today.AddDays(-1) }
         );
+        db.SaveChanges();
+        db.SerPaymentDetails.Add(new SerPaymentDetail { DealerCode = "VNN054", CusDebitID = deb1.Id, PaymentID = payCus54.Id, PaymentDetailAmount = 50000m });
+
+        db.SerPartOOs.Add(new SerPartOO { DealerCode = "VNN054", PartID = part54a.Id, PartCode = part54a.Code, VieName = part54a.Name, SoLuongNo = 3m, SoLuongTra = 1m, OOPlateNo = car54.Plate });
+        db.SerSupplierPayments.Add(new SerSupplierPayment
+        {
+            DealerCode = "VNN054", SupplierPaymentNo = "PTN-TB3-54", SupplierID = "NCC01", SupplierName = "HTC TST",
+            SupplierPaymentStatus = "A", ApprDTime = today.AddDays(-1), Description = "Xuất trả NCC",
+            Details =
+            [
+                new SerSupplierPaymentDtl { PartID = part54b.Id, PartCode = part54b.Code, VieName = part54b.Name, Unit = part54b.Unit, StockInID = 1, StockInNo = "PN-TB3-CUR-54", QtyPay = 1m, Price = 220000m, VAT = 10m }
+            ]
+        });
 
         db.SaveChanges();
         return new TestEnv(db, cn);
@@ -307,13 +324,16 @@ public class TurboBWave3ReportTests
         Assert.Equal("VNN054", arr1[0].GetProperty("dealerCode").GetString());
 
         AssertError(await ctrl.SearchDL(null, t, null, "9", null), 400, "ErrCarSv.Ser_InvReportBalanceRpt_InvalidTypeReport");
+        AssertError(await ctrl.PrintDL(null, "", null, "1", null), 400, "ErrCarSv.Ser_InvReportBalanceRpt_PrintDL_InvalidToDate");
         Assert.Contains("PT001", ReadCsv(await ctrl.ExportSearchDL(null, t, null, "2", null)));
         Assert.Equal(200, ((ObjectResult)await ctrl.PrintDL(null, t, null, "1", null)).StatusCode);
 
         ctrl.ControllerContext = HqContext();
         AssertError(await ctrl.SearchHQ("", t, null, "1", null), 400, "ErrCarSv.Ser_InvReportBalanceRpt_SearchHQ_InvalidDealerCode");
+        AssertError(await ctrl.PrintHQ("VNN054", "", null, "1", null), 400, "ErrCarSv.Ser_InvReportBalanceRpt_SearchHQ_InvalidToDate");
         using var hq2 = AsDoc(await ctrl.SearchHQ("ALL", t, null, "2", null));
         Assert.True(hq2.RootElement.GetProperty("data").GetProperty("lst_Ser_InvReportBalanceRpt").GetArrayLength() >= 2);
+        Assert.Contains("PT-TB3-01", ReadCsv(await ctrl.ExportSearchHQ("", t, null, "1", null)));
         Assert.Contains("PT-TB3-01", ReadCsv(await ctrl.ExportSearchHQ("VNN001", t, null, "1", null)));
         Assert.Equal(200, ((ObjectResult)await ctrl.PrintHQ("VNN054", t, null, "1", null)).StatusCode);
     }
@@ -377,6 +397,9 @@ public class TurboBWave3ReportTests
         Assert.True(data.GetProperty("itemCount").GetInt32() >= 2);
         var list = data.GetProperty("dataList");
         Assert.DoesNotContain(list.EnumerateArray(), x => x.GetProperty("partCode").GetString() == "PT-TB3-01");
+        var pt001 = list.EnumerateArray().First(x => x.GetProperty("partCode").GetString() == "PT001");
+        Assert.Equal(4.0, pt001.GetProperty("bo").GetDouble());
+        Assert.StartsWith("D", pt001.GetProperty("icC1").GetString());
 
         var csv = ReadCsv(await ctrl.ExportDL(null, 26, 13, 5, 7, 10, 14));
         Assert.Contains("MIP", csv);
@@ -413,7 +436,7 @@ public class TurboBWave3ReportTests
         var rProfit = dProfit.RootElement.GetProperty("data").GetProperty("lst_Ser_InvReportPartTopProfit");
         Assert.Equal(1, rProfit.GetArrayLength());
         Assert.Equal("PT001", rProfit[0].GetProperty("partCode").GetString());
-        Assert.Equal(550000m, rProfit[0].GetProperty("profit").GetDecimal());
+        Assert.Equal(660000m, rProfit[0].GetProperty("profit").GetDecimal());
         Assert.Contains("PT001", ReadCsv(await cProfit.ExportSearchDL(null, f, t, null, "5")));
 
         var cRev = new TurboBWave3SerInvReportPartTopRevenueApiController(new TurboBWave3SerInvReportPartTopRevenueService(env.Db)) { ControllerContext = ctx54 };
@@ -453,9 +476,9 @@ public class TurboBWave3ReportTests
         Assert.Equal(1, rows.GetArrayLength());
         Assert.Equal("RO-TB3-54", rows[0].GetProperty("roNo").GetString());
         Assert.Equal(1100000m, rows[0].GetProperty("sumAmount").GetDecimal());
-        Assert.Equal(200000m, rows[0].GetProperty("debitAmount").GetDecimal());
-        Assert.Equal(500000m, rows[0].GetProperty("insAmount").GetDecimal());
-        Assert.Equal(400000m, rows[0].GetProperty("revenueCash").GetDecimal());
+        Assert.Equal(150000m, rows[0].GetProperty("debitAmount").GetDecimal());
+        Assert.Equal(550000m, rows[0].GetProperty("insAmount").GetDecimal());
+        Assert.Equal(950000m, rows[0].GetProperty("revenueCash").GetDecimal());
 
         Assert.Contains("RO-TB3-54", ReadCsv(await ctrl.ExportSearchDL(null, f, t, null, null)));
         Assert.Equal(200, ((ObjectResult)await ctrl.PrintDL(null, f, t, null, null)).StatusCode);
@@ -479,6 +502,7 @@ public class TurboBWave3ReportTests
 
         cDtl.ControllerContext = HqContext();
         AssertError(await cDtl.SearchHQ("", f, t, null), 400, "ErrCarSv.Ser_InvReportTotalStockInDetailRpt_SearchHQ_InvalidDealerCode");
+        Assert.Contains("PT-TB3-01", ReadCsv(await cDtl.ExportSearchHQ("", f, t, null)));
         Assert.Contains("PT-TB3-01", ReadCsv(await cDtl.ExportSearchHQ("VNN001", f, t, null)));
         Assert.Equal(200, ((ObjectResult)await cDtl.PrintHQ("ALL", f, t, null)).StatusCode);
 
@@ -502,20 +526,25 @@ public class TurboBWave3ReportTests
         var cDtl = new TurboBWave3SerInvReportTotalStockOutDetailRptApiController(new TurboBWave3SerInvReportTotalStockOutDetailRptService(env.Db)) { ControllerContext = ctx54 };
         AssertError(await cDtl.SearchHQ("ALL", f, t, null), 403, "ErrCarSv.Sys_Access_CheckDeny");
         using var dDtl = AsDoc(await cDtl.SearchDL("VNN001", f, t, null));
-        Assert.Equal(2, dDtl.RootElement.GetProperty("data").GetProperty("lst_Ser_InvReportTotalStockOutDetailRpt").GetArrayLength());
+        var outRows = dDtl.RootElement.GetProperty("data").GetProperty("lst_Ser_InvReportTotalStockOutDetailRpt");
+        Assert.Equal(3, outRows.GetArrayLength());
+        Assert.Contains(outRows.EnumerateArray(), x => x.GetProperty("partCode").GetString() == "PT002" && x.GetProperty("price").GetDecimal() == 220000m);
         Assert.Contains("PT001", ReadCsv(await cDtl.ExportSearchDL(null, f, t, null)));
         Assert.Equal(200, ((ObjectResult)await cDtl.PrintDL(null, f, t, null)).StatusCode);
 
         cDtl.ControllerContext = HqContext();
         AssertError(await cDtl.SearchHQ("", f, t, null), 400, "ErrCarSv.Ser_InvReportTotalStockOutDetailRpt_SearchHQ_InvalidDealerCode");
+        AssertError(await cDtl.ExportSearchHQ("", f, t, null), 400, "ErrCarSv.Ser_InvReportTotalStockOutDetailRpt_ExportSearchHQ_InvalidDealerCode");
+        Assert.Contains("PT-TB3-01", ReadCsv(await cDtl.ExportSearchHQ("ALL", f, t, null)));
         Assert.Contains("PT-TB3-01", ReadCsv(await cDtl.ExportSearchHQ("VNN001", f, t, null)));
         Assert.Equal(200, ((ObjectResult)await cDtl.PrintHQ("ALL", f, t, null)).StatusCode);
 
         var cSum = new TurboBWave3SerInvReportTotalStockOutRptApiController(new TurboBWave3SerInvReportTotalStockOutRptService(env.Db)) { ControllerContext = ctx54 };
         using var dSum = AsDoc(await cSum.SearchDL("VNN001", f, t, null));
         var rSum = dSum.RootElement.GetProperty("data").GetProperty("lst_Ser_InvReportTotalStockOutRpt");
-        Assert.Equal(1, rSum.GetArrayLength());
-        Assert.Equal("XK-TB3-CUR-54", rSum[0].GetProperty("stockOutNo").GetString());
+        Assert.Equal(2, rSum.GetArrayLength());
+        Assert.Contains(rSum.EnumerateArray(), x => x.GetProperty("stockOutNo").GetString() == "XK-TB3-CUR-54");
+        Assert.Contains(rSum.EnumerateArray(), x => x.GetProperty("stockOutNo").GetString() == "PTN-TB3-54" && x.GetProperty("stockOutType").GetString() == "Xuất trả nhà cung cấp");
         Assert.Contains("XK-TB3-CUR-54", ReadCsv(await cSum.ExportExcelDL(null, f, t, null)));
         Assert.Equal(200, ((ObjectResult)await cSum.Print(null, f, t, null)).StatusCode);
     }

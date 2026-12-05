@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Khách Hàng Không Quay Lại 1:1 — MiniService</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background: #f4f6fb; font-size: 13px; }
+    .card { border: none; box-shadow: 0 2px 8px rgba(15,23,42,.06); border-radius: 10px; }
+    .table th { font-size: 11px; text-transform: uppercase; color: #64748b; background: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-dark bg-dark px-3 py-2">
+  <div class="container-fluid d-flex justify-content-between align-items-center">
+    <a class="navbar-brand fs-6 mb-0" href="/">MiniService · <span class="text-info">Turbo-B Wave 4</span></a>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-light" href="/ser-rpt-customer-care.html">CSKH</a>
+      <a class="btn btn-sm btn-outline-light" href="/">← Trang chủ</a>
+    </div>
+  </div>
+</nav>
+<main class="container-fluid py-3 px-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="h5 mb-0 fw-bold">Báo Cáo Khách Hàng Không Quay Lại <span class="badge bg-primary">port 1:1 SerReportCustomerNotBackController.cs — Ser_ReportCustomerNotBack</span></h1>
+      <div class="text-muted small">SearchDL · SearchHQ · ExportDL · ExportHQ</div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <button id="btnExportDL" type="button" class="btn btn-sm btn-outline-success">ExportDL</button>
+      <button id="btnExportHQ" type="button" class="btn btn-sm btn-outline-success">ExportHQ</button>
+    </div>
+  </div>
+  <div id="alertBox" class="alert d-none py-2 mb-3"></div>
+  <div class="card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-3"><label class="form-label small mb-0" for="fDealer">DealerCode</label><input id="fDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
+      <div class="col-md-3">
+        <label class="form-label small mb-0" for="fMonths">Số tháng không quay lại</label>
+        <select id="fMonths" class="form-select form-select-sm">
+          <option value="6">6 tháng</option>
+          <option value="12" selected>12 tháng</option>
+          <option value="24">24 tháng</option>
+          <option value="36">36 tháng</option>
+        </select>
+      </div>
+      <div class="col-md-3 d-flex gap-2">
+        <button id="btnSearchDL" type="button" class="btn btn-sm btn-primary w-50">SearchDL</button>
+        <button id="btnSearchHQ" type="button" class="btn btn-sm btn-dark w-50">SearchHQ</button>
+      </div>
+    </div>
+  </div>
+  <div class="card p-3">
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0">
+        <thead><tr><th>Đại lý</th><th>Tên KH</th><th>SĐT</th><th>Địa chỉ</th><th>Tỉnh/TP</th><th>Quận/Huyện</th><th>Biển số</th><th>VIN</th><th>Model</th><th>Màu</th><th>Hạn BH</th><th class="text-end">Km gần nhất</th><th>Ngày làm DV gần nhất</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+<script>
+const API = "/api/v1/ser-report-customer-not-back";
+let TOKEN = "";
+async function getToken() {
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) { const j = await r.json(); TOKEN = j.access_token || j.token || ""; }
+  } catch {}
+  return TOKEN;
+}
+function authHeaders() { return TOKEN ? { Authorization: "Bearer " + TOKEN } : {}; }
+function esc(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function fmt(v) { return Number(v ?? 0).toLocaleString("vi-VN"); }
+function showAlert(ok, msg) {
+  const b = document.getElementById("alertBox");
+  b.className = "alert py-2 mb-3 " + (ok ? "alert-success" : "alert-danger");
+  b.textContent = msg;
+}
+function buildQs() {
+  return new URLSearchParams({
+    dealerCode: document.getElementById("fDealer").value.trim(),
+    dateCount: document.getElementById("fMonths").value
+  });
+}
+async function runSearch(mode) {
+  const r = await fetch(`${API}/${mode}?${buildQs()}`, { headers: authHeaders() });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || d.ok === false) { showAlert(false, `[${r.status}] ${d.errorCode || ""} ${d.error || d.message || "Lỗi tra cứu"}`); return; }
+  const rows = d.data?.lst_Ser_ReportCustomerNotBack || [];
+  document.getElementById("tbody").innerHTML = rows.map(x => `
+    <tr>
+      <td class="mono">${esc(x.dealerCode)}</td><td>${esc(x.cusName)}</td><td class="mono">${esc(x.mobile)}</td>
+      <td>${esc(x.address)}</td><td>${esc(x.provinceName)}</td><td>${esc(x.districtName)}</td>
+      <td class="mono">${esc(x.plateNo)}</td><td class="mono">${esc(x.frameNo)}</td><td>${esc(x.modelName)}</td>
+      <td>${esc(x.colorCode)}</td><td>${esc(x.warrantyExpiresDate)}</td>
+      <td class="text-end">${esc(fmt(x.currentKm))}</td><td>${esc(x.currentServiceDate)}</td>
+    </tr>`).join("") || '<tr><td colspan="13" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
+  showAlert(true, `${mode}: Đã tải ${rows.length} dòng.`);
+}
+async function runExport(mode, fn) {
+  const r = await fetch(`${API}/${mode}?${buildQs()}`, { headers: authHeaders() });
+  if (!r.ok) { const d = await r.json().catch(() => ({})); showAlert(false, `[${r.status}] ${d.errorCode || ""} ${d.error || "Lỗi xuất CSV"}`); return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = fn; a.click();
+}
+document.getElementById("btnSearchDL").addEventListener("click", () => runSearch("search-dl"));
+document.getElementById("btnSearchHQ").addEventListener("click", () => runSearch("search-hq"));
+document.getElementById("btnExportDL").addEventListener("click", () => runExport("export-dl", "Ser_ReportCustomerNotBack_DL.csv"));
+document.getElementById("btnExportHQ").addEventListener("click", () => runExport("export-hq", "Ser_ReportCustomerNotBack_HQ.csv"));
+getToken().then(() => runSearch("search-dl"));
+</script>
+</body>
+</html>
