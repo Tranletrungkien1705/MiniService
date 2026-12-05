@@ -153,23 +153,23 @@ public class SerAssignmentWorkService(AppDbContext db) : ISerAssignmentWorkServi
         var q = db.SerAssignmentWorks.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
-            var dc = dealerCode.Trim();
+            var dc = dealerCode.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
         if (!string.IsNullOrWhiteSpace(roNo))
         {
-            var pat = $"%{roNo.Trim()}%";
-            q = q.Where(x => x.RONo != null && EF.Functions.Like(x.RONo, pat));
+            var pat = SerDebitPaymentCore.LikePattern(roNo);
+            q = q.Where(x => x.RONo != null && EF.Functions.Like(x.RONo, pat, "\\"));
         }
         if (!string.IsNullOrWhiteSpace(plateNo))
         {
-            var pat = $"%{plateNo.Trim()}%";
-            q = q.Where(x => x.PlateNo != null && EF.Functions.Like(x.PlateNo, pat));
+            var pat = SerDebitPaymentCore.LikePattern(plateNo);
+            q = q.Where(x => x.PlateNo != null && EF.Functions.Like(x.PlateNo, pat, "\\"));
         }
         if (!string.IsNullOrWhiteSpace(frameNo))
         {
-            var pat = $"%{frameNo.Trim()}%";
-            q = q.Where(x => x.FrameNo != null && EF.Functions.Like(x.FrameNo, pat));
+            var pat = SerDebitPaymentCore.LikePattern(frameNo);
+            q = q.Where(x => x.FrameNo != null && EF.Functions.Like(x.FrameNo, pat, "\\"));
         }
 
         var total = await q.CountAsync();
@@ -290,6 +290,71 @@ public class SerAssignmentWorkService(AppDbContext db) : ISerAssignmentWorkServi
         if (rq.WorkTypeArise != null) e.WorkTypeArise = rq.WorkTypeArise.Trim();
     }
 
+    private async Task<SerApiResult<object>?> CheckAllCavityOverlapsAsync(SerAssignmentWork e, int excludeRoId, string dealer)
+    {
+        var slots = new (int? CavId, DateTime? Start, DateTime? End)[]
+        {
+            (e.SCCCavityID, e.SCCPlanStartDTime, e.SCCPlanFinishDTime),
+            (e.SCDCavityID, e.SCDPlanStartDTime, e.SCDPlanFinishDTime),
+            (e.SCNCavityID, e.SCNPlanStartDTime, e.SCNPlanFinishDTime),
+            (e.SCSCavityID, e.SCSPlanStartDTime, e.SCSPlanFinishDTime),
+            (e.SCDBCavityID, e.SCDBPlanStartDTime, e.SCDBPlanFinishDTime),
+            (e.SCLRCavityID, e.SCLRPlanStartDTime, e.SCLRPlanFinishDTime),
+            (e.SCKSCCavityID, e.SCKSCPlanStartDTime, e.SCKSCPlanFinishDTime)
+        };
+        var activeSlots = slots.Where(s => s.CavId.HasValue && s.CavId.Value > 0 && s.Start.HasValue && s.End.HasValue).ToList();
+        if (activeSlots.Count == 0) return null;
+
+        var others = await db.SerAssignmentWorks.AsNoTracking()
+            .Where(x => x.DealerCode == dealer && x.ROID != excludeRoId)
+            .ToListAsync();
+
+        foreach (var (cavId, start, end) in activeSlots)
+        {
+            foreach (var o in others)
+            {
+                var otherSlots = new (int? CavId, DateTime? Start, DateTime? End)[]
+                {
+                    (o.SCCCavityID, o.SCCPlanStartDTime, o.SCCPlanFinishDTime),
+                    (o.SCDCavityID, o.SCDPlanStartDTime, o.SCDPlanFinishDTime),
+                    (o.SCNCavityID, o.SCNPlanStartDTime, o.SCNPlanFinishDTime),
+                    (o.SCSCavityID, o.SCSPlanStartDTime, o.SCSPlanFinishDTime),
+                    (o.SCDBCavityID, o.SCDBPlanStartDTime, o.SCDBPlanFinishDTime),
+                    (o.SCLRCavityID, o.SCLRPlanStartDTime, o.SCLRPlanFinishDTime),
+                    (o.SCKSCCavityID, o.SCKSCPlanStartDTime, o.SCKSCPlanFinishDTime)
+                };
+                if (otherSlots.Any(os => os.CavId == cavId && os.Start.HasValue && os.End.HasValue && os.Start < end && os.End > start))
+                    return new(false, 400, "ErrCarSv.Ser_AssignmentWork_Create_InvalidPlanStartDTimeOrPlanFinishDTime", $"Khoang ID {cavId} bị trùng lịch với ROID {o.ROID}.", null);
+            }
+        }
+        return null;
+    }
+
+    private async Task SyncRoServiceEngineersAsync(int roId, string dealer, List<SerAssignmentWorkEngineer> engList, string actor)
+    {
+        var oldItems = await db.SerROServiceItemEngineers.Where(x => x.ROId == roId && x.DealerCode == dealer).ToListAsync();
+        if (oldItems.Count > 0) db.SerROServiceItemEngineers.RemoveRange(oldItems);
+        var firstLaborLine = await db.Lines.AsNoTracking().FirstOrDefaultAsync(l => l.ROId == roId && l.Type == LineType.Labor);
+        if (firstLaborLine == null) return;
+        foreach (var e in engList)
+        {
+            db.SerROServiceItemEngineers.Add(new SerROServiceItemEngineer
+            {
+                ROId = roId,
+                ItemId = firstLaborLine.Id,
+                DealerCode = dealer,
+                EngineerId = e.EngineerID.ToString(),
+                EngineerName = e.EngineerName,
+                GroupRId = e.GroupRID,
+                GroupRName = e.GroupRName,
+                ActManHour = firstLaborLine.ActManHour,
+                Status = "0",
+                CreatedDate = DateTime.Now,
+                CreatedBy = actor
+            });
+        }
+    }
+
     public async Task<SerApiResult<object>> CreateDLAsync(SerAssignmentWorkDto? rq, string? scopedDealer, string actor)
     {
         if (rq == null)
@@ -303,21 +368,28 @@ public class SerAssignmentWorkService(AppDbContext db) : ISerAssignmentWorkServi
         var roQ = db.ROs.AsNoTracking().Where(r => r.Id == rq.ROID.Value);
         if (!string.IsNullOrWhiteSpace(scopedDealer))
         {
-            var dc = scopedDealer.Trim();
+            var dc = scopedDealer.Trim().ToUpperInvariant();
             roQ = roQ.Where(r => r.DealerCode == dc || r.DealerCode == null || r.DealerCode == "");
         }
         var ro = await roQ.FirstOrDefaultAsync();
         if (ro == null)
             return new(false, 404, "ErrCarSv.SerAssignmentWork_CreateDL_ROIDNotFound", $"Không tìm thấy RO ID {rq.ROID.Value}.", null);
+        if (ro.Status != ROStatus.HasRO)
+            return new(false, 400, "ErrCarSv.SerAssignmentWork_CreateDL_ROStatusNotMatched", "RO phải ở trạng thái HasRO ('HRO') mới được phân công.", null);
+        if (!ro.ExpectedDelivery.HasValue)
+            return new(false, 400, "ErrCarSv.SerAssignmentWork_CreateDL_ROPlanedDeliveryDate_Empty", "RO chưa có ngày giao xe dự kiến (PlanedDeliveryDate).", null);
+        if (rq.SCCPlanFinishDTime.HasValue && rq.SCCPlanFinishDTime.Value > ro.ExpectedDelivery.Value)
+            return new(false, 400, "ErrCarSv.SerAssignmentWork_CreateDL_SCCPlanFinishDTimeAfterPlanedDeliveryDate", "Thời gian dự kiến hoàn thành SCC vượt quá ngày giao xe dự kiến.", null);
+        if (!await db.Lines.AsNoTracking().AnyAsync(l => l.ROId == ro.Id && l.Type == LineType.Labor))
+            return new(false, 400, "ErrCarSv.SerAssignmentWork_CreateDL_Ser_ROServiceItemsNotFound", "RO chưa có hạng mục công việc dịch vụ.", null);
 
-        var dealer = !string.IsNullOrWhiteSpace(scopedDealer) ? scopedDealer.Trim() : (ro.DealerCode ?? rq.DealerCode?.Trim() ?? "VNN054");
+        var dealer = !string.IsNullOrWhiteSpace(scopedDealer) ? scopedDealer.Trim().ToUpperInvariant() : (ro.DealerCode ?? rq.DealerCode?.Trim().ToUpperInvariant() ?? "VNN054");
         if (await db.SerAssignmentWorks.AnyAsync(x => x.ROID == ro.Id && x.DealerCode == dealer))
             return new(false, 409, "ErrCarSv.SerAssignmentWork_CreateDL_ROIDNotFound", $"RO {ro.Code} đã có phiếu phân công.", null);
 
         var (engErr, engList) = await BuildEngineersAsync(rq.Engineers, ro.Id, dealer, actor, isUpdate: false);
         if (engErr != null) return engErr;
 
-        await using var tx = await db.Database.BeginTransactionAsync();
         var now = DateTime.Now;
         var entity = new SerAssignmentWork
         {
@@ -335,14 +407,28 @@ public class SerAssignmentWorkService(AppDbContext db) : ISerAssignmentWorkServi
             Engineers = engList
         };
         ApplyFields(entity, rq);
-        db.SerAssignmentWorks.Add(entity);
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-        return new(true, 200, "0", "Created", new
+        var overlapErr = await CheckAllCavityOverlapsAsync(entity, ro.Id, dealer);
+        if (overlapErr != null) return overlapErr;
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        try
         {
-            Lst_Ser_AssignmentWork = new[] { ProjectWork(entity) },
-            Lst_Ser_AssignmentWorkEngineer = entity.Engineers.Select(ProjectEng).ToList()
-        });
+            db.SerAssignmentWorks.Add(entity);
+            await SyncRoServiceEngineersAsync(ro.Id, dealer, engList, actor);
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return new(true, 200, "0", "Created", new
+            {
+                Lst_Ser_AssignmentWork = new[] { ProjectWork(entity) },
+                Lst_Ser_AssignmentWorkEngineer = entity.Engineers.Select(ProjectEng).ToList()
+            });
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            db.ChangeTracker.Clear();
+            throw;
+        }
     }
 
     public async Task<SerApiResult<object>> UpdateDLAsync(SerAssignmentWorkDto? rq, string? scopedDealer, string actor)
@@ -358,31 +444,54 @@ public class SerAssignmentWorkService(AppDbContext db) : ISerAssignmentWorkServi
         var q = db.SerAssignmentWorks.Include(x => x.Engineers).Where(x => x.ROID == rq.ROID.Value);
         if (!string.IsNullOrWhiteSpace(scopedDealer))
         {
-            var dc = scopedDealer.Trim();
+            var dc = scopedDealer.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
         var entity = await q.FirstOrDefaultAsync();
         if (entity == null)
             return new(false, 404, "ErrCarSv.SerAssignmentWork_UpdateDL_SerAssignmentWorkNotFound", $"Không tìm thấy phiếu phân công cho ROID {rq.ROID.Value}.", null);
 
-        await using var tx = await db.Database.BeginTransactionAsync();
-        ApplyFields(entity, rq);
+        List<SerAssignmentWorkEngineer>? engList = null;
         if (rq.Engineers != null)
         {
-            var (engErr, engList) = await BuildEngineersAsync(rq.Engineers, entity.ROID, entity.DealerCode, actor, isUpdate: true);
+            var (engErr, built) = await BuildEngineersAsync(rq.Engineers, entity.ROID, entity.DealerCode, actor, isUpdate: true);
             if (engErr != null) return engErr;
-            db.SerAssignmentWorkEngineers.RemoveRange(entity.Engineers);
-            entity.Engineers.Clear();
-            foreach (var e in engList) entity.Engineers.Add(e);
+            engList = built;
         }
-        entity.LogLUDateTime = DateTime.Now;
-        entity.LogLUBy = actor;
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-        return new(true, 200, "0", "Updated", new
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        try
         {
-            Lst_Ser_AssignmentWork = new[] { ProjectWork(entity) },
-            Lst_Ser_AssignmentWorkEngineer = entity.Engineers.Select(ProjectEng).ToList()
-        });
+            ApplyFields(entity, rq);
+            var overlapErr = await CheckAllCavityOverlapsAsync(entity, entity.ROID, entity.DealerCode);
+            if (overlapErr != null)
+            {
+                await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
+                return overlapErr;
+            }
+            if (engList != null)
+            {
+                db.SerAssignmentWorkEngineers.RemoveRange(entity.Engineers);
+                entity.Engineers.Clear();
+                foreach (var e in engList) entity.Engineers.Add(e);
+                await SyncRoServiceEngineersAsync(entity.ROID, entity.DealerCode, engList, actor);
+            }
+            entity.LogLUDateTime = DateTime.Now;
+            entity.LogLUBy = actor;
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return new(true, 200, "0", "Updated", new
+            {
+                Lst_Ser_AssignmentWork = new[] { ProjectWork(entity) },
+                Lst_Ser_AssignmentWorkEngineer = entity.Engineers.Select(ProjectEng).ToList()
+            });
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            db.ChangeTracker.Clear();
+            throw;
+        }
     }
 }

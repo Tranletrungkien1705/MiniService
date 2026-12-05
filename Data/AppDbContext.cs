@@ -137,6 +137,13 @@ public class AppDbContext : DbContext
     public DbSet<SerCustomerGroupCustomer> SerCustomerGroupCustomers => Set<SerCustomerGroupCustomer>();
     public DbSet<SerAssignmentWork> SerAssignmentWorks => Set<SerAssignmentWork>();
     public DbSet<SerAssignmentWorkEngineer> SerAssignmentWorkEngineers => Set<SerAssignmentWorkEngineer>();
+    // Bảng 1:1 Wave 13 từ SerCusDebitPayment, SerInsuranceDebitPayment, SerSupplierDebitPayment, SerPayment, TSTMstPartType, TSTMstPartGroup, TSTMstPart, TSTMstExchangeUnit
+    public DbSet<SerPayment> SerPayments => Set<SerPayment>();
+    public DbSet<SerPaymentDetail> SerPaymentDetails => Set<SerPaymentDetail>();
+    public DbSet<TSTMstPartType> TSTMstPartTypes => Set<TSTMstPartType>();
+    public DbSet<TSTMstPartGroup> TSTMstPartGroups => Set<TSTMstPartGroup>();
+    public DbSet<TSTMstPart> TSTMstParts => Set<TSTMstPart>();
+    public DbSet<TSTMstExchangeUnit> TSTMstExchangeUnits => Set<TSTMstExchangeUnit>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -928,6 +935,48 @@ public class AppDbContext : DbContext
         {
             e.HasIndex(x => new { x.OrgId, x.AssignmentWorkId, x.EngineerID, x.WorkType });
             e.HasOne(x => x.AssignmentWork).WithMany(x => x.Engineers).HasForeignKey(x => x.AssignmentWorkId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        // Wave 13 entities
+        b.Entity<SerPayment>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.PaymentNo }).IsUnique();
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.PaymentType });
+            e.Property(x => x.PaymentAmount).HasPrecision(18, 2);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerPaymentDetail>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.PaymentID, x.CusDebitID });
+            e.Property(x => x.PaymentDetailAmount).HasPrecision(18, 2);
+            e.HasOne(x => x.Payment).WithMany(x => x.Details).HasForeignKey(x => x.PaymentID).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<TSTMstPartType>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.TypeCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<TSTMstPartGroup>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.GroupCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<TSTMstPart>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.TSTPartCode }).IsUnique();
+            e.Property(x => x.TSTPrice).HasPrecision(18, 2);
+            e.Property(x => x.TSTPriceBefore).HasPrecision(18, 2);
+            e.Property(x => x.VAT).HasPrecision(18, 2);
+            e.Property(x => x.TSTCost).HasPrecision(18, 2);
+            e.Property(x => x.TSTWarrantyPrice).HasPrecision(18, 2);
+            e.Property(x => x.MinOrderQuantity).HasPrecision(18, 2);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<TSTMstExchangeUnit>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.TSTPartCode }).IsUnique();
+            e.Property(x => x.ExchangeRate).HasPrecision(18, 4);
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
     }

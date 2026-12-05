@@ -129,21 +129,20 @@ public class SerServicePackageService(AppDbContext db) : ISerServicePackageServi
         var q = db.SerServicePackages.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
-            var dc = dealerCode.Trim();
-            if (dealerExact)
-                q = includePublicInDl ? q.Where(x => x.DealerCode == dc || x.IsPublicFlag == "1") : q.Where(x => x.DealerCode == dc);
-            else
-                q = q.Where(x => EF.Functions.Like(x.DealerCode, $"%{dc}%"));
+            var dc = dealerCode.Trim().ToUpperInvariant();
+            q = (dealerExact && includePublicInDl)
+                ? q.Where(x => x.DealerCode == dc || x.IsPublicFlag == "1")
+                : q.Where(x => x.DealerCode == dc);
         }
         if (!string.IsNullOrWhiteSpace(no))
         {
-            var pat = $"%{no.Trim()}%";
-            q = q.Where(x => EF.Functions.Like(x.ServicePackageNo, pat));
+            var pat = SerDebitPaymentCore.LikePattern(no);
+            q = q.Where(x => EF.Functions.Like(x.ServicePackageNo, pat, "\\"));
         }
         if (!string.IsNullOrWhiteSpace(name))
         {
-            var pat = $"%{name.Trim()}%";
-            q = q.Where(x => EF.Functions.Like(x.ServicePackageName, pat));
+            var pat = SerDebitPaymentCore.LikePattern(name);
+            q = q.Where(x => EF.Functions.Like(x.ServicePackageName, pat, "\\"));
         }
         if (!string.IsNullOrWhiteSpace(isPublicFlag))
         {
@@ -263,16 +262,27 @@ public class SerServicePackageService(AppDbContext db) : ISerServicePackageServi
         });
     }
 
+    private static readonly HashSet<string> ValidExpenseTypes = ["ROREPAIR", "ROLOCAL", "ROINSURANCE", "ROWARRANTY"];
+
     private async Task<(SerApiResult<object>? Err, List<SerServicePackageServiceItem> SvcItems, List<SerServicePackagePartItem> PartItems)> BuildChildItemsAsync(
-        SerServicePackageDto rq, string actor)
+        SerServicePackageDto rq, string actor, bool requireServices)
     {
+        if (requireServices && (rq.ServiceItems == null || rq.ServiceItems.Count == 0))
+            return (new(false, 400, "ErrCarSv.SerServicePackageCreate_ServiceTableNotBlank", "Gói dịch vụ phải có ít nhất 1 công việc dịch vụ.", null), [], []);
+
         var now = DateTime.Now;
         var svcList = new List<SerServicePackageServiceItem>();
         foreach (var s in rq.ServiceItems ?? [])
         {
             var svc = await db.SerMstServices.AsNoTracking().FirstOrDefaultAsync(x => x.Id == s.SerID);
             if (svc == null)
-                return (new(false, 404, "ErrCarSv.Ser_ServicePackage_Create", $"Không tìm thấy dịch vụ SerID {s.SerID}.", null), [], []);
+                return (new(false, 404, "ErrCarSv.SerServicePackageCreate_ServiceNotInList", $"Không tìm thấy dịch vụ SerID {s.SerID}.", null), [], []);
+            var exp = string.IsNullOrWhiteSpace(s.ExpenseType) ? "ROREPAIR" : s.ExpenseType.Trim().ToUpperInvariant();
+            if (!ValidExpenseTypes.Contains(exp))
+                return (new(false, 400, "ErrCarSv.SerServicePackageCreate_Invalid_ExpenseType", $"ExpenseType '{exp}' không hợp lệ.", null), [], []);
+            var roType = string.IsNullOrWhiteSpace(s.ROType) ? (svc.ROType ?? "SCC").Trim().ToUpperInvariant() : s.ROType.Trim().ToUpperInvariant();
+            if (roType == "BDD" && exp is not ("ROREPAIR" or "ROLOCAL"))
+                return (new(false, 400, "ErrCarSv.SerServicePackageCreate_Invalid_ROType", "Loại sửa chữa BDD chỉ áp dụng ExpenseType ROREPAIR hoặc ROLOCAL.", null), [], []);
             var factor = s.Factor ?? 1m;
             var price = s.Price ?? svc.Price;
             svcList.Add(new SerServicePackageServiceItem
@@ -285,8 +295,8 @@ public class SerServicePackageService(AppDbContext db) : ISerServicePackageServi
                 Price = price,
                 VAT = s.VAT ?? svc.VAT,
                 Amount = factor * price,
-                ExpenseType = string.IsNullOrWhiteSpace(s.ExpenseType) ? "ROREPAIR" : s.ExpenseType.Trim(),
-                ROType = string.IsNullOrWhiteSpace(s.ROType) ? (svc.ROType ?? "SCC") : s.ROType.Trim(),
+                ExpenseType = exp,
+                ROType = roType,
                 FlagWarranty = string.IsNullOrWhiteSpace(s.FlagWarranty) ? "0" : s.FlagWarranty.Trim(),
                 Note = s.Note?.Trim(),
                 LogLUDateTime = now,
@@ -300,6 +310,9 @@ public class SerServicePackageService(AppDbContext db) : ISerServicePackageServi
             var part = await db.Parts.AsNoTracking().FirstOrDefaultAsync(x => x.Id == p.PartID);
             if (part == null)
                 return (new(false, 404, "ErrCarSv.Ser_ServicePackagePartItems_ItemID_NotExist", $"Không tìm thấy phụ tùng PartID {p.PartID}.", null), [], []);
+            var exp = string.IsNullOrWhiteSpace(p.ExpenseType) ? "ROREPAIR" : p.ExpenseType.Trim().ToUpperInvariant();
+            if (!ValidExpenseTypes.Contains(exp))
+                return (new(false, 400, "ErrCarSv.SerServicePackageCreate_Part_InvalidExpenseType", $"ExpenseType phụ tùng '{exp}' không hợp lệ.", null), [], []);
             var factor = p.Factor ?? 1m;
             var qty = p.Quantity ?? 1m;
             var price = p.Price ?? part.Price;
@@ -315,7 +328,7 @@ public class SerServicePackageService(AppDbContext db) : ISerServicePackageServi
                 Price = price,
                 VAT = p.VAT ?? part.VAT,
                 Amount = factor * price * qty,
-                ExpenseType = string.IsNullOrWhiteSpace(p.ExpenseType) ? "ROREPAIR" : p.ExpenseType.Trim(),
+                ExpenseType = exp,
                 FlagInTST = part.FlagInTST,
                 Note = p.Note?.Trim(),
                 LogLUDateTime = now,
@@ -339,7 +352,7 @@ public class SerServicePackageService(AppDbContext db) : ISerServicePackageServi
         if (rq.ServicePackageName.Trim().Length > 200)
             return new(false, 400, "ErrCarSv.Ser_ServicePackage_Create_ServicePackageName_IsMaxLength", "Tên gói dịch vụ vượt quá 200 ký tự.", null);
 
-        var dealer = !string.IsNullOrWhiteSpace(scopedDealer) ? scopedDealer.Trim() : rq.DealerCode?.Trim();
+        var dealer = !string.IsNullOrWhiteSpace(scopedDealer) ? scopedDealer.Trim().ToUpperInvariant() : rq.DealerCode?.Trim().ToUpperInvariant();
         if (string.IsNullOrWhiteSpace(dealer))
             return new(false, 400, "ErrCarSv.Ser_ServicePackage_Create_InvalidDealerCode", "Mã đại lý không được trống.", null);
 
@@ -347,37 +360,46 @@ public class SerServicePackageService(AppDbContext db) : ISerServicePackageServi
         if (await db.SerServicePackages.AnyAsync(x => x.DealerCode == dealer && x.ServicePackageNo == pkgNo))
             return new(false, 409, "ErrCarSv.Ser_ServicePackageNo_Exist", $"Mã gói dịch vụ {pkgNo} đã tồn tại tại đại lý {dealer}.", null);
 
-        var (err, svcList, partList) = await BuildChildItemsAsync(rq, actor);
+        var (err, svcList, partList) = await BuildChildItemsAsync(rq, actor, requireServices: true);
         if (err != null) return err;
 
         await using var tx = await db.Database.BeginTransactionAsync();
-        var now = DateTime.Now;
-        var entity = new SerServicePackage
+        try
         {
-            DealerCode = dealer,
-            ServicePackageNo = pkgNo,
-            ServicePackageName = rq.ServicePackageName.Trim(),
-            TakingTime = rq.TakingTime ?? 0m,
-            Description = rq.Description?.Trim(),
-            Creator = rq.Creator?.Trim() ?? actor,
-            IsPublicFlag = string.IsNullOrWhiteSpace(rq.IsPublicFlag) ? "0" : rq.IsPublicFlag.Trim(),
-            IsUserBasePrice = string.IsNullOrWhiteSpace(rq.IsUserBasePrice) ? "0" : rq.IsUserBasePrice.Trim(),
-            CreatedDate = now,
-            CreatedBy = actor,
-            LogLUDateTime = now,
-            LogLUBy = actor,
-            ServiceItems = svcList,
-            PartItems = partList
-        };
-        db.SerServicePackages.Add(entity);
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-        return new(true, 200, "0", "Created", new
+            var now = DateTime.Now;
+            var entity = new SerServicePackage
+            {
+                DealerCode = dealer,
+                ServicePackageNo = pkgNo,
+                ServicePackageName = rq.ServicePackageName.Trim(),
+                TakingTime = rq.TakingTime ?? 0m,
+                Description = rq.Description?.Trim(),
+                Creator = rq.Creator?.Trim() ?? actor,
+                IsPublicFlag = string.IsNullOrWhiteSpace(rq.IsPublicFlag) ? "0" : rq.IsPublicFlag.Trim(),
+                IsUserBasePrice = string.IsNullOrWhiteSpace(rq.IsUserBasePrice) ? "0" : rq.IsUserBasePrice.Trim(),
+                CreatedDate = now,
+                CreatedBy = actor,
+                LogLUDateTime = now,
+                LogLUBy = actor,
+                ServiceItems = svcList,
+                PartItems = partList
+            };
+            db.SerServicePackages.Add(entity);
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return new(true, 200, "0", "Created", new
+            {
+                Header = ProjectHeader(entity),
+                Lst_Ser_ServicePackageServiceItems = entity.ServiceItems.Select(ProjectServiceItem).ToList(),
+                Lst_Ser_ServicePackagePartItems = entity.PartItems.Select(ProjectPartItem).ToList()
+            });
+        }
+        catch
         {
-            Header = ProjectHeader(entity),
-            Lst_Ser_ServicePackageServiceItems = entity.ServiceItems.Select(ProjectServiceItem).ToList(),
-            Lst_Ser_ServicePackagePartItems = entity.PartItems.Select(ProjectPartItem).ToList()
-        });
+            await tx.RollbackAsync();
+            db.ChangeTracker.Clear();
+            throw;
+        }
     }
 
     public async Task<SerApiResult<object>> UpdateAsync(SerServicePackageDto? rq, string? scopedDealer, string actor)
@@ -389,7 +411,7 @@ public class SerServicePackageService(AppDbContext db) : ISerServicePackageServi
         if (string.IsNullOrWhiteSpace(rq.ServicePackageName))
             return new(false, 400, "ErrCarSv.Ser_ServicePackage_ServicePackageNameEmpty", "Tên gói dịch vụ không được trống.", null);
 
-        var dealer = !string.IsNullOrWhiteSpace(scopedDealer) ? scopedDealer.Trim() : rq.DealerCode?.Trim();
+        var dealer = !string.IsNullOrWhiteSpace(scopedDealer) ? scopedDealer.Trim().ToUpperInvariant() : rq.DealerCode?.Trim().ToUpperInvariant();
         var q = db.SerServicePackages
             .Include(x => x.ServiceItems)
             .Include(x => x.PartItems)
@@ -405,42 +427,56 @@ public class SerServicePackageService(AppDbContext db) : ISerServicePackageServi
         if (await db.SerServicePackages.AnyAsync(x => x.Id != entity.Id && x.DealerCode == entity.DealerCode && x.ServicePackageNo == pkgNo))
             return new(false, 409, "ErrCarSv.Ser_ServicePackageNo_Exist", $"Mã gói dịch vụ {pkgNo} đã tồn tại.", null);
 
-        await using var tx = await db.Database.BeginTransactionAsync();
-        entity.ServicePackageNo = pkgNo;
-        entity.ServicePackageName = rq.ServicePackageName.Trim();
-        if (rq.TakingTime.HasValue) entity.TakingTime = rq.TakingTime.Value;
-        if (rq.Description != null) entity.Description = rq.Description.Trim();
-        if (!string.IsNullOrWhiteSpace(rq.IsPublicFlag)) entity.IsPublicFlag = rq.IsPublicFlag.Trim();
-        if (!string.IsNullOrWhiteSpace(rq.IsUserBasePrice)) entity.IsUserBasePrice = rq.IsUserBasePrice.Trim();
-
+        List<SerServicePackageServiceItem>? newSvcs = null;
+        List<SerServicePackagePartItem>? newParts = null;
         if (rq.ServiceItems != null || rq.PartItems != null)
         {
-            var (err, svcList, partList) = await BuildChildItemsAsync(rq, actor);
+            var (err, svcList, partList) = await BuildChildItemsAsync(rq, actor, requireServices: rq.ServiceItems != null);
             if (err != null) return err;
-            if (rq.ServiceItems != null)
+            newSvcs = svcList;
+            newParts = partList;
+        }
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        try
+        {
+            entity.ServicePackageNo = pkgNo;
+            entity.ServicePackageName = rq.ServicePackageName.Trim();
+            if (rq.TakingTime.HasValue) entity.TakingTime = rq.TakingTime.Value;
+            if (rq.Description != null) entity.Description = rq.Description.Trim();
+            if (!string.IsNullOrWhiteSpace(rq.IsPublicFlag)) entity.IsPublicFlag = rq.IsPublicFlag.Trim();
+            if (!string.IsNullOrWhiteSpace(rq.IsUserBasePrice)) entity.IsUserBasePrice = rq.IsUserBasePrice.Trim();
+
+            if (rq.ServiceItems != null && newSvcs != null)
             {
                 db.SerServicePackageServiceItems.RemoveRange(entity.ServiceItems);
                 entity.ServiceItems.Clear();
-                foreach (var s in svcList) entity.ServiceItems.Add(s);
+                foreach (var s in newSvcs) entity.ServiceItems.Add(s);
             }
-            if (rq.PartItems != null)
+            if (rq.PartItems != null && newParts != null)
             {
                 db.SerServicePackagePartItems.RemoveRange(entity.PartItems);
                 entity.PartItems.Clear();
-                foreach (var p in partList) entity.PartItems.Add(p);
+                foreach (var p in newParts) entity.PartItems.Add(p);
             }
-        }
 
-        entity.LogLUDateTime = DateTime.Now;
-        entity.LogLUBy = actor;
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-        return new(true, 200, "0", "Updated", new
+            entity.LogLUDateTime = DateTime.Now;
+            entity.LogLUBy = actor;
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return new(true, 200, "0", "Updated", new
+            {
+                Header = ProjectHeader(entity),
+                Lst_Ser_ServicePackageServiceItems = entity.ServiceItems.Select(ProjectServiceItem).ToList(),
+                Lst_Ser_ServicePackagePartItems = entity.PartItems.Select(ProjectPartItem).ToList()
+            });
+        }
+        catch
         {
-            Header = ProjectHeader(entity),
-            Lst_Ser_ServicePackageServiceItems = entity.ServiceItems.Select(ProjectServiceItem).ToList(),
-            Lst_Ser_ServicePackagePartItems = entity.PartItems.Select(ProjectPartItem).ToList()
-        });
+            await tx.RollbackAsync();
+            db.ChangeTracker.Clear();
+            throw;
+        }
     }
 
     public async Task<SerApiResult<object>> DeleteAsync(int servicePackageId, string? scopedDealer, string actor)

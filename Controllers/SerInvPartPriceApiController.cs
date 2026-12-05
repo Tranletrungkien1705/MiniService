@@ -34,15 +34,21 @@ public class SerInvPartPriceApiController(ISerInvPartPriceService svc) : Control
     public async Task<IActionResult> SearchHQ(
         [FromQuery] string? partCode, [FromQuery] string? vieName, [FromQuery] string? dealerCode,
         [FromQuery] DateTime? dateEffectFrom, [FromQuery] DateTime? dateEffectTo, [FromQuery] string? isActive,
+        [FromQuery] int? partPriceId, [FromQuery] string? partIdList, [FromQuery] string? engName, [FromQuery] string? remark,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.SearchHQAsync(partCode, vieName, dealerCode, dateEffectFrom, dateEffectTo, isActive, ft_PageIndex, ft_PageSize));
+    {
+        if (ResolveDealerScope(null) != null)
+            return StatusCode(403, new { ok = false, errorCode = "ErrCarSv.Sys_Access_CheckDeny", error = "Người dùng đại lý không có quyền truy cập endpoint HQ." });
+        return Ok(await svc.SearchHQAsync(partCode, vieName, dealerCode, dateEffectFrom, dateEffectTo, isActive, partPriceId, partIdList, engName, remark, ft_PageIndex, ft_PageSize));
+    }
 
     [HttpGet("search-dl")]
     public async Task<IActionResult> SearchDL(
         [FromQuery] string? partCode, [FromQuery] string? vieName, [FromQuery] string? dealerCode,
         [FromQuery] DateTime? dateEffectFrom, [FromQuery] DateTime? dateEffectTo, [FromQuery] string? isActive,
+        [FromQuery] int? partPriceId, [FromQuery] string? partIdList, [FromQuery] string? engName, [FromQuery] string? remark,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.SearchDLAsync(partCode, vieName, ResolveDealerScope(dealerCode), dateEffectFrom, dateEffectTo, isActive, ft_PageIndex, ft_PageSize));
+        => Ok(await svc.SearchDLAsync(partCode, vieName, ResolveDealerScope(dealerCode), dateEffectFrom, dateEffectTo, isActive, partPriceId, partIdList, engName, remark, ft_PageIndex, ft_PageSize));
 
     [HttpPost("create")]
     public async Task<IActionResult> Create([FromBody] SerInvPartPriceDto? rq)
@@ -70,7 +76,11 @@ public class SerInvPartPriceApiController(ISerInvPartPriceService svc) : Control
 
     [HttpGet("export-hq")]
     public async Task<IActionResult> ExportHQ([FromQuery] string? partCode, [FromQuery] string? vieName, [FromQuery] string? dealerCode, [FromQuery] DateTime? dateEffectFrom, [FromQuery] DateTime? dateEffectTo, [FromQuery] string? isActive)
-        => File(await svc.ExportCsvAsync(partCode, vieName, dealerCode, dateEffectFrom, dateEffectTo, isActive, dealerExact: false), "text/csv; charset=utf-8", "Ser_Inv_PartPrice_HQ.csv");
+    {
+        if (ResolveDealerScope(null) != null)
+            return StatusCode(403, new { ok = false, errorCode = "ErrCarSv.Sys_Access_CheckDeny", error = "Người dùng đại lý không có quyền truy cập endpoint HQ." });
+        return File(await svc.ExportCsvAsync(partCode, vieName, dealerCode, dateEffectFrom, dateEffectTo, isActive, dealerExact: false), "text/csv; charset=utf-8", "Ser_Inv_PartPrice_HQ.csv");
+    }
 
     [HttpGet("export")]
     [HttpGet("export-dl")]

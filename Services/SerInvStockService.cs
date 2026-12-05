@@ -68,25 +68,23 @@ public class SerInvStockService(AppDbContext db) : ISerInvStockService
         var q = db.SerInvStocks.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
-            var dc = dealerCode.Trim();
-            q = dealerExact
-                ? q.Where(x => x.DealerCode == dc)
-                : q.Where(x => EF.Functions.Like(x.DealerCode, $"%{dc}%"));
+            var dc = dealerCode.Trim().ToUpperInvariant();
+            q = q.Where(x => x.DealerCode == dc);
         }
         if (!string.IsNullOrWhiteSpace(stockNo))
         {
-            var p = $"%{stockNo.Trim()}%";
-            q = q.Where(x => EF.Functions.Like(x.StockNo, p));
+            var code = stockNo.Trim().ToUpperInvariant();
+            q = q.Where(x => x.StockNo == code);
         }
         if (!string.IsNullOrWhiteSpace(stockName))
         {
-            var p = $"%{stockName.Trim()}%";
-            q = q.Where(x => EF.Functions.Like(x.StockName, p));
+            var p = SerDebitPaymentCore.LikePattern(stockName);
+            q = q.Where(x => EF.Functions.Like(x.StockName, p, "\\"));
         }
         if (!string.IsNullOrWhiteSpace(address))
         {
-            var p = $"%{address.Trim()}%";
-            q = q.Where(x => EF.Functions.Like(x.Address, p));
+            var p = SerDebitPaymentCore.LikePattern(address);
+            q = q.Where(x => EF.Functions.Like(x.Address, p, "\\"));
         }
         if (!string.IsNullOrWhiteSpace(isActive))
         {
@@ -263,55 +261,88 @@ public class SerInvStockService(AppDbContext db) : ISerInvStockService
             return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Import_InvalidExcelFileEmpty", "Danh sách import trống.", null);
 
         await using var tx = await db.Database.BeginTransactionAsync();
-        var imported = new List<object>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var r in rows)
+        try
         {
-            var dc = !string.IsNullOrWhiteSpace(dealerCode) ? dealerCode.Trim() : r.DealerCode?.Trim();
-            if (string.IsNullOrWhiteSpace(dc))
-                return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Import_InvalidDealerCode", "Thiếu mã đại lý (DealerCode).", null);
-            if (string.IsNullOrWhiteSpace(r.StockNo))
-                return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Import_InvalidStockNo", "Thiếu mã kho (StockNo).", null);
-            if (string.IsNullOrWhiteSpace(r.StockName))
-                return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Import_InvalidStockName", "Thiếu tên kho (StockName).", null);
-            if (string.IsNullOrWhiteSpace(r.Address))
-                return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Import_InvalidAddress", "Thiếu địa chỉ kho (Address).", null);
+            var imported = new List<object>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            var stockNo = r.StockNo.Trim().ToUpperInvariant();
-            var key = $"{dc}::{stockNo}";
-            if (!seen.Add(key))
-                return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Import_InvalidDuplicate", $"Trùng mã kho {stockNo} trong file import.", null);
-            if (await db.SerInvStocks.AnyAsync(x => x.DealerCode == dc && x.StockNo == stockNo))
-                return new(false, 409, "ErrCarSv.Ser_Inv_Stock_Import_StockNoExist", $"Mã kho {stockNo} đã tồn tại tại đại lý {dc}.", null);
-
-            var now = DateTime.Now;
-            var e = new SerInvStock
+            foreach (var r in rows)
             {
-                StockNo = stockNo,
-                DealerCode = dc,
-                StockName = r.StockName.Trim(),
-                Contact = r.Contact?.Trim(),
-                Address = r.Address.Trim(),
-                Email = r.Email?.Trim(),
-                Telephone = r.Telephone?.Trim(),
-                Fax = r.Fax?.Trim(),
-                Mobi = r.Mobi?.Trim(),
-                Manager = r.Manager?.Trim(),
-                Description = r.Description?.Trim(),
-                IsActive = string.IsNullOrWhiteSpace(r.IsActive) ? "1" : r.IsActive.Trim(),
-                CreatedDate = now,
-                CreatedBy = actor,
-                LogLUDateTime = now,
-                LogLUBy = actor
-            };
-            db.SerInvStocks.Add(e);
-            imported.Add(Project(e));
-        }
+                var dc = !string.IsNullOrWhiteSpace(dealerCode) ? dealerCode.Trim().ToUpperInvariant() : r.DealerCode?.Trim().ToUpperInvariant();
+                if (string.IsNullOrWhiteSpace(dc))
+                {
+                    await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
+                    return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Import_InvalidDealerCode", "Thiếu mã đại lý (DealerCode).", null);
+                }
+                if (string.IsNullOrWhiteSpace(r.StockNo))
+                {
+                    await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
+                    return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Import_InvalidStockNo", "Thiếu mã kho (StockNo).", null);
+                }
+                if (string.IsNullOrWhiteSpace(r.StockName))
+                {
+                    await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
+                    return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Import_InvalidStockName", "Thiếu tên kho (StockName).", null);
+                }
+                if (string.IsNullOrWhiteSpace(r.Address))
+                {
+                    await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
+                    return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Import_InvalidAddress", "Thiếu địa chỉ kho (Address).", null);
+                }
 
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-        return new(true, 200, "0", $"Imported {imported.Count} kho.", imported);
+                var stockNo = r.StockNo.Trim().ToUpperInvariant();
+                var key = $"{dc}::{stockNo}";
+                if (!seen.Add(key))
+                {
+                    await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
+                    return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Import_InvalidDuplicate", $"Trùng mã kho {stockNo} trong file import.", null);
+                }
+                if (await db.SerInvStocks.AnyAsync(x => x.DealerCode == dc && x.StockNo == stockNo))
+                {
+                    await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
+                    return new(false, 409, "ErrCarSv.Ser_Inv_Stock_Import_StockNoExist", $"Mã kho {stockNo} đã tồn tại tại đại lý {dc}.", null);
+                }
+
+                var now = DateTime.Now;
+                var e = new SerInvStock
+                {
+                    StockNo = stockNo,
+                    DealerCode = dc,
+                    StockName = r.StockName.Trim(),
+                    Contact = r.Contact?.Trim(),
+                    Address = r.Address.Trim(),
+                    Email = r.Email?.Trim(),
+                    Telephone = r.Telephone?.Trim(),
+                    Fax = r.Fax?.Trim(),
+                    Mobi = r.Mobi?.Trim(),
+                    Manager = r.Manager?.Trim(),
+                    Description = r.Description?.Trim(),
+                    IsActive = string.IsNullOrWhiteSpace(r.IsActive) ? "1" : r.IsActive.Trim(),
+                    CreatedDate = now,
+                    CreatedBy = actor,
+                    LogLUDateTime = now,
+                    LogLUBy = actor
+                };
+                db.SerInvStocks.Add(e);
+                imported.Add(Project(e));
+            }
+
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return new(true, 200, "0", $"Imported {imported.Count} kho.", imported);
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            db.ChangeTracker.Clear();
+            throw;
+        }
     }
 
     public byte[] ExportTemplateCsv()

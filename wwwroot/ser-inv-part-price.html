@@ -41,12 +41,14 @@
   <div class="card p-3 mb-3">
     <div class="row g-2 align-items-end">
       <div class="col-md-2"><label class="form-label small mb-0">PartCode (LIKE)</label><input id="fCode" class="form-control form-control-sm mono" /></div>
-      <div class="col-md-3"><label class="form-label small mb-0">VieName (LIKE)</label><input id="fName" class="form-control form-control-sm" /></div>
-      <div class="col-md-2"><label class="form-label small mb-0">DealerCode</label><input id="fDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
-      <div class="col-md-2"><label class="form-label small mb-0">IsActive</label><select id="fActive" class="form-select form-select-sm"><option value="">Tất cả</option><option value="1">1</option><option value="0">0</option></select></div>
-      <div class="col-md-3 d-flex gap-1">
+      <div class="col-md-2"><label class="form-label small mb-0">VieName (LIKE)</label><input id="fName" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Từ ngày HL</label><input id="fDateFrom" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Đến ngày HL</label><input id="fDateTo" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-1"><label class="form-label small mb-0">Dealer</label><input id="fDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
+      <div class="col-md-1"><label class="form-label small mb-0">Active</label><select id="fActive" class="form-select form-select-sm"><option value="">All</option><option value="1">1</option><option value="0">0</option></select></div>
+      <div class="col-md-2 d-flex gap-1">
         <button id="btnSearchDL" type="button" class="btn btn-sm btn-primary">SearchDL</button>
-        <button id="btnSearchHQ" type="button" class="btn btn-sm btn-outline-primary">SearchHQ</button>
+        <button id="btnSearchHQ" type="button" class="btn btn-sm btn-outline-primary">HQ</button>
       </div>
     </div>
   </div>
@@ -82,6 +84,7 @@
         <div class="mb-2"><label class="form-label small mb-0">Remark</label><input id="cRemark" class="form-control form-control-sm" /></div>
         <div class="d-flex justify-content-end gap-2">
           <button id="btnReset" type="button" class="btn btn-sm btn-outline-secondary">Làm mới</button>
+          <button id="btnImport" type="button" class="btn btn-sm btn-outline-success">Import</button>
           <button id="btnCreate" type="button" class="btn btn-sm btn-success">Tạo mới</button>
           <button id="btnUpdate" type="button" class="btn btn-sm btn-warning">Cập nhật</button>
         </div>
@@ -103,6 +106,8 @@ async function loadData(mode = "dl") {
   const qs = new URLSearchParams({
     partCode: document.getElementById("fCode").value.trim(),
     vieName: document.getElementById("fName").value.trim(),
+    dateEffectFrom: document.getElementById("fDateFrom").value,
+    dateEffectTo: document.getElementById("fDateTo").value,
     dealerCode: document.getElementById("fDealer").value.trim(),
     isActive: document.getElementById("fActive").value,
     ft_PageIndex: 0, ft_PageSize: 50
@@ -143,6 +148,20 @@ document.getElementById("btnSearchDL").addEventListener("click", () => loadData(
 document.getElementById("btnSearchHQ").addEventListener("click", () => loadData("hq"));
 document.getElementById("btnCreate").addEventListener("click", () => saveItem(false));
 document.getElementById("btnUpdate").addEventListener("click", () => saveItem(true));
+document.getElementById("btnImport").addEventListener("click", async () => {
+  const payload = [{
+    PartCode: document.getElementById("fCode").value.trim() || "PT001",
+    DealerCode: document.getElementById("cDealer").value.trim(),
+    Price: Number(document.getElementById("cPrice").value || 0),
+    DateEffect: document.getElementById("cDate").value,
+    Remark: document.getElementById("cRemark").value.trim()
+  }];
+  const r = await fetch(`${API}/import`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  const j = await r.json();
+  if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+  showAlert(true, j.message || "Import thành công.");
+  await loadData("dl");
+});
 document.getElementById("btnReset").addEventListener("click", () => {
   document.getElementById("cId").value = "";
   document.getElementById("cRemark").value = "";

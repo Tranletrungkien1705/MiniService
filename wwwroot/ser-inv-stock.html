@@ -41,9 +41,10 @@
   <div class="card p-3 mb-3">
     <div class="row g-2 align-items-end">
       <div class="col-md-2"><label class="form-label small mb-0">Mã kho (StockNo)</label><input id="fStockNo" class="form-control form-control-sm mono" /></div>
-      <div class="col-md-3"><label class="form-label small mb-0">Tên kho (LIKE)</label><input id="fName" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Tên kho (LIKE)</label><input id="fName" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Địa chỉ (LIKE)</label><input id="fAddress" class="form-control form-control-sm" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">DealerCode</label><input id="fDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
-      <div class="col-md-2"><label class="form-label small mb-0">Trạng thái</label><select id="fActive" class="form-select form-select-sm"><option value="">Tất cả</option><option value="1">1 - Hoạt động</option><option value="0">0 - Ngừng</option></select></div>
+      <div class="col-md-1"><label class="form-label small mb-0">Trạng thái</label><select id="fActive" class="form-select form-select-sm"><option value="">Tất cả</option><option value="1">1</option><option value="0">0</option></select></div>
       <div class="col-md-3 d-flex gap-1">
         <button id="btnSearchDL" type="button" class="btn btn-sm btn-primary">SearchDL</button>
         <button id="btnSearchHQ" type="button" class="btn btn-sm btn-outline-primary">SearchHQ</button>
@@ -84,9 +85,15 @@
           <div class="col-md-4"><label class="form-label small mb-0">Telephone</label><input id="cTel" class="form-control form-control-sm" /></div>
           <div class="col-md-4"><label class="form-label small mb-0">Email</label><input id="cEmail" class="form-control form-control-sm" /></div>
         </div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-4"><label class="form-label small mb-0">Contact</label><input id="cContact" class="form-control form-control-sm" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">Mobi</label><input id="cMobi" class="form-control form-control-sm" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">Fax</label><input id="cFax" class="form-control form-control-sm" /></div>
+        </div>
         <div class="mb-2"><label class="form-label small mb-0">Description</label><input id="cDesc" class="form-control form-control-sm" /></div>
         <div class="d-flex justify-content-end gap-2">
           <button id="btnReset" type="button" class="btn btn-sm btn-outline-secondary">Làm mới</button>
+          <button id="btnImport" type="button" class="btn btn-sm btn-outline-success">Import</button>
           <button id="btnCreate" type="button" class="btn btn-sm btn-success">Tạo mới (DL)</button>
           <button id="btnUpdate" type="button" class="btn btn-sm btn-warning">Cập nhật</button>
         </div>
@@ -112,6 +119,7 @@ async function loadData(mode = "dl") {
     const qs = new URLSearchParams({
       stockNo: document.getElementById("fStockNo").value.trim(),
       stockName: document.getElementById("fName").value.trim(),
+      address: document.getElementById("fAddress").value.trim(),
       dealerCode: document.getElementById("fDealer").value.trim(),
       isActive: document.getElementById("fActive").value,
       ft_PageIndex: 0, ft_PageSize: 50
@@ -142,6 +150,9 @@ async function saveItem(isUpdate) {
     Manager: document.getElementById("cManager").value.trim(),
     Telephone: document.getElementById("cTel").value.trim(),
     Email: document.getElementById("cEmail").value.trim(),
+    Contact: document.getElementById("cContact").value.trim(),
+    Mobi: document.getElementById("cMobi").value.trim(),
+    Fax: document.getElementById("cFax").value.trim(),
     Description: document.getElementById("cDesc").value.trim(),
     IsActive: document.getElementById("cActive").value
   };
@@ -151,6 +162,23 @@ async function saveItem(isUpdate) {
   showAlert(true, `Đã ${isUpdate ? "cập nhật" : "tạo"} kho ${j.data.stockNo}.`);
   await loadData("dl");
 }
+document.getElementById("btnImport").addEventListener("click", async () => {
+  const payload = [{
+    StockNo: document.getElementById("cStockNo").value.trim(),
+    StockName: document.getElementById("cName").value.trim(),
+    DealerCode: document.getElementById("cDealer").value.trim(),
+    Address: document.getElementById("cAddress").value.trim(),
+    Contact: document.getElementById("cContact").value.trim(),
+    Mobi: document.getElementById("cMobi").value.trim(),
+    Fax: document.getElementById("cFax").value.trim(),
+    Manager: document.getElementById("cManager").value.trim()
+  }];
+  const r = await fetch(`${API}/import`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  const j = await r.json();
+  if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+  showAlert(true, j.message || "Import thành công.");
+  await loadData("dl");
+});
 document.getElementById("btnSearchDL").addEventListener("click", () => loadData("dl"));
 document.getElementById("btnSearchHQ").addEventListener("click", () => loadData("hq"));
 document.getElementById("btnActive").addEventListener("click", () => loadData("active"));

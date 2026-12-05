@@ -64,25 +64,23 @@ public class SerInsuranceContractService(AppDbContext db) : ISerInsuranceContrac
         var q = db.SerInsuranceContracts.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
-            var dc = dealerCode.Trim();
-            q = dealerExact
-                ? q.Where(x => x.DealerCode == dc)
-                : q.Where(x => EF.Functions.Like(x.DealerCode, $"%{dc}%"));
+            var dc = dealerCode.Trim().ToUpperInvariant();
+            q = q.Where(x => x.DealerCode == dc);
         }
         if (!string.IsNullOrWhiteSpace(inContractNo))
         {
-            var pat = $"%{inContractNo.Trim()}%";
-            q = q.Where(x => EF.Functions.Like(x.InContractNo, pat) || EF.Functions.Like(x.InContractCode, pat));
+            var pat = SerDebitPaymentCore.LikePattern(inContractNo);
+            q = q.Where(x => EF.Functions.Like(x.InContractNo, pat, "\\") || EF.Functions.Like(x.InContractCode, pat, "\\"));
         }
         if (!string.IsNullOrWhiteSpace(insNo))
         {
-            var pat = $"%{insNo.Trim()}%";
-            q = q.Where(x => EF.Functions.Like(x.InsNo, pat));
+            var pat = SerDebitPaymentCore.LikePattern(insNo);
+            q = q.Where(x => EF.Functions.Like(x.InsNo, pat, "\\"));
         }
         if (!string.IsNullOrWhiteSpace(insVieName))
         {
-            var pat = $"%{insVieName.Trim()}%";
-            q = q.Where(x => x.InsVieName != null && EF.Functions.Like(x.InsVieName, pat));
+            var pat = SerDebitPaymentCore.LikePattern(insVieName);
+            q = q.Where(x => x.InsVieName != null && EF.Functions.Like(x.InsVieName, pat, "\\"));
         }
         if (!string.IsNullOrWhiteSpace(isActive))
         {
@@ -124,15 +122,37 @@ public class SerInsuranceContractService(AppDbContext db) : ISerInsuranceContrac
 
         var code = insNo.Trim().ToUpperInvariant();
         var today = DateTime.Today;
+        var dc = string.IsNullOrWhiteSpace(dealerCode) ? "" : dealerCode.Trim().ToUpperInvariant();
         var q = db.SerInsuranceContracts.AsNoTracking()
-            .Where(x => x.IsActive == "1" && x.InsNo == code && x.StartDate <= today && x.FinishDate >= today && x.PaymentLimit >= insuranceAmount.Value);
-        if (!string.IsNullOrWhiteSpace(dealerCode))
-        {
-            var dc = dealerCode.Trim();
+            .Where(x => x.IsActive == "1" && x.InsNo == code);
+        if (!string.IsNullOrWhiteSpace(dc))
             q = q.Where(x => x.DealerCode == dc);
-        }
-        var items = await q.OrderByDescending(x => x.FinishDate).ToListAsync();
-        return new(true, 200, "0", "OK", new { Lst_Ser_InsuranceContract = items.Select(Project).ToList() });
+        var allForIns = await q.OrderByDescending(x => x.FinishDate).ToListAsync();
+        var validContracts = allForIns.Where(x => x.StartDate <= today && x.FinishDate >= today).ToList();
+
+        // Tính công nợ hiện tại của hãng bảo hiểm (tránh SumAsync trên decimal)
+        var debitAmts = await db.SerCusDebits.AsNoTracking()
+            .Where(d => d.DebitType == "2" && d.InsNo == code && (string.IsNullOrWhiteSpace(dc) || d.DealerCode == dc))
+            .Select(d => d.DebitAmount).ToListAsync();
+        var payAmts = await db.SerPayments.AsNoTracking()
+            .Where(p => p.PaymentType == "2" && p.InsNo == code && (string.IsNullOrWhiteSpace(dc) || p.DealerCode == dc))
+            .Select(p => p.PaymentAmount).ToListAsync();
+        var currentDebt = debitAmts.Sum() - payAmts.Sum();
+
+        var isExpired = validContracts.Count == 0;
+        var activeContract = validContracts.FirstOrDefault() ?? allForIns.FirstOrDefault();
+        var isOverPaymentLimit = activeContract != null && (currentDebt + insuranceAmount.Value) > activeContract.PaymentLimit;
+        var insEntity = await db.SerInsurances.AsNoTracking().FirstOrDefaultAsync(i => i.InsNo == code && (string.IsNullOrWhiteSpace(dc) || i.DealerCode == dc));
+
+        return new(true, 200, "0", "OK", new
+        {
+            InsNo = code,
+            InsName = activeContract?.InsVieName ?? insEntity?.InsVieName ?? code,
+            IsExpired = isExpired ? "1" : "0",
+            IsOverPaymentLimit = isOverPaymentLimit ? "1" : "0",
+            CurrentDebt = currentDebt,
+            Lst_Ser_InsuranceContract = validContracts.Where(x => x.PaymentLimit >= insuranceAmount.Value).Select(Project).ToList()
+        });
     }
 
     public async Task<SerApiResult<object>> CreateDLAsync(SerInsuranceContractDto? rq, string? scopedDealer, string actor)
@@ -158,12 +178,17 @@ public class SerInsuranceContractService(AppDbContext db) : ISerInsuranceContrac
         if (rq.PaymentLimit.Value < 0)
             return new(false, 400, "ErrCarSv.Ser_InsuranceContract_CreateDL_PaymentLimitSmallthanZero", "Hạn mức thanh toán phải >= 0.", null);
 
-        var dealer = !string.IsNullOrWhiteSpace(scopedDealer) ? scopedDealer.Trim() : (rq.DealerCode?.Trim() ?? "VNN054");
+        var dealer = !string.IsNullOrWhiteSpace(scopedDealer) ? scopedDealer.Trim().ToUpperInvariant() : (rq.DealerCode?.Trim().ToUpperInvariant() ?? "VNN054");
         var contractNo = rq.InContractNo.Trim().ToUpperInvariant();
         var insNo = rq.InsNo.Trim().ToUpperInvariant();
 
         if (await db.SerInsuranceContracts.AnyAsync(x => x.DealerCode == dealer && x.InContractNo == contractNo))
             return new(false, 409, "ErrCarSv.Ser_InsuranceContract_CreateDL_InContractNo_Exist", $"Số hợp đồng {contractNo} đã tồn tại tại đại lý {dealer}.", null);
+
+        var startD = rq.StartDate.Value.Date;
+        var finishD = rq.FinishDate.Value.Date;
+        if (await db.SerInsuranceContracts.AnyAsync(x => x.DealerCode == dealer && x.InsNo == insNo && x.IsActive == "1" && x.StartDate <= finishD && x.FinishDate >= startD))
+            return new(false, 400, "ErrCarSv.Ser_InsContractCheckTime", $"Hãng bảo hiểm {insNo} đã có hợp đồng hiệu lực trùng khoảng thời gian.", null);
 
         var ins = await db.SerInsurances.AsNoTracking().FirstOrDefaultAsync(x => x.InsNo == insNo);
         var now = DateTime.Now;
@@ -218,12 +243,13 @@ public class SerInsuranceContractService(AppDbContext db) : ISerInsuranceContrac
             return new(false, 400, "ErrCarSv.Ser_InsuranceContract_UpdateDL_PaymentLimitSmallthanZero", "Hạn mức thanh toán phải >= 0.", null);
 
         var contractNo = rq.InContractNo.Trim().ToUpperInvariant();
-        if (await db.SerInsuranceContracts.AnyAsync(x => x.Id != entity.Id && x.DealerCode == entity.DealerCode && x.InContractNo == contractNo))
+        var insNoUpd = rq.InsNo.Trim().ToUpperInvariant();
+        if (await db.SerInsuranceContracts.AnyAsync(x => x.Id != entity.Id && x.DealerCode == entity.DealerCode && x.InContractNo == contractNo && x.InsNo == insNoUpd && x.IsActive == "1"))
             return new(false, 409, "ErrCarSv.Ser_InsuranceContract_UpdateDL_InContractNo_Exist", $"Số hợp đồng {contractNo} đã tồn tại.", null);
 
         entity.InContractNo = contractNo;
         entity.InContractCode = rq.InContractCode.Trim().ToUpperInvariant();
-        entity.InsNo = rq.InsNo.Trim().ToUpperInvariant();
+        entity.InsNo = insNoUpd;
         entity.StartDate = newStart;
         entity.FinishDate = newFinish;
         if (!string.IsNullOrWhiteSpace(rq.TypePayment)) entity.TypePayment = rq.TypePayment.Trim();
@@ -244,16 +270,18 @@ public class SerInsuranceContractService(AppDbContext db) : ISerInsuranceContrac
         var q = db.SerInsuranceContracts.Where(x => x.Id == inContractId);
         if (!string.IsNullOrWhiteSpace(scopedDealer))
         {
-            var dc = scopedDealer.Trim();
+            var dc = scopedDealer.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
         var entity = await q.FirstOrDefaultAsync();
         if (entity == null)
             return new(false, 404, "ErrCarSv.Ser_InsuranceContract_Delete_InvalidInput", $"Không tìm thấy hợp đồng ID {inContractId}.", null);
 
-        db.SerInsuranceContracts.Remove(entity);
+        entity.IsActive = "0";
+        entity.LogLUDateTime = DateTime.Now;
+        entity.LogLUBy = actor;
         await db.SaveChangesAsync();
-        return new(true, 200, "0", "Deleted", new { InContractID = inContractId, DeletedBy = actor });
+        return new(true, 200, "0", "Deleted", new { InContractID = inContractId, IsActive = "0", DeletedBy = actor });
     }
 
     public async Task<SerApiResult<object>> ImportAsync(List<SerInsuranceContractDto>? rows, string? scopedDealer, string actor)
@@ -262,15 +290,29 @@ public class SerInsuranceContractService(AppDbContext db) : ISerInsuranceContrac
             return new(false, 400, "ErrCarSv.Ser_InsuranceContract_Create_InvalidInput", "Danh sách import hợp đồng bảo hiểm trống.", null);
 
         await using var tx = await db.Database.BeginTransactionAsync();
-        var imported = new List<object>();
-        foreach (var r in rows)
+        try
         {
-            var res = await CreateDLAsync(r, scopedDealer, actor);
-            if (!res.Ok) return res;
-            if (res.Data != null) imported.Add(res.Data);
+            var imported = new List<object>();
+            foreach (var r in rows)
+            {
+                var res = await CreateDLAsync(r, scopedDealer, actor);
+                if (!res.Ok)
+                {
+                    await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
+                    return res;
+                }
+                if (res.Data != null) imported.Add(res.Data);
+            }
+            await tx.CommitAsync();
+            return new(true, 200, "0", $"Imported {imported.Count} hợp đồng.", imported);
         }
-        await tx.CommitAsync();
-        return new(true, 200, "0", $"Imported {imported.Count} hợp đồng.", imported);
+        catch
+        {
+            await tx.RollbackAsync();
+            db.ChangeTracker.Clear();
+            throw;
+        }
     }
 
     public byte[] ExportTemplateCsv()

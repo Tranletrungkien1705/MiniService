@@ -34,7 +34,11 @@ public class SerInvStockApiController(ISerInvStockService svc) : ControllerBase
     public async Task<IActionResult> SearchHQ(
         [FromQuery] string? stockNo, [FromQuery] string? dealerCode, [FromQuery] string? stockName, [FromQuery] string? address, [FromQuery] string? isActive,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.SearchHQAsync(stockNo, dealerCode, stockName, address, isActive, ft_PageIndex, ft_PageSize));
+    {
+        if (ResolveDealerScope(null) != null)
+            return StatusCode(403, new { ok = false, errorCode = "ErrCarSv.Sys_Access_CheckDeny", error = "Người dùng đại lý không có quyền truy cập endpoint HQ." });
+        return Ok(await svc.SearchHQAsync(stockNo, dealerCode, stockName, address, isActive, ft_PageIndex, ft_PageSize));
+    }
 
     [HttpGet("search-dl")]
     public async Task<IActionResult> SearchDL(
@@ -48,7 +52,11 @@ public class SerInvStockApiController(ISerInvStockService svc) : ControllerBase
 
     [HttpGet("by-code-hq/{stockNo?}")]
     public async Task<IActionResult> GetByStockNoHQ(string? stockNo, [FromQuery] string? dealerCode)
-        => ToActionResult(await svc.GetByStockNoHQAsync(stockNo, dealerCode));
+    {
+        if (ResolveDealerScope(null) != null)
+            return StatusCode(403, new { ok = false, errorCode = "ErrCarSv.Sys_Access_CheckDeny", error = "Người dùng đại lý không có quyền truy cập endpoint HQ." });
+        return ToActionResult(await svc.GetByStockNoHQAsync(stockNo, dealerCode));
+    }
 
     [HttpGet("by-code-dl/{stockNo?}")]
     public async Task<IActionResult> GetByStockNoDL(string? stockNo, [FromQuery] string? dealerCode)
@@ -93,7 +101,11 @@ public class SerInvStockApiController(ISerInvStockService svc) : ControllerBase
 
     [HttpGet("export-hq")]
     public async Task<IActionResult> ExportHQ([FromQuery] string? stockNo, [FromQuery] string? dealerCode, [FromQuery] string? stockName, [FromQuery] string? address, [FromQuery] string? isActive)
-        => File(await svc.ExportCsvAsync(stockNo, dealerCode, stockName, address, isActive, dealerExact: false), "text/csv; charset=utf-8", "Ser_Inv_Stock_HQ.csv");
+    {
+        if (ResolveDealerScope(null) != null)
+            return StatusCode(403, new { ok = false, errorCode = "ErrCarSv.Sys_Access_CheckDeny", error = "Người dùng đại lý không có quyền truy cập endpoint HQ." });
+        return File(await svc.ExportCsvAsync(stockNo, dealerCode, stockName, address, isActive, dealerExact: false), "text/csv; charset=utf-8", "Ser_Inv_Stock_HQ.csv");
+    }
 
     [HttpGet("export")]
     [HttpGet("export-dl")]

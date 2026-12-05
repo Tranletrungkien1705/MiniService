@@ -34,7 +34,11 @@ public class SerCustomerGroupApiController(ISerCustomerGroupService svc) : Contr
     public async Task<IActionResult> SearchHQ(
         [FromQuery] string? groupNo, [FromQuery] string? groupName, [FromQuery] string? address, [FromQuery] string? dealerCode,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.SearchHQAsync(groupNo, groupName, address, dealerCode, ft_PageIndex, ft_PageSize));
+    {
+        if (ResolveDealerScope(null) != null)
+            return StatusCode(403, new { ok = false, errorCode = "ErrCarSv.Sys_Access_CheckDeny", error = "Người dùng đại lý không có quyền truy cập endpoint HQ." });
+        return Ok(await svc.SearchHQAsync(groupNo, groupName, address, dealerCode, ft_PageIndex, ft_PageSize));
+    }
 
     [HttpGet("search-dl")]
     public async Task<IActionResult> SearchDL(
@@ -68,7 +72,11 @@ public class SerCustomerGroupApiController(ISerCustomerGroupService svc) : Contr
 
     [HttpGet("export-hq")]
     public async Task<IActionResult> ExportHQ([FromQuery] string? groupNo, [FromQuery] string? groupName, [FromQuery] string? address, [FromQuery] string? dealerCode)
-        => File(await svc.ExportCsvAsync(groupNo, groupName, address, dealerCode, dealerExact: false), "text/csv; charset=utf-8", "Ser_CustomerGroup_HQ.csv");
+    {
+        if (ResolveDealerScope(null) != null)
+            return StatusCode(403, new { ok = false, errorCode = "ErrCarSv.Sys_Access_CheckDeny", error = "Người dùng đại lý không có quyền truy cập endpoint HQ." });
+        return File(await svc.ExportCsvAsync(groupNo, groupName, address, dealerCode, dealerExact: false), "text/csv; charset=utf-8", "Ser_CustomerGroup_HQ.csv");
+    }
 
     [HttpGet("export")]
     [HttpGet("export-dl")]

@@ -130,7 +130,7 @@ public class SerInvStockAdj : IOrgOwned
     public string DealerCode { get; set; } = "";            // DealerCode — Mã đại lý
     public string StockAdjNo { get; set; } = "";            // StockAdjNo — Số phiếu điều chuyển
     public DateTime StockAdjDate { get; set; } = DateTime.Now; // StockAdjDate — Ngày điều chuyển
-    public string Status { get; set; } = "1";               // Status — "1": Mới tạo, "2": Hoàn thành, "5": Đã hủy
+    public string Status { get; set; } = "0";               // Status — "0": Mới tạo (Create), "1": Kết thúc (Finished)
     public string? UserCreate { get; set; }                 // UserCreate — Mã người điều chuyển
     public string? UserName { get; set; }                   // UserName — Tên người điều chuyển
     public string? Remark { get; set; }                     // Remark — Ghi chú

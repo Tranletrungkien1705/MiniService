@@ -137,6 +137,15 @@ builder.Services.AddScoped<ISerServicePackageService, SerServicePackageService>(
 builder.Services.AddScoped<ISerInsuranceContractService, SerInsuranceContractService>();
 builder.Services.AddScoped<ISerCustomerGroupService, SerCustomerGroupService>();
 builder.Services.AddScoped<ISerAssignmentWorkService, SerAssignmentWorkService>();
+// Wave 13 services
+builder.Services.AddScoped<ISerCusDebitPaymentService, SerCusDebitPaymentService>();
+builder.Services.AddScoped<ISerInsuranceDebitPaymentService, SerInsuranceDebitPaymentService>();
+builder.Services.AddScoped<ISerSupplierDebitPaymentService, SerSupplierDebitPaymentService>();
+builder.Services.AddScoped<ISerPaymentService, SerPaymentService>();
+builder.Services.AddScoped<ITSTMstPartTypeService, TSTMstPartTypeService>();
+builder.Services.AddScoped<ITSTMstPartGroupService, TSTMstPartGroupService>();
+builder.Services.AddScoped<ITSTMstPartService, TSTMstPartService>();
+builder.Services.AddScoped<ITSTMstExchangeUnitService, TSTMstExchangeUnitService>();
 // SSO chung: tin token MiniSSO (OIDC RS256).
 var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>

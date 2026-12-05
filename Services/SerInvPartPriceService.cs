@@ -20,8 +20,8 @@ public class SerInvPartPriceDto
 
 public interface ISerInvPartPriceService
 {
-    Task<SerPagedData<object>> SearchHQAsync(string? partCode, string? vieName, string? dealerCode, DateTime? dateEffectFrom, DateTime? dateEffectTo, string? isActive, int pageIndex, int pageSize);
-    Task<SerPagedData<object>> SearchDLAsync(string? partCode, string? vieName, string? dealerCode, DateTime? dateEffectFrom, DateTime? dateEffectTo, string? isActive, int pageIndex, int pageSize);
+    Task<SerPagedData<object>> SearchHQAsync(string? partCode, string? vieName, string? dealerCode, DateTime? dateEffectFrom, DateTime? dateEffectTo, string? isActive, int? partPriceId, string? partIdList, string? engName, string? remark, int pageIndex, int pageSize);
+    Task<SerPagedData<object>> SearchDLAsync(string? partCode, string? vieName, string? dealerCode, DateTime? dateEffectFrom, DateTime? dateEffectTo, string? isActive, int? partPriceId, string? partIdList, string? engName, string? remark, int pageIndex, int pageSize);
     Task<SerApiResult<object>> CreateAsync(SerInvPartPriceDto? rq, string? scopedDealer, string actor);
     Task<SerApiResult<object>> UpdateAsync(SerInvPartPriceDto? rq, string? scopedDealer, string actor);
     Task<SerApiResult<object>> DeleteAsync(int partPriceId, string? scopedDealer, string actor);
@@ -58,25 +58,41 @@ public class SerInvPartPriceService(AppDbContext db) : ISerInvPartPriceService
         x.LogLUBy
     };
 
-    private IQueryable<SerInvPartPrice> BuildQuery(string? partCode, string? vieName, string? dealerCode, bool dealerExact, DateTime? dateEffectFrom, DateTime? dateEffectTo, string? isActive)
+    private IQueryable<SerInvPartPrice> BuildQuery(string? partCode, string? vieName, string? dealerCode, bool dealerExact, DateTime? dateEffectFrom, DateTime? dateEffectTo, string? isActive, int? partPriceId = null, string? partIdList = null, string? engName = null, string? remark = null)
     {
         var q = db.SerInvPartPrices.AsNoTracking().AsQueryable();
+        if (partPriceId.HasValue && partPriceId.Value > 0)
+            q = q.Where(x => x.Id == partPriceId.Value);
+        if (!string.IsNullOrWhiteSpace(partIdList))
+        {
+            var ids = partIdList.Split([',', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(s => int.TryParse(s, out var id) ? id : 0).Where(id => id > 0).ToList();
+            if (ids.Count > 0) q = q.Where(x => ids.Contains(x.PartID));
+        }
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
-            var dc = dealerCode.Trim();
-            q = dealerExact
-                ? q.Where(x => x.DealerCode == dc)
-                : q.Where(x => EF.Functions.Like(x.DealerCode, $"%{dc}%"));
+            var dc = dealerCode.Trim().ToUpperInvariant();
+            q = q.Where(x => x.DealerCode == dc);
         }
         if (!string.IsNullOrWhiteSpace(partCode))
         {
-            var pat = $"%{partCode.Trim()}%";
-            q = q.Where(x => EF.Functions.Like(x.PartCode, pat));
+            var pat = SerDebitPaymentCore.LikePattern(partCode);
+            q = q.Where(x => EF.Functions.Like(x.PartCode, pat, "\\"));
         }
         if (!string.IsNullOrWhiteSpace(vieName))
         {
-            var pat = $"%{vieName.Trim()}%";
-            q = q.Where(x => (x.VieName != null && EF.Functions.Like(x.VieName, pat)) || (x.EngName != null && EF.Functions.Like(x.EngName, pat)));
+            var pat = SerDebitPaymentCore.LikePattern(vieName);
+            q = q.Where(x => (x.VieName != null && EF.Functions.Like(x.VieName, pat, "\\")) || (x.EngName != null && EF.Functions.Like(x.EngName, pat, "\\")));
+        }
+        if (!string.IsNullOrWhiteSpace(engName))
+        {
+            var pat = SerDebitPaymentCore.LikePattern(engName);
+            q = q.Where(x => x.EngName != null && EF.Functions.Like(x.EngName, pat, "\\"));
+        }
+        if (!string.IsNullOrWhiteSpace(remark))
+        {
+            var pat = SerDebitPaymentCore.LikePattern(remark);
+            q = q.Where(x => x.Remark != null && EF.Functions.Like(x.Remark, pat, "\\"));
         }
         if (dateEffectFrom.HasValue)
         {
@@ -110,11 +126,11 @@ public class SerInvPartPriceService(AppDbContext db) : ISerInvPartPriceService
         return new SerPagedData<object>(items, pageIndex, pageSize, total, pageCount);
     }
 
-    public Task<SerPagedData<object>> SearchHQAsync(string? partCode, string? vieName, string? dealerCode, DateTime? dateEffectFrom, DateTime? dateEffectTo, string? isActive, int pageIndex, int pageSize)
-        => PageAsync(BuildQuery(partCode, vieName, dealerCode, dealerExact: false, dateEffectFrom, dateEffectTo, isActive), pageIndex, pageSize);
+    public Task<SerPagedData<object>> SearchHQAsync(string? partCode, string? vieName, string? dealerCode, DateTime? dateEffectFrom, DateTime? dateEffectTo, string? isActive, int? partPriceId, string? partIdList, string? engName, string? remark, int pageIndex, int pageSize)
+        => PageAsync(BuildQuery(partCode, vieName, dealerCode, dealerExact: false, dateEffectFrom, dateEffectTo, isActive, partPriceId, partIdList, engName, remark), pageIndex, pageSize);
 
-    public Task<SerPagedData<object>> SearchDLAsync(string? partCode, string? vieName, string? dealerCode, DateTime? dateEffectFrom, DateTime? dateEffectTo, string? isActive, int pageIndex, int pageSize)
-        => PageAsync(BuildQuery(partCode, vieName, dealerCode, dealerExact: true, dateEffectFrom, dateEffectTo, isActive), pageIndex, pageSize);
+    public Task<SerPagedData<object>> SearchDLAsync(string? partCode, string? vieName, string? dealerCode, DateTime? dateEffectFrom, DateTime? dateEffectTo, string? isActive, int? partPriceId, string? partIdList, string? engName, string? remark, int pageIndex, int pageSize)
+        => PageAsync(BuildQuery(partCode, vieName, dealerCode, dealerExact: true, dateEffectFrom, dateEffectTo, isActive, partPriceId, partIdList, engName, remark), pageIndex, pageSize);
 
     public async Task<SerApiResult<object>> CreateAsync(SerInvPartPriceDto? rq, string? scopedDealer, string actor)
     {
@@ -223,16 +239,22 @@ public class SerInvPartPriceService(AppDbContext db) : ISerInvPartPriceService
         var q = db.SerInvPartPrices.Where(x => x.Id == partPriceId);
         if (!string.IsNullOrWhiteSpace(scopedDealer))
         {
-            var dc = scopedDealer.Trim();
+            var dc = scopedDealer.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
         var entity = await q.FirstOrDefaultAsync();
         if (entity == null)
             return new(false, 404, "ErrCarSv.Ser_Inv_PartPrice_Delete_InvalidPartPriceID", $"Không tìm thấy bảng giá ID {partPriceId}.", null);
+        if (entity.IsActive != "1")
+            return new(false, 400, "ErrCarSv.Ser_PartPrice_NotActive", $"Bảng giá ID {partPriceId} đã ngừng hoạt động.", null);
+        if (entity.FlagInTST == "1")
+            return new(false, 400, "Ser_Mst_Part_PartCode_Is_FlagInTST", $"Không cho xóa bảng giá phụ tùng TST {entity.PartCode}.", null);
 
-        db.SerInvPartPrices.Remove(entity);
+        entity.IsActive = "0";
+        entity.LogLUDateTime = DateTime.Now;
+        entity.LogLUBy = actor;
         await db.SaveChangesAsync();
-        return new(true, 200, "0", "Deleted", new { PartPriceID = partPriceId, DeletedBy = actor });
+        return new(true, 200, "0", "Deleted", new { PartPriceID = partPriceId, IsActive = "0", DeletedBy = actor });
     }
 
     public async Task<SerApiResult<object>> ImportAsync(List<SerInvPartPriceDto>? rows, string? scopedDealer, string actor)
@@ -241,56 +263,104 @@ public class SerInvPartPriceService(AppDbContext db) : ISerInvPartPriceService
             return new(false, 400, "ErrCarSv.Ser_Inv_PartPrice_Import_InvalidExcelFile", "Danh sách import bảng giá trống.", null);
 
         await using var tx = await db.Database.BeginTransactionAsync();
-        var imported = new List<object>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var r in rows)
+        try
         {
-            if (string.IsNullOrWhiteSpace(r.PartCode))
-                return new(false, 400, "ErrCarSv.Ser_Inv_PartPrice_Import_InvalidPartCode", "Thiếu mã phụ tùng (PartCode).", null);
-            if (!r.Price.HasValue)
-                return new(false, 400, "ErrCarSv.Ser_Inv_PartPrice_Import_InvalidPrice", "Thiếu giá bán (Price).", null);
-            if (r.Price.Value < 0)
-                return new(false, 400, "ErrCarSv.Ser_Inv_PartPrice_Import_InvalidPriceFormat", "Giá bán không hợp lệ.", null);
-            if (!r.DateEffect.HasValue)
-                return new(false, 400, "ErrCarSv.Ser_Inv_PartPrice_Import_InvalidDateEffect", "Thiếu ngày hiệu lực (DateEffect).", null);
+            var imported = new List<object>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            var partCode = r.PartCode.Trim();
-            var dealer = !string.IsNullOrWhiteSpace(scopedDealer) ? scopedDealer.Trim() : (r.DealerCode?.Trim() ?? "VNN054");
-            var part = await db.Parts.FirstOrDefaultAsync(p => p.Code == partCode && (p.DealerCode == dealer || p.DealerCode == null || p.DealerCode == ""));
-            if (part == null)
-                return new(false, 404, "ErrCarSv.Ser_Inv_PartPrice_Import_PartCodeNotFound", $"Không tìm thấy mã phụ tùng {partCode}.", null);
-
-            var dtEff = r.DateEffect.Value.Date;
-            var dupKey = $"{dealer}::{part.Id}::{dtEff:yyyy-MM-dd}";
-            if (!seen.Add(dupKey))
-                return new(false, 400, "ErrCarSv.Ser_Inv_PartPrice_Import_DuplicateData", $"Trùng dữ liệu phụ tùng {partCode} ngày {dtEff:yyyy-MM-dd}.", null);
-
-            var now = DateTime.Now;
-            var entity = new SerInvPartPrice
+            foreach (var r in rows)
             {
-                DealerCode = dealer,
-                PartID = part.Id,
-                PartCode = part.Code,
-                VieName = part.Name,
-                EngName = part.EngName,
-                Price = part.FlagInTST == "1" && part.TSTPrice > 0 ? part.TSTPrice : r.Price.Value,
-                DateEffect = dtEff,
-                Remark = r.Remark?.Trim(),
-                FlagInTST = part.FlagInTST,
-                IsActive = "1",
-                CreatedDate = now,
-                CreatedBy = actor,
-                LogLUDateTime = now,
-                LogLUBy = actor
-            };
-            db.SerInvPartPrices.Add(entity);
-            imported.Add(Project(entity, part));
-        }
+                if (string.IsNullOrWhiteSpace(r.PartCode))
+                {
+                    await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
+                    return new(false, 400, "ErrCarSv.Ser_Inv_PartPrice_Import_InvalidPartCode", "Thiếu mã phụ tùng (PartCode).", null);
+                }
+                if (!r.Price.HasValue)
+                {
+                    await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
+                    return new(false, 400, "ErrCarSv.Ser_Inv_PartPrice_Import_InvalidPrice", "Thiếu giá bán (Price).", null);
+                }
+                if (r.Price.Value < 0)
+                {
+                    await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
+                    return new(false, 400, "ErrCarSv.Ser_Inv_PartPrice_Import_InvalidPriceFormat", "Giá bán không hợp lệ.", null);
+                }
+                if (!r.DateEffect.HasValue)
+                {
+                    await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
+                    return new(false, 400, "ErrCarSv.Ser_Inv_PartPrice_Import_InvalidDateEffect", "Thiếu ngày hiệu lực (DateEffect).", null);
+                }
 
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-        return new(true, 200, "0", $"Imported {imported.Count} bảng giá.", imported);
+                var partCode = r.PartCode.Trim();
+                var dealer = !string.IsNullOrWhiteSpace(scopedDealer) ? scopedDealer.Trim().ToUpperInvariant() : (r.DealerCode?.Trim().ToUpperInvariant() ?? "VNN054");
+                var part = await db.Parts.FirstOrDefaultAsync(p => p.Code == partCode && (p.DealerCode == dealer || p.DealerCode == null || p.DealerCode == ""));
+                if (part == null)
+                {
+                    await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
+                    return new(false, 404, "ErrCarSv.Ser_Inv_PartPrice_Import_PartCodeNotFound", $"Không tìm thấy mã phụ tùng {partCode}.", null);
+                }
+                if (part.FlagInTST == "1")
+                    continue; // BizCarSv.Master.cs: bỏ qua phụ tùng TST khi import bảng giá đại lý
+
+                var dtEff = r.DateEffect.Value.Date;
+                var dupKey = $"{dealer}::{part.Id}::{dtEff:yyyy-MM-dd}";
+                if (!seen.Add(dupKey))
+                {
+                    await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
+                    return new(false, 400, "ErrCarSv.Ser_Inv_PartPrice_Import_DuplicateData", $"Trùng dữ liệu phụ tùng {partCode} ngày {dtEff:yyyy-MM-dd}.", null);
+                }
+
+                var now = DateTime.Now;
+                var existing = await db.SerInvPartPrices.FirstOrDefaultAsync(x => x.DealerCode == dealer && x.PartID == part.Id && x.DateEffect == dtEff);
+                if (existing != null)
+                {
+                    existing.Price = r.Price.Value;
+                    if (r.Remark != null) existing.Remark = r.Remark.Trim();
+                    existing.IsActive = "1";
+                    existing.LogLUDateTime = now;
+                    existing.LogLUBy = actor;
+                    imported.Add(Project(existing, part));
+                }
+                else
+                {
+                    var entity = new SerInvPartPrice
+                    {
+                        DealerCode = dealer,
+                        PartID = part.Id,
+                        PartCode = part.Code,
+                        VieName = part.Name,
+                        EngName = part.EngName,
+                        Price = r.Price.Value,
+                        DateEffect = dtEff,
+                        Remark = r.Remark?.Trim(),
+                        FlagInTST = part.FlagInTST,
+                        IsActive = "1",
+                        CreatedDate = now,
+                        CreatedBy = actor,
+                        LogLUDateTime = now,
+                        LogLUBy = actor
+                    };
+                    db.SerInvPartPrices.Add(entity);
+                    imported.Add(Project(entity, part));
+                }
+            }
+
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return new(true, 200, "0", $"Imported {imported.Count} bảng giá.", imported);
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            db.ChangeTracker.Clear();
+            throw;
+        }
     }
 
     public byte[] ExportTemplateCsv()

@@ -34,7 +34,11 @@ public class SerServicePackageApiController(ISerServicePackageService svc) : Con
     public async Task<IActionResult> SearchHQ(
         [FromQuery] string? servicePackageNo, [FromQuery] string? servicePackageName, [FromQuery] string? dealerCode, [FromQuery] string? isPublicFlag,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.SearchHQAsync(servicePackageNo, servicePackageName, dealerCode, isPublicFlag, ft_PageIndex, ft_PageSize));
+    {
+        if (ResolveDealerScope(null) != null)
+            return StatusCode(403, new { ok = false, errorCode = "ErrCarSv.Sys_Access_CheckDeny", error = "Người dùng đại lý không có quyền truy cập endpoint HQ." });
+        return Ok(await svc.SearchHQAsync(servicePackageNo, servicePackageName, dealerCode, isPublicFlag, ft_PageIndex, ft_PageSize));
+    }
 
     [HttpGet("search-dl")]
     public async Task<IActionResult> SearchDL(
@@ -50,7 +54,11 @@ public class SerServicePackageApiController(ISerServicePackageService svc) : Con
 
     [HttpGet("by-id-hq/{servicePackageId:int}")]
     public async Task<IActionResult> GetByIdHQ(int servicePackageId, [FromQuery] string? dealerCode)
-        => ToActionResult(await svc.GetByIdHQAsync(servicePackageId, dealerCode));
+    {
+        if (ResolveDealerScope(null) != null)
+            return StatusCode(403, new { ok = false, errorCode = "ErrCarSv.Sys_Access_CheckDeny", error = "Người dùng đại lý không có quyền truy cập endpoint HQ." });
+        return ToActionResult(await svc.GetByIdHQAsync(servicePackageId, dealerCode));
+    }
 
     [HttpGet("{servicePackageId:int}")]
     public async Task<IActionResult> GetByIdDL(int servicePackageId, [FromQuery] string? dealerCode)

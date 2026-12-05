@@ -34,7 +34,11 @@ public class SerInsuranceContractApiController(ISerInsuranceContractService svc)
     public async Task<IActionResult> SearchHQ(
         [FromQuery] string? inContractNo, [FromQuery] string? insNo, [FromQuery] string? insVieName, [FromQuery] string? dealerCode, [FromQuery] string? isActive,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.SearchHQAsync(inContractNo, insNo, insVieName, dealerCode, isActive, ft_PageIndex, ft_PageSize));
+    {
+        if (ResolveDealerScope(null) != null)
+            return StatusCode(403, new { ok = false, errorCode = "ErrCarSv.Sys_Access_CheckDeny", error = "Người dùng đại lý không có quyền truy cập endpoint HQ." });
+        return Ok(await svc.SearchHQAsync(inContractNo, insNo, insVieName, dealerCode, isActive, ft_PageIndex, ft_PageSize));
+    }
 
     [HttpGet("search-dl")]
     public async Task<IActionResult> SearchDL(

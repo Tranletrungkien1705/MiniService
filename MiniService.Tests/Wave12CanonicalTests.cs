@@ -163,10 +163,19 @@ public class Wave12CanonicalTests
         Assert.Equal(200, upd.HttpStatus);
         Assert.Equal("Giá tháng tới", Prop<string>(upd.Data!, "remark"));
 
-        // Cross-dealer Update / Delete blocked (404)
+        // Cross-dealer Update / Delete blocked (404), soft-delete IsActive = "0"
         var otherCtrl = new SerInvPartPriceApiController(env.PriceSvc) { ControllerContext = DealerUserContext("HN001") };
         Assert.IsType<NotFoundObjectResult>(await otherCtrl.Update(new SerInvPartPriceDto { PartPriceID = id, Price = 100m }));
         Assert.IsType<NotFoundObjectResult>(await otherCtrl.Delete(id));
+        Assert.Equal(403, Assert.IsType<ObjectResult>(await otherCtrl.SearchHQ(null, null, null, null, null, null, null, null, null, null)).StatusCode);
+
+        var del = await env.PriceSvc.DeleteAsync(id, "VNN054", "t");
+        Assert.Equal(200, del.HttpStatus);
+        Assert.Equal("0", (await env.Db.SerInvPartPrices.FirstAsync(x => x.Id == id)).IsActive);
+        // Deleting inactive row again -> 400 Ser_PartPrice_NotActive
+        var delAgain = await env.PriceSvc.DeleteAsync(id, "VNN054", "t");
+        Assert.Equal(400, delAgain.HttpStatus);
+        Assert.Equal("ErrCarSv.Ser_PartPrice_NotActive", delAgain.ErrorCode);
     }
 
     [Fact]
@@ -196,10 +205,10 @@ public class Wave12CanonicalTests
         Assert.IsType<NotFoundObjectResult>(await otherCtrl.RejectDL(id, "VNN054", "Hack"));
         Assert.IsType<NotFoundObjectResult>(await otherCtrl.DeleteDL(id, "VNN054"));
 
-        // Reject by owning dealer -> Status = "5"
+        // Reject by owning dealer -> Status = "3" (Const.Main.cs StockOutOrderStatus.Reject)
         var rej = await env.OutOrderSvc.RejectDLAsync(id, "VNN054", "Hết nhu cầu", "t");
         Assert.Equal(200, rej.HttpStatus);
-        Assert.Equal("5", Prop<string>(rej.Data!, "status"));
+        Assert.Equal("3", Prop<string>(rej.Data!, "status"));
     }
 
     [Fact]
@@ -271,10 +280,15 @@ public class Wave12CanonicalTests
         var svcs = Prop<List<JsonElement>>(forRo.Data!, "lst_Ser_ServicePackageServiceItems");
         Assert.Equal(svcItem.Price, svcs[0].GetProperty("price").GetDecimal());
 
-        // Cross-dealer Update / Delete blocked (404)
+        // Cross-dealer Update / Delete blocked (404) + HQ search blocked (403) + BDD ExpenseType validation
         var otherCtrl = new SerServicePackageApiController(env.PkgSvc) { ControllerContext = DealerUserContext("HN001") };
         Assert.IsType<NotFoundObjectResult>(await otherCtrl.Update(new SerServicePackageDto { ServicePackageID = id, ServicePackageNo = "PKG-20K", ServicePackageName = "Hack" }));
         Assert.IsType<NotFoundObjectResult>(await otherCtrl.Delete(id, "VNN054"));
+        Assert.Equal(403, Assert.IsType<ObjectResult>(await otherCtrl.SearchHQ(null, null, null, null)).StatusCode);
+
+        var noSvc = await env.PkgSvc.CreateAsync(new SerServicePackageDto { DealerCode = "VNN054", ServicePackageNo = "PKG-EMPTY", ServicePackageName = "Empty" }, "VNN054", "t");
+        Assert.Equal(400, noSvc.HttpStatus);
+        Assert.Equal("ErrCarSv.SerServicePackageCreate_ServiceTableNotBlank", noSvc.ErrorCode);
     }
 
     [Fact]
@@ -291,9 +305,18 @@ public class Wave12CanonicalTests
         Assert.Equal(400, badDate.HttpStatus);
         Assert.Equal("ErrCarSv.Ser_InsuranceContract_CreateDL_FinishDateSmallthanStartDate", badDate.ErrorCode);
 
+        // Overlap check against seeded BAOVIET contract -> 400 Ser_InsContractCheckTime
+        var overlap = await env.ContractSvc.CreateDLAsync(new SerInsuranceContractDto
+        {
+            InContractNo = "HD-OVERLAP", InContractCode = "OVL", InsNo = "BAOVIET", DealerCode = "VNN054",
+            StartDate = DateTime.Today, FinishDate = DateTime.Today.AddDays(30), TypePayment = "1", PaymentLimit = 50000000m
+        }, "VNN054", "t");
+        Assert.Equal(400, overlap.HttpStatus);
+        Assert.Equal("ErrCarSv.Ser_InsContractCheckTime", overlap.ErrorCode);
+
         var crt = await env.ContractSvc.CreateDLAsync(new SerInsuranceContractDto
         {
-            InContractNo = "HD-NEW-01", InContractCode = "NEW-01", InsNo = "BAOVIET", DealerCode = "VNN054",
+            InContractNo = "HD-NEW-01", InContractCode = "NEW-01", InsNo = "PVI", DealerCode = "VNN054",
             StartDate = DateTime.Today.AddDays(-5), FinishDate = DateTime.Today.AddDays(90), TypePayment = "1", PaymentLimit = 100000000m
         }, "VNN054", "t");
         Assert.Equal(200, crt.HttpStatus);
@@ -304,13 +327,17 @@ public class Wave12CanonicalTests
         Assert.Equal(200, forRo.HttpStatus);
         Assert.True(Prop<List<JsonElement>>(forRo.Data!, "lst_Ser_InsuranceContract").Count >= 1);
 
-        // Cross-dealer Update / Delete blocked (404)
+        // Cross-dealer Update / Delete blocked (404) + soft delete IsActive = "0"
         var otherCtrl = new SerInsuranceContractApiController(env.ContractSvc) { ControllerContext = DealerUserContext("HN001") };
         Assert.IsType<NotFoundObjectResult>(await otherCtrl.UpdateDL(new SerInsuranceContractDto
         {
-            InContractID = id, InContractNo = "HD-NEW-01", InContractCode = "NEW-01", InsNo = "BAOVIET"
+            InContractID = id, InContractNo = "HD-NEW-01", InContractCode = "NEW-01", InsNo = "PVI"
         }));
         Assert.IsType<NotFoundObjectResult>(await otherCtrl.DeleteDL(id, "VNN054"));
+        Assert.Equal(403, Assert.IsType<ObjectResult>(await otherCtrl.SearchHQ(null, null, null, null, null)).StatusCode);
+
+        Assert.Equal(200, (await env.ContractSvc.DeleteDLAsync(id, "VNN054", "t")).HttpStatus);
+        Assert.Equal("0", (await env.Db.SerInsuranceContracts.FirstAsync(x => x.Id == id)).IsActive);
     }
 
     [Fact]
@@ -334,11 +361,20 @@ public class Wave12CanonicalTests
         Assert.Equal(200, upd.HttpStatus);
         Assert.Equal("0109998887", Prop<string>(Prop<object>(upd.Data!, "header"), "taxCode"));
 
-        // Cross-dealer Get / Update / Delete blocked (404)
+        // Cross-dealer Get / Update / Delete blocked (404) + cross-dealer CusID blocked in BuildMembersAsync
         var otherCtrl = new SerCustomerGroupApiController(env.GroupSvc) { ControllerContext = DealerUserContext("HN001") };
         Assert.IsType<NotFoundObjectResult>(await otherCtrl.GetByCustomerGroupNo("KD-TEST", "VNN054"));
         Assert.IsType<NotFoundObjectResult>(await otherCtrl.Update(new SerCustomerGroupDto { GroupNo = "KD-TEST", GroupName = "Hack", Address = "X" }));
         Assert.IsType<NotFoundObjectResult>(await otherCtrl.Delete("KD-TEST", "VNN054"));
+        Assert.Equal(403, Assert.IsType<ObjectResult>(await otherCtrl.SearchHQ(null, null, null, null)).StatusCode);
+
+        var crossCus = await env.GroupSvc.CreateAsync(new SerCustomerGroupDto
+        {
+            DealerCode = "HN001", GroupNo = "KD-HN-HACK", GroupName = "Hack", Address = "HN",
+            Customers = [new SerCustomerGroupCustomerDto { CusID = cus.Id }]
+        }, "HN001", "t");
+        Assert.Equal(404, crossCus.HttpStatus);
+        Assert.Equal("ErrCarSv.Ser_Customer_Get_DL", crossCus.ErrorCode);
     }
 
     [Fact]
@@ -348,9 +384,10 @@ public class Wave12CanonicalTests
         var ro = await env.Db.ROs.FirstAsync();
         var eng = await env.Db.SerEngineers.FirstAsync(e => e.DealerCode == "VNN054");
 
-        // Remove seeded assignment for clean create test
+        // Remove seeded assignment for clean create test & ensure RO is HasRO with ExpectedDelivery
         var seeded = await env.Db.SerAssignmentWorks.Where(a => a.ROID == ro.Id).ToListAsync();
         env.Db.SerAssignmentWorks.RemoveRange(seeded);
+        ro.Status = ROStatus.HasRO;
         await env.Db.SaveChangesAsync();
 
         // Invalid plan time (start > finish) -> 400

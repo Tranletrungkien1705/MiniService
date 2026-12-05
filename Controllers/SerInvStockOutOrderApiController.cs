@@ -34,9 +34,10 @@ public class SerInvStockOutOrderApiController(ISerInvStockOutOrderService svc) :
     [HttpGet("search-wh-dl")]
     public async Task<IActionResult> SearchDL(
         [FromQuery] string? stockOutOrderNo, [FromQuery] string? dealerCode, [FromQuery] string? roNo,
-        [FromQuery] string? plateNo, [FromQuery] string? status, [FromQuery] string? stockOutType,
+        [FromQuery] string? plateNo, [FromQuery] string? cusName, [FromQuery] DateTime? stockOutOrderTimeFrom,
+        [FromQuery] DateTime? stockOutOrderTimeTo, [FromQuery] string? status, [FromQuery] string? stockOutType,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.SearchDLAsync(stockOutOrderNo, ResolveDealerScope(dealerCode), roNo, plateNo, status, stockOutType, ft_PageIndex, ft_PageSize));
+        => Ok(await svc.SearchDLAsync(stockOutOrderNo, ResolveDealerScope(dealerCode), roNo, plateNo, cusName, stockOutOrderTimeFrom, stockOutOrderTimeTo, status, stockOutType, ft_PageIndex, ft_PageSize));
 
     [HttpGet("{stockOutOrderId:int}")]
     [HttpGet("by-id-wh-dl/{stockOutOrderId:int}")]

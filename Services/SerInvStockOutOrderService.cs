@@ -39,7 +39,7 @@ public class SerInvStockOutOrderDto
 
 public interface ISerInvStockOutOrderService
 {
-    Task<SerPagedData<object>> SearchDLAsync(string? stockOutOrderNo, string? dealerCode, string? roNo, string? plateNo, string? status, string? stockOutType, int pageIndex, int pageSize);
+    Task<SerPagedData<object>> SearchDLAsync(string? stockOutOrderNo, string? dealerCode, string? roNo, string? plateNo, string? cusName, DateTime? stockOutOrderTimeFrom, DateTime? stockOutOrderTimeTo, string? status, string? stockOutType, int pageIndex, int pageSize);
     Task<SerApiResult<object>> GetByIdDLAsync(int stockOutOrderId, string? dealerCode);
     Task<SerApiResult<object>> GetForStockOutCreateDLAsync(int stockOutOrderId, string? dealerCode);
     Task<SerApiResult<object>> CreateDLAsync(SerInvStockOutOrderDto? rq, string? scopedDealer, string actor);
@@ -57,10 +57,12 @@ public class SerInvStockOutOrderService(AppDbContext db) : ISerInvStockOutOrderS
     private static string StatusToText(string status) => status switch
     {
         "1" => "Mới tạo",
-        "2" => "Đang xuất",
-        "3" => "Hoàn tất",
-        "4" => "Điều chỉnh",
-        "5" => "Đã hủy",
+        "2" => "Đã gửi",
+        "3" => "Đã hủy",
+        "4" => "Đang chờ",
+        "5" => "Chấp thuận",
+        "6" => "Đã tạo phiếu xuất",
+        "7" => "Kết thúc",
         _ => status
     };
 
@@ -119,7 +121,7 @@ public class SerInvStockOutOrderService(AppDbContext db) : ISerInvStockOutOrderS
         d.Description
     };
 
-    public async Task<SerPagedData<object>> SearchDLAsync(string? stockOutOrderNo, string? dealerCode, string? roNo, string? plateNo, string? status, string? stockOutType, int pageIndex, int pageSize)
+    public async Task<SerPagedData<object>> SearchDLAsync(string? stockOutOrderNo, string? dealerCode, string? roNo, string? plateNo, string? cusName, DateTime? stockOutOrderTimeFrom, DateTime? stockOutOrderTimeTo, string? status, string? stockOutType, int pageIndex, int pageSize)
     {
         if (pageSize <= 0) pageSize = 10;
         if (pageIndex < 0) pageIndex = 0;
@@ -127,24 +129,33 @@ public class SerInvStockOutOrderService(AppDbContext db) : ISerInvStockOutOrderS
         var q = db.SerInvStockOutOrders.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
-            var dc = dealerCode.Trim();
+            var dc = dealerCode.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
         if (!string.IsNullOrWhiteSpace(stockOutOrderNo))
         {
-            var pat = $"%{stockOutOrderNo.Trim()}%";
-            q = q.Where(x => EF.Functions.Like(x.StockOutOrderNo, pat));
+            var pat = SerDebitPaymentCore.LikePattern(stockOutOrderNo);
+            q = q.Where(x => EF.Functions.Like(x.StockOutOrderNo, pat, "\\"));
         }
         if (!string.IsNullOrWhiteSpace(roNo))
         {
-            var pat = $"%{roNo.Trim()}%";
-            q = q.Where(x => x.RONo != null && EF.Functions.Like(x.RONo, pat));
+            var pat = SerDebitPaymentCore.LikePattern(roNo);
+            q = q.Where(x => x.RONo != null && EF.Functions.Like(x.RONo, pat, "\\"));
         }
         if (!string.IsNullOrWhiteSpace(plateNo))
         {
-            var pat = $"%{plateNo.Trim()}%";
-            q = q.Where(x => x.PlateNo != null && EF.Functions.Like(x.PlateNo, pat));
+            var pat = SerDebitPaymentCore.LikePattern(plateNo);
+            q = q.Where(x => x.PlateNo != null && EF.Functions.Like(x.PlateNo, pat, "\\"));
         }
+        if (!string.IsNullOrWhiteSpace(cusName))
+        {
+            var pat = SerDebitPaymentCore.LikePattern(cusName);
+            q = q.Where(x => x.CusName != null && EF.Functions.Like(x.CusName, pat, "\\"));
+        }
+        if (stockOutOrderTimeFrom.HasValue)
+            q = q.Where(x => x.StockOutOrderTime >= stockOutOrderTimeFrom.Value.Date);
+        if (stockOutOrderTimeTo.HasValue)
+            q = q.Where(x => x.StockOutOrderTime <= stockOutOrderTimeTo.Value.Date.AddDays(1).AddTicks(-1));
         if (!string.IsNullOrWhiteSpace(status))
         {
             var st = status.Trim();
@@ -238,7 +249,7 @@ public class SerInvStockOutOrderService(AppDbContext db) : ISerInvStockOutOrderS
         if (rq == null || rq.Details == null || rq.Details.Count == 0)
             return new(false, 400, "ErrCarSv.SerInvStockOutOrderCreateDL_InvalidInput", "Dữ liệu lệnh xuất kho hoặc chi tiết phụ tùng không hợp lệ.", null);
 
-        var dealer = !string.IsNullOrWhiteSpace(scopedDealer) ? scopedDealer.Trim() : (rq.DealerCode?.Trim() ?? "VNN054");
+        var dealer = !string.IsNullOrWhiteSpace(scopedDealer) ? scopedDealer.Trim().ToUpperInvariant() : (rq.DealerCode?.Trim().ToUpperInvariant() ?? "VNN054");
         var orderNo = string.IsNullOrWhiteSpace(rq.StockOutOrderNo)
             ? $"LXK-{dealer}-{DateTime.Now:yyMMddHHmmss}"
             : rq.StockOutOrderNo.Trim().ToUpperInvariant();
@@ -247,69 +258,90 @@ public class SerInvStockOutOrderService(AppDbContext db) : ISerInvStockOutOrderS
             return new(false, 409, "ErrCarSv.Ser_Inv_StockOutOrder_OneStockOut", $"Số lệnh xuất kho {orderNo} đã tồn tại.", null);
 
         await using var tx = await db.Database.BeginTransactionAsync();
-        var now = DateTime.Now;
-        var entity = new SerInvStockOutOrder
+        try
         {
-            DealerCode = dealer,
-            StockOutOrderNo = orderNo,
-            StockOutOrderTime = rq.StockOutOrderTime ?? now,
-            RequestDeliveryTime = rq.RequestDeliveryTime,
-            Priority = rq.Priority ?? 1,
-            Description = rq.Description?.Trim(),
-            Status = "1",
-            UserCode = actor,
-            CusID = rq.CusID,
-            CusName = rq.CusName?.Trim(),
-            ROID = rq.ROID,
-            RONo = rq.RONo?.Trim(),
-            StockOutType = string.IsNullOrWhiteSpace(rq.StockOutType) ? "1" : rq.StockOutType.Trim(),
-            QuoteID = rq.QuoteID,
-            StockNo = rq.StockNo?.Trim(),
-            PlateNo = rq.PlateNo?.Trim(),
-            CreatedDate = now,
-            CreatedBy = actor,
-            LogLUDateTime = now,
-            LogLUBy = actor
-        };
-
-        foreach (var d in rq.Details)
-        {
-            if (d.PartID <= 0)
-                return new(false, 400, "ErrCarSv.SerInvStockOut_GetByStockOutOrderIDForCreateServiceDL_InvalidPartID", "PartID không hợp lệ.", null);
-            if (d.OrderQuantity <= 0)
-                return new(false, 400, "ErrCarSv.SerInvStockOut_GetByStockOutOrderIDForCreateServiceDL_InvalidQuantity", "Số lượng yêu cầu phải > 0.", null);
-
-            var part = await db.Parts.AsNoTracking().FirstOrDefaultAsync(p => p.Id == d.PartID && (p.DealerCode == dealer || p.DealerCode == null || p.DealerCode == ""));
-            if (part == null)
-                return new(false, 404, "ErrCarSv.SerInvStockOut_CreateDL_TableSer_Inv_StockOutOrderDetail_NotFoundAnyPart", $"Không tìm thấy phụ tùng ID {d.PartID} tại đại lý {dealer}.", null);
-
-            entity.Details.Add(new SerInvStockOutOrderDetail
+            var now = DateTime.Now;
+            var entity = new SerInvStockOutOrder
             {
+                DealerCode = dealer,
                 StockOutOrderNo = orderNo,
-                PartID = part.Id,
-                PartCode = part.Code,
-                VieName = part.Name,
-                Unit = part.Unit,
-                OrderQuantity = d.OrderQuantity,
-                Quantity = d.OrderQuantity,
-                SOOQuantity = d.OrderQuantity,
-                SOQuantity = 0m,
-                Price = d.Price ?? part.Price,
-                VAT = d.VAT ?? part.VAT,
-                MSTPrice = part.Price,
-                MSTVAT = part.VAT,
-                FlagInTST = part.FlagInTST,
-                InstockQuantity = part.InStockQuantity,
-                BalanceLocationID = d.BalanceLocationID,
-                InStockLocationID = d.InStockLocationID,
-                Description = d.Description?.Trim()
-            });
-        }
+                StockOutOrderTime = rq.StockOutOrderTime ?? now,
+                RequestDeliveryTime = rq.RequestDeliveryTime,
+                Priority = rq.Priority ?? 1,
+                Description = rq.Description?.Trim(),
+                Status = "1",
+                UserCode = actor,
+                CusID = rq.CusID,
+                CusName = rq.CusName?.Trim(),
+                ROID = rq.ROID,
+                RONo = rq.RONo?.Trim(),
+                StockOutType = string.IsNullOrWhiteSpace(rq.StockOutType) ? "1" : rq.StockOutType.Trim(),
+                QuoteID = rq.QuoteID,
+                StockNo = rq.StockNo?.Trim(),
+                PlateNo = rq.PlateNo?.Trim(),
+                CreatedDate = now,
+                CreatedBy = actor,
+                LogLUDateTime = now,
+                LogLUBy = actor
+            };
 
-        db.SerInvStockOutOrders.Add(entity);
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-        return new(true, 200, "0", "Created", new { Header = ProjectHeader(entity), Details = entity.Details.Select(ProjectDetail).ToList() });
+            foreach (var d in rq.Details)
+            {
+                if (d.PartID <= 0)
+                {
+                    await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
+                    return new(false, 400, "ErrCarSv.SerInvStockOut_GetByStockOutOrderIDForCreateServiceDL_InvalidPartID", "PartID không hợp lệ.", null);
+                }
+                if (d.OrderQuantity <= 0)
+                {
+                    await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
+                    return new(false, 400, "ErrCarSv.SerInvStockOut_GetByStockOutOrderIDForCreateServiceDL_InvalidQuantity", "Số lượng yêu cầu phải > 0.", null);
+                }
+
+                var part = await db.Parts.AsNoTracking().FirstOrDefaultAsync(p => p.Id == d.PartID && (p.DealerCode == dealer || p.DealerCode == null || p.DealerCode == ""));
+                if (part == null)
+                {
+                    await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
+                    return new(false, 404, "ErrCarSv.SerInvStockOut_CreateDL_TableSer_Inv_StockOutOrderDetail_NotFoundAnyPart", $"Không tìm thấy phụ tùng ID {d.PartID} tại đại lý {dealer}.", null);
+                }
+
+                entity.Details.Add(new SerInvStockOutOrderDetail
+                {
+                    StockOutOrderNo = orderNo,
+                    PartID = part.Id,
+                    PartCode = part.Code,
+                    VieName = part.Name,
+                    Unit = part.Unit,
+                    OrderQuantity = d.OrderQuantity,
+                    Quantity = d.OrderQuantity,
+                    SOOQuantity = d.OrderQuantity,
+                    SOQuantity = 0m,
+                    Price = d.Price ?? part.Price,
+                    VAT = d.VAT ?? part.VAT,
+                    MSTPrice = part.Price,
+                    MSTVAT = part.VAT,
+                    FlagInTST = part.FlagInTST,
+                    InstockQuantity = part.InStockQuantity,
+                    BalanceLocationID = d.BalanceLocationID,
+                    InStockLocationID = d.InStockLocationID,
+                    Description = d.Description?.Trim()
+                });
+            }
+
+            db.SerInvStockOutOrders.Add(entity);
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return new(true, 200, "0", "Created", new { Header = ProjectHeader(entity), Details = entity.Details.Select(ProjectDetail).ToList() });
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            db.ChangeTracker.Clear();
+            throw;
+        }
     }
 
     public async Task<SerApiResult<object>> UpdateDLAsync(SerInvStockOutOrderDto? rq, string? scopedDealer, string actor)
@@ -320,27 +352,18 @@ public class SerInvStockOutOrderService(AppDbContext db) : ISerInvStockOutOrderS
         var q = db.SerInvStockOutOrders.Include(x => x.Details).Where(x => x.Id == rq.StockOutOrderID.Value);
         if (!string.IsNullOrWhiteSpace(scopedDealer))
         {
-            var dc = scopedDealer.Trim();
+            var dc = scopedDealer.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
         var entity = await q.FirstOrDefaultAsync();
         if (entity == null)
             return new(false, 404, "ErrCarSv.SerInvStockOut_UpdateDL_TableSer_Inv_StockOutOrder_NotFound", $"Không tìm thấy lệnh xuất kho {rq.StockOutOrderID.Value}.", null);
-        if (entity.Status is "3" or "5")
-            return new(false, 400, "ErrCarSv.Ser_Inv_StockOutOrder_OnlyStockOut", "Không thể cập nhật lệnh xuất kho đã hoàn tất hoặc đã hủy.", null);
+        if (entity.Status is "3" or "5" or "6" or "7")
+            return new(false, 400, "ErrCarSv.Ser_Inv_StockOutOrder_OnlyStockOut", "Không thể cập nhật lệnh xuất kho đã duyệt, đã xuất hoặc đã hủy.", null);
 
-        await using var tx = await db.Database.BeginTransactionAsync();
-        if (rq.RequestDeliveryTime.HasValue) entity.RequestDeliveryTime = rq.RequestDeliveryTime;
-        if (rq.Priority.HasValue) entity.Priority = rq.Priority;
-        if (rq.Description != null) entity.Description = rq.Description.Trim();
-        if (rq.StockNo != null) entity.StockNo = rq.StockNo.Trim();
-        if (rq.PlateNo != null) entity.PlateNo = rq.PlateNo.Trim();
-        if (rq.CusName != null) entity.CusName = rq.CusName.Trim();
-
+        var newDetails = new List<SerInvStockOutOrderDetail>();
         if (rq.Details != null && rq.Details.Count > 0)
         {
-            db.SerInvStockOutOrderDetails.RemoveRange(entity.Details);
-            entity.Details.Clear();
             foreach (var d in rq.Details)
             {
                 if (d.PartID <= 0 || d.OrderQuantity <= 0)
@@ -348,7 +371,7 @@ public class SerInvStockOutOrderService(AppDbContext db) : ISerInvStockOutOrderS
                 var part = await db.Parts.AsNoTracking().FirstOrDefaultAsync(p => p.Id == d.PartID && (p.DealerCode == entity.DealerCode || p.DealerCode == null || p.DealerCode == ""));
                 if (part == null)
                     return new(false, 404, "ErrCarSv.SerInvStockOut_CreateDL_TableSer_Inv_StockOutOrderDetail_NotFoundAnyPart", $"Không tìm thấy phụ tùng ID {d.PartID}.", null);
-                entity.Details.Add(new SerInvStockOutOrderDetail
+                newDetails.Add(new SerInvStockOutOrderDetail
                 {
                     StockOutOrderNo = entity.StockOutOrderNo,
                     PartID = part.Id,
@@ -372,11 +395,35 @@ public class SerInvStockOutOrderService(AppDbContext db) : ISerInvStockOutOrderS
             }
         }
 
-        entity.LogLUDateTime = DateTime.Now;
-        entity.LogLUBy = actor;
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-        return new(true, 200, "0", "Updated", new { Header = ProjectHeader(entity), Details = entity.Details.Select(ProjectDetail).ToList() });
+        await using var tx = await db.Database.BeginTransactionAsync();
+        try
+        {
+            if (rq.RequestDeliveryTime.HasValue) entity.RequestDeliveryTime = rq.RequestDeliveryTime;
+            if (rq.Priority.HasValue) entity.Priority = rq.Priority;
+            if (rq.Description != null) entity.Description = rq.Description.Trim();
+            if (rq.StockNo != null) entity.StockNo = rq.StockNo.Trim();
+            if (rq.PlateNo != null) entity.PlateNo = rq.PlateNo.Trim();
+            if (rq.CusName != null) entity.CusName = rq.CusName.Trim();
+
+            if (newDetails.Count > 0)
+            {
+                db.SerInvStockOutOrderDetails.RemoveRange(entity.Details);
+                entity.Details.Clear();
+                foreach (var nd in newDetails) entity.Details.Add(nd);
+            }
+
+            entity.LogLUDateTime = DateTime.Now;
+            entity.LogLUBy = actor;
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return new(true, 200, "0", "Updated", new { Header = ProjectHeader(entity), Details = entity.Details.Select(ProjectDetail).ToList() });
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            db.ChangeTracker.Clear();
+            throw;
+        }
     }
 
     public async Task<SerApiResult<object>> DeleteDLAsync(int stockOutOrderId, string? scopedDealer, string actor)
@@ -387,14 +434,14 @@ public class SerInvStockOutOrderService(AppDbContext db) : ISerInvStockOutOrderS
         var q = db.SerInvStockOutOrders.Include(x => x.Details).Where(x => x.Id == stockOutOrderId);
         if (!string.IsNullOrWhiteSpace(scopedDealer))
         {
-            var dc = scopedDealer.Trim();
+            var dc = scopedDealer.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
         var entity = await q.FirstOrDefaultAsync();
         if (entity == null)
             return new(false, 404, "ErrCarSv.SerInvStockOut_CreateDL_TableSer_Inv_StockOutOrder_NotFound", $"Không tìm thấy lệnh xuất kho {stockOutOrderId}.", null);
-        if (entity.Status is "3")
-            return new(false, 400, "ErrCarSv.Ser_Inv_StockOutOrder_OneStockOut", "Không thể xóa lệnh xuất kho đã hoàn tất.", null);
+        if (entity.Status is "5" or "6" or "7")
+            return new(false, 400, "ErrCarSv.Ser_Inv_StockOutOrder_ExistStockOut", "Không thể xóa lệnh xuất kho đã chấp thuận, đã tạo phiếu xuất hoặc đã kết thúc.", null);
 
         db.SerInvStockOutOrders.Remove(entity);
         await db.SaveChangesAsync();
@@ -409,16 +456,16 @@ public class SerInvStockOutOrderService(AppDbContext db) : ISerInvStockOutOrderS
         var q = db.SerInvStockOutOrders.Where(x => x.Id == stockOutOrderId);
         if (!string.IsNullOrWhiteSpace(scopedDealer))
         {
-            var dc = scopedDealer.Trim();
+            var dc = scopedDealer.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
         var entity = await q.FirstOrDefaultAsync();
         if (entity == null)
             return new(false, 404, "ErrCarSv.SerInvStockOut_CreateDL_TableSer_Inv_StockOutOrder_NotFound", $"Không tìm thấy lệnh xuất kho {stockOutOrderId}.", null);
-        if (entity.Status == "3")
-            return new(false, 400, "ErrCarSv.Ser_Inv_StockOutOrder_OneStockOut", "Không thể hủy lệnh xuất kho đã hoàn tất.", null);
+        if (entity.Status != "1")
+            return new(false, 400, "ErrCarSv.Ser_Inv_StockOutOrderStatus_NotCreated", "Chỉ được hủy lệnh xuất kho ở trạng thái Mới tạo ('1').", null);
 
-        entity.Status = "5";
+        entity.Status = "3";
         if (!string.IsNullOrWhiteSpace(reason)) entity.Description = reason.Trim();
         entity.LogLUDateTime = DateTime.Now;
         entity.LogLUBy = actor;

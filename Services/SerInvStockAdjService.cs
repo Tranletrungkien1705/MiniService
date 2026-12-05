@@ -42,9 +42,8 @@ public class SerInvStockAdjService(AppDbContext db) : ISerInvStockAdjService
 {
     private static string StatusToText(string s) => s switch
     {
-        "1" => "Mới tạo",
-        "2" => "Hoàn thành",
-        "5" => "Đã hủy",
+        "0" => "Mới tạo",
+        "1" => "Kết thúc",
         _ => s
     };
 
@@ -66,7 +65,7 @@ public class SerInvStockAdjService(AppDbContext db) : ISerInvStockAdjService
         x.LogLUBy
     };
 
-    private static object ProjectDetail(SerInvStockAdjDetail d) => new
+    private static object ProjectDetail(SerInvStockAdjDetail d, IReadOnlyDictionary<int, string>? locMap = null) => new
     {
         StockAdjDetailId = d.Id,
         d.Id,
@@ -78,7 +77,9 @@ public class SerInvStockAdjService(AppDbContext db) : ISerInvStockAdjService
         d.Quantity,
         d.BalanceQuantity,
         d.BalanceLocationID,
+        BalanceLocationCode = d.BalanceLocationID.HasValue && locMap != null && locMap.TryGetValue(d.BalanceLocationID.Value, out var bc) ? bc : null,
         d.InStockLocationId,
+        InStockLocationCode = locMap != null && locMap.TryGetValue(d.InStockLocationId, out var ic) ? ic : null,
         d.LogLUDateTime,
         d.LogLUBy
     };
@@ -91,13 +92,13 @@ public class SerInvStockAdjService(AppDbContext db) : ISerInvStockAdjService
         var q = db.SerInvStockAdjs.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
-            var dc = dealerCode.Trim();
+            var dc = dealerCode.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
         if (!string.IsNullOrWhiteSpace(stockAdjNo))
         {
-            var pat = $"%{stockAdjNo.Trim()}%";
-            q = q.Where(x => EF.Functions.Like(x.StockAdjNo, pat));
+            var no = stockAdjNo.Trim().ToUpperInvariant();
+            q = q.Where(x => x.StockAdjNo == no);
         }
         if (!string.IsNullOrWhiteSpace(status))
         {
@@ -121,17 +122,21 @@ public class SerInvStockAdjService(AppDbContext db) : ISerInvStockAdjService
         var q = db.SerInvStockAdjs.AsNoTracking().Include(x => x.Details).Where(x => x.Id == stockAdjId);
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
-            var dc = dealerCode.Trim();
+            var dc = dealerCode.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
         var entity = await q.FirstOrDefaultAsync();
         if (entity == null)
             return new(false, 404, "ErrCarSv.Ser_StockAdj_NotFound", $"Không tìm thấy phiếu điều chỉnh {stockAdjId}.", null);
 
+        var locMap = await db.SerMstLocations.AsNoTracking()
+            .Where(l => l.DealerCode == entity.DealerCode)
+            .ToDictionaryAsync(l => l.Id, l => l.LocationCode);
+
         return new(true, 200, "0", "OK", new
         {
             Header = ProjectHeader(entity),
-            Details = entity.Details.Select(ProjectDetail).ToList()
+            Details = entity.Details.Select(d => ProjectDetail(d, locMap)).ToList()
         });
     }
 
@@ -213,7 +218,7 @@ public class SerInvStockAdjService(AppDbContext db) : ISerInvStockAdjService
         if (rq == null)
             return new(false, 400, "ErrCarSv.SerInvStockAdj_CreateDL_InvalidDetailTableNullOrEmpty", "Dữ liệu đầu vào không hợp lệ.", null);
 
-        var dealer = !string.IsNullOrWhiteSpace(scopedDealer) ? scopedDealer.Trim() : (rq.DealerCode?.Trim() ?? "VNN054");
+        var dealer = !string.IsNullOrWhiteSpace(scopedDealer) ? scopedDealer.Trim().ToUpperInvariant() : (rq.DealerCode?.Trim().ToUpperInvariant() ?? "VNN054");
         var (err, built) = await ValidateAndBuildDetailsAsync(rq.Details, dealer, actor, isUpdate: false, isFinish: false);
         if (err != null) return err;
 
@@ -222,26 +227,36 @@ public class SerInvStockAdjService(AppDbContext db) : ISerInvStockAdjService
             : rq.StockAdjNo.Trim().ToUpperInvariant();
 
         await using var tx = await db.Database.BeginTransactionAsync();
-        var now = DateTime.Now;
-        var entity = new SerInvStockAdj
+        try
         {
-            DealerCode = dealer,
-            StockAdjNo = adjNo,
-            StockAdjDate = rq.StockAdjDate ?? now,
-            Status = "1",
-            UserCreate = rq.UserCreate?.Trim() ?? actor,
-            UserName = rq.UserName?.Trim() ?? actor,
-            Remark = rq.Remark?.Trim(),
-            CreatedDate = now,
-            CreatedBy = actor,
-            LogLUDateTime = now,
-            LogLUBy = actor,
-            Details = built
-        };
-        db.SerInvStockAdjs.Add(entity);
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-        return new(true, 200, "0", "Created", new { Header = ProjectHeader(entity), Details = entity.Details.Select(ProjectDetail).ToList() });
+            var now = DateTime.Now;
+            var entity = new SerInvStockAdj
+            {
+                DealerCode = dealer,
+                StockAdjNo = adjNo,
+                StockAdjDate = rq.StockAdjDate ?? now,
+                Status = "0",
+                UserCreate = rq.UserCreate?.Trim() ?? actor,
+                UserName = rq.UserName?.Trim() ?? actor,
+                Remark = rq.Remark?.Trim(),
+                CreatedDate = now,
+                CreatedBy = actor,
+                LogLUDateTime = now,
+                LogLUBy = actor,
+                Details = built
+            };
+            db.SerInvStockAdjs.Add(entity);
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            var locMap = await db.SerMstLocations.AsNoTracking().Where(l => l.DealerCode == dealer).ToDictionaryAsync(l => l.Id, l => l.LocationCode);
+            return new(true, 200, "0", "Created", new { Header = ProjectHeader(entity), Details = entity.Details.Select(d => ProjectDetail(d, locMap)).ToList() });
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            db.ChangeTracker.Clear();
+            throw;
+        }
     }
 
     public async Task<SerApiResult<object>> UpdateDLAsync(SerInvStockAdjDto? rq, string? scopedDealer, string actor)
@@ -261,7 +276,7 @@ public class SerInvStockAdjService(AppDbContext db) : ISerInvStockAdjService
         var q = db.SerInvStockAdjs.Include(x => x.Details).Where(x => x.Id == rq.StockAdjId.Value);
         if (!string.IsNullOrWhiteSpace(scopedDealer))
         {
-            var dc = scopedDealer.Trim();
+            var dc = scopedDealer.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
         var entity = await q.FirstOrDefaultAsync();
@@ -270,46 +285,56 @@ public class SerInvStockAdjService(AppDbContext db) : ISerInvStockAdjService
             var code = finish ? "ErrCarSv.SerInvStockAdj_FinishDL_StockAdjIdNotFound" : "ErrCarSv.SerInvStockAdj_UpdateDL_StockAdjIdNotFound";
             return new(false, 404, code, $"Không tìm thấy phiếu điều chuyển {rq.StockAdjId.Value}.", null);
         }
-        if (entity.Status != "1")
+        if (entity.Status != "0")
         {
             var code = finish ? "ErrCarSv.Ser_StockAdj_NotAllowFinish" : "ErrCarSv.SerInvStockAdj_UpdateDL_InvalidStatus";
-            return new(false, 400, code, "Phiếu điều chuyển không ở trạng thái Mới tạo ('1').", null);
+            return new(false, 400, code, "Phiếu điều chuyển không ở trạng thái Mới tạo ('0').", null);
         }
 
         var (err, built) = await ValidateAndBuildDetailsAsync(rq.Details, entity.DealerCode, actor, isUpdate: !finish, isFinish: finish);
         if (err != null) return err;
 
         await using var tx = await db.Database.BeginTransactionAsync();
-        if (rq.StockAdjDate.HasValue) entity.StockAdjDate = rq.StockAdjDate.Value;
-        if (rq.Remark != null) entity.Remark = rq.Remark.Trim();
-        if (rq.UserCreate != null) entity.UserCreate = rq.UserCreate.Trim();
-        if (rq.UserName != null) entity.UserName = rq.UserName.Trim();
-
-        db.SerInvStockAdjDetails.RemoveRange(entity.Details);
-        entity.Details.Clear();
-        foreach (var d in built) entity.Details.Add(d);
-
-        if (finish)
+        try
         {
-            entity.Status = "2";
-            foreach (var d in built)
+            if (rq.StockAdjDate.HasValue) entity.StockAdjDate = rq.StockAdjDate.Value;
+            if (rq.Remark != null) entity.Remark = rq.Remark.Trim();
+            if (rq.UserCreate != null) entity.UserCreate = rq.UserCreate.Trim();
+            if (rq.UserName != null) entity.UserName = rq.UserName.Trim();
+
+            db.SerInvStockAdjDetails.RemoveRange(entity.Details);
+            entity.Details.Clear();
+            foreach (var d in built) entity.Details.Add(d);
+
+            if (finish)
             {
-                var part = await db.Parts.FirstOrDefaultAsync(p => p.Id == d.PartID);
-                var loc = await db.SerMstLocations.AsNoTracking().FirstOrDefaultAsync(l => l.Id == d.InStockLocationId && l.DealerCode == entity.DealerCode);
-                if (part != null && loc != null)
+                entity.Status = "1";
+                foreach (var d in built)
                 {
-                    part.LocationId = loc.Id.ToString();
-                    part.LocationCode = loc.LocationCode;
-                    part.Location = loc.LocationCode;
+                    var part = await db.Parts.FirstOrDefaultAsync(p => p.Id == d.PartID);
+                    var loc = await db.SerMstLocations.AsNoTracking().FirstOrDefaultAsync(l => l.Id == d.InStockLocationId && l.DealerCode == entity.DealerCode);
+                    if (part != null && loc != null)
+                    {
+                        part.LocationId = loc.Id.ToString();
+                        part.LocationCode = loc.LocationCode;
+                        part.Location = loc.LocationCode;
+                    }
                 }
             }
-        }
 
-        entity.LogLUDateTime = DateTime.Now;
-        entity.LogLUBy = actor;
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-        return new(true, 200, "0", finish ? "Finished" : "Updated", new { Header = ProjectHeader(entity), Details = entity.Details.Select(ProjectDetail).ToList() });
+            entity.LogLUDateTime = DateTime.Now;
+            entity.LogLUBy = actor;
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            var locMap = await db.SerMstLocations.AsNoTracking().Where(l => l.DealerCode == entity.DealerCode).ToDictionaryAsync(l => l.Id, l => l.LocationCode);
+            return new(true, 200, "0", finish ? "Finished" : "Updated", new { Header = ProjectHeader(entity), Details = entity.Details.Select(d => ProjectDetail(d, locMap)).ToList() });
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            db.ChangeTracker.Clear();
+            throw;
+        }
     }
 
     public async Task<SerApiResult<object>> DeleteDLAsync(int stockAdjId, string? scopedDealer, string actor)
@@ -320,14 +345,14 @@ public class SerInvStockAdjService(AppDbContext db) : ISerInvStockAdjService
         var q = db.SerInvStockAdjs.Include(x => x.Details).Where(x => x.Id == stockAdjId);
         if (!string.IsNullOrWhiteSpace(scopedDealer))
         {
-            var dc = scopedDealer.Trim();
+            var dc = scopedDealer.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
         var entity = await q.FirstOrDefaultAsync();
         if (entity == null)
             return new(false, 404, "ErrCarSv.Ser_StockAdj_NotFound", $"Không tìm thấy phiếu điều chuyển {stockAdjId}.", null);
-        if (entity.Status != "1")
-            return new(false, 400, "ErrCarSv.Ser_StockAdj_DeleteNotAllow", "Chỉ được xóa phiếu điều chuyển ở trạng thái Mới tạo ('1').", null);
+        if (entity.Status != "0")
+            return new(false, 400, "ErrCarSv.Ser_StockAdj_DeleteNotAllow", "Chỉ được xóa phiếu điều chuyển ở trạng thái Mới tạo ('0').", null);
 
         db.SerInvStockAdjs.Remove(entity);
         await db.SaveChangesAsync();
