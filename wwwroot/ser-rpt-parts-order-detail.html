@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Báo Cáo Chi Tiết Đơn Đặt Hàng Phụ Tùng (POD) 1:1 — MiniService</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background: #f4f6fb; font-size: 13px; }
+    .card { border: none; box-shadow: 0 2px 8px rgba(15,23,42,.06); border-radius: 10px; }
+    .table th { font-size: 11px; text-transform: uppercase; color: #64748b; background: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-dark bg-dark px-3 py-2">
+  <div class="container-fluid d-flex justify-content-between align-items-center">
+    <a class="navbar-brand fs-6 mb-0" href="/">MiniService · <span class="text-info">Turbo-B Wave 1</span></a>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-light" href="/ser-rpt-ability-supply-parts.html">Đáp ứng PT</a>
+      <a class="btn btn-sm btn-outline-light" href="/ser-rpt-dealer-net-price-part.html">Giá Net PT</a>
+      <a class="btn btn-sm btn-outline-light" href="/">← Trang chủ</a>
+    </div>
+  </div>
+</nav>
+<main class="container-fluid py-3 px-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="h5 mb-0 fw-bold">Báo Cáo Chi Tiết Đơn Đặt Hàng Phụ Tùng POD (HQ) <span class="badge bg-primary">port 1:1 RptDMSSerPartsOrderDetailController.cs — Rpt_DMSSer_PartsOrderDetail_Part</span></h1>
+      <div class="text-muted small">SearchHQ · ExportSearchHQ (Chỉ dành cho HQ)</div>
+    </div>
+    <button id="btnExport" type="button" class="btn btn-sm btn-outline-success">Export HQ (CSV)</button>
+  </div>
+  <div id="alertBox" class="alert d-none py-2 mb-3"></div>
+  <div class="card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-2"><label class="form-label small mb-0" for="fFrom">Từ ngày</label><input id="fFrom" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0" for="fTo">Đến ngày</label><input id="fTo" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><button id="btnSearch" type="button" class="btn btn-sm btn-primary">SearchHQ</button></div>
+    </div>
+  </div>
+  <div class="card p-3">
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0">
+        <thead><tr><th>Số ĐH</th><th>Mã PT</th><th>Tên PT (TV)</th><th>Tên PT (TA)</th><th>ĐVT</th><th>Dealer</th><th>Ngày duyệt</th><th>Loại ĐH</th><th class="text-end">SL</th><th class="text-end">Đơn giá VAT</th><th class="text-end">Thành tiền</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+<script>
+const API = "/api/v1/rpt-parts-order-detail";
+document.getElementById("fFrom").value = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
+document.getElementById("fTo").value = new Date().toISOString().slice(0, 10);
+function esc(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function fmt(v) { return Number(v ?? 0).toLocaleString("vi-VN"); }
+function showAlert(ok, msg) {
+  const b = document.getElementById("alertBox");
+  b.className = "alert py-2 mb-3 " + (ok ? "alert-success" : "alert-danger");
+  b.textContent = msg;
+}
+function buildQs() { return new URLSearchParams({ fromDate: document.getElementById("fFrom").value, toDate: document.getElementById("fTo").value }); }
+async function search() {
+  const r = await fetch(`${API}/search-hq?${buildQs()}`);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || d.ok === false) { showAlert(false, `[${r.status}] ${d.errorCode || ""} ${d.error || d.message || "Lỗi"}`); return; }
+  const rows = d.data?.lst_Rpt_DMSSer_PartsOrderDetail_Part || [];
+  document.getElementById("tbody").innerHTML = rows.map(x => `
+    <tr>
+      <td class="mono">${esc(x.orderPartNo)}</td><td class="mono">${esc(x.partCode)}</td><td>${esc(x.vieName)}</td>
+      <td>${esc(x.engName)}</td><td>${esc(x.unit)}</td><td class="mono">${esc(x.dealerCode)}</td>
+      <td class="mono">${esc((x.approvedDate || "").slice(0, 16).replace("T", " "))}</td><td>${esc(x.orderPartType)}</td>
+      <td class="text-end">${esc(x.quantity)}</td><td class="text-end">${esc(fmt(x.priceVAT))}</td>
+      <td class="text-end fw-bold">${esc(fmt(x.amount))}</td>
+    </tr>`).join("") || '<tr><td colspan="11" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
+  showAlert(true, `Đã tải ${rows.length} dòng chi tiết đơn hàng.`);
+}
+async function doExport() {
+  const r = await fetch(`${API}/export-search-hq?${buildQs()}`);
+  if (!r.ok) { const d = await r.json().catch(() => ({})); showAlert(false, `[${r.status}] ${d.errorCode || ""} ${d.error || "Lỗi xuất CSV"}`); return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = "Rpt_DMSSer_PartsOrderDetail_Part_HQ.csv"; a.click();
+}
+document.getElementById("btnSearch").addEventListener("click", search);
+document.getElementById("btnExport").addEventListener("click", doExport);
+search();
+</script>
+</body>
+</html>

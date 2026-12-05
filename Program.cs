@@ -177,6 +177,11 @@ builder.Services.AddScoped<IRepairOrderPrintService, RepairOrderPrintService>();
 builder.Services.AddScoped<ISerROWarrantyReportHTCRLUService, SerROWarrantyReportHTCRLUService>();
 builder.Services.AddScoped<ISerROWarrantyReportHTCRLUUService, SerROWarrantyReportHTCRLUUService>();
 builder.Services.AddScoped<ISerROWarrantyReportHTMVService, SerROWarrantyReportHTMVService>();
+// Turbo-B Report waves 1..4
+builder.Services.AddTurboBWave1Reports();
+builder.Services.AddTurboBWave2Reports();
+builder.Services.AddTurboBWave3Reports();
+builder.Services.AddTurboBWave4Reports();
 // SSO chung: tin token MiniSSO (OIDC RS256).
 var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thống Kê Dịch Vụ Khách Hàng 1:1 — MiniService</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background: #f4f6fb; font-size: 13px; }
+    .card { border: none; box-shadow: 0 2px 8px rgba(15,23,42,.06); border-radius: 10px; }
+    .table th { font-size: 11px; text-transform: uppercase; color: #64748b; background: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-dark bg-dark px-3 py-2">
+  <div class="container-fluid d-flex justify-content-between align-items-center">
+    <a class="navbar-brand fs-6 mb-0" href="/">MiniService · <span class="text-info">Turbo-B Wave 2</span></a>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-light" href="/ser-rpt-count-customer-to-htc.html">Gửi HTC</a>
+      <a class="btn btn-sm btn-outline-light" href="/">← Trang chủ</a>
+    </div>
+  </div>
+</nav>
+<main class="container-fluid py-3 px-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="h5 mb-0 fw-bold">Thống Kê Dịch Vụ Khách Hàng <span class="badge bg-primary">port 1:1 SerCountCustomerController.cs — Ser_Count_Customer</span></h1>
+      <div class="text-muted small">SearchDL · ExportSearchDL · PrintDL</div>
+    </div>
+    <div class="d-flex gap-2">
+      <button id="btnExport" type="button" class="btn btn-sm btn-outline-success">Export CSV (DL)</button>
+      <button id="btnPrint" type="button" class="btn btn-sm btn-outline-secondary">In dữ liệu (PrintDL)</button>
+    </div>
+  </div>
+  <div id="alertBox" class="alert d-none py-2 mb-3"></div>
+  <div class="card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-2"><label class="form-label small mb-0" for="fDealer">DealerCode</label><input id="fDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0" for="fFrom">Từ ngày</label><input id="fFrom" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0" for="fTo">Đến ngày</label><input id="fTo" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-3"><label class="form-check-label small"><input id="cHyundai" type="checkbox" class="form-check-input" /> Chỉ xe Hyundai</label></div>
+      <div class="col-md-3"><button id="btnSearch" type="button" class="btn btn-sm btn-primary w-100">SearchDL</button></div>
+    </div>
+  </div>
+  <div class="card p-3">
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0">
+        <thead><tr><th>Biển số</th><th>Khách hàng</th><th>Màu</th><th>Hiệu xe - Model</th><th>Điện thoại</th><th>Địa chỉ</th><th class="text-end">Số lần vào</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+<script>
+const API = "/api/v1/ser-count-customer";
+const today = new Date().toISOString().slice(0, 10);
+const d90 = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
+document.getElementById("fFrom").value = d90;
+document.getElementById("fTo").value = today;
+function esc(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function showAlert(ok, msg) {
+  const b = document.getElementById("alertBox");
+  b.className = "alert py-2 mb-3 " + (ok ? "alert-success" : "alert-danger");
+  b.textContent = msg;
+}
+function buildQs() {
+  return new URLSearchParams({
+    dealerCode: document.getElementById("fDealer").value.trim(),
+    fromDate: document.getElementById("fFrom").value,
+    toDate: document.getElementById("fTo").value,
+    tradeMarkCode: document.getElementById("cHyundai").checked ? "1" : "0"
+  });
+}
+async function search() {
+  const r = await fetch(`${API}/search-dl?${buildQs()}`);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || d.ok === false) {
+    showAlert(false, `[${r.status}] ${d.errorCode || ""} ${d.error || d.message || "Lỗi tra cứu"}`);
+    return;
+  }
+  const rows = d.data?.lst_Ser_Count_Customer || [];
+  document.getElementById("tbody").innerHTML = rows.map(x => `
+    <tr>
+      <td class="mono">${esc(x.plateNo)}</td><td>${esc(x.cusName)}</td><td class="mono">${esc(x.colorCode)}</td>
+      <td>${esc(x.tradeMarkNameModel)}</td><td class="mono">${esc(x.phone)}</td><td>${esc(x.address)}</td>
+      <td class="text-end fw-bold">${esc(x.countCus)}</td>
+    </tr>`).join("") || '<tr><td colspan="7" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
+  showAlert(true, `Đã tải ${rows.length} xe/khách hàng.`);
+}
+async function doExport() {
+  const r = await fetch(`${API}/export-search-dl?${buildQs()}`);
+  if (!r.ok) {
+    const d = await r.json().catch(() => ({}));
+    showAlert(false, `[${r.status}] ${d.errorCode || ""} ${d.error || "Lỗi xuất CSV"}`);
+    return;
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(await r.blob());
+  a.download = "Ser_Count_Customer_DL.csv";
+  a.click();
+}
+async function doPrint() {
+  const r = await fetch(`${API}/print-dl?${buildQs()}`);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || d.ok === false) {
+    showAlert(false, `[${r.status}] ${d.errorCode || ""} ${d.error || "Lỗi in"}`);
+    return;
+  }
+  showAlert(true, `PrintDL sẵn sàng: ${d.data?.reportTitle || ""} (${d.data?.sumPlateNo ?? 0} xe).`);
+}
+document.getElementById("btnSearch").addEventListener("click", search);
+document.getElementById("btnExport").addEventListener("click", doExport);
+document.getElementById("btnPrint").addEventListener("click", doPrint);
+search();
+</script>
+</body>
+</html>
