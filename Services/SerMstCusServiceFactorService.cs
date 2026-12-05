@@ -115,12 +115,25 @@ public class SerMstCusServiceFactorService(AppDbContext db) : ISerMstCusServiceF
 
             var now = DateTime.Now;
             var created = new List<object>();
+            var seenCusTypes = new HashSet<int>();
             foreach (var item in rq.Lst_Ser_Mst_CusServiceFactor)
             {
                 if (item.CusTypeID <= 0 || item.Factor <= 0)
                 {
                     await tx.RollbackAsync();
                     return new(false, 400, "ErrCarSv.Ser_Mst_CusServiceFactor_InvalidListInput", "CusTypeID hoặc Factor không hợp lệ (> 0).", null);
+                }
+                if (!seenCusTypes.Add(item.CusTypeID))
+                {
+                    await tx.RollbackAsync();
+                    return new(false, 400, "ErrCarSv.Ser_Mst_CusServiceFactor_InvalidListInput", $"Trùng CusTypeID={item.CusTypeID} trong danh sách hệ số.", null);
+                }
+                var ownedCusType = await db.SerMstCustomerTypes.AsNoTracking()
+                    .AnyAsync(ct => ct.Id == item.CusTypeID && ct.DealerCode == dc);
+                if (!ownedCusType)
+                {
+                    await tx.RollbackAsync();
+                    return new(false, 400, "ErrCarSv.Ser_MST_CustomerTypeID_NotFound", $"CusTypeID={item.CusTypeID} không tồn tại hoặc không thuộc đại lý {dc}.", null);
                 }
                 var row = new SerMstCusServiceFactor
                 {

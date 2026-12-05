@@ -99,7 +99,7 @@ public partial class SerMstTradeMarkService(AppDbContext db) : ISerMstTradeMarkS
         var q = db.SerMstTradeMarks.AsNoTracking().Where(x => x.TradeMarkCode == code);
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
-            var dc = dealerCode.Trim();
+            var dc = dealerCode.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
         var item = await q.FirstOrDefaultAsync();
@@ -113,7 +113,7 @@ public partial class SerMstTradeMarkService(AppDbContext db) : ISerMstTradeMarkS
         var q = db.SerMstTradeMarks.AsNoTracking().Where(x => x.IsActive == "1");
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
-            var dc = dealerCode.Trim();
+            var dc = dealerCode.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
         var rows = await q.OrderBy(x => x.TradeMarkCode).ToListAsync();
@@ -135,7 +135,7 @@ public partial class SerMstTradeMarkService(AppDbContext db) : ISerMstTradeMarkS
         if (!ValidCodeRegex().IsMatch(code))
             return new(false, 400, "ErrCarSv.Ser_Mst_TradeMark_Import_InvalidTradeMarkCode", "Mã hiệu xe chứa ký tự không hợp lệ.", null);
 
-        var dc = string.IsNullOrWhiteSpace(rq.DealerCode) ? "VNN054" : rq.DealerCode.Trim();
+        var dc = string.IsNullOrWhiteSpace(rq.DealerCode) ? "VNN054" : rq.DealerCode.Trim().ToUpperInvariant();
         var exists = await db.SerMstTradeMarks.AnyAsync(x => x.DealerCode == dc && x.TradeMarkCode == code);
         if (exists)
             return new(false, 409,
@@ -168,7 +168,7 @@ public partial class SerMstTradeMarkService(AppDbContext db) : ISerMstTradeMarkS
             return new(false, 400, "ErrCarSv.Mst_MstTradeMark_Update_TradeMarkCode_MustBeNotNull", "Mã hiệu xe (TradeMarkCode) không được trống.", null);
 
         var code = rq.TradeMarkCode.Trim().ToUpperInvariant();
-        var dc = string.IsNullOrWhiteSpace(rq.DealerCode) ? "VNN054" : rq.DealerCode.Trim();
+        var dc = string.IsNullOrWhiteSpace(rq.DealerCode) ? "VNN054" : rq.DealerCode.Trim().ToUpperInvariant();
         var entity = await db.SerMstTradeMarks.FirstOrDefaultAsync(x => x.TradeMarkCode == code && x.DealerCode == dc);
         if (entity == null)
             return new(false, 404, "ErrCarSv.Mst_MstTradeMark_Update_TradeMarkCode_NotExist", $"Không tìm thấy hiệu xe {code} ở đại lý {dc}.", null);
@@ -192,7 +192,7 @@ public partial class SerMstTradeMarkService(AppDbContext db) : ISerMstTradeMarkS
         var q = db.SerMstTradeMarks.Where(x => x.TradeMarkCode == code);
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
-            var dc = dealerCode.Trim();
+            var dc = dealerCode.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
         var entity = await q.FirstOrDefaultAsync();

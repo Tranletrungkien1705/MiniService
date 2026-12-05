@@ -60,7 +60,11 @@ public class SerMstTradeMarkApiController(ISerMstTradeMarkService svc) : Control
 
     [HttpPost("create-hq")]
     public async Task<IActionResult> CreateHQ([FromBody] SerMstTradeMarkDto? rq)
-        => ToActionResult(await svc.CreateAsync(rq, Actor, isHq: true));
+    {
+        if (ResolveDealerScope(null) != null)
+            return StatusCode(403, new { ok = false, errorCode = "ErrCarSv.Sys_Access_CheckDeny", error = "Người dùng đại lý không có quyền tạo hiệu xe qua endpoint HQ." });
+        return ToActionResult(await svc.CreateAsync(rq, Actor, isHq: true));
+    }
 
     [HttpPut("update")]
     [HttpPost("update")]

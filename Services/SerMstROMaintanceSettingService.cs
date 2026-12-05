@@ -89,10 +89,10 @@ public class SerMstROMaintanceSettingService(AppDbContext db) : ISerMstROMaintan
                     await tx.RollbackAsync();
                     return new(false, 400, "ErrCarSv.Ser_MST_ROMaintanceSetting_Save_KMEmpty", "Số Km không được trống.", null);
                 }
-                if (!int.TryParse(item.Km.Trim(), out var kmVal) || kmVal < 0)
+                if (!int.TryParse(item.Km.Trim(), out var kmVal) || kmVal <= 0)
                 {
                     await tx.RollbackAsync();
-                    return new(false, 400, "ErrCarSv.Ser_MST_ROMaintanceSetting_Save_KMNotInteger", "Số Km phải là số nguyên >= 0.", null);
+                    return new(false, 400, "ErrCarSv.Ser_MST_ROMaintanceSetting_Save_KMNotInteger", "Số Km phải là số nguyên > 0.", null);
                 }
                 if (string.IsNullOrWhiteSpace(item.Maintances))
                 {

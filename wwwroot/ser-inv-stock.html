@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kho Phụ Tùng 1:1 (Ser_Inv_Stock) — MiniService</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background: #f4f6fb; font-size: 13px; }
+    .card { border: none; box-shadow: 0 2px 8px rgba(15,23,42,.06); border-radius: 10px; }
+    .table th { font-size: 11px; text-transform: uppercase; color: #64748b; background: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-dark bg-dark px-3 py-2">
+  <div class="container-fluid d-flex justify-content-between align-items-center">
+    <a class="navbar-brand fs-6 mb-0" href="/">MiniService · <span class="text-info">Wave 12 1:1</span></a>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-light" href="/ser-inv-part-price.html">Bảng Giá PT</a>
+      <a class="btn btn-sm btn-outline-light" href="/ser-inv-stock-adj.html">Điều Chuyển Kho</a>
+      <a class="btn btn-sm btn-outline-light" href="/">← Dashboard</a>
+    </div>
+  </div>
+</nav>
+
+<main class="container-fluid py-3 px-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="h5 mb-0 fw-bold">Danh Mục Kho Phụ Tùng <span class="badge bg-primary">port 1:1 SerInvStockController.cs — Ser_Inv_Stock</span></h1>
+      <div class="text-muted small">SearchHQ/DL · GetAllActive · GetByStockNoHQ/DL · Create/CreateHQ · Update · Delete · Import/Export</div>
+    </div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="/api/v1/ser-inv-stock/export-template">Template CSV</a>
+      <a class="btn btn-sm btn-outline-success" href="/api/v1/ser-inv-stock/export-dl">Export CSV</a>
+    </div>
+  </div>
+
+  <div id="alertBox" class="alert d-none py-2 mb-3"></div>
+
+  <div class="card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-2"><label class="form-label small mb-0">Mã kho (StockNo)</label><input id="fStockNo" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-3"><label class="form-label small mb-0">Tên kho (LIKE)</label><input id="fName" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">DealerCode</label><input id="fDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Trạng thái</label><select id="fActive" class="form-select form-select-sm"><option value="">Tất cả</option><option value="1">1 - Hoạt động</option><option value="0">0 - Ngừng</option></select></div>
+      <div class="col-md-3 d-flex gap-1">
+        <button id="btnSearchDL" type="button" class="btn btn-sm btn-primary">SearchDL</button>
+        <button id="btnSearchHQ" type="button" class="btn btn-sm btn-outline-primary">SearchHQ</button>
+        <button id="btnActive" type="button" class="btn btn-sm btn-outline-secondary">Active</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="card p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold">Danh sách Ser_Inv_Stock (16 cột)</span>
+          <span id="pagingInfo" class="small text-muted"></span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead><tr><th>StockNo</th><th>StockName</th><th>DealerCode</th><th>Address</th><th>Manager</th><th>IsActive</th><th>Thao tác</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="card p-3">
+        <div class="fw-bold text-success mb-2">Thêm / Cập nhật Kho</div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-4"><label class="form-label small mb-0">StockNo*</label><input id="cStockNo" class="form-control form-control-sm mono" /></div>
+          <div class="col-md-5"><label class="form-label small mb-0">StockName*</label><input id="cName" class="form-control form-control-sm" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">DealerCode*</label><input id="cDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-8"><label class="form-label small mb-0">Address*</label><input id="cAddress" class="form-control form-control-sm" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">IsActive</label><select id="cActive" class="form-select form-select-sm"><option value="1">1</option><option value="0">0</option></select></div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-4"><label class="form-label small mb-0">Manager</label><input id="cManager" class="form-control form-control-sm" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">Telephone</label><input id="cTel" class="form-control form-control-sm" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">Email</label><input id="cEmail" class="form-control form-control-sm" /></div>
+        </div>
+        <div class="mb-2"><label class="form-label small mb-0">Description</label><input id="cDesc" class="form-control form-control-sm" /></div>
+        <div class="d-flex justify-content-end gap-2">
+          <button id="btnReset" type="button" class="btn btn-sm btn-outline-secondary">Làm mới</button>
+          <button id="btnCreate" type="button" class="btn btn-sm btn-success">Tạo mới (DL)</button>
+          <button id="btnUpdate" type="button" class="btn btn-sm btn-warning">Cập nhật</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const API = "/api/v1/ser-inv-stock";
+function esc(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function showAlert(ok, msg) {
+  const b = document.getElementById("alertBox");
+  b.className = "alert py-2 mb-3 " + (ok ? "alert-success" : "alert-danger");
+  b.textContent = msg;
+}
+async function loadData(mode = "dl") {
+  let url;
+  if (mode === "active") {
+    const qs = new URLSearchParams({ dealerCode: document.getElementById("fDealer").value.trim() });
+    url = `${API}/active?${qs}`;
+  } else {
+    const qs = new URLSearchParams({
+      stockNo: document.getElementById("fStockNo").value.trim(),
+      stockName: document.getElementById("fName").value.trim(),
+      dealerCode: document.getElementById("fDealer").value.trim(),
+      isActive: document.getElementById("fActive").value,
+      ft_PageIndex: 0, ft_PageSize: 50
+    });
+    url = `${API}/${mode === "hq" ? "search-hq" : "search-dl"}?${qs}`;
+  }
+  const r = await fetch(url);
+  const d = await r.json();
+  const list = mode === "active" ? (d.data?.lst_Ser_Inv_Stock || []) : (d.items || []);
+  document.getElementById("pagingInfo").textContent = `${list.length} / ${d.itemCount ?? list.length} dòng`;
+  document.getElementById("tbody").innerHTML = list.map(x => `
+    <tr data-item="${esc(JSON.stringify(x))}" style="cursor:pointer">
+      <td class="mono fw-semibold">${esc(x.stockNo)}</td>
+      <td>${esc(x.stockName)}</td>
+      <td class="mono">${esc(x.dealerCode)}</td>
+      <td class="small">${esc(x.address)}</td>
+      <td class="small">${esc(x.manager)}</td>
+      <td>${esc(x.isActive)}</td>
+      <td><button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 btn-del" data-code="${esc(x.stockNo)}" data-dealer="${esc(x.dealerCode)}">Xóa</button></td>
+    </tr>`).join("") || '<tr><td colspan="7" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
+}
+async function saveItem(isUpdate) {
+  const payload = {
+    StockNo: document.getElementById("cStockNo").value.trim(),
+    StockName: document.getElementById("cName").value.trim(),
+    DealerCode: document.getElementById("cDealer").value.trim(),
+    Address: document.getElementById("cAddress").value.trim(),
+    Manager: document.getElementById("cManager").value.trim(),
+    Telephone: document.getElementById("cTel").value.trim(),
+    Email: document.getElementById("cEmail").value.trim(),
+    Description: document.getElementById("cDesc").value.trim(),
+    IsActive: document.getElementById("cActive").value
+  };
+  const r = await fetch(isUpdate ? `${API}/update` : `${API}/create`, { method: isUpdate ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  const j = await r.json();
+  if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+  showAlert(true, `Đã ${isUpdate ? "cập nhật" : "tạo"} kho ${j.data.stockNo}.`);
+  await loadData("dl");
+}
+document.getElementById("btnSearchDL").addEventListener("click", () => loadData("dl"));
+document.getElementById("btnSearchHQ").addEventListener("click", () => loadData("hq"));
+document.getElementById("btnActive").addEventListener("click", () => loadData("active"));
+document.getElementById("btnCreate").addEventListener("click", () => saveItem(false));
+document.getElementById("btnUpdate").addEventListener("click", () => saveItem(true));
+document.getElementById("btnReset").addEventListener("click", () => {
+  ["cStockNo","cName","cAddress","cManager","cTel","cEmail","cDesc"].forEach(id => { document.getElementById(id).value = ""; });
+});
+document.getElementById("tbody").addEventListener("click", async e => {
+  const delBtn = e.target.closest(".btn-del");
+  if (delBtn) {
+    e.stopPropagation();
+    const qs = new URLSearchParams({ dealerCode: delBtn.dataset.dealer || "" });
+    const r = await fetch(`${API}/${encodeURIComponent(delBtn.dataset.code)}?${qs}`, { method: "DELETE" });
+    const j = await r.json();
+    if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+    showAlert(true, `Đã xóa kho ${delBtn.dataset.code}.`);
+    return loadData("dl");
+  }
+  const tr = e.target.closest("tr[data-item]");
+  if (!tr) return;
+  const x = JSON.parse(tr.dataset.item);
+  document.getElementById("cStockNo").value = x.stockNo || "";
+  document.getElementById("cName").value = x.stockName || "";
+  document.getElementById("cDealer").value = x.dealerCode || "";
+  document.getElementById("cAddress").value = x.address || "";
+  document.getElementById("cManager").value = x.manager || "";
+  document.getElementById("cTel").value = x.telephone || "";
+  document.getElementById("cEmail").value = x.email || "";
+  document.getElementById("cDesc").value = x.description || "";
+  document.getElementById("cActive").value = x.isActive || "1";
+});
+loadData("dl");
+</script>
+</body>
+</html>

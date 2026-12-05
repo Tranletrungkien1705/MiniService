@@ -122,6 +122,21 @@ public class AppDbContext : DbContext
     public DbSet<SerMstROWarrantyPhotoType> SerMstROWarrantyPhotoTypes => Set<SerMstROWarrantyPhotoType>();
     public DbSet<SerMstROWarrantyTypePhotoType> SerMstROWarrantyTypePhotoTypes => Set<SerMstROWarrantyTypePhotoType>();
     public DbSet<SerMstROWarrantyWork> SerMstROWarrantyWorks => Set<SerMstROWarrantyWork>();
+    // Bảng 1:1 Wave 12 từ SerInvStock, SerInvPartPrice, SerInvStockOutOrder, SerInvStockAdj, SerServicePackage, SerInsuranceContract, SerCustomerGroup, SerAssignmentWork
+    public DbSet<SerInvStock> SerInvStocks => Set<SerInvStock>();
+    public DbSet<SerInvPartPrice> SerInvPartPrices => Set<SerInvPartPrice>();
+    public DbSet<SerInvStockOutOrder> SerInvStockOutOrders => Set<SerInvStockOutOrder>();
+    public DbSet<SerInvStockOutOrderDetail> SerInvStockOutOrderDetails => Set<SerInvStockOutOrderDetail>();
+    public DbSet<SerInvStockAdj> SerInvStockAdjs => Set<SerInvStockAdj>();
+    public DbSet<SerInvStockAdjDetail> SerInvStockAdjDetails => Set<SerInvStockAdjDetail>();
+    public DbSet<SerServicePackage> SerServicePackages => Set<SerServicePackage>();
+    public DbSet<SerServicePackageServiceItem> SerServicePackageServiceItems => Set<SerServicePackageServiceItem>();
+    public DbSet<SerServicePackagePartItem> SerServicePackagePartItems => Set<SerServicePackagePartItem>();
+    public DbSet<SerInsuranceContract> SerInsuranceContracts => Set<SerInsuranceContract>();
+    public DbSet<SerCustomerGroup> SerCustomerGroups => Set<SerCustomerGroup>();
+    public DbSet<SerCustomerGroupCustomer> SerCustomerGroupCustomers => Set<SerCustomerGroupCustomer>();
+    public DbSet<SerAssignmentWork> SerAssignmentWorks => Set<SerAssignmentWork>();
+    public DbSet<SerAssignmentWorkEngineer> SerAssignmentWorkEngineers => Set<SerAssignmentWorkEngineer>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -812,6 +827,107 @@ public class AppDbContext : DbContext
             e.Property(x => x.RatePrice).HasPrecision(18, 2);
             e.Property(x => x.RateHour).HasPrecision(18, 2);
             e.Property(x => x.VAT).HasPrecision(18, 2);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        // ===== WAVE 12 =====
+        b.Entity<SerInvStock>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.StockNo }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerInvPartPrice>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.PartID, x.DateEffect });
+            e.Property(x => x.Price).HasPrecision(18, 2);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerInvStockOutOrder>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.StockOutOrderNo }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerInvStockOutOrderDetail>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.StockOutOrderID, x.PartID });
+            e.Property(x => x.OrderQuantity).HasPrecision(18, 2);
+            e.Property(x => x.Quantity).HasPrecision(18, 2);
+            e.Property(x => x.SOOQuantity).HasPrecision(18, 2);
+            e.Property(x => x.SOQuantity).HasPrecision(18, 2);
+            e.Property(x => x.Price).HasPrecision(18, 2);
+            e.Property(x => x.VAT).HasPrecision(18, 2);
+            e.Property(x => x.MSTPrice).HasPrecision(18, 2);
+            e.Property(x => x.MSTVAT).HasPrecision(18, 2);
+            e.Property(x => x.InstockQuantity).HasPrecision(18, 2);
+            e.HasOne(x => x.StockOutOrder).WithMany(x => x.Details).HasForeignKey(x => x.StockOutOrderID).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerInvStockAdj>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.StockAdjNo }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerInvStockAdjDetail>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.StockAdjId, x.PartID });
+            e.Property(x => x.Quantity).HasPrecision(18, 2);
+            e.Property(x => x.BalanceQuantity).HasPrecision(18, 2);
+            e.HasOne(x => x.StockAdj).WithMany(x => x.Details).HasForeignKey(x => x.StockAdjId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerServicePackage>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.ServicePackageNo }).IsUnique();
+            e.Property(x => x.TakingTime).HasPrecision(18, 2);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerServicePackageServiceItem>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ServicePackageID, x.SerID });
+            e.Property(x => x.Factor).HasPrecision(18, 4);
+            e.Property(x => x.ActManHour).HasPrecision(18, 2);
+            e.Property(x => x.Price).HasPrecision(18, 2);
+            e.Property(x => x.VAT).HasPrecision(18, 2);
+            e.Property(x => x.Amount).HasPrecision(18, 2);
+            e.HasOne(x => x.ServicePackage).WithMany(x => x.ServiceItems).HasForeignKey(x => x.ServicePackageID).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerServicePackagePartItem>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ServicePackageID, x.PartID });
+            e.Property(x => x.Factor).HasPrecision(18, 4);
+            e.Property(x => x.Quantity).HasPrecision(18, 2);
+            e.Property(x => x.Price).HasPrecision(18, 2);
+            e.Property(x => x.VAT).HasPrecision(18, 2);
+            e.Property(x => x.Amount).HasPrecision(18, 2);
+            e.HasOne(x => x.ServicePackage).WithMany(x => x.PartItems).HasForeignKey(x => x.ServicePackageID).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerInsuranceContract>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.InContractNo }).IsUnique();
+            e.Property(x => x.PaymentLimit).HasPrecision(18, 2);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerCustomerGroup>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.GroupNo }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerCustomerGroupCustomer>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.CustomerGroupId, x.CusID }).IsUnique();
+            e.HasOne(x => x.CustomerGroup).WithMany(x => x.Customers).HasForeignKey(x => x.CustomerGroupId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerAssignmentWork>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.ROID }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerAssignmentWorkEngineer>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.AssignmentWorkId, x.EngineerID, x.WorkType });
+            e.HasOne(x => x.AssignmentWork).WithMany(x => x.Engineers).HasForeignKey(x => x.AssignmentWorkId).OnDelete(DeleteBehavior.Cascade);
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
     }

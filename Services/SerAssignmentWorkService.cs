@@ -1,0 +1,388 @@
+using Microsoft.EntityFrameworkCore;
+using MiniService.Data;
+using MiniService.Models;
+
+namespace MiniService.Services;
+
+public class SerAssignmentWorkEngineerDto
+{
+    public int EngineerID { get; set; }
+    public string? WorkType { get; set; }
+}
+
+public class SerAssignmentWorkDto
+{
+    public int? ROID { get; set; }
+    public string? DealerCode { get; set; }
+    public DateTime? SCCPlanStartDTime { get; set; }
+    public DateTime? SCCActualStartDTime { get; set; }
+    public DateTime? SCCPlanFinishDTime { get; set; }
+    public DateTime? SCCActualFinishDTime { get; set; }
+    public int? SCCCavityID { get; set; }
+    public DateTime? SCDPlanStartDTime { get; set; }
+    public DateTime? SCDActualStartDTime { get; set; }
+    public DateTime? SCDPlanFinishDTime { get; set; }
+    public DateTime? SCDActualFinishDTime { get; set; }
+    public int? SCDCavityID { get; set; }
+    public DateTime? SCNPlanStartDTime { get; set; }
+    public DateTime? SCNActualStartDTime { get; set; }
+    public DateTime? SCNPlanFinishDTime { get; set; }
+    public DateTime? SCNActualFinishDTime { get; set; }
+    public int? SCNCavityID { get; set; }
+    public DateTime? SCSPlanStartDTime { get; set; }
+    public DateTime? SCSActualStartDTime { get; set; }
+    public DateTime? SCSPlanFinishDTime { get; set; }
+    public DateTime? SCSActualFinishDTime { get; set; }
+    public int? SCSCavityID { get; set; }
+    public DateTime? SCDBPlanStartDTime { get; set; }
+    public DateTime? SCDBActualStartDTime { get; set; }
+    public DateTime? SCDBPlanFinishDTime { get; set; }
+    public DateTime? SCDBActualFinishDTime { get; set; }
+    public int? SCDBCavityID { get; set; }
+    public DateTime? SCLRPlanStartDTime { get; set; }
+    public DateTime? SCLRActualStartDTime { get; set; }
+    public DateTime? SCLRPlanFinishDTime { get; set; }
+    public DateTime? SCLRActualFinishDTime { get; set; }
+    public int? SCLRCavityID { get; set; }
+    public DateTime? SCKSCPlanStartDTime { get; set; }
+    public DateTime? SCKSCActualStartDTime { get; set; }
+    public DateTime? SCKSCPlanFinishDTime { get; set; }
+    public DateTime? SCKSCActualFinishDTime { get; set; }
+    public int? SCKSCCavityID { get; set; }
+    public string? WorkTypeStart { get; set; }
+    public string? WorkTypePause { get; set; }
+    public string? WorkTypeFinish { get; set; }
+    public string? FlagArise { get; set; }
+    public string? WorkTypeArise { get; set; }
+    public List<SerAssignmentWorkEngineerDto>? Engineers { get; set; }
+}
+
+public interface ISerAssignmentWorkService
+{
+    Task<SerPagedData<object>> SearchDLAsync(string? roNo, string? plateNo, string? frameNo, string? dealerCode, int pageIndex, int pageSize);
+    Task<SerApiResult<object>> GetByROIDDLAsync(int roId, string? dealerCode);
+    Task<SerApiResult<object>> CreateDLAsync(SerAssignmentWorkDto? rq, string? scopedDealer, string actor);
+    Task<SerApiResult<object>> UpdateDLAsync(SerAssignmentWorkDto? rq, string? scopedDealer, string actor);
+}
+
+/// <summary>
+/// Port 1:1 SerAssignmentWorkController.cs (3 actions + SearchDL) &amp; BizCarSv.AssignmentOfWork.cs — Ser_AssignmentWork &amp; Ser_AssignmentWorkEngineer.
+/// Nguồn canonical: D:\idocNet\2023.H.CarServices\13.ClientGate\V10\idn.CarSv\idn.CarService.WebAPI\Controllers\SerAssignmentWorkController.cs
+/// </summary>
+public class SerAssignmentWorkService(AppDbContext db) : ISerAssignmentWorkService
+{
+    private static readonly HashSet<string> ValidWorkTypes = ["SCC", "SCD", "SCN", "SCS", "SCDB", "SCLR", "SCKSC"];
+
+    private static object ProjectWork(SerAssignmentWork x) => new
+    {
+        x.Id,
+        x.ROID,
+        x.DealerCode,
+        x.RONo,
+        x.PlateNo,
+        x.FrameNo,
+        x.ModelCode,
+        x.ModelName,
+        x.SCCPlanStartDTime,
+        x.SCCActualStartDTime,
+        x.SCCPlanFinishDTime,
+        x.SCCActualFinishDTime,
+        x.SCCCavityID,
+        x.SCDPlanStartDTime,
+        x.SCDActualStartDTime,
+        x.SCDPlanFinishDTime,
+        x.SCDActualFinishDTime,
+        x.SCDCavityID,
+        x.SCNPlanStartDTime,
+        x.SCNActualStartDTime,
+        x.SCNPlanFinishDTime,
+        x.SCNActualFinishDTime,
+        x.SCNCavityID,
+        x.SCSPlanStartDTime,
+        x.SCSActualStartDTime,
+        x.SCSPlanFinishDTime,
+        x.SCSActualFinishDTime,
+        x.SCSCavityID,
+        x.SCDBPlanStartDTime,
+        x.SCDBActualStartDTime,
+        x.SCDBPlanFinishDTime,
+        x.SCDBActualFinishDTime,
+        x.SCDBCavityID,
+        x.SCLRPlanStartDTime,
+        x.SCLRActualStartDTime,
+        x.SCLRPlanFinishDTime,
+        x.SCLRActualFinishDTime,
+        x.SCLRCavityID,
+        x.SCKSCPlanStartDTime,
+        x.SCKSCActualStartDTime,
+        x.SCKSCPlanFinishDTime,
+        x.SCKSCActualFinishDTime,
+        x.SCKSCCavityID,
+        x.WorkTypeStart,
+        x.WorkTypePause,
+        x.WorkTypeFinish,
+        x.FlagArise,
+        x.WorkTypeArise,
+        x.CreateDTime,
+        x.CreateBy,
+        x.LogLUDateTime,
+        x.LogLUBy
+    };
+
+    private static object ProjectEng(SerAssignmentWorkEngineer e) => new
+    {
+        e.Id,
+        e.AssignmentWorkId,
+        e.ROID,
+        e.DealerCode,
+        e.EngineerID,
+        e.EngineerNo,
+        e.EngineerName,
+        e.GroupRID,
+        e.GroupRName,
+        e.WorkType,
+        e.LogLUDateTime,
+        e.LogLUBy
+    };
+
+    public async Task<SerPagedData<object>> SearchDLAsync(string? roNo, string? plateNo, string? frameNo, string? dealerCode, int pageIndex, int pageSize)
+    {
+        if (pageSize <= 0) pageSize = 10;
+        if (pageIndex < 0) pageIndex = 0;
+
+        var q = db.SerAssignmentWorks.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(dealerCode))
+        {
+            var dc = dealerCode.Trim();
+            q = q.Where(x => x.DealerCode == dc);
+        }
+        if (!string.IsNullOrWhiteSpace(roNo))
+        {
+            var pat = $"%{roNo.Trim()}%";
+            q = q.Where(x => x.RONo != null && EF.Functions.Like(x.RONo, pat));
+        }
+        if (!string.IsNullOrWhiteSpace(plateNo))
+        {
+            var pat = $"%{plateNo.Trim()}%";
+            q = q.Where(x => x.PlateNo != null && EF.Functions.Like(x.PlateNo, pat));
+        }
+        if (!string.IsNullOrWhiteSpace(frameNo))
+        {
+            var pat = $"%{frameNo.Trim()}%";
+            q = q.Where(x => x.FrameNo != null && EF.Functions.Like(x.FrameNo, pat));
+        }
+
+        var total = await q.CountAsync();
+        var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
+        return new SerPagedData<object>(rows.Select(ProjectWork).ToList(), pageIndex, pageSize, total, pageCount);
+    }
+
+    public async Task<SerApiResult<object>> GetByROIDDLAsync(int roId, string? dealerCode)
+    {
+        if (roId <= 0)
+            return new(false, 400, "ErrCarSv.SerAssignmentWork_CreateDL_InvalidROID", "ROID không hợp lệ.", null);
+
+        var q = db.SerAssignmentWorks.AsNoTracking().Include(x => x.Engineers).Where(x => x.ROID == roId);
+        if (!string.IsNullOrWhiteSpace(dealerCode))
+        {
+            var dc = dealerCode.Trim();
+            q = q.Where(x => x.DealerCode == dc);
+        }
+        var entity = await q.FirstOrDefaultAsync();
+        if (entity == null)
+            return new(false, 404, "ErrCarSv.SerAssignmentWork_UpdateDL_SerAssignmentWorkNotFound", $"Không tìm thấy phiếu phân công cho ROID {roId}.", null);
+
+        return new(true, 200, "0", "OK", new
+        {
+            Lst_Ser_AssignmentWork = new[] { ProjectWork(entity) },
+            Lst_Ser_AssignmentWorkEngineer = entity.Engineers.Select(ProjectEng).ToList()
+        });
+    }
+
+    private static SerApiResult<object>? ValidateSchedules(SerAssignmentWorkDto rq, bool isUpdate)
+    {
+        if (rq.SCCPlanStartDTime.HasValue && rq.SCCPlanFinishDTime.HasValue && rq.SCCPlanStartDTime > rq.SCCPlanFinishDTime)
+            return new(false, 400, isUpdate ? "ErrCarSv.SerAssignmentWork_UpdateDL_SCCPlanStartDTimeAfterSCCPlanFinishDTime" : "ErrCarSv.SerAssignmentWork_CreateDL_SCCPlanStartDTimeAfterSCCPlanFinishDTime", "Thời gian dự kiến bắt đầu SCC phải <= kết thúc SCC.", null);
+        if (rq.SCDPlanStartDTime.HasValue && rq.SCDPlanFinishDTime.HasValue && rq.SCDPlanStartDTime > rq.SCDPlanFinishDTime)
+            return new(false, 400, isUpdate ? "ErrCarSv.SerAssignmentWork_UpdateDL_SCDPlanStartDTimeAfterSCDPlanFinishDTime" : "ErrCarSv.SerAssignmentWork_CreateDL_SCDPlanStartDTimeAfterSCDPlanFinishDTime", "Thời gian dự kiến bắt đầu SCD phải <= kết thúc SCD.", null);
+        if (rq.SCSPlanStartDTime.HasValue && rq.SCSPlanFinishDTime.HasValue && rq.SCSPlanStartDTime > rq.SCSPlanFinishDTime)
+            return new(false, 400, isUpdate ? "ErrCarSv.SerAssignmentWork_UpdateDL_SCSPlanStartDTimeAfterSCSPlanFinishDTime" : "ErrCarSv.SerAssignmentWork_CreateDL_SCSPlanStartDTimeAfterSCSPlanFinishDTime", "Thời gian dự kiến bắt đầu SCS phải <= kết thúc SCS.", null);
+        return null;
+    }
+
+    private async Task<(SerApiResult<object>? Err, List<SerAssignmentWorkEngineer> Built)> BuildEngineersAsync(
+        List<SerAssignmentWorkEngineerDto>? rows, int roId, string dealer, string actor, bool isUpdate)
+    {
+        var list = new List<SerAssignmentWorkEngineer>();
+        if (rows == null || rows.Count == 0) return (null, list);
+
+        foreach (var r in rows)
+        {
+            if (r.EngineerID <= 0)
+                return (new(false, 400, isUpdate ? "ErrCarSv.SerAssignmentWork_UpdateDL_InvalidSer_AssignmentWorkEngineer" : "ErrCarSv.SerAssignmentWork_CreateDL_InvalidSer_AssignmentWorkEngineer", "EngineerID không hợp lệ.", null), []);
+            var wt = string.IsNullOrWhiteSpace(r.WorkType) ? "SCC" : r.WorkType.Trim().ToUpperInvariant();
+            if (!ValidWorkTypes.Contains(wt))
+                return (new(false, 400, isUpdate ? "ErrCarSv.SerAssignmentWork_UpdateDL_InvalidWorkType" : "ErrCarSv.SerAssignmentWork_CreateDL_InvalidWorkType", $"WorkType {wt} không hợp lệ.", null), []);
+
+            var eng = await db.SerEngineers.AsNoTracking().FirstOrDefaultAsync(e => e.Id == r.EngineerID && e.DealerCode == dealer);
+            if (eng == null)
+                return (new(false, 404, isUpdate ? "ErrCarSv.SerAssignmentWork_UpdateDL_EngineerIDNotFound" : "ErrCarSv.SerAssignmentWork_CreateDL_EngineerIDNotFound", $"Không tìm thấy KTV ID {r.EngineerID} thuộc đại lý {dealer}.", null), []);
+
+            list.Add(new SerAssignmentWorkEngineer
+            {
+                ROID = roId,
+                DealerCode = dealer,
+                EngineerID = eng.Id,
+                EngineerNo = eng.EngineerNo,
+                EngineerName = eng.EngineerName,
+                GroupRID = eng.GroupRID?.ToString(),
+                GroupRName = eng.GroupRName,
+                WorkType = wt,
+                LogLUDateTime = DateTime.Now,
+                LogLUBy = actor
+            });
+        }
+        return (null, list);
+    }
+
+    private static void ApplyFields(SerAssignmentWork e, SerAssignmentWorkDto rq)
+    {
+        if (rq.SCCPlanStartDTime.HasValue) e.SCCPlanStartDTime = rq.SCCPlanStartDTime;
+        if (rq.SCCActualStartDTime.HasValue) e.SCCActualStartDTime = rq.SCCActualStartDTime;
+        if (rq.SCCPlanFinishDTime.HasValue) e.SCCPlanFinishDTime = rq.SCCPlanFinishDTime;
+        if (rq.SCCActualFinishDTime.HasValue) e.SCCActualFinishDTime = rq.SCCActualFinishDTime;
+        if (rq.SCCCavityID.HasValue) e.SCCCavityID = rq.SCCCavityID;
+        if (rq.SCDPlanStartDTime.HasValue) e.SCDPlanStartDTime = rq.SCDPlanStartDTime;
+        if (rq.SCDActualStartDTime.HasValue) e.SCDActualStartDTime = rq.SCDActualStartDTime;
+        if (rq.SCDPlanFinishDTime.HasValue) e.SCDPlanFinishDTime = rq.SCDPlanFinishDTime;
+        if (rq.SCDActualFinishDTime.HasValue) e.SCDActualFinishDTime = rq.SCDActualFinishDTime;
+        if (rq.SCDCavityID.HasValue) e.SCDCavityID = rq.SCDCavityID;
+        if (rq.SCNPlanStartDTime.HasValue) e.SCNPlanStartDTime = rq.SCNPlanStartDTime;
+        if (rq.SCNActualStartDTime.HasValue) e.SCNActualStartDTime = rq.SCNActualStartDTime;
+        if (rq.SCNPlanFinishDTime.HasValue) e.SCNPlanFinishDTime = rq.SCNPlanFinishDTime;
+        if (rq.SCNActualFinishDTime.HasValue) e.SCNActualFinishDTime = rq.SCNActualFinishDTime;
+        if (rq.SCNCavityID.HasValue) e.SCNCavityID = rq.SCNCavityID;
+        if (rq.SCSPlanStartDTime.HasValue) e.SCSPlanStartDTime = rq.SCSPlanStartDTime;
+        if (rq.SCSActualStartDTime.HasValue) e.SCSActualStartDTime = rq.SCSActualStartDTime;
+        if (rq.SCSPlanFinishDTime.HasValue) e.SCSPlanFinishDTime = rq.SCSPlanFinishDTime;
+        if (rq.SCSActualFinishDTime.HasValue) e.SCSActualFinishDTime = rq.SCSActualFinishDTime;
+        if (rq.SCSCavityID.HasValue) e.SCSCavityID = rq.SCSCavityID;
+        if (rq.SCDBPlanStartDTime.HasValue) e.SCDBPlanStartDTime = rq.SCDBPlanStartDTime;
+        if (rq.SCDBActualStartDTime.HasValue) e.SCDBActualStartDTime = rq.SCDBActualStartDTime;
+        if (rq.SCDBPlanFinishDTime.HasValue) e.SCDBPlanFinishDTime = rq.SCDBPlanFinishDTime;
+        if (rq.SCDBActualFinishDTime.HasValue) e.SCDBActualFinishDTime = rq.SCDBActualFinishDTime;
+        if (rq.SCDBCavityID.HasValue) e.SCDBCavityID = rq.SCDBCavityID;
+        if (rq.SCLRPlanStartDTime.HasValue) e.SCLRPlanStartDTime = rq.SCLRPlanStartDTime;
+        if (rq.SCLRActualStartDTime.HasValue) e.SCLRActualStartDTime = rq.SCLRActualStartDTime;
+        if (rq.SCLRPlanFinishDTime.HasValue) e.SCLRPlanFinishDTime = rq.SCLRPlanFinishDTime;
+        if (rq.SCLRActualFinishDTime.HasValue) e.SCLRActualFinishDTime = rq.SCLRActualFinishDTime;
+        if (rq.SCLRCavityID.HasValue) e.SCLRCavityID = rq.SCLRCavityID;
+        if (rq.SCKSCPlanStartDTime.HasValue) e.SCKSCPlanStartDTime = rq.SCKSCPlanStartDTime;
+        if (rq.SCKSCActualStartDTime.HasValue) e.SCKSCActualStartDTime = rq.SCKSCActualStartDTime;
+        if (rq.SCKSCPlanFinishDTime.HasValue) e.SCKSCPlanFinishDTime = rq.SCKSCPlanFinishDTime;
+        if (rq.SCKSCActualFinishDTime.HasValue) e.SCKSCActualFinishDTime = rq.SCKSCActualFinishDTime;
+        if (rq.SCKSCCavityID.HasValue) e.SCKSCCavityID = rq.SCKSCCavityID;
+        if (rq.WorkTypeStart != null) e.WorkTypeStart = rq.WorkTypeStart.Trim();
+        if (rq.WorkTypePause != null) e.WorkTypePause = rq.WorkTypePause.Trim();
+        if (rq.WorkTypeFinish != null) e.WorkTypeFinish = rq.WorkTypeFinish.Trim();
+        if (rq.FlagArise != null) e.FlagArise = rq.FlagArise.Trim();
+        if (rq.WorkTypeArise != null) e.WorkTypeArise = rq.WorkTypeArise.Trim();
+    }
+
+    public async Task<SerApiResult<object>> CreateDLAsync(SerAssignmentWorkDto? rq, string? scopedDealer, string actor)
+    {
+        if (rq == null)
+            return new(false, 400, "ErrCarSv.SerAssignmentWork_CreateDL_InvalidInput", "Dữ liệu đầu vào không hợp lệ.", null);
+        if (!rq.ROID.HasValue || rq.ROID.Value <= 0)
+            return new(false, 400, "ErrCarSv.SerAssignmentWork_CreateDL_InvalidROID", "ROID không hợp lệ.", null);
+
+        var schedErr = ValidateSchedules(rq, isUpdate: false);
+        if (schedErr != null) return schedErr;
+
+        var roQ = db.ROs.AsNoTracking().Where(r => r.Id == rq.ROID.Value);
+        if (!string.IsNullOrWhiteSpace(scopedDealer))
+        {
+            var dc = scopedDealer.Trim();
+            roQ = roQ.Where(r => r.DealerCode == dc || r.DealerCode == null || r.DealerCode == "");
+        }
+        var ro = await roQ.FirstOrDefaultAsync();
+        if (ro == null)
+            return new(false, 404, "ErrCarSv.SerAssignmentWork_CreateDL_ROIDNotFound", $"Không tìm thấy RO ID {rq.ROID.Value}.", null);
+
+        var dealer = !string.IsNullOrWhiteSpace(scopedDealer) ? scopedDealer.Trim() : (ro.DealerCode ?? rq.DealerCode?.Trim() ?? "VNN054");
+        if (await db.SerAssignmentWorks.AnyAsync(x => x.ROID == ro.Id && x.DealerCode == dealer))
+            return new(false, 409, "ErrCarSv.SerAssignmentWork_CreateDL_ROIDNotFound", $"RO {ro.Code} đã có phiếu phân công.", null);
+
+        var (engErr, engList) = await BuildEngineersAsync(rq.Engineers, ro.Id, dealer, actor, isUpdate: false);
+        if (engErr != null) return engErr;
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var now = DateTime.Now;
+        var entity = new SerAssignmentWork
+        {
+            ROID = ro.Id,
+            DealerCode = dealer,
+            RONo = ro.Code,
+            PlateNo = ro.PlateNo,
+            FrameNo = ro.FrameNo,
+            ModelCode = ro.ModelCode,
+            ModelName = ro.ModelName,
+            CreateDTime = now,
+            CreateBy = actor,
+            LogLUDateTime = now,
+            LogLUBy = actor,
+            Engineers = engList
+        };
+        ApplyFields(entity, rq);
+        db.SerAssignmentWorks.Add(entity);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return new(true, 200, "0", "Created", new
+        {
+            Lst_Ser_AssignmentWork = new[] { ProjectWork(entity) },
+            Lst_Ser_AssignmentWorkEngineer = entity.Engineers.Select(ProjectEng).ToList()
+        });
+    }
+
+    public async Task<SerApiResult<object>> UpdateDLAsync(SerAssignmentWorkDto? rq, string? scopedDealer, string actor)
+    {
+        if (rq == null)
+            return new(false, 400, "ErrCarSv.SerAssignmentWork_UpdateDL_InvalidInput", "Dữ liệu đầu vào không hợp lệ.", null);
+        if (!rq.ROID.HasValue || rq.ROID.Value <= 0)
+            return new(false, 400, "ErrCarSv.SerAssignmentWork_UpdateDL_InvalidROID", "ROID không hợp lệ.", null);
+
+        var schedErr = ValidateSchedules(rq, isUpdate: true);
+        if (schedErr != null) return schedErr;
+
+        var q = db.SerAssignmentWorks.Include(x => x.Engineers).Where(x => x.ROID == rq.ROID.Value);
+        if (!string.IsNullOrWhiteSpace(scopedDealer))
+        {
+            var dc = scopedDealer.Trim();
+            q = q.Where(x => x.DealerCode == dc);
+        }
+        var entity = await q.FirstOrDefaultAsync();
+        if (entity == null)
+            return new(false, 404, "ErrCarSv.SerAssignmentWork_UpdateDL_SerAssignmentWorkNotFound", $"Không tìm thấy phiếu phân công cho ROID {rq.ROID.Value}.", null);
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        ApplyFields(entity, rq);
+        if (rq.Engineers != null)
+        {
+            var (engErr, engList) = await BuildEngineersAsync(rq.Engineers, entity.ROID, entity.DealerCode, actor, isUpdate: true);
+            if (engErr != null) return engErr;
+            db.SerAssignmentWorkEngineers.RemoveRange(entity.Engineers);
+            entity.Engineers.Clear();
+            foreach (var e in engList) entity.Engineers.Add(e);
+        }
+        entity.LogLUDateTime = DateTime.Now;
+        entity.LogLUBy = actor;
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return new(true, 200, "0", "Updated", new
+        {
+            Lst_Ser_AssignmentWork = new[] { ProjectWork(entity) },
+            Lst_Ser_AssignmentWorkEngineer = entity.Engineers.Select(ProjectEng).ToList()
+        });
+    }
+}

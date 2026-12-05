@@ -14,6 +14,14 @@ public class SerMSTROMaintanceSettingApiController(ISerMstROMaintanceSettingServ
 {
     private string Actor => User?.Identity?.Name ?? User?.FindFirst("sub")?.Value ?? "htc-admin";
 
+    private string? ResolveDealerScope(string? queryDealerCode)
+    {
+        var claimDealer = User?.FindFirst("dealerCode")?.Value ?? Request?.Headers["X-Dealer-Code"].FirstOrDefault();
+        return !string.IsNullOrWhiteSpace(claimDealer) && !string.Equals(claimDealer, "HTC", StringComparison.OrdinalIgnoreCase)
+            ? claimDealer.Trim()
+            : queryDealerCode;
+    }
+
     private IActionResult ToActionResult<T>(SerApiResult<T> r) => r.HttpStatus switch
     {
         200 => Ok(new { ok = true, errorCode = r.ErrorCode, message = r.Message, data = r.Data }),
@@ -33,7 +41,11 @@ public class SerMSTROMaintanceSettingApiController(ISerMstROMaintanceSettingServ
     [HttpPost("save")]
     [HttpPut("save")]
     public async Task<IActionResult> Save([FromBody] SerMstROMaintanceSettingSaveRequest? rq)
-        => ToActionResult(await svc.SaveAsync(rq, Actor));
+    {
+        if (ResolveDealerScope(null) != null)
+            return StatusCode(403, new { ok = false, errorCode = "ErrCarSv.Sys_Access_CheckDeny", error = "Người dùng đại lý không có quyền sửa định mức bảo dưỡng toàn hãng." });
+        return ToActionResult(await svc.SaveAsync(rq, Actor));
+    }
 
     [HttpGet("export-hq")]
     public async Task<IActionResult> ExportHQ([FromQuery] int? km)

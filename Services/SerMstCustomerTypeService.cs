@@ -83,7 +83,7 @@ public class SerMstCustomerTypeService(AppDbContext db) : ISerMstCustomerTypeSer
 
     public async Task<SerApiResult<object>> GetForCustomerCarAsync(string? dealerCode)
     {
-        var q = db.SerMstCustomerTypes.AsNoTracking().Where(x => x.IsActive == "1");
+        var q = db.SerMstCustomerTypes.AsNoTracking().Where(x => x.IsActive == "1" && x.CusPersonType == "2");
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
             var dc = dealerCode.Trim();
@@ -99,8 +99,9 @@ public class SerMstCustomerTypeService(AppDbContext db) : ISerMstCustomerTypeSer
             return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Create_InvalidDealerCode", "Mã đại lý (DealerCode) không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.CusTypeName))
             return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Create_InvalidCusTypeName", "Tên loại khách hàng (CusTypeName) không được trống.", null);
-        if (string.IsNullOrWhiteSpace(rq.CusPersonType))
-            return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Create_InvalidCusPersonType", "Đối tượng khách hàng (CusPersonType) không được trống.", null);
+        var personType = rq.CusPersonType?.Trim();
+        if (personType != "1" && personType != "2")
+            return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Create_InvalidCusPersonType", "Đối tượng khách hàng (CusPersonType) chỉ nhận '1' (Cá nhân) hoặc '2' (Tổ chức).", null);
         if (rq.CusFactor == null || rq.CusFactor <= 0)
             return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Create_InvalidCusFactor", "Hệ số giá (CusFactor) phải > 0.", null);
 
@@ -134,6 +135,12 @@ public class SerMstCustomerTypeService(AppDbContext db) : ISerMstCustomerTypeSer
             return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Update_InvalidCusTypeName", "Tên loại khách hàng (CusTypeName) không được trống.", null);
         if (rq.CusFactor != null && rq.CusFactor <= 0)
             return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Update_InvalidCusFactor", "Hệ số giá (CusFactor) phải > 0.", null);
+        if (rq.CusPersonType != null)
+        {
+            var pt = rq.CusPersonType.Trim();
+            if (pt != "1" && pt != "2")
+                return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Update_InvalidCusPersonType", "Đối tượng khách hàng (CusPersonType) chỉ nhận '1' hoặc '2'.", null);
+        }
 
         var dc = rq.DealerCode.Trim();
         var entity = await db.SerMstCustomerTypes.FirstOrDefaultAsync(x => x.Id == rq.CusTypeID.Value && x.DealerCode == dc);

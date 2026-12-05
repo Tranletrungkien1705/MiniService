@@ -43,7 +43,11 @@ public class SerMSTROWarrantyWorkApiController(ISerMstROWarrantyWorkService svc)
     [HttpPost("save")]
     [HttpPut("save")]
     public async Task<IActionResult> Save([FromBody] SerMstROWarrantyWorkBatchRequest? rq)
-        => ToActionResult(await svc.SaveAsync(rq, Actor));
+    {
+        if (ResolveDealerScope(null) != null)
+            return StatusCode(403, new { ok = false, errorCode = "ErrCarSv.Sys_Access_CheckDeny", error = "Người dùng đại lý không có quyền thao tác danh mục công việc bảo hành toàn hãng." });
+        return ToActionResult(await svc.SaveAsync(rq, Actor));
+    }
 
     [HttpPost("save-dealer")]
     public async Task<IActionResult> SaveDealer([FromQuery] string? dealerCode, [FromBody] SerMstROWarrantyWorkBatchRequest? rq)
@@ -52,7 +56,11 @@ public class SerMSTROWarrantyWorkApiController(ISerMstROWarrantyWorkService svc)
     [HttpPost("delete")]
     [HttpDelete("delete")]
     public async Task<IActionResult> Delete([FromBody] SerMstROWarrantyWorkBatchRequest? rq)
-        => ToActionResult(await svc.DeleteAsync(rq, Actor));
+    {
+        if (ResolveDealerScope(null) != null)
+            return StatusCode(403, new { ok = false, errorCode = "ErrCarSv.Sys_Access_CheckDeny", error = "Người dùng đại lý không có quyền xóa danh mục công việc bảo hành toàn hãng." });
+        return ToActionResult(await svc.DeleteAsync(rq, Actor));
+    }
 
     [HttpPost("delete-dealer")]
     public async Task<IActionResult> DeleteDealer([FromQuery] string? dealerCode, [FromBody] SerMstROWarrantyWorkBatchRequest? rq)
@@ -60,7 +68,11 @@ public class SerMSTROWarrantyWorkApiController(ISerMstROWarrantyWorkService svc)
 
     [HttpPost("import")]
     public async Task<IActionResult> Import([FromBody] List<SerMstROWarrantyWorkDto>? rows)
-        => ToActionResult(await svc.ImportAsync(rows, Actor));
+    {
+        if (ResolveDealerScope(null) != null)
+            return StatusCode(403, new { ok = false, errorCode = "ErrCarSv.Sys_Access_CheckDeny", error = "Người dùng đại lý không có quyền import danh mục công việc bảo hành toàn hãng." });
+        return ToActionResult(await svc.ImportAsync(rows, Actor));
+    }
 
     [HttpGet("export-template")]
     public IActionResult ExportTemplate()
