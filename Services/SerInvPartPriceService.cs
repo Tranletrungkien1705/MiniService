@@ -156,8 +156,8 @@ public class SerInvPartPriceService(AppDbContext db) : ISerInvPartPriceService
             return new(false, 404, "ErrCarSv.Ser_Inv_PartPrice_Import_PartCodeNotFound", $"Không tìm thấy phụ tùng ID {rq.PartID.Value}.", null);
 
         var dealer = !string.IsNullOrWhiteSpace(scopedDealer)
-            ? scopedDealer.Trim()
-            : (!string.IsNullOrWhiteSpace(rq.DealerCode) ? rq.DealerCode.Trim() : (part.DealerCode ?? "VNN054"));
+            ? scopedDealer.Trim().ToUpperInvariant()
+            : (!string.IsNullOrWhiteSpace(rq.DealerCode) ? rq.DealerCode.Trim().ToUpperInvariant() : (part.DealerCode ?? "VNN054"));
         var dtEff = rq.DateEffect.Value.Date;
 
         if (await db.SerInvPartPrices.AnyAsync(x => x.DealerCode == dealer && x.PartID == part.Id && x.DateEffect == dtEff && x.IsActive == "1"))
@@ -200,7 +200,7 @@ public class SerInvPartPriceService(AppDbContext db) : ISerInvPartPriceService
         var q = db.SerInvPartPrices.Where(x => x.Id == rq.PartPriceID.Value);
         if (!string.IsNullOrWhiteSpace(scopedDealer))
         {
-            var dc = scopedDealer.Trim();
+            var dc = scopedDealer.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
         var entity = await q.FirstOrDefaultAsync();

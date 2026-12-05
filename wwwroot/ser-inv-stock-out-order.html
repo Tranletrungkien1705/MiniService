@@ -28,7 +28,7 @@
   <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <div>
       <h1 class="h5 mb-0 fw-bold">Lệnh Yêu Cầu Xuất Kho <span class="badge bg-primary">port 1:1 SerInvStockOutOrderController.cs — Ser_Inv_StockOutOrder</span></h1>
-      <div class="text-muted small">SearchDL/WHDL · GetByIdDL · GetForStockOutCreateDL · CreateDL · UpdateDL · DeleteDL · RejectDL</div>
+      <div class="text-muted small">SearchDL/WHDL · GetByIdDL · GetForStockOutCreateDL · CreateDL · UpdateDL · DeleteDL · RejectDL (nhiều dòng Details)</div>
     </div>
   </div>
 
@@ -38,16 +38,19 @@
     <div class="row g-2 align-items-end">
       <div class="col-md-2"><label class="form-label small mb-0">Số lệnh (LIKE)</label><input id="fNo" class="form-control form-control-sm mono" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">Số RO (LIKE)</label><input id="fRo" class="form-control form-control-sm mono" /></div>
-      <div class="col-md-2"><label class="form-label small mb-0">DealerCode</label><input id="fDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
-      <div class="col-md-2"><label class="form-label small mb-0">Status</label><select id="fStatus" class="form-select form-select-sm"><option value="">Tất cả</option><option value="1">1 - Mới tạo</option><option value="2">2 - Đã gửi</option><option value="3">3 - Đã hủy</option><option value="4">4 - Đang chờ</option><option value="5">5 - Chấp thuận</option><option value="6">6 - Đã tạo PX</option><option value="7">7 - Kết thúc</option></select></div>
-      <div class="col-md-4 d-flex gap-1">
-        <button id="btnSearchDL" type="button" class="btn btn-sm btn-primary">SearchDL</button>
-      </div>
+      <div class="col-md-2"><label class="form-label small mb-0">Tên KH (LIKE)</label><input id="fCus" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Từ ngày</label><input id="fFrom" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Đến ngày</label><input id="fTo" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-1"><label class="form-label small mb-0">Dealer</label><input id="fDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
+      <div class="col-md-1"><label class="form-label small mb-0">Status</label><select id="fStatus" class="form-select form-select-sm"><option value="">Tất cả</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></div>
+    </div>
+    <div class="d-flex justify-content-end gap-2 mt-2">
+      <button id="btnSearchDL" type="button" class="btn btn-sm btn-primary">SearchDL</button>
     </div>
   </div>
 
   <div class="row g-3">
-    <div class="col-lg-7">
+    <div class="col-lg-6">
       <div class="card p-3">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <span class="fw-bold">Danh sách Ser_Inv_StockOutOrder</span>
@@ -61,21 +64,30 @@
         </div>
       </div>
     </div>
-    <div class="col-lg-5">
+    <div class="col-lg-6">
       <div class="card p-3">
-        <div class="fw-bold text-success mb-2">Tạo / Cập nhật Lệnh xuất kho</div>
+        <div class="fw-bold text-success mb-2">Tạo / Cập nhật Lệnh xuất kho &amp; Chi tiết phụ tùng</div>
         <div class="row g-2 mb-2">
-          <div class="col-md-3"><label class="form-label small mb-0">ID</label><input id="cId" type="number" class="form-control form-control-sm" readonly /></div>
-          <div class="col-md-5"><label class="form-label small mb-0">StockOutOrderNo</label><input id="cNo" class="form-control form-control-sm mono" placeholder="Tự sinh nếu trống" /></div>
-          <div class="col-md-4"><label class="form-label small mb-0">DealerCode</label><input id="cDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
-        </div>
-        <div class="row g-2 mb-2">
-          <div class="col-md-4"><label class="form-label small mb-0">StockNo</label><input id="cStockNo" class="form-control form-control-sm mono" value="KHO01" /></div>
-          <div class="col-md-4"><label class="form-label small mb-0">PartID*</label><input id="cPartId" type="number" class="form-control form-control-sm" value="1" /></div>
-          <div class="col-md-4"><label class="form-label small mb-0">OrderQuantity*</label><input id="cQty" type="number" class="form-control form-control-sm" value="2" /></div>
+          <div class="col-md-2"><label class="form-label small mb-0">ID</label><input id="cId" type="number" class="form-control form-control-sm" readonly /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">StockOutOrderNo</label><input id="cNo" class="form-control form-control-sm mono" placeholder="Tự sinh nếu trống" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">DealerCode</label><input id="cDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
+          <div class="col-md-3"><label class="form-label small mb-0">StockNo</label><input id="cStockNo" class="form-control form-control-sm mono" value="KHO01" /></div>
         </div>
         <div class="mb-2"><label class="form-label small mb-0">Description</label><input id="cDesc" class="form-control form-control-sm" /></div>
-        <div class="d-flex justify-content-end gap-2">
+
+        <hr class="my-2" />
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <span class="fw-semibold text-primary">Chi tiết phụ tùng (Details)*</span>
+          <button id="btnAddDtl" type="button" class="btn btn-sm btn-outline-primary py-0">+ Thêm dòng</button>
+        </div>
+        <div class="table-responsive mb-2">
+          <table class="table table-sm table-bordered align-middle mb-0">
+            <thead><tr><th>PartID*</th><th>OrderQty*</th><th>Price</th><th>VAT%</th><th>Description</th><th></th></tr></thead>
+            <tbody id="dtlBody"></tbody>
+          </table>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-2">
           <button id="btnReset" type="button" class="btn btn-sm btn-outline-secondary">Làm mới</button>
           <button id="btnCreate" type="button" class="btn btn-sm btn-success">CreateDL</button>
           <button id="btnUpdate" type="button" class="btn btn-sm btn-warning">UpdateDL</button>
@@ -87,16 +99,39 @@
 
 <script>
 const API = "/api/v1/ser-inv-stock-out-order";
+let dtlRows = [{ PartID: 1, OrderQuantity: 2, Price: 0, VAT: 10, Description: "" }];
+
 function esc(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
 function showAlert(ok, msg) {
   const b = document.getElementById("alertBox");
   b.className = "alert py-2 mb-3 " + (ok ? "alert-success" : "alert-danger");
   b.textContent = msg;
 }
+
+function renderDtl() {
+  const tbody = document.getElementById("dtlBody");
+  if (!dtlRows.length) {
+    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted small">Cần ít nhất 1 dòng phụ tùng</td></tr>';
+    return;
+  }
+  tbody.innerHTML = dtlRows.map((d, idx) => `
+    <tr data-idx="${idx}">
+      <td><input data-field="PartID" type="number" class="form-control form-control-sm mono" style="width:80px" value="${esc(d.PartID ?? "")}" /></td>
+      <td><input data-field="OrderQuantity" type="number" step="0.1" class="form-control form-control-sm" style="width:80px" value="${esc(d.OrderQuantity ?? 1)}" /></td>
+      <td><input data-field="Price" type="number" class="form-control form-control-sm mono" style="width:95px" value="${esc(d.Price ?? 0)}" /></td>
+      <td><input data-field="VAT" type="number" class="form-control form-control-sm" style="width:60px" value="${esc(d.VAT ?? 10)}" /></td>
+      <td><input data-field="Description" class="form-control form-control-sm" value="${esc(d.Description ?? "")}" /></td>
+      <td><button type="button" class="btn btn-sm btn-outline-danger py-0 px-1 btn-del-dtl" data-idx="${idx}">×</button></td>
+    </tr>`).join("");
+}
+
 async function loadData() {
   const qs = new URLSearchParams({
     stockOutOrderNo: document.getElementById("fNo").value.trim(),
     roNo: document.getElementById("fRo").value.trim(),
+    cusName: document.getElementById("fCus").value.trim(),
+    stockOutOrderTimeFrom: document.getElementById("fFrom").value,
+    stockOutOrderTimeTo: document.getElementById("fTo").value,
     dealerCode: document.getElementById("fDealer").value.trim(),
     status: document.getElementById("fStatus").value,
     ft_PageIndex: 0, ft_PageSize: 50
@@ -106,7 +141,7 @@ async function loadData() {
   const list = d.items || [];
   document.getElementById("pagingInfo").textContent = `${list.length} / ${d.itemCount ?? list.length} dòng`;
   document.getElementById("tbody").innerHTML = list.map(x => `
-    <tr data-item="${esc(JSON.stringify(x))}" style="cursor:pointer">
+    <tr data-id="${esc(x.stockOutOrderID)}" data-dealer="${esc(x.dealerCode)}" style="cursor:pointer">
       <td>${esc(x.stockOutOrderID)}</td>
       <td class="mono fw-semibold">${esc(x.stockOutOrderNo)}</td>
       <td class="mono">${esc(x.dealerCode)}</td>
@@ -119,6 +154,24 @@ async function loadData() {
       </td>
     </tr>`).join("") || '<tr><td colspan="7" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
 }
+
+async function loadDetail(id, dealer) {
+  const qs = new URLSearchParams({ dealerCode: dealer || "" });
+  const r = await fetch(`${API}/${encodeURIComponent(id)}?${qs}`);
+  const j = await r.json();
+  if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+  const h = j.data.header || {};
+  document.getElementById("cId").value = h.stockOutOrderID || "";
+  document.getElementById("cNo").value = h.stockOutOrderNo || "";
+  document.getElementById("cDealer").value = h.dealerCode || "";
+  document.getElementById("cStockNo").value = h.stockNo || "";
+  document.getElementById("cDesc").value = h.description || "";
+  dtlRows = (j.data.details || []).map(d => ({
+    PartID: d.partID, OrderQuantity: d.orderQuantity, Price: d.price ?? 0, VAT: d.vat ?? 10, Description: d.description || ""
+  }));
+  renderDtl();
+}
+
 async function saveItem(isUpdate) {
   const payload = {
     StockOutOrderID: document.getElementById("cId").value ? Number(document.getElementById("cId").value) : null,
@@ -126,19 +179,41 @@ async function saveItem(isUpdate) {
     DealerCode: document.getElementById("cDealer").value.trim(),
     StockNo: document.getElementById("cStockNo").value.trim(),
     Description: document.getElementById("cDesc").value.trim(),
-    Details: [{ PartID: Number(document.getElementById("cPartId").value || 0), OrderQuantity: Number(document.getElementById("cQty").value || 0) }]
+    Details: dtlRows.filter(d => Number(d.PartID) > 0).map(d => ({
+      PartID: Number(d.PartID), OrderQuantity: Number(d.OrderQuantity || 0),
+      Price: Number(d.Price || 0) || null, VAT: Number(d.VAT || 0) || null, Description: d.Description || null
+    }))
   };
   const r = await fetch(isUpdate ? `${API}/update-dl` : `${API}/create-dl`, { method: isUpdate ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
   const j = await r.json();
   if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
-  showAlert(true, `Đã ${isUpdate ? "cập nhật" : "tạo"} lệnh ${j.data.header.stockOutOrderNo}.`);
+  showAlert(true, `Đã ${isUpdate ? "cập nhật" : "tạo"} lệnh ${j.data.header.stockOutOrderNo} (${(j.data.details || []).length} dòng PT).`);
   await loadData();
 }
+
 document.getElementById("btnSearchDL").addEventListener("click", loadData);
 document.getElementById("btnCreate").addEventListener("click", () => saveItem(false));
 document.getElementById("btnUpdate").addEventListener("click", () => saveItem(true));
+document.getElementById("btnAddDtl").addEventListener("click", () => {
+  dtlRows.push({ PartID: 1, OrderQuantity: 1, Price: 0, VAT: 10, Description: "" });
+  renderDtl();
+});
+document.getElementById("dtlBody").addEventListener("input", e => {
+  const tr = e.target.closest("tr[data-idx]");
+  if (!tr) return;
+  const f = e.target.dataset.field;
+  if (f) dtlRows[Number(tr.dataset.idx)][f] = e.target.value;
+});
+document.getElementById("dtlBody").addEventListener("click", e => {
+  const btn = e.target.closest(".btn-del-dtl");
+  if (!btn) return;
+  dtlRows.splice(Number(btn.dataset.idx), 1);
+  renderDtl();
+});
 document.getElementById("btnReset").addEventListener("click", () => {
   ["cId","cNo","cDesc"].forEach(id => { document.getElementById(id).value = ""; });
+  dtlRows = [{ PartID: 1, OrderQuantity: 2, Price: 0, VAT: 10, Description: "" }];
+  renderDtl();
 });
 document.getElementById("tbody").addEventListener("click", async e => {
   const rejBtn = e.target.closest(".btn-rej");
@@ -161,15 +236,11 @@ document.getElementById("tbody").addEventListener("click", async e => {
     showAlert(true, `Đã xóa lệnh ID ${delBtn.dataset.id}.`);
     return loadData();
   }
-  const tr = e.target.closest("tr[data-item]");
+  const tr = e.target.closest("tr[data-id]");
   if (!tr) return;
-  const x = JSON.parse(tr.dataset.item);
-  document.getElementById("cId").value = x.stockOutOrderID || "";
-  document.getElementById("cNo").value = x.stockOutOrderNo || "";
-  document.getElementById("cDealer").value = x.dealerCode || "";
-  document.getElementById("cStockNo").value = x.stockNo || "";
-  document.getElementById("cDesc").value = x.description || "";
+  await loadDetail(tr.dataset.id, tr.dataset.dealer);
 });
+renderDtl();
 loadData();
 </script>
 </body>

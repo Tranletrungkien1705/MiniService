@@ -34,8 +34,9 @@ public class SerSupplierDebitPaymentApiController(ISerSupplierDebitPaymentServic
     [HttpGet("search-wh-dl")]
     public async Task<IActionResult> SearchDL(
         [FromQuery] string? dealerCode, [FromQuery] string? supplierName, [FromQuery] string? isDebit,
+        [FromQuery] string? supplierCode, [FromQuery] int? supplierId,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.SearchDLAsync(ResolveDealerScope(dealerCode), supplierName, isDebit, ft_PageIndex, ft_PageSize));
+        => Ok(await svc.SearchDLAsync(ResolveDealerScope(dealerCode), supplierName, isDebit, ft_PageIndex, ft_PageSize, supplierCode, supplierId));
 
     [HttpGet("by-supplier/{supplierId:int}")]
     [HttpGet("by-supplier-wh/{supplierId:int}")]

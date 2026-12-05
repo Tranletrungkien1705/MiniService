@@ -28,7 +28,7 @@
   <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <div>
       <h1 class="h5 mb-0 fw-bold">Phân Công Công Việc KTV &amp; Khoang Sửa Chữa <span class="badge bg-primary">port 1:1 SerAssignmentWorkController.cs — Ser_AssignmentWork</span></h1>
-      <div class="text-muted small">SearchDL · GetByROIDDL · CreateDL · UpdateDL (SCC/SCD/SCN/SCS/SCDB/SCLR/SCKSC + Engineers)</div>
+      <div class="text-muted small">SearchDL · GetByROIDDL · CreateDL · UpdateDL (Đủ 7 công đoạn SCC/SCD/SCN/SCS/SCDB/SCLR/SCKSC + nhiều KTV)</div>
     </div>
   </div>
 
@@ -45,7 +45,7 @@
   </div>
 
   <div class="row g-3">
-    <div class="col-lg-7">
+    <div class="col-lg-5">
       <div class="card p-3">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <span class="fw-bold">Danh sách Ser_AssignmentWork</span>
@@ -53,30 +53,54 @@
         </div>
         <div class="table-responsive">
           <table class="table table-sm table-hover align-middle mb-0">
-            <thead><tr><th>ROID</th><th>RONo</th><th>PlateNo</th><th>Dealer</th><th>SCCCavity</th><th>WorkTypeStart</th><th>WorkTypeFinish</th></tr></thead>
+            <thead><tr><th>ROID</th><th>RONo</th><th>PlateNo</th><th>Dealer</th><th>SCC</th><th>Start</th><th>Finish</th></tr></thead>
             <tbody id="tbody"></tbody>
           </table>
         </div>
       </div>
     </div>
-    <div class="col-lg-5">
+    <div class="col-lg-7">
       <div class="card p-3">
-        <div class="fw-bold text-success mb-2">Tạo / Cập nhật Phân công</div>
+        <div class="fw-bold text-success mb-2">Tạo / Cập nhật Phân công 7 Công đoạn &amp; KTV</div>
         <div class="row g-2 mb-2">
-          <div class="col-md-4"><label class="form-label small mb-0">ROID*</label><input id="cRoId" type="number" class="form-control form-control-sm" value="1" /></div>
-          <div class="col-md-4"><label class="form-label small mb-0">DealerCode</label><input id="cDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
-          <div class="col-md-4"><label class="form-label small mb-0">SCCCavityID</label><input id="cCav" type="number" class="form-control form-control-sm" value="1" /></div>
+          <div class="col-md-2"><label class="form-label small mb-0">ROID*</label><input id="cRoId" type="number" class="form-control form-control-sm" value="1" /></div>
+          <div class="col-md-2"><label class="form-label small mb-0">DealerCode</label><input id="cDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
+          <div class="col-md-2"><label class="form-label small mb-0">WorkTypeStart</label><input id="cWtStart" class="form-control form-control-sm mono" placeholder="SCC" /></div>
+          <div class="col-md-2"><label class="form-label small mb-0">WorkTypePause</label><input id="cWtPause" class="form-control form-control-sm mono" /></div>
+          <div class="col-md-2"><label class="form-label small mb-0">WorkTypeFinish</label><input id="cWtFinish" class="form-control form-control-sm mono" /></div>
+          <div class="col-md-2"><label class="form-label small mb-0">FlagArise</label><select id="cFlagArise" class="form-select form-select-sm"><option value="">-</option><option value="0">0</option><option value="1">1</option></select></div>
         </div>
         <div class="row g-2 mb-2">
-          <div class="col-md-6"><label class="form-label small mb-0">SCCPlanStart</label><input id="cStart" type="datetime-local" class="form-control form-control-sm" /></div>
-          <div class="col-md-6"><label class="form-label small mb-0">SCCPlanFinish</label><input id="cFinish" type="datetime-local" class="form-control form-control-sm" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">WorkTypeArise (công đoạn phát sinh)</label><input id="cWtArise" class="form-control form-control-sm mono" placeholder="SCD" /></div>
         </div>
-        <div class="row g-2 mb-2">
-          <div class="col-md-4"><label class="form-label small mb-0">WorkTypeStart</label><input id="cWtStart" class="form-control form-control-sm mono" value="SCC" /></div>
-          <div class="col-md-4"><label class="form-label small mb-0">WorkTypeFinish</label><input id="cWtFinish" class="form-control form-control-sm mono" /></div>
-          <div class="col-md-4"><label class="form-label small mb-0">EngineerID</label><input id="cEngId" type="number" class="form-control form-control-sm" value="1" /></div>
+
+        <div class="fw-semibold text-primary mb-1">Lịch &amp; Khoang theo 7 công đoạn (SCC, SCD, SCN, SCS, SCDB, SCLR, SCKSC)</div>
+        <div class="table-responsive mb-2">
+          <table class="table table-sm table-bordered align-middle mb-0">
+            <thead><tr><th>Công đoạn</th><th>CavityID</th><th>PlanStart</th><th>PlanFinish</th><th>ActualStart</th><th>ActualFinish</th></tr></thead>
+            <tbody id="stageBody"></tbody>
+          </table>
         </div>
-        <div class="d-flex justify-content-end gap-2">
+
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <span class="fw-semibold text-secondary">Danh sách Kỹ thuật viên (Ser_AssignmentWorkEngineer)</span>
+          <div class="d-flex gap-1">
+            <input id="addEngId" type="number" class="form-control form-control-sm mono" style="width:95px" placeholder="EngineerID" />
+            <select id="addEngWt" class="form-select form-select-sm mono" style="width:95px">
+              <option value="SCC">SCC</option><option value="SCD">SCD</option><option value="SCN">SCN</option>
+              <option value="SCS">SCS</option><option value="SCDB">SCDB</option><option value="SCLR">SCLR</option><option value="SCKSC">SCKSC</option>
+            </select>
+            <button id="btnAddEng" type="button" class="btn btn-sm btn-outline-primary py-0">+ Thêm KTV</button>
+          </div>
+        </div>
+        <div class="table-responsive mb-2">
+          <table class="table table-sm table-bordered align-middle mb-0">
+            <thead><tr><th>EngineerID</th><th>Tên KTV</th><th>Công đoạn (WorkType)</th><th></th></tr></thead>
+            <tbody id="engBody"></tbody>
+          </table>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-2">
           <button id="btnReset" type="button" class="btn btn-sm btn-outline-secondary">Làm mới</button>
           <button id="btnCreate" type="button" class="btn btn-sm btn-success">CreateDL</button>
           <button id="btnUpdate" type="button" class="btn btn-sm btn-warning">UpdateDL</button>
@@ -88,12 +112,69 @@
 
 <script>
 const API = "/api/v1/ser-assignment-work";
+const STAGES = [
+  { code: "SCC", label: "SCC - Sửa chữa chung" },
+  { code: "SCD", label: "SCD - Sửa chữa điện" },
+  { code: "SCN", label: "SCN - Sửa chữa nhanh" },
+  { code: "SCS", label: "SCS - Sơn" },
+  { code: "SCDB", label: "SCDB - Đồng" },
+  { code: "SCLR", label: "SCLR - Lốp / Rửa" },
+  { code: "SCKSC", label: "SCKSC - KCS" }
+];
+let stageData = {};
+let engineers = [];
+
 function esc(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function toLocalDt(v) { return v ? String(v).slice(0, 16) : ""; }
 function showAlert(ok, msg) {
   const b = document.getElementById("alertBox");
   b.className = "alert py-2 mb-3 " + (ok ? "alert-success" : "alert-danger");
   b.textContent = msg;
 }
+
+function initStageData(row = {}) {
+  stageData = {};
+  for (const s of STAGES) {
+    const p = s.code.toLowerCase();
+    stageData[s.code] = {
+      CavityID: row[p + "CavityID"] ?? "",
+      PlanStart: toLocalDt(row[p + "PlanStartDTime"]),
+      PlanFinish: toLocalDt(row[p + "PlanFinishDTime"]),
+      ActualStart: toLocalDt(row[p + "ActualStartDTime"]),
+      ActualFinish: toLocalDt(row[p + "ActualFinishDTime"])
+    };
+  }
+}
+
+function renderStages() {
+  document.getElementById("stageBody").innerHTML = STAGES.map(s => {
+    const d = stageData[s.code] || {};
+    return `<tr data-stage="${esc(s.code)}">
+      <td class="mono small fw-semibold">${esc(s.label)}</td>
+      <td><input data-field="CavityID" type="number" class="form-control form-control-sm mono" style="width:72px" value="${esc(d.CavityID ?? "")}" /></td>
+      <td><input data-field="PlanStart" type="datetime-local" class="form-control form-control-sm" value="${esc(d.PlanStart ?? "")}" /></td>
+      <td><input data-field="PlanFinish" type="datetime-local" class="form-control form-control-sm" value="${esc(d.PlanFinish ?? "")}" /></td>
+      <td><input data-field="ActualStart" type="datetime-local" class="form-control form-control-sm" value="${esc(d.ActualStart ?? "")}" /></td>
+      <td><input data-field="ActualFinish" type="datetime-local" class="form-control form-control-sm" value="${esc(d.ActualFinish ?? "")}" /></td>
+    </tr>`;
+  }).join("");
+}
+
+function renderEngineers() {
+  const tbody = document.getElementById("engBody");
+  if (!engineers.length) {
+    tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted small">Chưa phân công KTV</td></tr>';
+    return;
+  }
+  tbody.innerHTML = engineers.map((e, idx) => `
+    <tr>
+      <td class="mono">${esc(e.EngineerID)}</td>
+      <td>${esc(e.EngineerName || "(tra khi lưu)")}</td>
+      <td class="mono fw-semibold">${esc(e.WorkType)}</td>
+      <td><button type="button" class="btn btn-sm btn-outline-danger py-0 px-1 btn-del-eng" data-idx="${idx}">×</button></td>
+    </tr>`).join("");
+}
+
 async function loadData() {
   const qs = new URLSearchParams({
     roNo: document.getElementById("fRo").value.trim(),
@@ -107,7 +188,7 @@ async function loadData() {
   const list = d.items || [];
   document.getElementById("pagingInfo").textContent = `${list.length} / ${d.itemCount ?? list.length} dòng`;
   document.getElementById("tbody").innerHTML = list.map(x => `
-    <tr data-item="${esc(JSON.stringify(x))}" style="cursor:pointer">
+    <tr data-roid="${esc(x.roid ?? x.rOID)}" data-dealer="${esc(x.dealerCode)}" style="cursor:pointer">
       <td>${esc(x.roid ?? x.rOID)}</td>
       <td class="mono fw-semibold">${esc(x.roNo)}</td>
       <td class="mono">${esc(x.plateNo)}</td>
@@ -117,41 +198,97 @@ async function loadData() {
       <td class="mono">${esc(x.workTypeFinish)}</td>
     </tr>`).join("") || '<tr><td colspan="7" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
 }
+
+async function loadDetail(roId, dealer) {
+  const qs = new URLSearchParams({ dealerCode: dealer || "" });
+  const r = await fetch(`${API}/by-ro-dl/${encodeURIComponent(roId)}?${qs}`);
+  const j = await r.json();
+  if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+  const row = (j.data.lst_Ser_AssignmentWork || [])[0] || {};
+  document.getElementById("cRoId").value = row.roid ?? row.rOID ?? roId;
+  document.getElementById("cDealer").value = row.dealerCode || dealer || "";
+  document.getElementById("cWtStart").value = row.workTypeStart || "";
+  document.getElementById("cWtPause").value = row.workTypePause || "";
+  document.getElementById("cWtFinish").value = row.workTypeFinish || "";
+  document.getElementById("cFlagArise").value = row.flagArise || "";
+  document.getElementById("cWtArise").value = row.workTypeArise || "";
+  initStageData(row);
+  renderStages();
+  engineers = (j.data.lst_Ser_AssignmentWorkEngineer || []).map(e => ({
+    EngineerID: e.engineerID, EngineerName: e.engineerName, WorkType: e.workType
+  }));
+  renderEngineers();
+}
+
 async function saveItem(isUpdate) {
-  const engId = Number(document.getElementById("cEngId").value || 0);
   const payload = {
     ROID: Number(document.getElementById("cRoId").value || 0),
     DealerCode: document.getElementById("cDealer").value.trim(),
-    SCCCavityID: Number(document.getElementById("cCav").value || 0) || null,
-    SCCPlanStartDTime: document.getElementById("cStart").value || null,
-    SCCPlanFinishDTime: document.getElementById("cFinish").value || null,
     WorkTypeStart: document.getElementById("cWtStart").value.trim() || null,
+    WorkTypePause: document.getElementById("cWtPause").value.trim() || null,
     WorkTypeFinish: document.getElementById("cWtFinish").value.trim() || null,
-    Engineers: engId > 0 ? [{ EngineerID: engId, WorkType: "SCC" }] : null
+    FlagArise: document.getElementById("cFlagArise").value || null,
+    WorkTypeArise: document.getElementById("cWtArise").value.trim() || null,
+    Engineers: engineers.map(e => ({ EngineerID: Number(e.EngineerID), WorkType: e.WorkType }))
   };
+  for (const s of STAGES) {
+    const d = stageData[s.code] || {};
+    const cav = Number(d.CavityID || 0);
+    payload[s.code + "CavityID"] = cav > 0 ? cav : null;
+    payload[s.code + "PlanStartDTime"] = d.PlanStart || null;
+    payload[s.code + "PlanFinishDTime"] = d.PlanFinish || null;
+    payload[s.code + "ActualStartDTime"] = d.ActualStart || null;
+    payload[s.code + "ActualFinishDTime"] = d.ActualFinish || null;
+  }
   const r = await fetch(isUpdate ? `${API}/update-dl` : `${API}/create-dl`, { method: isUpdate ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
   const j = await r.json();
   if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
   const row = (j.data?.lst_Ser_AssignmentWork || [])[0] || {};
-  showAlert(true, `Đã ${isUpdate ? "cập nhật" : "tạo"} phân công RO ${row.roNo || payload.ROID}.`);
+  showAlert(true, `Đã ${isUpdate ? "cập nhật" : "tạo"} phân công RO ${row.roNo || payload.ROID} (${(j.data?.lst_Ser_AssignmentWorkEngineer || []).length} KTV).`);
   await loadData();
 }
+
 document.getElementById("btnSearchDL").addEventListener("click", loadData);
 document.getElementById("btnCreate").addEventListener("click", () => saveItem(false));
 document.getElementById("btnUpdate").addEventListener("click", () => saveItem(true));
-document.getElementById("btnReset").addEventListener("click", () => {
-  ["cStart","cFinish","cWtFinish"].forEach(id => { document.getElementById(id).value = ""; });
-});
-document.getElementById("tbody").addEventListener("click", e => {
-  const tr = e.target.closest("tr[data-item]");
+document.getElementById("stageBody").addEventListener("input", e => {
+  const tr = e.target.closest("tr[data-stage]");
   if (!tr) return;
-  const x = JSON.parse(tr.dataset.item);
-  document.getElementById("cRoId").value = x.roid ?? x.rOID ?? "";
-  document.getElementById("cDealer").value = x.dealerCode || "";
-  document.getElementById("cCav").value = x.sccCavityID || "";
-  document.getElementById("cWtStart").value = x.workTypeStart || "";
-  document.getElementById("cWtFinish").value = x.workTypeFinish || "";
+  const f = e.target.dataset.field;
+  if (f) stageData[tr.dataset.stage][f] = e.target.value;
 });
+document.getElementById("btnAddEng").addEventListener("click", () => {
+  const id = Number(document.getElementById("addEngId").value || 0);
+  const wt = document.getElementById("addEngWt").value;
+  if (id <= 0) return showAlert(false, "Vui lòng nhập EngineerID > 0.");
+  if (engineers.some(e => Number(e.EngineerID) === id && e.WorkType === wt)) return showAlert(false, `KTV #${id} đã được gán ở công đoạn ${wt}.`);
+  engineers.push({ EngineerID: id, EngineerName: "", WorkType: wt });
+  document.getElementById("addEngId").value = "";
+  renderEngineers();
+});
+document.getElementById("engBody").addEventListener("click", e => {
+  const btn = e.target.closest(".btn-del-eng");
+  if (!btn) return;
+  engineers.splice(Number(btn.dataset.idx), 1);
+  renderEngineers();
+});
+document.getElementById("btnReset").addEventListener("click", () => {
+  ["cWtStart","cWtPause","cWtFinish","cWtArise"].forEach(id => { document.getElementById(id).value = ""; });
+  document.getElementById("cFlagArise").value = "";
+  initStageData({});
+  renderStages();
+  engineers = [];
+  renderEngineers();
+});
+document.getElementById("tbody").addEventListener("click", async e => {
+  const tr = e.target.closest("tr[data-roid]");
+  if (!tr) return;
+  await loadDetail(tr.dataset.roid, tr.dataset.dealer);
+});
+
+initStageData({});
+renderStages();
+renderEngineers();
 loadData();
 </script>
 </body>

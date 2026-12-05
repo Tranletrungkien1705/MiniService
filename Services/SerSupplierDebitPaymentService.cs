@@ -5,7 +5,7 @@ namespace MiniService.Services;
 
 public interface ISerSupplierDebitPaymentService
 {
-    Task<SerPagedData<object>> SearchDLAsync(string? dealerCode, string? supplierName, string? isDebit, int pageIndex, int pageSize);
+    Task<SerPagedData<object>> SearchDLAsync(string? dealerCode, string? supplierName, string? isDebit, int pageIndex, int pageSize, string? supplierCode = null, int? supplierId = null);
     Task<SerApiResult<object>> GetBySupplierIdDLAsync(int supplierId, string? dealerCode);
     Task<SerApiResult<object>> CreateDLAsync(SerDebitPaymentCreateDto? rq, string? scopedDealer, string actor);
     Task<SerApiResult<object>> UpdateDLAsync(SerDebitPaymentCreateDto? rq, string? scopedDealer, string actor);
@@ -20,7 +20,7 @@ public interface ISerSupplierDebitPaymentService
 /// </summary>
 public class SerSupplierDebitPaymentService(AppDbContext db) : ISerSupplierDebitPaymentService
 {
-    public async Task<SerPagedData<object>> SearchDLAsync(string? dealerCode, string? supplierName, string? isDebit, int pageIndex, int pageSize)
+    public async Task<SerPagedData<object>> SearchDLAsync(string? dealerCode, string? supplierName, string? isDebit, int pageIndex, int pageSize, string? supplierCode = null, int? supplierId = null)
     {
         if (pageSize <= 0) pageSize = 10;
         if (pageIndex < 0) pageIndex = 0;
@@ -33,6 +33,11 @@ public class SerSupplierDebitPaymentService(AppDbContext db) : ISerSupplierDebit
             debitsQ = debitsQ.Where(d => d.DealerCode == dc);
             paysQ = paysQ.Where(p => p.DealerCode == dc);
         }
+        if (supplierId.HasValue && supplierId.Value > 0)
+        {
+            debitsQ = debitsQ.Where(d => d.SupplierID == supplierId.Value);
+            paysQ = paysQ.Where(p => p.SupplierID == supplierId.Value);
+        }
 
         var debits = await debitsQ.Select(d => new { SupplierID = d.SupplierID!.Value, Dealer = d.DealerCode ?? "", d.DebitAmount }).ToListAsync();
         var pays = await paysQ.Select(p => new { SupplierID = p.SupplierID!.Value, Dealer = p.DealerCode, p.PaymentAmount }).ToListAsync();
@@ -44,6 +49,11 @@ public class SerSupplierDebitPaymentService(AppDbContext db) : ISerSupplierDebit
 
         var supIds = keySet.Select(k => k.SupplierID).Distinct().ToList();
         var supQ = db.SerMstSuppliers.AsNoTracking().Where(s => supIds.Contains(s.Id));
+        if (!string.IsNullOrWhiteSpace(supplierCode))
+        {
+            var sc = supplierCode.Trim().ToUpperInvariant();
+            supQ = supQ.Where(s => s.SupplierCode == sc);
+        }
         if (!string.IsNullOrWhiteSpace(supplierName))
         {
             var pat = SerDebitPaymentCore.LikePattern(supplierName);
@@ -87,7 +97,10 @@ public class SerSupplierDebitPaymentService(AppDbContext db) : ISerSupplierDebit
             return new(false, 400, "ErrCarSv.Ser_Inv_StockIn_Ser_CusDebit_Create_SupplierIDEmpty", "Mã nhà cung cấp trống.", null);
 
         var dc = SerDebitPaymentCore.NormalizeDealer(dealerCode);
-        var sup = await db.SerMstSuppliers.AsNoTracking().FirstOrDefaultAsync(s => s.Id == supplierId);
+        var supQ = db.SerMstSuppliers.AsNoTracking().Where(s => s.Id == supplierId);
+        if (!string.IsNullOrWhiteSpace(dc))
+            supQ = supQ.Where(s => s.DealerCode == dc);
+        var sup = await supQ.FirstOrDefaultAsync();
         if (sup == null)
             return new(false, 404, "ErrCarSv.SerSupplierDebitDetailGet_DL", $"Không tìm thấy nhà cung cấp {supplierId}.", null);
 

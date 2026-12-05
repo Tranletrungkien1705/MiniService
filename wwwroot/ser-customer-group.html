@@ -28,7 +28,7 @@
   <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <div>
       <h1 class="h5 mb-0 fw-bold">Danh Mục Nhóm Khách Hàng / Khách Đoàn <span class="badge bg-primary">port 1:1 SerCustomerGroupController.cs — Ser_CustomerGroup</span></h1>
-      <div class="text-muted small">SearchHQ/DL · GetByCustomerGroupNo · Create · Update · Delete · ExportHQ/DL</div>
+      <div class="text-muted small">SearchHQ/DL · GetByCustomerGroupNo · Create · Update · Delete · ExportHQ/DL (Header + Danh sách thành viên Customers)</div>
     </div>
     <div class="d-flex gap-2">
       <a class="btn btn-sm btn-outline-success" href="/api/v1/ser-customer-group/export-dl">Export CSV</a>
@@ -51,7 +51,7 @@
   </div>
 
   <div class="row g-3">
-    <div class="col-lg-7">
+    <div class="col-lg-6">
       <div class="card p-3">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <span class="fw-bold">Danh sách Ser_CustomerGroup</span>
@@ -65,9 +65,9 @@
         </div>
       </div>
     </div>
-    <div class="col-lg-5">
+    <div class="col-lg-6">
       <div class="card p-3">
-        <div class="fw-bold text-success mb-2">Thêm / Cập nhật Nhóm khách hàng</div>
+        <div class="fw-bold text-success mb-2">Thêm / Cập nhật Nhóm khách hàng &amp; Thành viên</div>
         <div class="row g-2 mb-2">
           <div class="col-md-4"><label class="form-label small mb-0">GroupNo*</label><input id="cNo" class="form-control form-control-sm mono" /></div>
           <div class="col-md-5"><label class="form-label small mb-0">GroupName*</label><input id="cName" class="form-control form-control-sm" /></div>
@@ -83,7 +83,24 @@
           <div class="col-md-4"><label class="form-label small mb-0">Email</label><input id="cEmail" class="form-control form-control-sm" /></div>
         </div>
         <div class="mb-2"><label class="form-label small mb-0">Description</label><input id="cDesc" class="form-control form-control-sm" /></div>
-        <div class="d-flex justify-content-end gap-2">
+
+        <hr class="my-2" />
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <span class="fw-semibold text-primary">Thành viên nhóm (Ser_CustomerGroupCustomer)</span>
+          <div class="d-flex gap-1">
+            <input id="addCusId" type="number" class="form-control form-control-sm mono" style="width:90px" placeholder="CusID*" />
+            <input id="addCusDesc" class="form-control form-control-sm" style="width:140px" placeholder="Ghi chú TV" />
+            <button id="btnAddMember" type="button" class="btn btn-sm btn-outline-primary py-0">+ Thêm KH</button>
+          </div>
+        </div>
+        <div class="table-responsive mb-2">
+          <table class="table table-sm table-bordered align-middle mb-0">
+            <thead><tr><th>CusID</th><th>CusName</th><th>Mobile</th><th>Description</th><th></th></tr></thead>
+            <tbody id="memBody"></tbody>
+          </table>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-2">
           <button id="btnReset" type="button" class="btn btn-sm btn-outline-secondary">Làm mới</button>
           <button id="btnCreate" type="button" class="btn btn-sm btn-success">Tạo mới</button>
           <button id="btnUpdate" type="button" class="btn btn-sm btn-warning">Cập nhật</button>
@@ -95,12 +112,31 @@
 
 <script>
 const API = "/api/v1/ser-customer-group";
+let members = [];
+
 function esc(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
 function showAlert(ok, msg) {
   const b = document.getElementById("alertBox");
   b.className = "alert py-2 mb-3 " + (ok ? "alert-success" : "alert-danger");
   b.textContent = msg;
 }
+
+function renderMembers() {
+  const tbody = document.getElementById("memBody");
+  if (!members.length) {
+    tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted small">Chưa có thành viên</td></tr>';
+    return;
+  }
+  tbody.innerHTML = members.map((m, idx) => `
+    <tr data-idx="${idx}">
+      <td class="mono">${esc(m.CusID)}</td>
+      <td>${esc(m.CusName || "(sẽ tra khi lưu)")}</td>
+      <td class="mono small">${esc(m.Mobile || "")}</td>
+      <td><input data-field="Description" class="form-control form-control-sm" value="${esc(m.Description || "")}" /></td>
+      <td><button type="button" class="btn btn-sm btn-outline-danger py-0 px-1 btn-del-mem" data-idx="${idx}">×</button></td>
+    </tr>`).join("");
+}
+
 async function loadData(mode = "dl") {
   const qs = new URLSearchParams({
     groupNo: document.getElementById("fNo").value.trim(),
@@ -111,10 +147,11 @@ async function loadData(mode = "dl") {
   });
   const r = await fetch(`${API}/${mode === "hq" ? "search-hq" : "search-dl"}?${qs}`);
   const d = await r.json();
+  if (r.status === 403 || d.ok === false) return showAlert(false, `[${d.errorCode || r.status}] ${d.error || "Từ chối truy cập"}`);
   const list = d.items || [];
   document.getElementById("pagingInfo").textContent = `${list.length} / ${d.itemCount ?? list.length} dòng`;
   document.getElementById("tbody").innerHTML = list.map(x => `
-    <tr data-item="${esc(JSON.stringify(x))}" style="cursor:pointer">
+    <tr data-code="${esc(x.groupNo)}" data-dealer="${esc(x.dealerCode)}" style="cursor:pointer">
       <td class="mono fw-semibold">${esc(x.groupNo)}</td>
       <td>${esc(x.groupName)}</td>
       <td class="mono">${esc(x.dealerCode)}</td>
@@ -124,6 +161,28 @@ async function loadData(mode = "dl") {
       <td><button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 btn-del" data-code="${esc(x.groupNo)}" data-dealer="${esc(x.dealerCode)}">Xóa</button></td>
     </tr>`).join("") || '<tr><td colspan="7" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
 }
+
+async function loadDetail(code, dealer) {
+  const qs = new URLSearchParams({ dealerCode: dealer || "" });
+  const r = await fetch(`${API}/by-code/${encodeURIComponent(code)}?${qs}`);
+  const j = await r.json();
+  if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+  const h = j.data.header || {};
+  document.getElementById("cNo").value = h.groupNo || "";
+  document.getElementById("cName").value = h.groupName || "";
+  document.getElementById("cDealer").value = h.dealerCode || "";
+  document.getElementById("cAddr").value = h.address || "";
+  document.getElementById("cTel").value = h.telePhone || "";
+  document.getElementById("cTax").value = h.taxCode || "";
+  document.getElementById("cEmail").value = h.email || "";
+  document.getElementById("cDesc").value = h.description || "";
+  document.getElementById("cActive").value = h.isActive || "1";
+  members = (j.data.lst_Ser_CustomerGroupCustomer || []).map(m => ({
+    CusID: m.cusID, CusName: m.cusName, Mobile: m.mobile, Description: m.description || ""
+  }));
+  renderMembers();
+}
+
 async function saveItem(isUpdate) {
   const payload = {
     GroupNo: document.getElementById("cNo").value.trim(),
@@ -134,20 +193,44 @@ async function saveItem(isUpdate) {
     TaxCode: document.getElementById("cTax").value.trim(),
     Email: document.getElementById("cEmail").value.trim(),
     Description: document.getElementById("cDesc").value.trim(),
-    IsActive: document.getElementById("cActive").value
+    IsActive: document.getElementById("cActive").value,
+    Customers: members.map(m => ({ CusID: Number(m.CusID), Description: m.Description || null }))
   };
   const r = await fetch(isUpdate ? `${API}/update` : `${API}/create`, { method: isUpdate ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
   const j = await r.json();
   if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
-  showAlert(true, `Đã ${isUpdate ? "cập nhật" : "tạo"} nhóm ${j.data.header.groupNo}.`);
+  showAlert(true, `Đã ${isUpdate ? "cập nhật" : "tạo"} nhóm ${j.data.header.groupNo} (${(j.data.lst_Ser_CustomerGroupCustomer || []).length} thành viên).`);
   await loadData("dl");
 }
+
 document.getElementById("btnSearchDL").addEventListener("click", () => loadData("dl"));
 document.getElementById("btnSearchHQ").addEventListener("click", () => loadData("hq"));
 document.getElementById("btnCreate").addEventListener("click", () => saveItem(false));
 document.getElementById("btnUpdate").addEventListener("click", () => saveItem(true));
+document.getElementById("btnAddMember").addEventListener("click", () => {
+  const id = Number(document.getElementById("addCusId").value || 0);
+  if (id <= 0) return showAlert(false, "Vui lòng nhập CusID > 0.");
+  if (members.some(m => Number(m.CusID) === id)) return showAlert(false, `Khách hàng ID ${id} đã có trong danh sách.`);
+  members.push({ CusID: id, CusName: "", Mobile: "", Description: document.getElementById("addCusDesc").value.trim() });
+  document.getElementById("addCusId").value = "";
+  document.getElementById("addCusDesc").value = "";
+  renderMembers();
+});
+document.getElementById("memBody").addEventListener("input", e => {
+  const tr = e.target.closest("tr[data-idx]");
+  if (!tr) return;
+  if (e.target.dataset.field === "Description") members[Number(tr.dataset.idx)].Description = e.target.value;
+});
+document.getElementById("memBody").addEventListener("click", e => {
+  const btn = e.target.closest(".btn-del-mem");
+  if (!btn) return;
+  members.splice(Number(btn.dataset.idx), 1);
+  renderMembers();
+});
 document.getElementById("btnReset").addEventListener("click", () => {
   ["cNo","cName","cAddr","cTel","cTax","cEmail","cDesc"].forEach(id => { document.getElementById(id).value = ""; });
+  members = [];
+  renderMembers();
 });
 document.getElementById("tbody").addEventListener("click", async e => {
   const delBtn = e.target.closest(".btn-del");
@@ -160,19 +243,12 @@ document.getElementById("tbody").addEventListener("click", async e => {
     showAlert(true, `Đã xóa nhóm ${delBtn.dataset.code}.`);
     return loadData("dl");
   }
-  const tr = e.target.closest("tr[data-item]");
+  const tr = e.target.closest("tr[data-code]");
   if (!tr) return;
-  const x = JSON.parse(tr.dataset.item);
-  document.getElementById("cNo").value = x.groupNo || "";
-  document.getElementById("cName").value = x.groupName || "";
-  document.getElementById("cDealer").value = x.dealerCode || "";
-  document.getElementById("cAddr").value = x.address || "";
-  document.getElementById("cTel").value = x.telePhone || "";
-  document.getElementById("cTax").value = x.taxCode || "";
-  document.getElementById("cEmail").value = x.email || "";
-  document.getElementById("cDesc").value = x.description || "";
-  document.getElementById("cActive").value = x.isActive || "1";
+  await loadDetail(tr.dataset.code, tr.dataset.dealer);
 });
+
+renderMembers();
 loadData("dl");
 </script>
 </body>

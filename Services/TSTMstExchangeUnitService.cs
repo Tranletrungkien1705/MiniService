@@ -120,7 +120,7 @@ public class TSTMstExchangeUnitService(AppDbContext db) : ITSTMstExchangeUnitSer
         if (rq.ExchangeRate != null && rq.ExchangeRate.Value <= 0)
             return new(false, 400, "ErrCarSv.TST_Mst_Exchange_Unit_Update_ExchangeRateLessThan0", "Tỷ lệ quy đổi phải lớn hơn 0.", null);
         if (rq.ExchangeRate != null && rq.ExchangeRate.Value > 100)
-            return new(false, 400, "ErrCarSv.TST_Mst_Exchange_Check_InvalidExchangeRateMustBeRange0To100", "Tỷ lệ quy đổi phải nằm trong khoảng (0..100].", null);
+            return new(false, 400, "ErrCarSv.TST_Mst_Exchange_Unit_Check_InvalidExchangeRateMustBeRange0To100", "Tỷ lệ quy đổi phải nằm trong khoảng (0..100].", null);
 
         var code = rq.TSTPartCode.Trim().ToUpperInvariant();
         var entity = await db.TSTMstExchangeUnits.FirstOrDefaultAsync(x => x.TSTPartCode == code);

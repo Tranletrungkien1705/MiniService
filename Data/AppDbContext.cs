@@ -144,6 +144,19 @@ public class AppDbContext : DbContext
     public DbSet<TSTMstPartGroup> TSTMstPartGroups => Set<TSTMstPartGroup>();
     public DbSet<TSTMstPart> TSTMstParts => Set<TSTMstPart>();
     public DbSet<TSTMstExchangeUnit> TSTMstExchangeUnits => Set<TSTMstExchangeUnit>();
+    // Bảng 1:1 Wave 14 từ SerCustomerCare24h/72h/Bth/Mace, SerMstFilePathVideo, SerMstModelAudImage, SerReceptionF, SerPartOO, SerMstPartSP, SPSharePart
+    public DbSet<SerCustomerCare24h> SerCustomerCare24hs => Set<SerCustomerCare24h>();
+    public DbSet<SerCustomerCare72h> SerCustomerCare72hs => Set<SerCustomerCare72h>();
+    public DbSet<SerCustomerCareBth> SerCustomerCareBths => Set<SerCustomerCareBth>();
+    public DbSet<SerCustomerCareMace> SerCustomerCareMaces => Set<SerCustomerCareMace>();
+    public DbSet<SerMstFilePathVideo> SerMstFilePathVideos => Set<SerMstFilePathVideo>();
+    public DbSet<SerMstModelAudImage> SerMstModelAudImages => Set<SerMstModelAudImage>();
+    public DbSet<SerReceptionF> SerReceptionFs => Set<SerReceptionF>();
+    public DbSet<SerReceptionFDtl> SerReceptionFDtls => Set<SerReceptionFDtl>();
+    public DbSet<SerReceptionFAttachFile> SerReceptionFAttachFiles => Set<SerReceptionFAttachFile>();
+    public DbSet<SerPartOO> SerPartOOs => Set<SerPartOO>();
+    public DbSet<SerMstPartSP> SerMstPartSPs => Set<SerMstPartSP>();
+    public DbSet<SPSharePartDetail> SPSharePartDetails => Set<SPSharePartDetail>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -977,6 +990,81 @@ public class AppDbContext : DbContext
         {
             e.HasIndex(x => new { x.OrgId, x.TSTPartCode }).IsUnique();
             e.Property(x => x.ExchangeRate).HasPrecision(18, 4);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        // Wave 14 entities
+        b.Entity<SerCustomerCare24h>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.Status });
+            e.HasIndex(x => new { x.OrgId, x.ROID });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerCustomerCare72h>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.Status });
+            e.HasIndex(x => new { x.OrgId, x.ROID });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerCustomerCareBth>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.Status });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerCustomerCareMace>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.Status });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerMstFilePathVideo>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.FilePathVideoCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerMstModelAudImage>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ReceptionFAudType, x.ModelCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerReceptionF>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.ReceptionFNo }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerReceptionFDtl>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ReceptionFId, x.ReceptionFAudCode });
+            e.HasOne(x => x.ReceptionF).WithMany(x => x.Details).HasForeignKey(x => x.ReceptionFId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerReceptionFAttachFile>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ReceptionFId, x.FileIndex });
+            e.HasOne(x => x.ReceptionF).WithMany(x => x.AttachFiles).HasForeignKey(x => x.ReceptionFId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerPartOO>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.OOPlateNo, x.PartCode }).IsUnique();
+            e.Property(x => x.SoLuongNo).HasPrecision(18, 2);
+            e.Property(x => x.SoLuongTra).HasPrecision(18, 2);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SerMstPartSP>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.PartID }).IsUnique();
+            e.Property(x => x.InStockQuantity).HasPrecision(18, 2);
+            e.Property(x => x.MinQuantity).HasPrecision(18, 2);
+            e.Property(x => x.SSPDQuantityShare).HasPrecision(18, 2);
+            e.Property(x => x.QuantityShare).HasPrecision(18, 2);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SPSharePartDetail>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DealerCode, x.PartID });
+            e.Property(x => x.QuantityShare).HasPrecision(18, 2);
+            e.Property(x => x.SOPrice).HasPrecision(18, 2);
+            e.Property(x => x.InStockQuantity).HasPrecision(18, 2);
+            e.Property(x => x.MinQuantity).HasPrecision(18, 2);
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
     }

@@ -28,7 +28,7 @@
   <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <div>
       <h1 class="h5 mb-0 fw-bold">Phiếu Điều Chuyển Vị Trí Tồn Kho <span class="badge bg-primary">port 1:1 SerInvStockAdjController.cs — Ser_Inv_StockAdj</span></h1>
-      <div class="text-muted small">SearchDL/WHDL · GetByStockAdjIdDL · CreateDL · UpdateDL · FinishDL · DeleteDL</div>
+      <div class="text-muted small">SearchDL/WHDL · GetByStockAdjIdDL · CreateDL · UpdateDL · FinishDL · DeleteDL (lọc ngày + nhiều dòng Details)</div>
     </div>
   </div>
 
@@ -36,15 +36,17 @@
 
   <div class="card p-3 mb-3">
     <div class="row g-2 align-items-end">
-      <div class="col-md-3"><label class="form-label small mb-0">StockAdjNo (LIKE)</label><input id="fNo" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">StockAdjNo (LIKE)</label><input id="fNo" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Từ ngày</label><input id="fFrom" type="date" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Đến ngày</label><input id="fTo" type="date" class="form-control form-control-sm" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">DealerCode</label><input id="fDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
       <div class="col-md-2"><label class="form-label small mb-0">Status</label><select id="fStatus" class="form-select form-select-sm"><option value="">Tất cả</option><option value="0">0 - Mới tạo</option><option value="1">1 - Kết thúc</option></select></div>
-      <div class="col-md-5 d-flex gap-1"><button id="btnSearchDL" type="button" class="btn btn-sm btn-primary">SearchDL</button></div>
+      <div class="col-md-2 d-flex gap-1"><button id="btnSearchDL" type="button" class="btn btn-sm btn-primary w-100">SearchDL</button></div>
     </div>
   </div>
 
   <div class="row g-3">
-    <div class="col-lg-7">
+    <div class="col-lg-6">
       <div class="card p-3">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <span class="fw-bold">Danh sách Ser_Inv_StockAdj</span>
@@ -58,22 +60,29 @@
         </div>
       </div>
     </div>
-    <div class="col-lg-5">
+    <div class="col-lg-6">
       <div class="card p-3">
         <div class="fw-bold text-success mb-2">Tạo / Cập nhật / Hoàn thành Điều chuyển</div>
         <div class="row g-2 mb-2">
-          <div class="col-md-3"><label class="form-label small mb-0">StockAdjId</label><input id="cId" type="number" class="form-control form-control-sm" readonly /></div>
+          <div class="col-md-2"><label class="form-label small mb-0">StockAdjId</label><input id="cId" type="number" class="form-control form-control-sm" readonly /></div>
           <div class="col-md-5"><label class="form-label small mb-0">StockAdjNo</label><input id="cNo" class="form-control form-control-sm mono" placeholder="Tự sinh nếu trống" /></div>
-          <div class="col-md-4"><label class="form-label small mb-0">DealerCode</label><input id="cDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
-        </div>
-        <div class="row g-2 mb-2">
-          <div class="col-md-3"><label class="form-label small mb-0">PartID*</label><input id="cPartId" type="number" class="form-control form-control-sm" value="1" /></div>
-          <div class="col-md-3"><label class="form-label small mb-0">Quantity*</label><input id="cQty" type="number" class="form-control form-control-sm" value="1" /></div>
-          <div class="col-md-3"><label class="form-label small mb-0">FromLocID</label><input id="cFromLoc" type="number" class="form-control form-control-sm" value="1" /></div>
-          <div class="col-md-3"><label class="form-label small mb-0">ToLocID*</label><input id="cToLoc" type="number" class="form-control form-control-sm" value="2" /></div>
+          <div class="col-md-5"><label class="form-label small mb-0">DealerCode</label><input id="cDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
         </div>
         <div class="mb-2"><label class="form-label small mb-0">Remark</label><input id="cRemark" class="form-control form-control-sm" /></div>
-        <div class="d-flex justify-content-end gap-2">
+
+        <hr class="my-2" />
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <span class="fw-semibold text-primary">Chi tiết điều chuyển (Details)*</span>
+          <button id="btnAddDtl" type="button" class="btn btn-sm btn-outline-primary py-0">+ Thêm dòng</button>
+        </div>
+        <div class="table-responsive mb-2">
+          <table class="table table-sm table-bordered align-middle mb-0">
+            <thead><tr><th>PartID*</th><th>Quantity*</th><th>BalanceLocID</th><th>InStockLocID*</th><th></th></tr></thead>
+            <tbody id="dtlBody"></tbody>
+          </table>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-2">
           <button id="btnReset" type="button" class="btn btn-sm btn-outline-secondary">Làm mới</button>
           <button id="btnCreate" type="button" class="btn btn-sm btn-success">CreateDL</button>
           <button id="btnUpdate" type="button" class="btn btn-sm btn-warning">UpdateDL</button>
@@ -86,15 +95,36 @@
 
 <script>
 const API = "/api/v1/ser-inv-stock-adj";
+let dtlRows = [{ PartID: 1, Quantity: 1, BalanceLocationID: 1, InStockLocationId: 2 }];
+
 function esc(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
 function showAlert(ok, msg) {
   const b = document.getElementById("alertBox");
   b.className = "alert py-2 mb-3 " + (ok ? "alert-success" : "alert-danger");
   b.textContent = msg;
 }
+
+function renderDtl() {
+  const tbody = document.getElementById("dtlBody");
+  if (!dtlRows.length) {
+    tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted small">Cần ít nhất 1 dòng điều chuyển</td></tr>';
+    return;
+  }
+  tbody.innerHTML = dtlRows.map((d, idx) => `
+    <tr data-idx="${idx}">
+      <td><input data-field="PartID" type="number" class="form-control form-control-sm mono" value="${esc(d.PartID ?? "")}" /></td>
+      <td><input data-field="Quantity" type="number" step="0.1" class="form-control form-control-sm" value="${esc(d.Quantity ?? 1)}" /></td>
+      <td><input data-field="BalanceLocationID" type="number" class="form-control form-control-sm" value="${esc(d.BalanceLocationID ?? "")}" /></td>
+      <td><input data-field="InStockLocationId" type="number" class="form-control form-control-sm" value="${esc(d.InStockLocationId ?? "")}" /></td>
+      <td><button type="button" class="btn btn-sm btn-outline-danger py-0 px-1 btn-del-dtl" data-idx="${idx}">×</button></td>
+    </tr>`).join("");
+}
+
 async function loadData() {
   const qs = new URLSearchParams({
     stockAdjNo: document.getElementById("fNo").value.trim(),
+    fromDate: document.getElementById("fFrom").value,
+    toDate: document.getElementById("fTo").value,
     dealerCode: document.getElementById("fDealer").value.trim(),
     status: document.getElementById("fStatus").value,
     ft_PageIndex: 0, ft_PageSize: 50
@@ -104,7 +134,7 @@ async function loadData() {
   const list = d.items || [];
   document.getElementById("pagingInfo").textContent = `${list.length} / ${d.itemCount ?? list.length} dòng`;
   document.getElementById("tbody").innerHTML = list.map(x => `
-    <tr data-item="${esc(JSON.stringify(x))}" style="cursor:pointer">
+    <tr data-id="${esc(x.stockAdjId)}" data-dealer="${esc(x.dealerCode)}" style="cursor:pointer">
       <td>${esc(x.stockAdjId)}</td>
       <td class="mono fw-semibold">${esc(x.stockAdjNo)}</td>
       <td class="mono">${esc(x.dealerCode)}</td>
@@ -114,33 +144,69 @@ async function loadData() {
       <td><button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 btn-del" data-id="${esc(x.stockAdjId)}" data-dealer="${esc(x.dealerCode)}">Xóa</button></td>
     </tr>`).join("") || '<tr><td colspan="7" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
 }
+
+async function loadDetail(id, dealer) {
+  const qs = new URLSearchParams({ dealerCode: dealer || "" });
+  const r = await fetch(`${API}/${encodeURIComponent(id)}?${qs}`);
+  const j = await r.json();
+  if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+  const h = j.data.header || {};
+  document.getElementById("cId").value = h.stockAdjId || "";
+  document.getElementById("cNo").value = h.stockAdjNo || "";
+  document.getElementById("cDealer").value = h.dealerCode || "";
+  document.getElementById("cRemark").value = h.remark || "";
+  dtlRows = (j.data.details || []).map(d => ({
+    PartID: d.partID, Quantity: d.quantity, BalanceLocationID: d.balanceLocationID ?? "", InStockLocationId: d.inStockLocationId ?? ""
+  }));
+  renderDtl();
+}
+
 async function sendAction(mode) {
   const payload = {
     StockAdjId: document.getElementById("cId").value ? Number(document.getElementById("cId").value) : null,
     StockAdjNo: document.getElementById("cNo").value.trim() || null,
     DealerCode: document.getElementById("cDealer").value.trim(),
     Remark: document.getElementById("cRemark").value.trim(),
-    Details: [{
-      PartID: Number(document.getElementById("cPartId").value || 0),
-      Quantity: Number(document.getElementById("cQty").value || 0),
-      BalanceLocationID: Number(document.getElementById("cFromLoc").value || 0) || null,
-      InStockLocationId: Number(document.getElementById("cToLoc").value || 0)
-    }]
+    Details: dtlRows.filter(d => Number(d.PartID) > 0).map(d => ({
+      PartID: Number(d.PartID),
+      Quantity: Number(d.Quantity || 0),
+      BalanceLocationID: Number(d.BalanceLocationID || 0) || null,
+      InStockLocationId: Number(d.InStockLocationId || 0)
+    }))
   };
   const endpoint = mode === "create" ? `${API}/create-dl` : (mode === "finish" ? `${API}/finish-dl` : `${API}/update-dl`);
   const method = mode === "update" ? "PUT" : "POST";
   const r = await fetch(endpoint, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
   const j = await r.json();
   if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
-  showAlert(true, `Thao tác ${mode} thành công: ${j.data.header.stockAdjNo}.`);
+  showAlert(true, `Thao tác ${mode} thành công: ${j.data.header.stockAdjNo} (${(j.data.details || []).length} dòng PT).`);
   await loadData();
 }
+
 document.getElementById("btnSearchDL").addEventListener("click", loadData);
 document.getElementById("btnCreate").addEventListener("click", () => sendAction("create"));
 document.getElementById("btnUpdate").addEventListener("click", () => sendAction("update"));
 document.getElementById("btnFinish").addEventListener("click", () => sendAction("finish"));
+document.getElementById("btnAddDtl").addEventListener("click", () => {
+  dtlRows.push({ PartID: 1, Quantity: 1, BalanceLocationID: 1, InStockLocationId: 2 });
+  renderDtl();
+});
+document.getElementById("dtlBody").addEventListener("input", e => {
+  const tr = e.target.closest("tr[data-idx]");
+  if (!tr) return;
+  const f = e.target.dataset.field;
+  if (f) dtlRows[Number(tr.dataset.idx)][f] = e.target.value;
+});
+document.getElementById("dtlBody").addEventListener("click", e => {
+  const btn = e.target.closest(".btn-del-dtl");
+  if (!btn) return;
+  dtlRows.splice(Number(btn.dataset.idx), 1);
+  renderDtl();
+});
 document.getElementById("btnReset").addEventListener("click", () => {
   ["cId","cNo","cRemark"].forEach(id => { document.getElementById(id).value = ""; });
+  dtlRows = [{ PartID: 1, Quantity: 1, BalanceLocationID: 1, InStockLocationId: 2 }];
+  renderDtl();
 });
 document.getElementById("tbody").addEventListener("click", async e => {
   const delBtn = e.target.closest(".btn-del");
@@ -153,14 +219,11 @@ document.getElementById("tbody").addEventListener("click", async e => {
     showAlert(true, `Đã xóa phiếu ${delBtn.dataset.id}.`);
     return loadData();
   }
-  const tr = e.target.closest("tr[data-item]");
+  const tr = e.target.closest("tr[data-id]");
   if (!tr) return;
-  const x = JSON.parse(tr.dataset.item);
-  document.getElementById("cId").value = x.stockAdjId || "";
-  document.getElementById("cNo").value = x.stockAdjNo || "";
-  document.getElementById("cDealer").value = x.dealerCode || "";
-  document.getElementById("cRemark").value = x.remark || "";
+  await loadDetail(tr.dataset.id, tr.dataset.dealer);
 });
+renderDtl();
 loadData();
 </script>
 </body>

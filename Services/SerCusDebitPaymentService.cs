@@ -104,7 +104,10 @@ public class SerCusDebitPaymentService(AppDbContext db) : ISerCusDebitPaymentSer
             return new(false, 400, "ErrCarSv.Ser_CusDebit_CusIDEmpty", "Khách hàng chưa được nhập.", null);
 
         var dc = SerDebitPaymentCore.NormalizeDealer(dealerCode);
-        var cus = await db.Customers.AsNoTracking().FirstOrDefaultAsync(c => c.Id == cusId);
+        var cusQ = db.Customers.AsNoTracking().Where(c => c.Id == cusId);
+        if (!string.IsNullOrWhiteSpace(dc))
+            cusQ = cusQ.Where(c => c.DealerCode == dc);
+        var cus = await cusQ.FirstOrDefaultAsync();
         if (cus == null)
             return new(false, 404, "ErrCarSv.Ser_CusDebit_NotFound", $"Không tìm thấy khách hàng {cusId}.", null);
 
@@ -118,7 +121,10 @@ public class SerCusDebitPaymentService(AppDbContext db) : ISerCusDebitPaymentSer
 
         var debits = await debitQ.OrderByDescending(d => d.Id).ToListAsync();
         var payments = await payQ.OrderByDescending(p => p.Id).ToListAsync();
-        var car = await db.Cars.AsNoTracking().FirstOrDefaultAsync(c => c.CustomerId == cusId);
+        var carQ = db.Cars.AsNoTracking().Where(c => c.CustomerId == cusId);
+        if (!string.IsNullOrWhiteSpace(dc))
+            carQ = carQ.Where(c => c.DealerCode == dc);
+        var car = await carQ.FirstOrDefaultAsync();
 
         return new(true, 200, "0", "OK", new
         {

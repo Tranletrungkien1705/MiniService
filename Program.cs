@@ -146,6 +146,19 @@ builder.Services.AddScoped<ITSTMstPartTypeService, TSTMstPartTypeService>();
 builder.Services.AddScoped<ITSTMstPartGroupService, TSTMstPartGroupService>();
 builder.Services.AddScoped<ITSTMstPartService, TSTMstPartService>();
 builder.Services.AddScoped<ITSTMstExchangeUnitService, TSTMstExchangeUnitService>();
+// Wave 14 services
+builder.Services.AddScoped<ISerCustomerCare24hService, SerCustomerCare24hService>();
+builder.Services.AddScoped<ISerCustomerCare72hService, SerCustomerCare72hService>();
+builder.Services.AddScoped<ISerCustomerCareBthService, SerCustomerCareBthService>();
+builder.Services.AddScoped<ISerCustomerCareMaceService, SerCustomerCareMaceService>();
+builder.Services.AddScoped<ISerMstFilePathVideoService, SerMstFilePathVideoService>();
+builder.Services.AddScoped<ISerMstModelAudImageService, SerMstModelAudImageService>();
+builder.Services.AddScoped<ISerReceptionFService, SerReceptionFService>();
+builder.Services.AddScoped<ISerCarUpdateWarrantyDateService, SerCarUpdateWarrantyDateService>();
+builder.Services.AddScoped<ISerPartOOService, SerPartOOService>();
+builder.Services.AddScoped<ISerMstPartSPService, SerMstPartSPService>();
+builder.Services.AddScoped<ISPSharePartService, SPSharePartService>();
+builder.Services.AddScoped<ISerMSTROWarrantyTypePhotoTypeService, SerMSTROWarrantyTypePhotoTypeService>();
 // SSO chung: tin token MiniSSO (OIDC RS256).
 var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>

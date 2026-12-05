@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chăm Sóc Khách Hàng 72h 1:1 — MiniService</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background: #f4f6fb; font-size: 13px; }
+    .card { border: none; box-shadow: 0 2px 8px rgba(15,23,42,.06); border-radius: 10px; }
+    .table th { font-size: 11px; text-transform: uppercase; color: #64748b; background: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-dark bg-dark px-3 py-2">
+  <div class="container-fluid d-flex justify-content-between align-items-center">
+    <a class="navbar-brand fs-6 mb-0" href="/">MiniService · <span class="text-info">Wave 14 1:1</span></a>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-light" href="/ser-customer-care-24h.html">CSKH 24h</a>
+      <a class="btn btn-sm btn-outline-light" href="/ser-customer-care-bth.html">CSKH Sinh Nhật</a>
+      <a class="btn btn-sm btn-outline-light" href="/">← Dashboard</a>
+    </div>
+  </div>
+</nav>
+<main class="container-fluid py-3 px-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="h5 mb-0 fw-bold">Chăm Sóc Khách Hàng Sau Dịch Vụ 72h <span class="badge bg-primary">port 1:1 SerCustomerCare72hController.cs — Ser_CustomerCare72h</span></h1>
+      <div class="text-muted small">SearchDL/WHDL · GetByCusCareIDDL/WHDL · UpdateContactedINeedFBDL · UpdateContactedIFNoBDL · UpdateRejectDL · ExportDL/WHDL</div>
+    </div>
+    <a class="btn btn-sm btn-outline-success" href="/api/v1/ser-customer-care-72h/export-dl?dealerCode=VNN054">Export DL</a>
+  </div>
+  <div id="alertBox" class="alert d-none py-2 mb-3"></div>
+  <div class="card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-2"><label class="form-label small mb-0">DealerCode</label><input id="fDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
+      <div class="col-md-3"><label class="form-label small mb-0">Tên KH (LIKE)</label><input id="fCus" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Biển số (LIKE)</label><input id="fPlate" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Trạng thái</label><select id="fStatus" class="form-select form-select-sm"><option value="">Mặc định</option><option value="PEND">PEND</option><option value="CINFB">CINFB</option><option value="CIFB">CIFB</option><option value="REJ">REJ</option></select></div>
+      <div class="col-md-3 d-flex gap-1">
+        <button id="btnSearchDL" type="button" class="btn btn-sm btn-primary">SearchDL</button>
+        <button id="btnSearchWHDL" type="button" class="btn btn-sm btn-outline-primary">SearchWHDL</button>
+      </div>
+    </div>
+  </div>
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="card p-3">
+        <div class="d-flex justify-content-between mb-2"><span class="fw-bold">Danh sách Ser_CustomerCare72h</span><span id="pagingInfo" class="small text-muted"></span></div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead><tr><th>ID</th><th>RONo</th><th>CusName</th><th>Mobile</th><th>PlateNo</th><th>Đánh giá</th><th>Status</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="card p-3">
+        <div class="fw-bold text-success mb-2">Cập nhật CSKH 72h</div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-4"><label class="form-label small mb-0">CusCareID*</label><input id="cId" type="number" class="form-control form-control-sm" readonly /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">DealerCode</label><input id="cDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">ContactDate</label><input id="cDate" type="date" class="form-control form-control-sm" /></div>
+        </div>
+        <div class="mb-2"><label class="form-label small mb-0">Đánh giá của KH</label><input id="cEval" class="form-control form-control-sm" placeholder="Rất hài lòng / Bình thường" /></div>
+        <div class="mb-2"><label class="form-label small mb-0">Ý kiến đóng góp của KH</label><textarea id="cNote" rows="2" class="form-control form-control-sm"></textarea></div>
+        <div class="d-flex justify-content-end gap-2">
+          <button id="btnNeedFB" type="button" class="btn btn-sm btn-warning">Chưa PH (CINFB)</button>
+          <button id="btnFB" type="button" class="btn btn-sm btn-success">Đã PH (CIFB)</button>
+          <button id="btnRej" type="button" class="btn btn-sm btn-outline-danger">Từ chối (REJ)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+const API = "/api/v1/ser-customer-care-72h";
+function esc(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function showAlert(ok, msg) {
+  const b = document.getElementById("alertBox");
+  b.className = "alert py-2 mb-3 " + (ok ? "alert-success" : "alert-danger");
+  b.textContent = msg;
+}
+async function loadData(wh = false) {
+  const qs = new URLSearchParams({
+    dealerCode: document.getElementById("fDealer").value.trim(),
+    cusName: document.getElementById("fCus").value.trim(),
+    plateNo: document.getElementById("fPlate").value.trim(),
+    status: document.getElementById("fStatus").value,
+    ft_PageIndex: 0, ft_PageSize: 50
+  });
+  const r = await fetch(`${API}/${wh ? "search-wh-dl" : "search-dl"}?${qs}`);
+  const d = await r.json();
+  const list = d.items || [];
+  document.getElementById("pagingInfo").textContent = `${list.length} / ${d.itemCount ?? list.length} dòng`;
+  document.getElementById("tbody").innerHTML = list.map(x => `
+    <tr data-item="${esc(JSON.stringify(x))}" style="cursor:pointer">
+      <td>${esc(x.cusCareID)}</td><td class="mono">${esc(x.roNo)}</td><td>${esc(x.cusName)}</td>
+      <td class="mono">${esc(x.mobile)}</td><td class="mono">${esc(x.plateNo)}</td><td>${esc(x.danhGiaCuaKH)}</td>
+      <td><span class="badge bg-secondary">${esc(x.status)}</span></td>
+    </tr>`).join("") || '<tr><td colspan="7" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
+}
+async function updateStatus(action) {
+  const payload = {
+    CusCareID: Number(document.getElementById("cId").value || 0),
+    DealerCode: document.getElementById("cDealer").value.trim(),
+    ContactDate: document.getElementById("cDate").value || null,
+    DanhGiaCuaKH: document.getElementById("cEval").value.trim() || null,
+    YKienCuaKH: document.getElementById("cNote").value.trim() || null
+  };
+  const r = await fetch(`${API}/${action}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  const j = await r.json();
+  if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+  showAlert(true, `Đã cập nhật CSKH 72h ID ${j.data.cusCareID} -> ${j.data.status}.`);
+  await loadData(true);
+}
+document.getElementById("btnSearchDL").addEventListener("click", () => loadData(false));
+document.getElementById("btnSearchWHDL").addEventListener("click", () => loadData(true));
+document.getElementById("btnNeedFB").addEventListener("click", () => updateStatus("update-contacted-need-fb-dl"));
+document.getElementById("btnFB").addEventListener("click", () => updateStatus("update-contacted-fb-dl"));
+document.getElementById("btnRej").addEventListener("click", () => updateStatus("update-reject-dl"));
+document.getElementById("tbody").addEventListener("click", e => {
+  const tr = e.target.closest("tr[data-item]");
+  if (!tr) return;
+  const x = JSON.parse(tr.dataset.item);
+  document.getElementById("cId").value = x.cusCareID || "";
+  document.getElementById("cDealer").value = x.dealerCode || "";
+  document.getElementById("cDate").value = x.contactDate ? String(x.contactDate).slice(0, 10) : "";
+  document.getElementById("cEval").value = x.danhGiaCuaKH || "";
+  document.getElementById("cNote").value = x.yKienCuaKH || "";
+});
+loadData(false);
+</script>
+</body>
+</html>

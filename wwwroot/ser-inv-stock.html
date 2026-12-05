@@ -128,6 +128,7 @@ async function loadData(mode = "dl") {
   }
   const r = await fetch(url);
   const d = await r.json();
+  if (!r.ok || d.ok === false) return showAlert(false, `[${d.errorCode || r.status}] ${d.error || "Không có quyền truy cập"}`);
   const list = mode === "active" ? (d.data?.lst_Ser_Inv_Stock || []) : (d.items || []);
   document.getElementById("pagingInfo").textContent = `${list.length} / ${d.itemCount ?? list.length} dòng`;
   document.getElementById("tbody").innerHTML = list.map(x => `

@@ -116,7 +116,7 @@ public class SerInvStockService(AppDbContext db) : ISerInvStockService
         var q = db.SerInvStocks.AsNoTracking().Where(x => x.IsActive == "1");
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
-            var dc = dealerCode.Trim();
+            var dc = dealerCode.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
         var rows = await q.OrderBy(x => x.StockNo).ToListAsync();
@@ -137,7 +137,7 @@ public class SerInvStockService(AppDbContext db) : ISerInvStockService
         var q = db.SerInvStocks.AsNoTracking().Where(x => x.StockNo == code);
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
-            var dc = dealerCode.Trim();
+            var dc = dealerCode.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
         var item = await q.FirstOrDefaultAsync();
@@ -160,7 +160,7 @@ public class SerInvStockService(AppDbContext db) : ISerInvStockService
             return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Create_InvalidDealerCode", "Mã đại lý (DealerCode) không được trống.", null);
 
         var stockNo = rq.StockNo.Trim().ToUpperInvariant();
-        var dealer = rq.DealerCode.Trim();
+        var dealer = rq.DealerCode.Trim().ToUpperInvariant();
 
         if (await db.SerInvStocks.AnyAsync(x => x.DealerCode == dealer && x.StockNo == stockNo))
             return new(false, 409, "ErrCarSv.Ser_Inv_Stock_Create_StockNoExist", $"Mã kho {stockNo} đã tồn tại tại đại lý {dealer}.", null);
@@ -200,7 +200,7 @@ public class SerInvStockService(AppDbContext db) : ISerInvStockService
             return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Update_InvalidStockName", "Tên kho (StockName) không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.Address))
             return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Update_InvalidAddress", "Địa chỉ kho (Address) không được trống.", null);
-        var dealer = !string.IsNullOrWhiteSpace(scopedDealer) ? scopedDealer.Trim() : rq.DealerCode?.Trim();
+        var dealer = (!string.IsNullOrWhiteSpace(scopedDealer) ? scopedDealer.Trim() : rq.DealerCode?.Trim())?.ToUpperInvariant();
         if (string.IsNullOrWhiteSpace(dealer))
             return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Update_InvalidDealerCode", "Mã đại lý (DealerCode) không được trống.", null);
 
@@ -235,7 +235,7 @@ public class SerInvStockService(AppDbContext db) : ISerInvStockService
         var q = db.SerInvStocks.Where(x => x.StockNo == code);
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
-            var dc = dealerCode.Trim();
+            var dc = dealerCode.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
         var entity = await q.FirstOrDefaultAsync();

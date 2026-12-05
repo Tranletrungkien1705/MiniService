@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phụ Tùng Chậm Luân Chuyển Đề Xuất Chia Sẻ 1:1 — MiniService</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background: #f4f6fb; font-size: 13px; }
+    .card { border: none; box-shadow: 0 2px 8px rgba(15,23,42,.06); border-radius: 10px; }
+    .table th { font-size: 11px; text-transform: uppercase; color: #64748b; background: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-dark bg-dark px-3 py-2">
+  <div class="container-fluid d-flex justify-content-between align-items-center">
+    <a class="navbar-brand fs-6 mb-0" href="/">MiniService · <span class="text-info">Wave 14 1:1</span></a>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-light" href="/ser-sp-share-part.html">Danh Sách PT Chia Sẻ</a>
+      <a class="btn btn-sm btn-outline-light" href="/ser-part-oo.html">PT Nợ KH</a>
+      <a class="btn btn-sm btn-outline-light" href="/">← Dashboard</a>
+    </div>
+  </div>
+</nav>
+<main class="container-fluid py-3 px-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="h5 mb-0 fw-bold">Phụ Tùng Chậm Luân Chuyển Đề Xuất Chia Sẻ <span class="badge bg-primary">port 1:1 SerMstPartSPController.cs — Ser_Mst_Part_SP</span></h1>
+      <div class="text-muted small">SearchDL/WHDL · ExportDL/WHDL · CreateDL (đẩy sang SP_SharePart_Detail)</div>
+    </div>
+    <a class="btn btn-sm btn-outline-success" href="/api/v1/ser-mst-part-sp/export-dl?dealerCode=VNN054">Export DL</a>
+  </div>
+  <div id="alertBox" class="alert d-none py-2 mb-3"></div>
+  <div class="card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-2"><label class="form-label small mb-0">DealerCode</label><input id="fDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">PartCode</label><input id="fPart" class="form-control form-control-sm mono" /></div>
+      <div class="col-md-3"><label class="form-label small mb-0">Tên phụ tùng (LIKE)</label><input id="fName" class="form-control form-control-sm" /></div>
+      <div class="col-md-2"><label class="form-label small mb-0">Ngày K.Luân chuyển &gt;=</label><input id="fDays" type="number" class="form-control form-control-sm" /></div>
+      <div class="col-md-3 d-flex gap-1">
+        <button id="btnSearchDL" type="button" class="btn btn-sm btn-primary">SearchDL</button>
+        <button id="btnSearchWHDL" type="button" class="btn btn-sm btn-outline-primary">SearchWHDL</button>
+      </div>
+    </div>
+  </div>
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="card p-3">
+        <div class="d-flex justify-content-between mb-2"><span class="fw-bold">Danh sách Ser_Mst_Part_SP</span><span id="pagingInfo" class="small text-muted"></span></div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead><tr><th>PartID</th><th>PartCode</th><th>VieName</th><th>Tồn</th><th>Tồn TT</th><th>Ngày KLC</th><th>Đang chia sẻ</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="card p-3">
+        <div class="fw-bold text-success mb-2">Đăng ký chia sẻ phụ tùng (CreateDL)</div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-4"><label class="form-label small mb-0">PartID*</label><input id="cPartId" type="number" class="form-control form-control-sm mono" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">DealerCode</label><input id="cDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
+          <div class="col-md-4"><label class="form-label small mb-0">QuantityShare*</label><input id="cQty" type="number" class="form-control form-control-sm" value="1" /></div>
+        </div>
+        <div class="mb-2"><label class="form-label small mb-0">Remark</label><input id="cRemark" class="form-control form-control-sm" /></div>
+        <div class="d-flex justify-content-end">
+          <button id="btnShare" type="button" class="btn btn-sm btn-success">Chia sẻ PT (CreateDL)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+const API = "/api/v1/ser-mst-part-sp";
+function esc(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function showAlert(ok, msg) {
+  const b = document.getElementById("alertBox");
+  b.className = "alert py-2 mb-3 " + (ok ? "alert-success" : "alert-danger");
+  b.textContent = msg;
+}
+async function loadData(wh = false) {
+  const qs = new URLSearchParams({
+    dealerCode: document.getElementById("fDealer").value.trim(),
+    partCode: document.getElementById("fPart").value.trim(),
+    vieName: document.getElementById("fName").value.trim(),
+    notRotateFrom: document.getElementById("fDays").value.trim(),
+    ft_PageIndex: 0, ft_PageSize: 50
+  });
+  const r = await fetch(`${API}/${wh ? "search-wh-dl" : "search-dl"}?${qs}`);
+  const d = await r.json();
+  const list = d.items || [];
+  document.getElementById("pagingInfo").textContent = `${list.length} / ${d.itemCount ?? list.length} dòng`;
+  document.getElementById("tbody").innerHTML = list.map(x => `
+    <tr data-item="${esc(JSON.stringify(x))}" style="cursor:pointer">
+      <td class="mono">${esc(x.partID)}</td><td class="mono fw-semibold">${esc(x.partCode)}</td><td>${esc(x.vieName)}</td>
+      <td class="mono">${esc(x.inStockQuantity)}</td><td class="mono">${esc(x.minQuantity)}</td><td class="mono">${esc(x.kLuanChuyen)}</td>
+      <td class="mono text-primary fw-semibold">${esc(x.sspdQuantityShare)}</td>
+    </tr>`).join("") || '<tr><td colspan="7" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
+}
+document.getElementById("btnSearchDL").addEventListener("click", () => loadData(false));
+document.getElementById("btnSearchWHDL").addEventListener("click", () => loadData(true));
+document.getElementById("btnShare").addEventListener("click", async () => {
+  const payload = {
+    DealerCode: document.getElementById("cDealer").value.trim(),
+    Lst_SP_SharePart_Detail: [{
+      PartID: Number(document.getElementById("cPartId").value || 0),
+      QuantityShare: Number(document.getElementById("cQty").value || 0),
+      Remark: document.getElementById("cRemark").value.trim() || null
+    }]
+  };
+  const r = await fetch(`${API}/create-dl`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  const j = await r.json();
+  if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+  showAlert(true, `Đã chia sẻ ${j.data.sharedCount} phụ tùng.`);
+  await loadData(false);
+});
+document.getElementById("tbody").addEventListener("click", e => {
+  const tr = e.target.closest("tr[data-item]");
+  if (!tr) return;
+  const x = JSON.parse(tr.dataset.item);
+  document.getElementById("cPartId").value = x.partID || "";
+  document.getElementById("cDealer").value = x.dealerCode || "";
+  document.getElementById("cQty").value = x.quantityShare ?? 1;
+  document.getElementById("cRemark").value = x.remark || "";
+});
+loadData(false);
+</script>
+</body>
+</html>

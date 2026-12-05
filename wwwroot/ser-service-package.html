@@ -28,7 +28,7 @@
   <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <div>
       <h1 class="h5 mb-0 fw-bold">Gói Dịch Vụ Bảo Dưỡng &amp; Sửa Chữa <span class="badge bg-primary">port 1:1 SerServicePackageController.cs — Ser_ServicePackage</span></h1>
-      <div class="text-muted small">SearchHQ/DL · SearchCreateRODL · GetByIdHQ/DL · Create · Update · Delete</div>
+      <div class="text-muted small">SearchHQ/DL · SearchCreateRODL · GetByIdHQ/DL · Create · Update · Delete (Header + ServiceItems + PartItems)</div>
     </div>
   </div>
 
@@ -48,7 +48,7 @@
   </div>
 
   <div class="row g-3">
-    <div class="col-lg-7">
+    <div class="col-lg-6">
       <div class="card p-3">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <span class="fw-bold">Danh sách Ser_ServicePackage</span>
@@ -62,24 +62,48 @@
         </div>
       </div>
     </div>
-    <div class="col-lg-5">
+    <div class="col-lg-6">
       <div class="card p-3">
-        <div class="fw-bold text-success mb-2">Thêm / Cập nhật Gói dịch vụ</div>
+        <div class="fw-bold text-success mb-2">Thêm / Cập nhật Gói dịch vụ &amp; Hạng mục con</div>
         <div class="row g-2 mb-2">
-          <div class="col-md-3"><label class="form-label small mb-0">ID</label><input id="cId" type="number" class="form-control form-control-sm" readonly /></div>
+          <div class="col-md-2"><label class="form-label small mb-0">ID</label><input id="cId" type="number" class="form-control form-control-sm" readonly /></div>
           <div class="col-md-5"><label class="form-label small mb-0">PackageNo*</label><input id="cNo" class="form-control form-control-sm mono" /></div>
-          <div class="col-md-4"><label class="form-label small mb-0">DealerCode*</label><input id="cDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
+          <div class="col-md-5"><label class="form-label small mb-0">DealerCode*</label><input id="cDealer" class="form-control form-control-sm mono" value="VNN054" /></div>
         </div>
         <div class="row g-2 mb-2">
           <div class="col-md-8"><label class="form-label small mb-0">PackageName*</label><input id="cName" class="form-control form-control-sm" /></div>
           <div class="col-md-4"><label class="form-label small mb-0">TakingTime (h)</label><input id="cTime" type="number" step="0.1" class="form-control form-control-sm" value="1.5" /></div>
         </div>
         <div class="row g-2 mb-2">
-          <div class="col-md-6"><label class="form-label small mb-0">IsPublicFlag</label><select id="cPub" class="form-select form-select-sm"><option value="0">0 - Đại lý</option><option value="1">1 - Công khai</option></select></div>
-          <div class="col-md-6"><label class="form-label small mb-0">IsUserBasePrice</label><select id="cBasePrice" class="form-select form-select-sm"><option value="0">0 - Giá gói</option><option value="1">1 - Giá chung</option></select></div>
+          <div class="col-md-4"><label class="form-label small mb-0">IsPublicFlag</label><select id="cPub" class="form-select form-select-sm"><option value="0">0 - Đại lý</option><option value="1">1 - Công khai</option></select></div>
+          <div class="col-md-4"><label class="form-label small mb-0">IsUserBasePrice</label><select id="cBasePrice" class="form-select form-select-sm"><option value="0">0 - Giá gói</option><option value="1">1 - Giá chung</option></select></div>
+          <div class="col-md-4"><label class="form-label small mb-0">Description</label><input id="cDesc" class="form-control form-control-sm" /></div>
         </div>
-        <div class="mb-2"><label class="form-label small mb-0">Description</label><input id="cDesc" class="form-control form-control-sm" /></div>
-        <div class="d-flex justify-content-end gap-2">
+
+        <hr class="my-2" />
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <span class="fw-semibold text-primary">Công việc / Dịch vụ (ServiceItems)*</span>
+          <button id="btnAddSvc" type="button" class="btn btn-sm btn-outline-primary py-0">+ Thêm dịch vụ</button>
+        </div>
+        <div class="table-responsive mb-2">
+          <table class="table table-sm table-bordered align-middle mb-0">
+            <thead><tr><th>SerID*</th><th>Factor</th><th>ManHour</th><th>Price</th><th>VAT%</th><th>ExpenseType</th><th>ROType</th><th>Note</th><th></th></tr></thead>
+            <tbody id="svcBody"></tbody>
+          </table>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <span class="fw-semibold text-secondary">Phụ tùng kèm gói (PartItems)</span>
+          <button id="btnAddPart" type="button" class="btn btn-sm btn-outline-secondary py-0">+ Thêm phụ tùng</button>
+        </div>
+        <div class="table-responsive mb-2">
+          <table class="table table-sm table-bordered align-middle mb-0">
+            <thead><tr><th>PartID*</th><th>Qty</th><th>Factor</th><th>Price</th><th>VAT%</th><th>ExpenseType</th><th>Note</th><th></th></tr></thead>
+            <tbody id="partBody"></tbody>
+          </table>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-2">
           <button id="btnReset" type="button" class="btn btn-sm btn-outline-secondary">Làm mới</button>
           <button id="btnCreate" type="button" class="btn btn-sm btn-success">Tạo mới</button>
           <button id="btnUpdate" type="button" class="btn btn-sm btn-warning">Cập nhật</button>
@@ -91,12 +115,65 @@
 
 <script>
 const API = "/api/v1/ser-service-package";
+let svcRows = [];
+let partRows = [];
+
 function esc(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
 function showAlert(ok, msg) {
   const b = document.getElementById("alertBox");
   b.className = "alert py-2 mb-3 " + (ok ? "alert-success" : "alert-danger");
   b.textContent = msg;
 }
+
+function renderSvcRows() {
+  const tbody = document.getElementById("svcBody");
+  if (!svcRows.length) {
+    tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted small">Chưa có dịch vụ (bắt buộc ít nhất 1 dòng)</td></tr>';
+    return;
+  }
+  tbody.innerHTML = svcRows.map((s, idx) => `
+    <tr data-idx="${idx}">
+      <td><input data-field="SerID" type="number" class="form-control form-control-sm mono" style="width:72px" value="${esc(s.SerID ?? "")}" /></td>
+      <td><input data-field="Factor" type="number" step="0.1" class="form-control form-control-sm" style="width:60px" value="${esc(s.Factor ?? 1)}" /></td>
+      <td><input data-field="ActManHour" type="number" step="0.1" class="form-control form-control-sm" style="width:65px" value="${esc(s.ActManHour ?? 1)}" /></td>
+      <td><input data-field="Price" type="number" class="form-control form-control-sm mono" style="width:88px" value="${esc(s.Price ?? 0)}" /></td>
+      <td><input data-field="VAT" type="number" class="form-control form-control-sm" style="width:58px" value="${esc(s.VAT ?? 10)}" /></td>
+      <td><select data-field="ExpenseType" class="form-select form-select-sm" style="width:110px">
+        <option value="BDD"${s.ExpenseType === "BDD" ? " selected" : ""}>BDD</option>
+        <option value="ROREPAIR"${s.ExpenseType === "ROREPAIR" ? " selected" : ""}>ROREPAIR</option>
+        <option value="ROWARRANTY"${s.ExpenseType === "ROWARRANTY" ? " selected" : ""}>ROWARRANTY</option>
+        <option value="ROINSURANCE"${s.ExpenseType === "ROINSURANCE" ? " selected" : ""}>ROINSURANCE</option>
+      </select></td>
+      <td><input data-field="ROType" class="form-control form-control-sm mono" style="width:68px" value="${esc(s.ROType ?? "BDD")}" /></td>
+      <td><input data-field="Note" class="form-control form-control-sm" value="${esc(s.Note ?? "")}" /></td>
+      <td><button type="button" class="btn btn-sm btn-outline-danger py-0 px-1 btn-del-svc" data-idx="${idx}">×</button></td>
+    </tr>`).join("");
+}
+
+function renderPartRows() {
+  const tbody = document.getElementById("partBody");
+  if (!partRows.length) {
+    tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted small">Không có phụ tùng</td></tr>';
+    return;
+  }
+  tbody.innerHTML = partRows.map((p, idx) => `
+    <tr data-idx="${idx}">
+      <td><input data-field="PartID" type="number" class="form-control form-control-sm mono" style="width:72px" value="${esc(p.PartID ?? "")}" /></td>
+      <td><input data-field="Quantity" type="number" step="0.1" class="form-control form-control-sm" style="width:65px" value="${esc(p.Quantity ?? 1)}" /></td>
+      <td><input data-field="Factor" type="number" step="0.1" class="form-control form-control-sm" style="width:60px" value="${esc(p.Factor ?? 1)}" /></td>
+      <td><input data-field="Price" type="number" class="form-control form-control-sm mono" style="width:88px" value="${esc(p.Price ?? 0)}" /></td>
+      <td><input data-field="VAT" type="number" class="form-control form-control-sm" style="width:58px" value="${esc(p.VAT ?? 10)}" /></td>
+      <td><select data-field="ExpenseType" class="form-select form-select-sm" style="width:110px">
+        <option value="BDD"${p.ExpenseType === "BDD" ? " selected" : ""}>BDD</option>
+        <option value="ROREPAIR"${p.ExpenseType === "ROREPAIR" ? " selected" : ""}>ROREPAIR</option>
+        <option value="ROWARRANTY"${p.ExpenseType === "ROWARRANTY" ? " selected" : ""}>ROWARRANTY</option>
+        <option value="ROINSURANCE"${p.ExpenseType === "ROINSURANCE" ? " selected" : ""}>ROINSURANCE</option>
+      </select></td>
+      <td><input data-field="Note" class="form-control form-control-sm" value="${esc(p.Note ?? "")}" /></td>
+      <td><button type="button" class="btn btn-sm btn-outline-danger py-0 px-1 btn-del-part" data-idx="${idx}">×</button></td>
+    </tr>`).join("");
+}
+
 async function loadData(mode = "dl") {
   const qs = new URLSearchParams({
     servicePackageNo: document.getElementById("fNo").value.trim(),
@@ -107,10 +184,11 @@ async function loadData(mode = "dl") {
   });
   const r = await fetch(`${API}/${mode === "hq" ? "search-hq" : "search-dl"}?${qs}`);
   const d = await r.json();
+  if (r.status === 403 || d.ok === false) return showAlert(false, `[${d.errorCode || r.status}] ${d.error || "Từ chối truy cập"}`);
   const list = d.items || [];
   document.getElementById("pagingInfo").textContent = `${list.length} / ${d.itemCount ?? list.length} dòng`;
   document.getElementById("tbody").innerHTML = list.map(x => `
-    <tr data-item="${esc(JSON.stringify(x))}" style="cursor:pointer">
+    <tr data-id="${esc(x.servicePackageID)}" data-dealer="${esc(x.dealerCode)}" style="cursor:pointer">
       <td>${esc(x.servicePackageID)}</td>
       <td class="mono fw-semibold">${esc(x.servicePackageNo)}</td>
       <td>${esc(x.servicePackageName)}</td>
@@ -121,6 +199,34 @@ async function loadData(mode = "dl") {
       <td><button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 btn-del" data-id="${esc(x.servicePackageID)}" data-dealer="${esc(x.dealerCode)}">Xóa</button></td>
     </tr>`).join("") || '<tr><td colspan="8" class="text-center text-muted py-3">Không có dữ liệu</td></tr>';
 }
+
+async function loadDetail(id, dealer) {
+  const qs = new URLSearchParams({ dealerCode: dealer || "" });
+  const r = await fetch(`${API}/${encodeURIComponent(id)}?${qs}`);
+  const j = await r.json();
+  if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
+  const h = j.data.header || {};
+  document.getElementById("cId").value = h.servicePackageID ?? h.id ?? "";
+  document.getElementById("cNo").value = h.servicePackageNo || "";
+  document.getElementById("cName").value = h.servicePackageName || "";
+  document.getElementById("cDealer").value = h.dealerCode || "";
+  document.getElementById("cTime").value = h.takingTime ?? 0;
+  document.getElementById("cPub").value = h.isPublicFlag || "0";
+  document.getElementById("cBasePrice").value = h.isUserBasePrice || "0";
+  document.getElementById("cDesc").value = h.description || "";
+  svcRows = (j.data.serviceItems || []).map(s => ({
+    SerID: s.serID, Factor: s.factor ?? 1, ActManHour: s.actManHour ?? 1,
+    Price: s.price ?? 0, VAT: s.vat ?? 10, ExpenseType: s.expenseType || "BDD",
+    ROType: s.roType || "BDD", Note: s.note || ""
+  }));
+  partRows = (j.data.partItems || []).map(p => ({
+    PartID: p.partID, Quantity: p.quantity ?? 1, Factor: p.factor ?? 1,
+    Price: p.price ?? 0, VAT: p.vat ?? 10, ExpenseType: p.expenseType || "BDD", Note: p.note || ""
+  }));
+  renderSvcRows();
+  renderPartRows();
+}
+
 async function saveItem(isUpdate) {
   const payload = {
     ServicePackageID: document.getElementById("cId").value ? Number(document.getElementById("cId").value) : null,
@@ -130,20 +236,79 @@ async function saveItem(isUpdate) {
     TakingTime: Number(document.getElementById("cTime").value || 0),
     IsPublicFlag: document.getElementById("cPub").value,
     IsUserBasePrice: document.getElementById("cBasePrice").value,
-    Description: document.getElementById("cDesc").value.trim()
+    Description: document.getElementById("cDesc").value.trim(),
+    ServiceItems: svcRows.filter(s => Number(s.SerID) > 0).map(s => ({
+      SerID: Number(s.SerID), Factor: Number(s.Factor || 1), ActManHour: Number(s.ActManHour || 1),
+      Price: Number(s.Price || 0), VAT: Number(s.VAT || 0),
+      ExpenseType: s.ExpenseType || "BDD", ROType: s.ROType || "BDD", Note: s.Note || null
+    })),
+    PartItems: partRows.filter(p => Number(p.PartID) > 0).map(p => ({
+      PartID: Number(p.PartID), Quantity: Number(p.Quantity || 1), Factor: Number(p.Factor || 1),
+      Price: Number(p.Price || 0), VAT: Number(p.VAT || 0),
+      ExpenseType: p.ExpenseType || "BDD", Note: p.Note || null
+    }))
   };
   const r = await fetch(isUpdate ? `${API}/update` : `${API}/create`, { method: isUpdate ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
   const j = await r.json();
   if (!j.ok) return showAlert(false, `[${j.errorCode}] ${j.error}`);
-  showAlert(true, `Đã ${isUpdate ? "cập nhật" : "tạo"} gói ${j.data.header.servicePackageNo}.`);
+  showAlert(true, `Đã ${isUpdate ? "cập nhật" : "tạo"} gói ${j.data.header.servicePackageNo} (${(j.data.serviceItems || []).length} DV, ${(j.data.partItems || []).length} PT).`);
   await loadData("dl");
 }
+
 document.getElementById("btnSearchDL").addEventListener("click", () => loadData("dl"));
 document.getElementById("btnSearchHQ").addEventListener("click", () => loadData("hq"));
 document.getElementById("btnCreate").addEventListener("click", () => saveItem(false));
 document.getElementById("btnUpdate").addEventListener("click", () => saveItem(true));
+document.getElementById("btnAddSvc").addEventListener("click", () => {
+  svcRows.push({ SerID: 1, Factor: 1, ActManHour: 1, Price: 250000, VAT: 10, ExpenseType: "BDD", ROType: "BDD", Note: "" });
+  renderSvcRows();
+});
+document.getElementById("btnAddPart").addEventListener("click", () => {
+  partRows.push({ PartID: 1, Quantity: 1, Factor: 1, Price: 150000, VAT: 10, ExpenseType: "BDD", Note: "" });
+  renderPartRows();
+});
+document.getElementById("svcBody").addEventListener("input", e => {
+  const tr = e.target.closest("tr[data-idx]");
+  if (!tr) return;
+  const f = e.target.dataset.field;
+  if (f) svcRows[Number(tr.dataset.idx)][f] = e.target.value;
+});
+document.getElementById("svcBody").addEventListener("change", e => {
+  const tr = e.target.closest("tr[data-idx]");
+  if (!tr) return;
+  const f = e.target.dataset.field;
+  if (f) svcRows[Number(tr.dataset.idx)][f] = e.target.value;
+});
+document.getElementById("svcBody").addEventListener("click", e => {
+  const btn = e.target.closest(".btn-del-svc");
+  if (!btn) return;
+  svcRows.splice(Number(btn.dataset.idx), 1);
+  renderSvcRows();
+});
+document.getElementById("partBody").addEventListener("input", e => {
+  const tr = e.target.closest("tr[data-idx]");
+  if (!tr) return;
+  const f = e.target.dataset.field;
+  if (f) partRows[Number(tr.dataset.idx)][f] = e.target.value;
+});
+document.getElementById("partBody").addEventListener("change", e => {
+  const tr = e.target.closest("tr[data-idx]");
+  if (!tr) return;
+  const f = e.target.dataset.field;
+  if (f) partRows[Number(tr.dataset.idx)][f] = e.target.value;
+});
+document.getElementById("partBody").addEventListener("click", e => {
+  const btn = e.target.closest(".btn-del-part");
+  if (!btn) return;
+  partRows.splice(Number(btn.dataset.idx), 1);
+  renderPartRows();
+});
 document.getElementById("btnReset").addEventListener("click", () => {
   ["cId","cNo","cName","cDesc"].forEach(id => { document.getElementById(id).value = ""; });
+  svcRows = [{ SerID: 1, Factor: 1, ActManHour: 1, Price: 250000, VAT: 10, ExpenseType: "BDD", ROType: "BDD", Note: "" }];
+  partRows = [];
+  renderSvcRows();
+  renderPartRows();
 });
 document.getElementById("tbody").addEventListener("click", async e => {
   const delBtn = e.target.closest(".btn-del");
@@ -156,18 +321,14 @@ document.getElementById("tbody").addEventListener("click", async e => {
     showAlert(true, `Đã xóa gói ID ${delBtn.dataset.id}.`);
     return loadData("dl");
   }
-  const tr = e.target.closest("tr[data-item]");
+  const tr = e.target.closest("tr[data-id]");
   if (!tr) return;
-  const x = JSON.parse(tr.dataset.item);
-  document.getElementById("cId").value = x.servicePackageID || "";
-  document.getElementById("cNo").value = x.servicePackageNo || "";
-  document.getElementById("cName").value = x.servicePackageName || "";
-  document.getElementById("cDealer").value = x.dealerCode || "";
-  document.getElementById("cTime").value = x.takingTime || 0;
-  document.getElementById("cPub").value = x.isPublicFlag || "0";
-  document.getElementById("cBasePrice").value = x.isUserBasePrice || "0";
-  document.getElementById("cDesc").value = x.description || "";
+  await loadDetail(tr.dataset.id, tr.dataset.dealer);
 });
+
+svcRows = [{ SerID: 1, Factor: 1, ActManHour: 1, Price: 250000, VAT: 10, ExpenseType: "BDD", ROType: "BDD", Note: "" }];
+renderSvcRows();
+renderPartRows();
 loadData("dl");
 </script>
 </body>

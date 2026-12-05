@@ -279,6 +279,16 @@ public class Wave13CanonicalTests
         Assert.Equal(400, badImp.HttpStatus);
         Assert.Equal("ErrCarSv.TSTMstPartImport_InvalidDuplicate", badImp.ErrorCode);
         Assert.False(await env.Db.TSTMstParts.AnyAsync(p => p.TSTPartCode == "TST-ROLL-01"));
+
+        // Import resolves TypeName & GroupName + ExportHQ 403 DL
+        var impOk = await env.TstPartSvc.ImportAsync([
+            new TSTMstPartDto { TSTPartCode = "TST-SYNC-01", VieName = "Lọc gió", TypeCode = "PT_CH", GroupCode = "DC" }
+        ], "htc");
+        Assert.Equal(200, impOk.HttpStatus);
+        var synced = await env.Db.TSTMstParts.AsNoTracking().FirstAsync(x => x.TSTPartCode == "TST-SYNC-01");
+        Assert.Equal("Phụ tùng chính hãng", synced.TypeName);
+        Assert.Equal("Động cơ & Lọc", synced.GroupName);
+        Assert.Equal(403, Assert.IsType<ObjectResult>(await dlCtrl.ExportHQ(null, null, null, null)).StatusCode);
     }
 
     [Fact]
@@ -317,6 +327,10 @@ public class Wave13CanonicalTests
         Assert.Equal("Hộp", Prop<string>(upd.Data!, "tstUnit"));
         Assert.Equal(8m, Prop<decimal>(upd.Data!, "exchangeRate"));
 
+        var updHigh = await env.ExchangeSvc.UpdateAsync(new TSTMstExchangeUnitDto { TSTPartCode = "EX-01", ExchangeRate = 101m }, "hq");
+        Assert.Equal(400, updHigh.HttpStatus);
+        Assert.Equal("ErrCarSv.TST_Mst_Exchange_Unit_Check_InvalidExchangeRateMustBeRange0To100", updHigh.ErrorCode);
+
         // DeleteMultiple rollback if any code missing
         var badDelMulti = await env.ExchangeSvc.DeleteMultipleAsync([
             new TSTMstExchangeUnitDto { TSTPartCode = "EX-01" },
@@ -327,5 +341,20 @@ public class Wave13CanonicalTests
 
         var delOk = await env.ExchangeSvc.DeleteAsync(new TSTMstExchangeUnitDto { TSTPartCode = "EX-01" });
         Assert.Equal(200, delOk.HttpStatus);
+    }
+
+    [Fact]
+    public async Task P1_CrossDealer_GetByCusIdDL_And_GetBySupplierIdDL_Blocked()
+    {
+        using var env = CreateEnv();
+        var cusVnn054 = await env.Db.Customers.FirstAsync(c => c.DealerCode == "VNN054");
+        var supVnn054 = await env.Db.SerMstSuppliers.FirstAsync(s => s.DealerCode == "VNN054");
+
+        // Cross-dealer DL002 cannot read VNN054 customer or supplier PII
+        var cusLeak = await env.CusPaySvc.GetByCusIdDLAsync(cusVnn054.Id, "DL002");
+        Assert.Equal(404, cusLeak.HttpStatus);
+
+        var supLeak = await env.SupPaySvc.GetBySupplierIdDLAsync(supVnn054.Id, "DL002");
+        Assert.Equal(404, supLeak.HttpStatus);
     }
 }

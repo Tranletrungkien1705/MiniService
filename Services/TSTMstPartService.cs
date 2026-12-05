@@ -122,6 +122,15 @@ public class TSTMstPartService(AppDbContext db) : ITSTMstPartService
         var q = BuildQuery(tstPartCode, tstPartName, groupCode, typeCode);
         var total = await q.CountAsync();
         var rows = await q.OrderBy(x => x.TSTPartCode).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var typeMap = await db.TSTMstPartTypes.AsNoTracking().ToDictionaryAsync(t => t.TypeCode, t => t.TypeName, StringComparer.OrdinalIgnoreCase);
+        var groupMap = await db.TSTMstPartGroups.AsNoTracking().ToDictionaryAsync(g => g.GroupCode, g => g.GroupName, StringComparer.OrdinalIgnoreCase);
+        foreach (var r in rows)
+        {
+            if (string.IsNullOrWhiteSpace(r.TypeName) && !string.IsNullOrWhiteSpace(r.TypeCode) && typeMap.TryGetValue(r.TypeCode, out var tn))
+                r.TypeName = tn;
+            if (string.IsNullOrWhiteSpace(r.GroupName) && !string.IsNullOrWhiteSpace(r.GroupCode) && groupMap.TryGetValue(r.GroupCode, out var gn))
+                r.GroupName = gn;
+        }
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pageCount);
     }
@@ -165,8 +174,16 @@ public class TSTMstPartService(AppDbContext db) : ITSTMstPartService
                 if (dto.VAT != null) entity.VAT = dto.VAT.Value;
                 if (dto.MinOrderQuantity != null) entity.MinOrderQuantity = dto.MinOrderQuantity.Value;
                 if (dto.DateEffect != null) entity.DateEffect = dto.DateEffect.Value;
-                if (dto.TypeCode != null) entity.TypeCode = dto.TypeCode.Trim().ToUpperInvariant();
-                if (dto.GroupCode != null) entity.GroupCode = dto.GroupCode.Trim().ToUpperInvariant();
+                if (dto.TypeCode != null)
+                {
+                    entity.TypeCode = dto.TypeCode.Trim().ToUpperInvariant();
+                    entity.TypeName = await db.TSTMstPartTypes.AsNoTracking().Where(t => t.TypeCode == entity.TypeCode).Select(t => t.TypeName).FirstOrDefaultAsync() ?? entity.TypeName;
+                }
+                if (dto.GroupCode != null)
+                {
+                    entity.GroupCode = dto.GroupCode.Trim().ToUpperInvariant();
+                    entity.GroupName = await db.TSTMstPartGroups.AsNoTracking().Where(g => g.GroupCode == entity.GroupCode).Select(g => g.GroupName).FirstOrDefaultAsync() ?? entity.GroupName;
+                }
                 if (dto.Remark != null) entity.Remark = dto.Remark.Trim();
                 entity.LUDTime = now;
                 entity.LUBy = actor;
@@ -284,7 +301,13 @@ public class TSTMstPartService(AppDbContext db) : ITSTMstPartService
                         MinOrderQuantity = dto.MinOrderQuantity ?? 1m,
                         DateEffect = dto.DateEffect ?? DateTime.Today,
                         TypeCode = dto.TypeCode?.Trim().ToUpperInvariant(),
+                        TypeName = !string.IsNullOrWhiteSpace(dto.TypeCode)
+                            ? await db.TSTMstPartTypes.AsNoTracking().Where(t => t.TypeCode == dto.TypeCode.Trim().ToUpperInvariant()).Select(t => t.TypeName).FirstOrDefaultAsync()
+                            : null,
                         GroupCode = dto.GroupCode?.Trim().ToUpperInvariant(),
+                        GroupName = !string.IsNullOrWhiteSpace(dto.GroupCode)
+                            ? await db.TSTMstPartGroups.AsNoTracking().Where(g => g.GroupCode == dto.GroupCode.Trim().ToUpperInvariant()).Select(g => g.GroupName).FirstOrDefaultAsync()
+                            : null,
                         Remark = dto.Remark?.Trim(),
                         LUDTime = now,
                         LUBy = actor,
@@ -300,8 +323,16 @@ public class TSTMstPartService(AppDbContext db) : ITSTMstPartService
                     if (dto.TSTPrice.HasValue) { existing.TSTPriceBefore = existing.TSTPrice; existing.TSTPrice = dto.TSTPrice.Value; }
                     if (dto.TSTCost.HasValue) existing.TSTCost = dto.TSTCost.Value;
                     if (dto.VAT.HasValue) existing.VAT = dto.VAT.Value;
-                    if (dto.TypeCode != null) existing.TypeCode = dto.TypeCode.Trim().ToUpperInvariant();
-                    if (dto.GroupCode != null) existing.GroupCode = dto.GroupCode.Trim().ToUpperInvariant();
+                    if (dto.TypeCode != null)
+                    {
+                        existing.TypeCode = dto.TypeCode.Trim().ToUpperInvariant();
+                        existing.TypeName = await db.TSTMstPartTypes.AsNoTracking().Where(t => t.TypeCode == existing.TypeCode).Select(t => t.TypeName).FirstOrDefaultAsync() ?? existing.TypeName;
+                    }
+                    if (dto.GroupCode != null)
+                    {
+                        existing.GroupCode = dto.GroupCode.Trim().ToUpperInvariant();
+                        existing.GroupName = await db.TSTMstPartGroups.AsNoTracking().Where(g => g.GroupCode == existing.GroupCode).Select(g => g.GroupName).FirstOrDefaultAsync() ?? existing.GroupName;
+                    }
                     existing.UpdateDateTime = now;
                     existing.UpdateBy = actor;
                 }
