@@ -33,6 +33,7 @@ export default function WarrantyPage() {
   }
 
   const h = detail?.header || detail?.ser_ROWarrantyReport
+  const wst = String(h?.warrantyStatus || '').toUpperCase()
 
   const sendNpp = async () => {
     if (!h) return
@@ -76,8 +77,8 @@ export default function WarrantyPage() {
       <div className="card">
         <div className="card-header">
           <div>
-            <h2 className="card-title">Báo cáo Bảo hành Đại lý &amp; NPP (Ser_ROWarrantyReport)</h2>
-            <div className="muted">Popup chọn RO &amp; Phụ tùng lỗi · Quy trình Đại lý → Gửi NPP → NPP Confirm → Accept / Revert</div>
+            <h2 className="card-title">Báo cáo Bảo hành Đại lý &amp; Nhà phân phối</h2>
+            <div className="muted">Chọn Lệnh RO &amp; Phụ tùng lỗi · Quy trình Đại lý → Gửi NPP → NPP Xác nhận → Chấp nhận / Hoàn lại</div>
           </div>
           <div className="row">
             <button className="btn ghost sm" onClick={() => downloadCsv('/ser-ro-warranty-report/export-dl', filter)}>Xuất CSV</button>
@@ -135,11 +136,24 @@ export default function WarrantyPage() {
             <div className="dl-item"><span className="k">Tổng tiền BH</span><span className="v" style={{ color: 'var(--primary)' }}>{fmtMoney(h.totalAmount)}</span></div>
           </div>
           <div className="row" style={{ gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
-            <button className="btn sm" onClick={sendNpp}>📤 Gửi NPP (SentNPPDL)</button>
-            <button className="btn ghost sm" onClick={() => nppAct('confirm')}>✓ NPP Confirm</button>
-            <button className="btn success sm" onClick={() => nppAct('ACCE')}>★ NPP Accept</button>
-            <button className="btn warning sm" onClick={() => nppAct('REVERT')}>↺ NPP Revert</button>
-            <button className="btn danger sm" onClick={() => nppAct('reject')}>× NPP Reject</button>
+            {(wst === 'PEND' || wst === 'REVERT' || !wst) && (
+              <button className="btn sm" onClick={sendNpp}>📤 Gửi NPP thẩm định</button>
+            )}
+            {wst === 'SENT' && (
+              <>
+                <button className="btn sm" onClick={() => nppAct('confirm')}>✓ NPP Xác nhận tiếp nhận</button>
+                <button className="btn danger sm" onClick={() => nppAct('reject')}>× NPP Từ chối</button>
+              </>
+            )}
+            {wst === 'CONF' && (
+              <>
+                <button className="btn success sm" onClick={() => nppAct('ACCE')}>★ NPP Chấp nhận bồi thường</button>
+                <button className="btn warning sm" onClick={() => nppAct('REVERT')}>↺ NPP Yêu cầu bổ sung</button>
+                <button className="btn danger sm" onClick={() => nppAct('reject')}>× NPP Từ chối</button>
+              </>
+            )}
+            {wst === 'ACCE' && <span className="badge success">★ Đã chấp nhận bảo hành</span>}
+            {wst === 'REJ' && <span className="badge danger">× Đã từ chối bảo hành</span>}
           </div>
           <div className="section-h">Công việc Bảo hành</div>
           <div className="table-wrap" style={{ marginBottom: 10 }}>
@@ -205,12 +219,12 @@ function WarrantyCreateModal({ meta, onClose, onSaved }) {
   }
 
   return (
-    <Modal title="Lập Báo cáo Bảo hành mới (Ser_ROWarrantyReport)" size="wide" onClose={onClose}
+    <Modal title="Lập Báo cáo Bảo hành mới" size="wide" onClose={onClose}
       footer={<><button type="button" className="btn gray" onClick={onClose}>Hủy</button><button type="submit" form="war-form" className="btn" disabled={saving}>{saving ? 'Đang lưu...' : 'Tạo Báo cáo BH'}</button></>}>
       <form id="war-form" onSubmit={submit}>
         {err && <Flash msg={{ ok: false, text: err }} onClose={() => setErr('')} />}
         <div className="form-grid">
-          <PickerField label="Lệnh sửa chữa (ROID)" type="ro" required value={f.roID} onChange={v => setF({ ...f, roID: v })} />
+          <PickerField label="Lệnh sửa chữa" type="ro" required value={f.roID} onChange={v => setF({ ...f, roID: v })} />
           <div>
             <label>Loại Bảo hành</label>
             <select value={f.rowType} onChange={e => setF({ ...f, rowType: e.target.value })}>
@@ -232,10 +246,10 @@ function WarrantyCreateModal({ meta, onClose, onSaved }) {
               {(!meta.errorCodesCD || meta.errorCodesCD.length === 0) && <option value="CD01">CD01</option>}
             </select>
           </div>
-          <PickerField label="Phụ tùng lỗi (PartID)" type="part" value={f.partIDError}
+          <PickerField label="Phụ tùng lỗi" type="part" value={f.partIDError}
             onChange={v => setF({ ...f, partIDError: v })}
             onPickRow={r => setF(p => ({ ...p, partIDError: String(getPropCI(r, 'partID') ?? '') }))} />
-          <PickerField label="Công việc chính (SerID)" type="service" value={f.serId}
+          <PickerField label="Công việc chính" type="service" value={f.serId}
             onChange={v => setF({ ...f, serId: v })}
             onPickRow={r => setF(p => ({ ...p, serId: String(getPropCI(r, 'serID') ?? 'SV01') }))} />
           <div><label>Yêu cầu khách hàng *</label><input required value={f.cusRequest} onChange={e => setF({ ...f, cusRequest: e.target.value })} /></div>

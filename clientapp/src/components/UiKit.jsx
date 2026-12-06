@@ -48,12 +48,18 @@ export function StatusBadge({ value, text }) {
 }
 
 export function Modal({ title, onClose, size = '', top = false, footer, children }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape' && onClose) onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
   return (
     <div className={`modal-bg ${top ? 'top' : ''}`} onClick={onClose}>
-      <div className={`modal ${size}`} onClick={e => e.stopPropagation()}>
+      <div className={`modal ${size}`} role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
         <div className="modal-head">
           <h2>{title}</h2>
-          <button type="button" className="btn gray sm" onClick={onClose}>Đóng</button>
+          <button type="button" className="btn gray sm" onClick={onClose} aria-label="Đóng hộp thoại">Đóng</button>
         </div>
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}
@@ -87,7 +93,7 @@ export function getPropCI(obj, key) {
 
 export const PICKER_CONFIGS = {
   dealer: {
-    title: 'Chọn Đại lý (Mst_Dealer)',
+    title: 'Chọn Đại lý',
     fetch: lookups.dealers,
     keyField: 'dealerCode',
     labelField: 'dealerName',
@@ -99,12 +105,12 @@ export const PICKER_CONFIGS = {
     ]
   },
   customer: {
-    title: 'Chọn Khách hàng (Ser_Customer)',
+    title: 'Chọn Khách hàng',
     fetch: lookups.customers,
     keyField: 'cusID',
     labelField: 'cusName',
     cols: [
-      { k: 'cusID', l: 'CusID' },
+      { k: 'cusID', l: 'Mã KH' },
       { k: 'cusName', l: 'Tên khách hàng' },
       { k: 'mobile', l: 'SĐT' },
       { k: 'address', l: 'Địa chỉ' },
@@ -112,12 +118,12 @@ export const PICKER_CONFIGS = {
     ]
   },
   customerCar: {
-    title: 'Chọn Khách hàng & Xe (Ser_CustomerCar)',
+    title: 'Chọn Khách hàng & Xe',
     fetch: lookups.customerCars,
     keyField: 'carID',
     labelField: 'plateNo',
     cols: [
-      { k: 'carID', l: 'CarID' },
+      { k: 'carID', l: 'Mã xe' },
       { k: 'plateNo', l: 'Biển số' },
       { k: 'frameNo', l: 'VIN' },
       { k: 'modelName', l: 'Model' },
@@ -127,7 +133,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   part: {
-    title: 'Chọn Phụ tùng (Ser_MST_Part)',
+    title: 'Chọn Phụ tùng',
     fetch: lookups.parts,
     keyField: 'partCode',
     labelField: 'vieName',
@@ -142,12 +148,12 @@ export const PICKER_CONFIGS = {
     ]
   },
   service: {
-    title: 'Chọn Công việc sửa chữa (Ser_MST_Service)',
+    title: 'Chọn Công việc sửa chữa',
     fetch: lookups.services,
     keyField: 'serCode',
     labelField: 'serName',
     cols: [
-      { k: 'serID', l: 'SerID' },
+      { k: 'serID', l: 'Mã DV' },
       { k: 'serCode', l: 'Mã CV' },
       { k: 'serName', l: 'Tên công việc' },
       { k: 'roType', l: 'Loại' },
@@ -157,7 +163,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   supplier: {
-    title: 'Chọn Nhà cung cấp (Ser_Mst_Supplier)',
+    title: 'Chọn Nhà cung cấp',
     fetch: lookups.suppliers,
     keyField: 'supplierID',
     labelField: 'supplierName',
@@ -170,7 +176,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   cavity: {
-    title: 'Chọn Khoang sửa chữa (Ser_Cavity)',
+    title: 'Chọn Khoang sửa chữa',
     fetch: lookups.cavities,
     keyField: 'cavityID',
     labelField: 'cavityName',
@@ -183,7 +189,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   model: {
-    title: 'Chọn Model Xe (Mst_CarModelStd)',
+    title: 'Chọn Model Xe',
     fetch: lookups.models,
     keyField: 'modelCode',
     labelField: 'modelName',
@@ -194,7 +200,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   province: {
-    title: 'Chọn Tỉnh / Thành phố (Mst_Province)',
+    title: 'Chọn Tỉnh / Thành phố',
     fetch: lookups.provinces,
     keyField: 'provinceCode',
     labelField: 'provinceName',
@@ -204,12 +210,12 @@ export const PICKER_CONFIGS = {
     ]
   },
   ro: {
-    title: 'Chọn Lệnh sửa chữa (Ser_RO)',
+    title: 'Chọn Lệnh sửa chữa',
     fetch: lookups.ros,
     keyField: 'roID',
     labelField: 'roNo',
     cols: [
-      { k: 'roID', l: 'ROID' },
+      { k: 'roID', l: 'ID' },
       { k: 'roNo', l: 'Số RO' },
       { k: 'plateNo', l: 'Biển số' },
       { k: 'cusName', l: 'Khách hàng' },
@@ -218,7 +224,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   stockOutOrder: {
-    title: 'Chọn Lệnh xuất kho (Ser_Inv_StockOutOrder)',
+    title: 'Chọn Lệnh xuất kho',
     fetch: lookups.stockOutOrders,
     keyField: 'stockOutOrderID',
     labelField: 'stockOutOrderNo',
@@ -299,7 +305,7 @@ export function PopupPickerModal({ type, multi = false, onSelect, onClose, title
           onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), load(q))}
           autoFocus
         />
-        <button type="button" className="btn sm" onClick={() => load(q)}>Tìm API</button>
+        <button type="button" className="btn sm" onClick={() => load(q)}>Tìm kiếm</button>
       </div>
       {err && <Flash msg={{ ok: false, text: err }} />}
       <div className="table-wrap" style={{ maxHeight: 420, overflowY: 'auto' }}>
@@ -312,7 +318,7 @@ export function PopupPickerModal({ type, multi = false, onSelect, onClose, title
             </tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={cfg.cols.length + 1} className="muted center" style={{ padding: 18 }}>Đang tải dữ liệu thực từ API...</td></tr>}
+            {loading && <tr><td colSpan={cfg.cols.length + 1} className="muted center" style={{ padding: 18 }}>Đang tải dữ liệu...</td></tr>}
             {!loading && filteredRows.length === 0 && <tr><td colSpan={cfg.cols.length + 1} className="muted center" style={{ padding: 18 }}>Không có dữ liệu phù hợp.</td></tr>}
             {!loading && filteredRows.map((row, idx) => {
               const kv = String(getPropCI(row, cfg.keyField) ?? idx)

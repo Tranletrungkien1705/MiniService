@@ -7,7 +7,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { addDaysIso, api, downloadCsv, extractList, getSession, monthIso, todayIso } from '../api'
 import { REPORTS_CATALOG } from '../data/reportsCatalog'
-import { Flash, PickerField } from '../components/UiKit'
+import { Flash, Modal, PickerField } from '../components/UiKit'
 
 const REPORT_CATEGORIES = [
   { key: 'ALL', label: 'Tất cả' },
@@ -74,6 +74,7 @@ export default function ReportsHubPage() {
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
   const [err, setErr] = useState('')
+  const [detailRow, setDetailRow] = useState(null)
 
   useEffect(() => {
     const qRpt = searchParams.get('rpt')
@@ -175,7 +176,7 @@ export default function ReportsHubPage() {
             <div className="card-header">
               <div>
                 <h2 className="card-title">{active.title} <span className="pill">{active.code}</span></h2>
-                <div className="muted">Nguồn dữ liệu: <span className="mono">/api/v1{activePath}</span></div>
+                <div className="muted">Mã báo cáo: <span className="mono">{active.code}</span> · Bấm dòng để xem chi tiết chỉ số</div>
               </div>
               <div className="row">
                 {active.searchModes?.length > 1 && (
@@ -236,7 +237,7 @@ export default function ReportsHubPage() {
                     </td></tr>
                   )}
                   {rows.slice(0, 100).map((r, i) => (
-                    <tr key={i}>
+                    <tr key={i} className="clickable" onClick={() => setDetailRow(r)}>
                       {cols.map(c => <td key={c}>{r[c] === null || r[c] === undefined ? '—' : String(r[c])}</td>)}
                     </tr>
                   ))}
@@ -246,6 +247,21 @@ export default function ReportsHubPage() {
           </div>
         )}
       </div>
+
+      {detailRow && (
+        <Modal title={`Chi tiết dòng báo cáo — ${active?.title || ''}`} size="wide" onClose={() => setDetailRow(null)}>
+          <div className="dl">
+            {Object.entries(detailRow)
+              .filter(([_, v]) => v === null || typeof v !== 'object')
+              .map(([k, v]) => (
+                <div className="dl-item" key={k}>
+                  <span className="k">{k}</span>
+                  <span className="v">{v === null || v === undefined || v === '' ? '—' : String(v)}</span>
+                </div>
+              ))}
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }

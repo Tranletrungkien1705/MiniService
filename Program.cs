@@ -329,6 +329,10 @@ app.MapPost("/api/orgs/register", async (RegisterOrgDto dto, AppDbContext db) =>
 
 app.MapControllers();   // API v1 ([ApiController]) cho SPA
 app.MapControllerRoute(name: "default", pattern: "{controller=Home}/{action=Index}/{id?}");
+foreach (var spaRoute in new[] { "/repair-orders", "/appointments", "/customers-cars", "/inventory-stock", "/warranty", "/reports", "/catalog/{**slug}" })
+{
+    app.MapFallbackToFile(spaRoute, "index.html");
+}
 
 // Bản quyền: tự báo cáo về MiniSSO khi khởi động (công khai, fire-and-forget, không chặn app nếu MiniSSO offline).
 async Task ReportLicenseAsync(string ssoAuthority, string appSlug)

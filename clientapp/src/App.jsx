@@ -1,14 +1,9 @@
 /**
- * App.jsx — Khung ứng dụng Hyundai Service Workshop Pro theo chuẩn eCore+ 2-Level Clean Enterprise Layout.
- * Gồm:
- *  - Solid Blue-Steel Top Navbar (.ecore-topbar, 56px) với 5 Tab nghiệp vụ cấp cao
- *  - Collapsible Light White Left Sub-Sidebar (.ecore-sidebar, 236px) chỉ hiển thị phân hệ của Tab đang chọn
- *  - Breadcrumb Bar (.ecore-subbar), Command Palette (Ctrl+K) cho 168+ màn hình & báo cáo,
- *    Cổng Khách hàng và thông tin Đại lý làm việc.
+ * App.jsx — Khung ứng dụng Hyundai Service Workshop Pro — Giao diện 2 cấp.
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { getSession, lastApi, setSession } from './api'
+import { getSession, setSession } from './api'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import { PickerField } from './components/UiKit'
 import { CATALOG_REGISTRY } from './data/catalogRegistry'
@@ -98,7 +93,7 @@ function LoginScreen({ onLogin }) {
             <label>Tên đăng nhập / Nhân viên *</label>
             <input required value={userName} onChange={e => setUserName(e.target.value)} placeholder="kien" />
           </div>
-          <PickerField label="Đại lý làm việc (DealerCode)" type="dealer" required value={dealerCode} onChange={setDealerCode} />
+          <PickerField label="Đại lý làm việc" type="dealer" required value={dealerCode} onChange={setDealerCode} />
           <div>
             <label>Vai trò nghiệp vụ</label>
             <select value={role} onChange={e => setRole(e.target.value)}>
@@ -117,7 +112,7 @@ function LoginScreen({ onLogin }) {
 }
 
 /**
- * Khung 2-Level eCore+ Shell (Top Navbar + White Sub-Sidebar + Breadcrumb + Workspace + CommandPalette).
+ * Khung giao diện 2 cấp (Top Navbar + Sub-Sidebar + Breadcrumb + Workspace + CommandPalette).
  * @param {{ sess: object, onLogout: () => void }} props
  */
 function Shell({ sess, onLogout }) {
@@ -128,16 +123,10 @@ function Shell({ sess, onLogout }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [navQuery, setNavQuery] = useState('')
   const [cmdOpen, setCmdOpen] = useState(false)
-  const [apiText, setApiText] = useState(lastApi.path)
 
   useEffect(() => {
     setActiveTab(prev => inferTopTab(loc.pathname, prev))
   }, [loc.pathname])
-
-  useEffect(() => {
-    const t = setInterval(() => setApiText(lastApi.path), 600)
-    return () => clearInterval(t)
-  }, [])
 
   // Phím tắt toàn cục Ctrl+K / Cmd+K mở Command Palette
   useEffect(() => {
@@ -176,11 +165,11 @@ function Shell({ sess, onLogout }) {
   const paletteItems = useMemo(() => {
     const core = [
       { label: 'Tổng quan Xưởng & Khoang sửa chữa', group: 'Tổng quan', path: '/' },
-      { label: 'Lệnh sửa chữa (Ser_RO)', group: 'Xưởng & Lệnh sửa chữa', path: '/repair-orders' },
+      { label: 'Lệnh sửa chữa (RO)', group: 'Xưởng & Lệnh sửa chữa', path: '/repair-orders' },
       { label: 'Đặt hẹn dịch vụ', group: 'Xưởng & Lệnh sửa chữa', path: '/appointments' },
       { label: 'Khách hàng & Xe', group: 'Xưởng & Lệnh sửa chữa', path: '/customers-cars' },
       { label: 'Nhập/Xuất kho phụ tùng', group: 'Kho phụ tùng & Bảo hành', path: '/inventory-stock' },
-      { label: 'Danh mục phụ tùng (Ser_MST_Part)', group: 'Kho phụ tùng & Bảo hành', path: '/catalog/ser-mst-part' },
+      { label: 'Danh mục phụ tùng', group: 'Kho phụ tùng & Bảo hành', path: '/catalog/ser-mst-part' },
       { label: 'Báo cáo bảo hành NPP', group: 'Kho phụ tùng & Bảo hành', path: '/warranty' },
       { label: `Trung tâm Báo cáo (${REPORTS_CATALOG.length})`, group: 'Báo cáo', path: '/reports' },
     ]
@@ -193,7 +182,7 @@ function Shell({ sess, onLogout }) {
   const breadcrumb = useMemo(() => {
     const p = loc.pathname
     if (p === '/') return { group: 'Tổng quan', title: 'Dashboard Xưởng & Khoang sửa chữa' }
-    if (p === '/repair-orders') return { group: 'Xưởng & Lệnh sửa chữa', title: 'Lệnh sửa chữa RO (Ser_RO)' }
+    if (p === '/repair-orders') return { group: 'Xưởng & Lệnh sửa chữa', title: 'Lệnh sửa chữa & Báo giá xưởng' }
     if (p === '/appointments') return { group: 'Xưởng & Lệnh sửa chữa', title: 'Đặt hẹn dịch vụ' }
     if (p === '/customers-cars') return { group: 'Xưởng & Lệnh sửa chữa', title: 'Khách hàng & Xe' }
     if (p === '/inventory-stock') return { group: 'Kho phụ tùng & Bảo hành', title: 'Nhập/Xuất kho phụ tùng' }
@@ -288,16 +277,14 @@ function Shell({ sess, onLogout }) {
             <span className="ecore-kbd">Ctrl+K</span>
           </button>
 
-          <a
-            href="https://minisso.onrender.com/customer"
-            target="_blank"
-            rel="noreferrer"
+          <NavLink
+            to="/customers-cars"
             className="ecore-top-btn"
-            title="Mở Cổng Khách hàng Hyundai"
+            title="Tra cứu hồ sơ Khách hàng & Xe"
           >
             <Icon name="users" size={14} />
-            <span>Cổng Khách hàng</span>
-          </a>
+            <span>Hồ sơ Khách &amp; Xe</span>
+          </NavLink>
 
           <div className="ecore-dealer-badge" title={`Nhân viên: ${sess.userName} · Đại lý: ${sess.dealerCode}`}>
             <span>Đại lý: <b>{sess.dealerCode}</b></span>
@@ -342,14 +329,14 @@ function Shell({ sess, onLogout }) {
                   <Icon name="dashboard" size={16} />
                   <span className="ecore-sublink-text">Dashboard Xưởng &amp; Khoang SC</span>
                 </NavLink>
-                <a href="/ser-ro.html" target="_blank" rel="noreferrer" className="ecore-sublink" title="Mẫu phiếu Lệnh sửa chữa">
-                  <Icon name="printer" size={16} />
-                  <span className="ecore-sublink-text">Mẫu phiếu RO (HTML)</span>
-                </a>
-                <a href="/swagger" target="_blank" rel="noreferrer" className="ecore-sublink" title="Tài liệu OpenAPI / Swagger">
-                  <Icon name="settings" size={16} />
-                  <span className="ecore-sublink-text">Tài liệu API (Swagger)</span>
-                </a>
+                <NavLink to="/repair-orders" className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`} title="Quản lý Lệnh sửa chữa">
+                  <Icon name="order" size={16} />
+                  <span className="ecore-sublink-text">Lệnh sửa chữa RO</span>
+                </NavLink>
+                <NavLink to="/appointments" className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`} title="Đặt hẹn dịch vụ">
+                  <Icon name="calendar" size={16} />
+                  <span className="ecore-sublink-text">Đặt hẹn dịch vụ</span>
+                </NavLink>
               </>
             )}
 
@@ -376,7 +363,7 @@ function Shell({ sess, onLogout }) {
                   <Icon name="warehouse" size={16} />
                   <span className="ecore-sublink-text">Nhập/Xuất kho phụ tùng</span>
                 </NavLink>
-                <NavLink to="/catalog/ser-mst-part" className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`} title="Danh mục phụ tùng (Ser_MST_Part)">
+                <NavLink to="/catalog/ser-mst-part" className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`} title="Danh mục phụ tùng">
                   <Icon name="wrench" size={16} />
                   <span className="ecore-sublink-text">Danh mục phụ tùng</span>
                 </NavLink>
@@ -442,7 +429,7 @@ function Shell({ sess, onLogout }) {
           </nav>
 
           <div className="ecore-sidebar-foot">
-            <a href="/ser-ro.html" target="_blank" rel="noreferrer">Phiếu RO</a>
+            <NavLink to="/repair-orders">Phiếu RO</NavLink>
             <button type="button" onClick={onLogout}>Đăng xuất</button>
           </div>
         </aside>
@@ -456,9 +443,9 @@ function Shell({ sess, onLogout }) {
               <strong>{breadcrumb.title}</strong>
             </div>
             <div className="row">
-              <span className="muted mono" style={{ fontSize: 11.5, maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={apiText}>
-                {apiText}
-              </span>
+              <NavLink to="/appointments" className="btn ghost xs">
+                <Icon name="calendar" size={13} /> Đặt hẹn
+              </NavLink>
               <NavLink to="/repair-orders" className="btn ghost xs">
                 <Icon name="order" size={13} /> Lệnh SC
               </NavLink>

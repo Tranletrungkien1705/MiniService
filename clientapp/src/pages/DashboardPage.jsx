@@ -4,10 +4,10 @@
  * Hàng đợi xe trong xưởng thời gian thực, và Bảng tổng hợp theo kỳ DAY/MONTH/QUARTER/YEAR.
  */
 import React, { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { api, fmtMoney, fmtNum, getSession } from '../api'
 import { EnterpriseBarChart, EnterpriseDonutChart, Icon, SkeletonRows } from '../components/EnterprisePrimitives'
-import { Flash, PickerField, StatusBadge } from '../components/UiKit'
+import { Flash, Modal, PickerField, StatusBadge } from '../components/UiKit'
 
 /**
  * Chuẩn hóa mã trạng thái RO về 6 giai đoạn pipeline chuẩn trên biểu đồ Donut.
@@ -27,6 +27,7 @@ function mapRoStage(rawStatus = '') {
 
 export default function DashboardPage() {
   const sess = getSession()
+  const navigate = useNavigate()
   const [dealerCode, setDealerCode] = useState(sess?.dealerCode || 'VNN054')
   const [summary, setSummary] = useState(null)
   const [canon, setCanon] = useState(null)
@@ -35,6 +36,16 @@ export default function DashboardPage() {
   const [barMode, setBarMode] = useState('revenue') // 'revenue' | 'count'
   const [err, setErr] = useState('')
   const [loading, setLoading] = useState(true)
+  const [roPreview, setRoPreview] = useState(null) // { row, detail }
+  const [periodPreview, setPeriodPreview] = useState(null) // { title, item, kind }
+
+  const openRoQuickModal = async (r) => {
+    setRoPreview({ row: r, detail: null })
+    try {
+      const d = await api.roGet(r.roID)
+      setRoPreview({ row: r, detail: d })
+    } catch {}
+  }
 
   /** Tải đồng thời số liệu tổng hợp, báo cáo kỳ, kho phụ tùng và danh sách RO xưởng. */
   const loadAll = async (dc = dealerCode) => {
@@ -130,7 +141,7 @@ export default function DashboardPage() {
               <span className="kpi-icon"><Icon name="order" size={16} /></span>
             </div>
             <div className="kpi-val">{fmtNum(summary?.openRO ?? 0)}</div>
-            <div className="kpi-sub"><span>Quản lý Lệnh SC (Ser_RO)</span><span className="delta-up">Mở</span></div>
+            <div className="kpi-sub"><span>Quản lý Lệnh sửa chữa</span><span className="delta-up">Mở</span></div>
           </Link>
 
           <Link to="/repair-orders" className="kpi" style={{ textDecoration: 'none' }}>
@@ -234,7 +245,7 @@ export default function DashboardPage() {
                 <tr><td colSpan={7} className="center muted" style={{ padding: 18 }}>Chưa có Lệnh sửa chữa nào trong đại lý đã chọn.</td></tr>
               )}
               {!loading && roQueue.slice(0, 8).map(r => (
-                <tr key={r.roID}>
+                <tr key={r.roID} className="clickable" onClick={() => openRoQuickModal(r)}>
                   <td className="mono"><b>{r.roNo}</b></td>
                   <td className="mono"><b>{r.plateNo}</b></td>
                   <td>{r.cusName}</td>
@@ -266,7 +277,7 @@ export default function DashboardPage() {
             <tbody>
               {listD.length === 0 && <tr><td colSpan={9} className="center muted" style={{ padding: 16 }}>Chưa có dữ liệu kỳ.</td></tr>}
               {listD.map((x, i) => (
-                <tr key={i}>
+                <tr key={i} className="clickable" onClick={() => setPeriodPreview({ title: `Chi tiết Tổng hợp Kỳ: ${x.type}`, kind: 'period', item: x })}>
                   <td className="mono"><b>{x.type}</b></td>
                   <td className="mono">{x.dealerCode}</td>
                   <td className="right tnum">{fmtNum(x.qtyROCreated)}</td>
@@ -299,7 +310,7 @@ export default function DashboardPage() {
             <tbody>
               {listM.length === 0 && <tr><td colSpan={8} className="center muted" style={{ padding: 16 }}>Chưa có dữ liệu 12 tháng.</td></tr>}
               {listM.map((x, i) => (
-                <tr key={i}>
+                <tr key={i} className="clickable" onClick={() => setPeriodPreview({ title: `Chi tiết Sản lượng & Doanh thu Tháng ${x.monthCode}`, kind: 'month', item: x })}>
                   <td className="mono">{x.monthCode}</td>
                   <td className="mono">{x.dateMonth}</td>
                   <td className="mono">{x.dealerCode}</td>
@@ -314,6 +325,63 @@ export default function DashboardPage() {
           </table>
         </div>
       </div>
+
+      {roPreview && (
+        <Modal
+          title={`Lệnh sửa chữa ${roPreview.row.roNo} — ${roPreview.row.plateNo}`}
+          size="wide"
+          onClose={() => setRoPreview(null)}
+          footer={
+            <>
+              <button type="button" className="btn gray sm" onClick={() => setRoPreview(null)}>Đóng</button>
+              <button type="button" className="btn sm" onClick={() => { const id = roPreview.row.roID; setRoPreview(null); navigate(`/repair-orders?roId=${id}`) }}>
+                Mở xử lý Lệnh RO →
+              </button>
+            </>
+          }
+        >
+          <div className="dl">
+            <div className="dl-item"><span className="k">Số RO / Trạng thái</span><span className="v"><span className="mono">{roPreview.row.roNo}</span> <StatusBadge value={roPreview.row.status} text={`${roPreview.row.status} · ${roPreview.row.statusName}`} /></span></div>
+            <div className="dl-item"><span className="k">Biển số / Khách hàng</span><span className="v">{roPreview.row.plateNo} · {roPreview.row.cusName}</span></div>
+            <div className="dl-item"><span className="k">Model / VIN</span><span className="v mono">{roPreview.row.modelName || '—'} · {roPreview.detail?.ser_RO?.frameNo || roPreview.row.frameNo || '—'}</span></div>
+            <div className="dl-item"><span className="k">Tổng sau VAT</span><span className="v" style={{ color: 'var(--brand)' }}>{fmtMoney(roPreview.row.totalAfterVat)}</span></div>
+            <div className="dl-item" style={{ gridColumn: '1 / -1' }}><span className="k">Yêu cầu dịch vụ</span><span className="v">{roPreview.row.cusRequest || '—'}</span></div>
+          </div>
+          {roPreview.detail && (
+            <>
+              <div className="section-h">Công việc &amp; Phụ tùng ({(roPreview.detail.lst_Ser_ROServiceItems?.length || 0)} CV · {(roPreview.detail.lst_Ser_ROPartItems?.length || 0)} PT)</div>
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Mã</th><th>Hạng mục</th><th className="right">SL</th><th className="right">Sau VAT</th></tr></thead>
+                  <tbody>
+                    {(roPreview.detail.lst_Ser_ROServiceItems || []).map(s => (
+                      <tr key={`s_${s.itemID}`}><td className="mono">{s.serCode}</td><td>{s.serName}</td><td className="right">1</td><td className="right mono">{fmtMoney(s.afterVat)}</td></tr>
+                    ))}
+                    {(roPreview.detail.lst_Ser_ROPartItems || []).map(p => (
+                      <tr key={`p_${p.itemID}`}><td className="mono">{p.partCode}</td><td>{p.vieName}</td><td className="right">{p.quantity}</td><td className="right mono">{fmtMoney(p.afterVat)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </Modal>
+      )}
+
+      {periodPreview && (
+        <Modal title={periodPreview.title} onClose={() => setPeriodPreview(null)}>
+          <div className="dl">
+            <div className="dl-item"><span className="k">Đại lý</span><span className="v mono">{periodPreview.item.dealerCode || dealerCode}</span></div>
+            <div className="dl-item"><span className="k">Kỳ / Tháng</span><span className="v mono">{periodPreview.item.type || periodPreview.item.monthCode}</span></div>
+            <div className="dl-item"><span className="k">Mục tiêu LDV</span><span className="v">{fmtNum(periodPreview.item.targetLDV)} lượt</span></div>
+            <div className="dl-item"><span className="k">RO Hoàn thành</span><span className="v">{fmtNum(periodPreview.item.qtyROFinished)} lượt</span></div>
+            <div className="dl-item"><span className="k">Doanh thu Công (VAT)</span><span className="v">{fmtMoney(periodPreview.item.totalAmountServiceVAT)}</span></div>
+            <div className="dl-item"><span className="k">Doanh thu Phụ tùng (VAT)</span><span className="v">{fmtMoney(periodPreview.item.totalAmountPartVAT ?? periodPreview.item.totalAmountPartQuoteVAT)}</span></div>
+            <div className="dl-item"><span className="k">Tổng Doanh thu Dịch vụ</span><span className="v" style={{ color: 'var(--ok)' }}>{fmtMoney(periodPreview.item.totalAmount)}</span></div>
+            <div className="dl-item"><span className="k">Tỷ lệ đạt mục tiêu</span><span className="v">{periodPreview.item.targetPercentLDV ?? 0}%</span></div>
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }

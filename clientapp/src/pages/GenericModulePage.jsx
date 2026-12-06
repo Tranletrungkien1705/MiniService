@@ -34,11 +34,12 @@ export default function GenericModulePage() {
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)
   const [editModal, setEditModal] = useState(null)
+  const [detailRow, setDetailRow] = useState(null)
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
 
   useEffect(() => {
-    setPage(1); setFilters({}); setMsg(null); setEditModal(null)
+    setPage(1); setFilters({}); setMsg(null); setEditModal(null); setDetailRow(null)
   }, [mod?.id])
 
   const load = async (p = page, f = filters) => {
@@ -104,7 +105,7 @@ export default function GenericModulePage() {
       <div className="card-header">
         <div>
           <h2 className="card-title">{mod.title} <span className="pill">{mod.code}</span></h2>
-          <div className="muted">API: <span className="mono">/api/v1{mod.listPath}</span> · Nhóm: {mod.group}</div>
+          <div className="muted">Phân hệ: {mod.group} · Bấm vào dòng bất kỳ để xem chi tiết đầy đủ</div>
         </div>
         <div className="row">
           {mod.exportPath && <button className="btn ghost sm" onClick={() => downloadCsv(mod.exportPath, filters)}>Xuất CSV</button>}
@@ -159,7 +160,7 @@ export default function GenericModulePage() {
             {loading && <tr><td colSpan={cols.length + 1} className="center muted" style={{ padding: 20 }}>Đang tải...</td></tr>}
             {!loading && rows.length === 0 && <tr><td colSpan={cols.length + 1} className="center muted" style={{ padding: 20 }}>Chưa có dữ liệu.</td></tr>}
             {!loading && rows.map((row, idx) => (
-              <tr key={getRowKey(row) + '_' + idx}>
+              <tr key={getRowKey(row) + '_' + idx} className="clickable" onClick={() => setDetailRow(row)}>
                 {cols.map(c => {
                   const val = row[c]
                   if (c.toLowerCase().includes('status') || c.toLowerCase() === 'flagactive' || c.toLowerCase() === 'isactive') {
@@ -169,7 +170,7 @@ export default function GenericModulePage() {
                 })}
                 {(canEdit || canDelete || mod.actions.length > 0) && (
                   <td>
-                    <div className="row" style={{ flexWrap: 'wrap', gap: 4 }}>
+                    <div className="row" style={{ flexWrap: 'wrap', gap: 4 }} onClick={e => e.stopPropagation()}>
                       {canEdit && (
                         <button className="btn ghost xs" onClick={() => setEditModal({ mode: 'edit', row, key: getRowKey(row) })}>Sửa</button>
                       )}
@@ -188,6 +189,45 @@ export default function GenericModulePage() {
         </table>
       </div>
       <Pager page={page} pageSize={15} total={total} onPage={setPage} />
+
+      {detailRow && (
+        <Modal
+          title={`Chi tiết — ${mod.title} (${getRowKey(detailRow) || 'Bản ghi'})`}
+          size="wide"
+          onClose={() => setDetailRow(null)}
+          footer={
+            <>
+              {canEdit && (
+                <button className="btn sm" onClick={() => { const r = detailRow; setDetailRow(null); setEditModal({ mode: 'edit', row: r, key: getRowKey(r) }) }}>
+                  ✎ Chỉnh sửa
+                </button>
+              )}
+              {mod.actions.map(act => (
+                <button key={act.sub} className="btn success sm" onClick={() => { const r = detailRow; setDetailRow(null); doAction(r, act) }}>{act.label}</button>
+              ))}
+              {canDelete && (
+                <button className="btn danger sm" onClick={() => { const r = detailRow; setDetailRow(null); doDelete(r) }}>× Xóa</button>
+              )}
+            </>
+          }
+        >
+          <div className="dl">
+            {Object.entries(detailRow)
+              .filter(([_, v]) => v === null || typeof v !== 'object')
+              .map(([k, v]) => {
+                const fMeta = mod.fields.find(f => f.name.toLowerCase() === k.toLowerCase() || (f.csName && f.csName.toLowerCase() === k.toLowerCase()))
+                const label = fMeta?.label || k
+                const isStatus = k.toLowerCase().includes('status') || k.toLowerCase() === 'flagactive' || k.toLowerCase() === 'isactive'
+                return (
+                  <div className="dl-item" key={k}>
+                    <span className="k">{label}</span>
+                    <span className="v">{isStatus ? <StatusBadge value={v} /> : (v === null || v === undefined || v === '' ? '—' : String(v))}</span>
+                  </div>
+                )
+              })}
+          </div>
+        </Modal>
+      )}
 
       {editModal && (
         <GenericEditModal

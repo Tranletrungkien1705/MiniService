@@ -1,12 +1,27 @@
 /**
- * AppointmentsPage.jsx — Quản lý Lịch hẹn Dịch vụ & Phân bổ Khoang sửa chữa (Ser_App).
+ * AppointmentsPage.jsx — Quản lý Lịch hẹn Dịch vụ & Phân bổ Khoang sửa chữa.
  */
 import React, { useEffect, useState } from 'react'
-import { api, downloadCsv, fmtDate, getSession, todayIso, addDaysIso } from '../api'
-import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge, getPropCI } from '../components/UiKit'
+import { useNavigate } from 'react-router-dom'
+import { api, downloadCsv, fmtDate, getSession, addDaysIso } from '../api'
+import { Flash, Modal, Pager, PickerField, PopupPickerModal, getPropCI } from '../components/UiKit'
+
+const APP_STATUS_META = {
+  '1': { css: 'warning', label: 'Chờ xác nhận' },
+  '2': { css: 'primary', label: 'Đã xác nhận' },
+  '3': { css: 'success', label: 'Đã tiếp nhận RO' },
+  '4': { css: 'danger', label: 'Đã hủy' },
+  '5': { css: 'info', label: 'Đã liên hệ' },
+}
+
+function AppStatusBadge({ value }) {
+  const m = APP_STATUS_META[String(value ?? '')] || { css: 'secondary', label: value || '—' }
+  return <span className={`badge ${m.css}`}>{m.label}</span>
+}
 
 export default function AppointmentsPage() {
   const sess = getSession()
+  const navigate = useNavigate()
   const [meta, setMeta] = useState({ appTypes: [], cavities: [], services: [] })
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
@@ -45,13 +60,30 @@ export default function AppointmentsPage() {
     } catch (e) { flash(false, e.message) }
   }
 
+  const convertToRo = (appDetail) => {
+    const s = appDetail?.ser_App
+    if (!s) return
+    setDetail(null)
+    navigate(`/repair-orders?fromApp=${s.appId}`, {
+      state: {
+        fromAppointment: {
+          ...s,
+          serviceItems: appDetail.lst_Ser_AppServiceItems || [],
+          partItems: appDetail.lst_Ser_AppPartItems || [],
+        }
+      }
+    })
+  }
+
+  const st = String(detail?.ser_App?.appStatus ?? '')
+
   return (
     <div>
       <div className="card">
         <div className="card-header">
           <div>
-            <h2 className="card-title">Đặt hẹn Dịch vụ &amp; Phân bổ Khoang (Ser_App)</h2>
-            <div className="muted">Tiếp nhận lịch hẹn · Popup chọn Khách/Xe, Khoang sửa chữa, Công việc &amp; Phụ tùng dự kiến · Xác nhận / Hủy</div>
+            <h2 className="card-title">Đặt hẹn Dịch vụ &amp; Phân bổ Khoang</h2>
+            <div className="muted">Tiếp nhận lịch hẹn · Chọn Khách hàng, Xe, Khoang sửa chữa, Công việc &amp; Phụ tùng dự kiến · Chuyển thẳng sang Lệnh RO</div>
           </div>
           <div className="row">
             <button className="btn ghost sm" onClick={() => downloadCsv('/ser-app/export-dl', filter)}>Xuất CSV</button>
@@ -69,9 +101,11 @@ export default function AppointmentsPage() {
             <label>Trạng thái</label>
             <select value={filter.appStatus} onChange={e => setFilter({ ...filter, appStatus: e.target.value })}>
               <option value="">Tất cả</option>
-              <option value="WAIT">Chờ xác nhận (WAIT)</option>
-              <option value="CONF">Đã xác nhận (CONF)</option>
-              <option value="CANC">Đã hủy (CANC)</option>
+              <option value="1">Chờ xác nhận</option>
+              <option value="2">Đã xác nhận</option>
+              <option value="3">Đã tiếp nhận RO</option>
+              <option value="5">Đã liên hệ</option>
+              <option value="4">Đã hủy</option>
             </select>
           </div>
           <button className="btn sm" onClick={() => { const nf = { ...filter, ft_PageIndex: 0 }; setFilter(nf); load(nf) }}>Tìm kiếm</button>
@@ -94,7 +128,7 @@ export default function AppointmentsPage() {
                   <td className="mono">{fmtDate(r.appDateTimeFrom)} {r.appTimeFrom}</td>
                   <td>{r.cavityName || r.cavityID || '—'}</td>
                   <td>{r.appTypeName || r.appTypeCode || '—'}</td>
-                  <td><StatusBadge value={r.appStatus} text={r.appStatusName} /></td>
+                  <td><AppStatusBadge value={r.appStatus} /></td>
                   <td><button className="btn ghost xs" onClick={e => { e.stopPropagation(); openDetail(r.appId) }}>Chi tiết</button></td>
                 </tr>
               ))}
@@ -117,28 +151,51 @@ export default function AppointmentsPage() {
         <Modal title={`Lịch hẹn ${detail.ser_App?.appNo || ''} (#${detail.ser_App?.appId})`} size="wide" onClose={() => setDetail(null)}
           footer={
             <>
-              <button className="btn success sm" onClick={() => doAction(detail.ser_App.appId, api.appConfirm, 'Đã xác nhận lịch hẹn!')}>✓ Xác nhận hẹn (ConfirmDL)</button>
-              <button className="btn danger sm" onClick={() => doAction(detail.ser_App.appId, api.appCancel, 'Đã hủy lịch hẹn!')}>× Hủy hẹn (CancelDL)</button>
+              {(st === '1' || st === '5') && (
+                <>
+                  <button className="btn success sm" onClick={() => doAction(detail.ser_App.appId, api.appConfirm, 'Đã xác nhận lịch hẹn!')}>✓ Xác nhận hẹn</button>
+                  <button className="btn danger sm" onClick={() => doAction(detail.ser_App.appId, api.appCancel, 'Đã hủy lịch hẹn!')}>× Hủy hẹn</button>
+                </>
+              )}
+              {st === '2' && (
+                <>
+                  <button className="btn danger sm" onClick={() => doAction(detail.ser_App.appId, api.appCancel, 'Đã hủy lịch hẹn!')}>× Hủy hẹn</button>
+                  <button className="btn success sm" onClick={() => convertToRo(detail)}>Tiếp nhận &amp; Lập Lệnh RO →</button>
+                </>
+              )}
+              {st === '3' && detail.ser_App?.roID && (
+                <button className="btn sm" onClick={() => { setDetail(null); navigate(`/repair-orders?roId=${detail.ser_App.roID}`) }}>
+                  Xem Lệnh RO {detail.ser_App.roNo || `#${detail.ser_App.roID}`} →
+                </button>
+              )}
+              {st === '4' && <span className="muted">Lịch hẹn đã bị hủy</span>}
             </>
           }>
           <div className="dl">
             <div className="dl-item"><span className="k">Số hẹn</span><span className="v mono">{detail.ser_App?.appNo}</span></div>
-            <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={detail.ser_App?.appStatus} text={detail.ser_App?.appStatusName} /></span></div>
-            <div className="dl-item"><span className="k">Khách hàng</span><span className="v">{detail.ser_App?.cusName} ({detail.ser_App?.cusTel || '—'})</span></div>
-            <div className="dl-item"><span className="k">Xe / Biển số</span><span className="v mono">{detail.ser_App?.plateNo} · {detail.ser_App?.modelName}</span></div>
+            <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><AppStatusBadge value={detail.ser_App?.appStatus} /></span></div>
+            <div className="dl-item"><span className="k">Khách hàng</span><span className="v">{detail.ser_App?.cusName} ({detail.ser_App?.cusTel || detail.ser_App?.cusMobile || '—'})</span></div>
+            <div className="dl-item"><span className="k">Xe / Biển số / VIN</span><span className="v mono">{detail.ser_App?.plateNo} · {detail.ser_App?.modelName || '—'} · {detail.ser_App?.frameNo || '—'}</span></div>
             <div className="dl-item"><span className="k">Thời gian hẹn</span><span className="v">{fmtDate(detail.ser_App?.appDateTimeFrom)} {detail.ser_App?.appTimeFrom}</span></div>
             <div className="dl-item"><span className="k">Khoang / CVDV</span><span className="v">{detail.ser_App?.cavityName || '—'} · {detail.ser_App?.cvdvCode || '—'}</span></div>
+            <div className="dl-item" style={{ gridColumn: '1 / -1' }}><span className="k">Yêu cầu khách hàng</span><span className="v">{detail.ser_App?.cusRequest || '—'}</span></div>
           </div>
           <div className="section-h">Công việc dự kiến ({detail.lst_Ser_AppServiceItems?.length || 0})</div>
           <div className="table-wrap" style={{ marginBottom: 10 }}>
             <table><thead><tr><th>Mã CV</th><th>Tên công việc</th><th className="right">Giờ TC</th></tr></thead>
-              <tbody>{(detail.lst_Ser_AppServiceItems || []).map((s, i) => <tr key={i}><td className="mono">{s.serCode}</td><td>{s.serName}</td><td className="right">{s.stdManHour ?? 1}</td></tr>)}</tbody>
+              <tbody>
+                {(detail.lst_Ser_AppServiceItems || []).length === 0 && <tr><td colSpan={3} className="center muted">Chưa có công việc dự kiến.</td></tr>}
+                {(detail.lst_Ser_AppServiceItems || []).map((s, i) => <tr key={i}><td className="mono">{s.serCode}</td><td>{s.serName}</td><td className="right">{s.stdManHour ?? 1}</td></tr>)}
+              </tbody>
             </table>
           </div>
           <div className="section-h">Phụ tùng dự kiến ({detail.lst_Ser_AppPartItems?.length || 0})</div>
           <div className="table-wrap">
             <table><thead><tr><th>Mã PT</th><th>Tên phụ tùng</th><th className="right">SL</th></tr></thead>
-              <tbody>{(detail.lst_Ser_AppPartItems || []).map((p, i) => <tr key={i}><td className="mono">{p.partCode}</td><td>{p.vieName}</td><td className="right">{p.quantity}</td></tr>)}</tbody>
+              <tbody>
+                {(detail.lst_Ser_AppPartItems || []).length === 0 && <tr><td colSpan={3} className="center muted">Chưa có phụ tùng dự kiến.</td></tr>}
+                {(detail.lst_Ser_AppPartItems || []).map((p, i) => <tr key={i}><td className="mono">{p.partCode}</td><td>{p.vieName}</td><td className="right">{p.quantity}</td></tr>)}
+              </tbody>
             </table>
           </div>
         </Modal>
@@ -190,12 +247,12 @@ function AppointmentCreateModal({ meta, defaultDealer, onClose, onSaved }) {
   }
 
   return (
-    <Modal title="Tạo lịch hẹn dịch vụ mới (Ser_App)" size="xl" onClose={onClose}
+    <Modal title="Tạo lịch hẹn dịch vụ mới" size="xl" onClose={onClose}
       footer={<><button type="button" className="btn gray" onClick={onClose}>Hủy</button><button type="submit" form="app-form" className="btn" disabled={saving}>{saving ? 'Đang lưu...' : 'Lưu Lịch hẹn'}</button></>}>
       <form id="app-form" onSubmit={submit}>
         {err && <Flash msg={{ ok: false, text: err }} onClose={() => setErr('')} />}
         <div className="form-grid">
-          <PickerField label="Xe & Khách hàng (CarID)" type="customerCar" required value={f.carID}
+          <PickerField label="Xe & Khách hàng" type="customerCar" required value={f.carID}
             onChange={v => setF({ ...f, carID: v })}
             onPickRow={row => setF(p => ({
               ...p,
@@ -223,7 +280,7 @@ function AppointmentCreateModal({ meta, defaultDealer, onClose, onSaved }) {
 
         <div className="section-h">
           <span>Công việc dự kiến ({svcs.length} dòng)</span>
-          <button type="button" className="btn ghost sm" onClick={() => setPicker('svc')}>+ Chọn Công việc (Popup)</button>
+          <button type="button" className="btn ghost sm" onClick={() => setPicker('svc')}>+ Chọn Công việc</button>
         </div>
         <div className="table-wrap" style={{ marginBottom: 10 }}>
           <table><thead><tr><th>Mã CV</th><th>Tên công việc</th><th style={{ width: 90 }}>Giờ TC</th><th style={{ width: 42 }}></th></tr></thead>
@@ -240,7 +297,7 @@ function AppointmentCreateModal({ meta, defaultDealer, onClose, onSaved }) {
 
         <div className="section-h">
           <span>Phụ tùng dự kiến ({parts.length} dòng)</span>
-          <button type="button" className="btn ghost sm" onClick={() => setPicker('part')}>+ Chọn Phụ tùng (Popup)</button>
+          <button type="button" className="btn ghost sm" onClick={() => setPicker('part')}>+ Chọn Phụ tùng</button>
         </div>
         <div className="table-wrap">
           <table><thead><tr><th>Mã PT</th><th>Tên phụ tùng</th><th style={{ width: 90 }}>SL</th><th style={{ width: 42 }}></th></tr></thead>

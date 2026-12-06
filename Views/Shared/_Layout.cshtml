@@ -5,13 +5,12 @@
 <html lang="vi">
 <head>
     <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] — MiniService</title>
+    <title>@ViewData["Title"] — Hyundai Service Pro</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" />
-    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <style>
         :root { --accent:#1d4ed8; --accent2:#1e40af; --sidebar:#0b1531; }
-        body { font-size:14px; background:#f2f5fb; font-family:"Be Vietnam Pro",sans-serif; -webkit-font-smoothing:antialiased; }
+        body { font-size:14px; background:#f2f5fb; font-family:"Be Vietnam Pro","Segoe UI",sans-serif; -webkit-font-smoothing:antialiased; }
         .sidebar { width:232px; min-height:100vh; background:var(--sidebar); flex-shrink:0; }
         .sidebar .brand { color:#fff; font-weight:800; font-size:18px; padding:20px 18px 12px; display:flex; align-items:center; gap:9px; }
         .sidebar .brand span { color:#93c5fd; }
@@ -32,57 +31,57 @@
 <body>
 <div class="d-flex">
     <nav class="sidebar d-flex flex-column">
-        <div class="brand"><i class="bi bi-tools"></i> Mini<span>Service</span></div>
+        <div class="brand"><i class="bi bi-tools"></i> Service<span>Pro</span></div>
         <div class="mt-1">
             <div class="nav-section">Tổng quan</div>
             <a class="nav-link @(Nav("Home"))" href="/"><i class="bi bi-speedometer2"></i> Bảng điều khiển</a>
             <div class="nav-section">Xưởng dịch vụ</div>
             <a class="nav-link @(Nav("RO"))" href="/RO"><i class="bi bi-clipboard2-pulse"></i> Lệnh sửa chữa (RO)</a>
-            <a class="nav-link" href="/ser-ro.html"><i class="bi bi-wrench-adjustable"></i> RO 1:1 (Ser_RO)</a>
+            <a class="nav-link" href="/#/repair-orders"><i class="bi bi-wrench-adjustable"></i> Quản lý Lệnh sửa chữa</a>
             <a class="nav-link" href="/RO/Create"><i class="bi bi-plus-square"></i> Tiếp nhận xe</a>
-            <div class="nav-section">Kho &amp; Báo giá (Wave 2)</div>
-            <a class="nav-link" href="/ser-mst-part.html"><i class="bi bi-box-seam"></i> Phụ tùng 1:1 (Ser_MST_Part)</a>
-            <a class="nav-link" href="/ser-inv-quote.html"><i class="bi bi-file-earmark-text"></i> Báo giá 1:1 (Ser_Inv_Quote)</a>
-            <a class="nav-link" href="/ser-inv-stockout.html"><i class="bi bi-truck"></i> Xuất kho 1:1 (Ser_Inv_StockOut)</a>
-            <div class="nav-section">Bảo hành &amp; Đặt hàng (Wave 3)</div>
-            <a class="nav-link" href="/ser-insurance.html"><i class="bi bi-shield-check"></i> Bảo hiểm 1:1 (Ser_Insurance)</a>
-            <a class="nav-link" href="/ser-order-part.html"><i class="bi bi-cart-check"></i> Đặt hàng NCC 1:1 (Ser_Order_Part)</a>
-            <a class="nav-link" href="/ser-ro-warranty-report.html"><i class="bi bi-award"></i> Bảo hành 1:1 (Ser_ROWarrantyReport)</a>
-            <div class="nav-section">Kho, Hẹn &amp; Chiến dịch (Wave 4)</div>
-            <a class="nav-link" href="/ser-inv-stockin.html"><i class="bi bi-box-arrow-in-down"></i> Nhập kho 1:1 (Ser_Inv_StockIn)</a>
-            <a class="nav-link" href="/ser-order-complain.html"><i class="bi bi-exclamation-diamond"></i> Khiếu nại ĐH 1:1 (Ser_OrderComplain)</a>
-            <a class="nav-link" href="/ser-app.html"><i class="bi bi-calendar-check"></i> Lịch hẹn DV 1:1 (Ser_App)</a>
-            <a class="nav-link" href="/ser-technical-library.html"><i class="bi bi-journal-code"></i> Thư viện KT 1:1 (Ser_Technical_Library)</a>
-            <a class="nav-link" href="/ser-campaign-marketing.html"><i class="bi bi-megaphone"></i> Chiến dịch MKT 1:1 (Ser_CampaignMarketing)</a>
-            <div class="nav-section">NPP, Bản tin &amp; Danh mục (Wave 5)</div>
-            <a class="nav-link" href="/ser-ro-warranty-report-npp.html"><i class="bi bi-shield-check"></i> Duyệt BCBH NPP 1:1</a>
-            <a class="nav-link" href="/ser-campaign.html"><i class="bi bi-bullseye"></i> Chiến dịch DV 1:1 (Ser_Campaign)</a>
-            <a class="nav-link" href="/ser-mst-service.html"><i class="bi bi-wrench"></i> Công việc DV 1:1 (Ser_MST_Service)</a>
-            <a class="nav-link" href="/ser-mst-supplier.html"><i class="bi bi-shop"></i> Nhà cung cấp 1:1 (Ser_Mst_Supplier)</a>
-            <a class="nav-link" href="/ser-btl-bulletin.html"><i class="bi bi-newspaper"></i> Bản tin KT 1:1 (Btl_Bulletin)</a>
-            <a class="nav-link" href="/ser-supplier-payment.html"><i class="bi bi-arrow-return-left"></i> Xuất trả NCC 1:1 (Ser_SupplierPayment)</a>
-            <div class="nav-section">Tra cứu &amp; Danh mục (Wave 6)</div>
-            <a class="nav-link" href="/ser-btl-bulletin-dealer.html"><i class="bi bi-newspaper"></i> Bản tin KT Đại lý 1:1</a>
-            <a class="nav-link" href="/ser-car-warranty-info.html"><i class="bi bi-shield-plus"></i> Thông tin BH xe 1:1</a>
-            <a class="nav-link" href="/ser-dealer-history-share.html"><i class="bi bi-clock-history"></i> Lịch sử SC liên ĐL 1:1</a>
-            <a class="nav-link" href="/ser-dlr-pdi-request.html"><i class="bi bi-clipboard-check"></i> Yêu cầu PDI 1:1</a>
-            <a class="nav-link" href="/ser-mst-bom.html"><i class="bi bi-diagram-3"></i> Định mức BOM 1:1</a>
-            <a class="nav-link" href="/ser-mst-calendar.html"><i class="bi bi-calendar3"></i> Lịch làm việc 1:1</a>
-            <a class="nav-link" href="/ser-mst-compartment.html"><i class="bi bi-grid-3x3"></i> Loại khoang SC 1:1</a>
-            <a class="nav-link" href="/ser-ro-search-info.html"><i class="bi bi-search"></i> Tra cứu TT RO 1:1</a>
+            <div class="nav-section">Kho &amp; Báo giá</div>
+            <a class="nav-link" href="/#/inventory-stock?tab=parts"><i class="bi bi-box-seam"></i> Danh mục Phụ tùng</a>
+            <a class="nav-link" href="/#/catalog/ser-inv-quote"><i class="bi bi-file-earmark-text"></i> Báo giá Phụ tùng</a>
+            <a class="nav-link" href="/#/inventory-stock?tab=stockout"><i class="bi bi-truck"></i> Xuất kho Phụ tùng</a>
+            <div class="nav-section">Bảo hành &amp; Đặt hàng</div>
+            <a class="nav-link" href="/#/catalog/ser-insurance"><i class="bi bi-shield-check"></i> Hãng Bảo hiểm</a>
+            <a class="nav-link" href="/#/catalog/ser-order-part"><i class="bi bi-cart-check"></i> Đặt hàng Nhà cung cấp</a>
+            <a class="nav-link" href="/#/warranty"><i class="bi bi-award"></i> Báo cáo Bảo hành</a>
+            <div class="nav-section">Kho, Hẹn &amp; Chiến dịch</div>
+            <a class="nav-link" href="/#/inventory-stock?tab=stockin"><i class="bi bi-box-arrow-in-down"></i> Nhập kho Phụ tùng</a>
+            <a class="nav-link" href="/#/catalog/ser-order-complain"><i class="bi bi-exclamation-diamond"></i> Khiếu nại Đơn hàng</a>
+            <a class="nav-link" href="/#/appointments"><i class="bi bi-calendar-check"></i> Lịch hẹn Dịch vụ</a>
+            <a class="nav-link" href="/#/catalog/ser-technical-library"><i class="bi bi-journal-code"></i> Thư viện Kỹ thuật</a>
+            <a class="nav-link" href="/#/catalog/ser-campaign-marketing"><i class="bi bi-megaphone"></i> Chiến dịch Marketing</a>
+            <div class="nav-section">NPP, Bản tin &amp; Danh mục</div>
+            <a class="nav-link" href="/#/warranty"><i class="bi bi-shield-check"></i> Duyệt Bảo hành NPP</a>
+            <a class="nav-link" href="/#/catalog/ser-campaign"><i class="bi bi-bullseye"></i> Chiến dịch Dịch vụ</a>
+            <a class="nav-link" href="/#/catalog/ser-mst-service"><i class="bi bi-wrench"></i> Danh mục Công việc</a>
+            <a class="nav-link" href="/#/catalog/ser-mst-supplier"><i class="bi bi-shop"></i> Nhà cung cấp</a>
+            <a class="nav-link" href="/#/catalog/ser-btl-bulletin"><i class="bi bi-newspaper"></i> Bản tin Kỹ thuật</a>
+            <a class="nav-link" href="/#/catalog/ser-supplier-payment"><i class="bi bi-arrow-return-left"></i> Xuất trả Nhà cung cấp</a>
+            <div class="nav-section">Tra cứu &amp; Thiết lập</div>
+            <a class="nav-link" href="/#/catalog/ser-btl-bulletin-dealer"><i class="bi bi-newspaper"></i> Bản tin Kỹ thuật Đại lý</a>
+            <a class="nav-link" href="/#/catalog/ser-car-warranty-info"><i class="bi bi-shield-plus"></i> Thông tin Bảo hành xe</a>
+            <a class="nav-link" href="/#/catalog/ser-dealer-history-share"><i class="bi bi-clock-history"></i> Lịch sử SC liên Đại lý</a>
+            <a class="nav-link" href="/#/catalog/ser-dlr-pdi-request"><i class="bi bi-clipboard-check"></i> Yêu cầu Kiểm tra PDI</a>
+            <a class="nav-link" href="/#/catalog/ser-mst-bom"><i class="bi bi-diagram-3"></i> Định mức Vật tư</a>
+            <a class="nav-link" href="/#/catalog/ser-mst-calendar"><i class="bi bi-calendar3"></i> Lịch làm việc Xưởng</a>
+            <a class="nav-link" href="/#/catalog/ser-mst-compartment"><i class="bi bi-grid-3x3"></i> Loại khoang Sửa chữa</a>
+            <a class="nav-link" href="/#/catalog/ser-ro-search-info"><i class="bi bi-search"></i> Tra cứu Thông tin RO</a>
             <div class="nav-section">Danh mục</div>
             <a class="nav-link @(Nav("Customer"))" href="/Customer"><i class="bi bi-people"></i> Khách hàng</a>
-            <a class="nav-link" href="/ser-customer.html"><i class="bi bi-person-vcard"></i> KH &amp; Xe 1:1</a>
+            <a class="nav-link" href="/#/customers-cars"><i class="bi bi-person-vcard"></i> Hồ sơ Khách hàng &amp; Xe</a>
             <a class="nav-link @(Nav("Car"))" href="/Car"><i class="bi bi-car-front"></i> Xe</a>
             <div class="nav-section">Hệ thống</div>
             <a class="nav-link @(Nav("Org"))" href="/Org"><i class="bi bi-building"></i> Đại lý</a>
         </div>
-        <div class="mt-auto p-3" style="color:#4a5578;font-size:11px">Repair Order · state machine · demo</div>
+        <div class="mt-auto p-3" style="color:#4a5578;font-size:11px">Hyundai Service Workshop Pro</div>
     </nav>
     <div class="main-content flex-fill" style="overflow-x:hidden">
         <div class="topbar d-flex align-items-center justify-content-between">
             <h6 class="mb-0 fw-bold">@ViewData["Title"]</h6>
-            <a href="/Org" class="text-muted small text-decoration-none"><i class="bi bi-building me-1"></i>@(Context.Request.Cookies["org_name"] ?? "Demo Service")</a>
+            <a href="/Org" class="text-muted small text-decoration-none"><i class="bi bi-building me-1"></i>@(Context.Request.Cookies["org_name"] ?? "Xưởng Dịch vụ Hyundai")</a>
         </div>
         <div class="content-area">
             @if (TempData["Success"] != null) { <div class="alert alert-success alert-dismissible fade show"><i class="bi bi-check-circle me-2"></i>@TempData["Success"]<button class="btn-close" data-bs-dismiss="alert"></button></div> }
