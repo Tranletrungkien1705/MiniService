@@ -49,6 +49,8 @@ public class InventoryService(AppDbContext db, ILogger<InventoryService> log) : 
         return (true, $"Đã nhập {qty} {p.Unit}. Tồn: {p.OnHand}.");
     }
 
+    private static string NextStockOutCode() => $"XK{DateTime.Now:yyMMddHHmmss}-{Guid.NewGuid().ToString("N")[..6]}";
+
     // Xuất kho: KHÔNG cho âm tồn.
     public async Task<(bool ok, string msg)> IssueStockAsync(int partId, int qty, int? roId, string? reason)
     {
@@ -61,7 +63,7 @@ public class InventoryService(AppDbContext db, ILogger<InventoryService> log) : 
         p.OnHand -= qty;
         db.StockOuts.Add(new StockOut
         {
-            Code = "XK" + DateTime.Now.ToString("yyMMddHHmmss"), PartId = p.Id, PartName = p.Name,
+            Code = NextStockOutCode(), PartId = p.Id, PartName = p.Name,
             Quantity = qty, UnitPrice = p.Price, ROId = roId, ROCode = roCode, Reason = reason
         });
         await db.SaveChangesAsync();
@@ -76,27 +78,56 @@ public class InventoryService(AppDbContext db, ILogger<InventoryService> log) : 
         return q.OrderByDescending(s => s.Id).Take(300).ToListAsync();
     }
 
-    // Quyết toán RO: ghi nhận thanh toán + tự xuất kho các dòng phụ tùng có gắn mã kho (PartId).
+    // Quyết toán RO: ghi nhận thanh toán (tính cả Factor & VAT) + tự xuất kho phụ tùng + cập nhật trạng thái RO trong 1 transaction.
     public async Task<(bool ok, string msg, decimal total, int issued)> SettleAsync(int roId, PayMethod method, string? note)
     {
         var ro = await db.ROs.Include(r => r.Lines).FirstOrDefaultAsync(r => r.Id == roId);
         if (ro == null) return (false, "Không tìm thấy RO.", 0, 0);
         if (ro.Status is ROStatus.Rejected or ROStatus.NotResponding) return (false, "RO đã hủy — không quyết toán.", 0, 0);
         if (await db.Payments.AnyAsync(p => p.ROId == roId)) return (false, "RO đã được quyết toán.", 0, 0);
-        var total = ro.Lines.Sum(l => l.Quantity * l.UnitPrice);
+        var total = ro.Lines.Sum(l => l.AfterVatAmount);
         if (total <= 0) return (false, "RO chưa có chi phí.", 0, 0);
 
-        // Tự xuất kho cho dòng phụ tùng gắn mã kho (nếu đủ tồn).
-        int issued = 0;
-        foreach (var l in ro.Lines.Where(x => x.Type == LineType.Part && x.PartId.HasValue))
+        await using var tx = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync()
+            : null;
+        try
         {
-            var (iok, _) = await IssueStockAsync(l.PartId!.Value, (int)Math.Ceiling(l.Quantity), roId, "Quyết toán RO " + ro.Code);
-            if (iok) issued++;
+            // Tự xuất kho cho dòng phụ tùng gắn mã kho (nếu đủ tồn).
+            int issued = 0;
+            foreach (var l in ro.Lines.Where(x => x.Type == LineType.Part && x.PartId.HasValue))
+            {
+                var qty = (int)Math.Ceiling(l.Quantity);
+                if (qty <= 0) continue;
+                var p = await db.Parts.FirstOrDefaultAsync(x => x.Id == l.PartId!.Value);
+                if (p == null || p.OnHand < qty) continue;
+                p.OnHand -= qty;
+                db.StockOuts.Add(new StockOut
+                {
+                    Code = NextStockOutCode(),
+                    PartId = p.Id,
+                    PartName = p.Name,
+                    Quantity = qty,
+                    UnitPrice = p.Price,
+                    ROId = roId,
+                    ROCode = ro.Code,
+                    Reason = "Quyết toán RO " + ro.Code
+                });
+                issued++;
+            }
+            db.Payments.Add(new Payment { ROId = roId, ROCode = ro.Code, Amount = total, Method = method, Note = note });
+            if (ro.Status != ROStatus.Finished) ro.Status = ROStatus.Paid;
+            ro.PaidCreatedDate ??= DateTime.Now;
+            await db.SaveChangesAsync();
+            if (tx != null) await tx.CommitAsync();
+            log.LogInformation("Quyết toán RO {RO}: {Total}, xuất kho {Issued} dòng", ro.Code, total, issued);
+            return (true, $"Đã quyết toán {total:N0}đ ({method}). Xuất kho {issued} dòng phụ tùng.", total, issued);
         }
-        db.Payments.Add(new Payment { ROId = roId, ROCode = ro.Code, Amount = total, Method = method, Note = note });
-        await db.SaveChangesAsync();
-        log.LogInformation("Quyết toán RO {RO}: {Total}, xuất kho {Issued} dòng", ro.Code, total, issued);
-        return (true, $"Đã quyết toán {total:N0}đ ({method}). Xuất kho {issued} dòng phụ tùng.", total, issued);
+        catch
+        {
+            if (tx != null) await tx.RollbackAsync();
+            throw;
+        }
     }
 
     public Task<List<Payment>> PaymentsAsync(int roId) =>

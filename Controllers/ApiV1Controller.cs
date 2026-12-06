@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using MiniService.Data;
 using MiniService.Models;
 using MiniService.Services;
 
@@ -11,14 +12,16 @@ namespace MiniService.Controllers;
 [ApiController]
 [Route("api/v1")]
 [Produces("application/json")]
-public class ApiV1Controller(IRoService svc, ICache cache, ILogger<ApiV1Controller> log, IIntegrationService integ) : ControllerBase
+public class ApiV1Controller(IRoService svc, ICache cache, ITenantContext tenant, ILogger<ApiV1Controller> log, IIntegrationService integ) : ControllerBase
 {
+    private string DashCacheKey => $"svc:dash:{tenant.OrgId}";
+
     // ---- Dashboard ----
-    /// <summary>Số liệu tổng quan (headcount RO, doanh thu tháng...). Có cache Redis 15s.</summary>
+    /// <summary>Số liệu tổng quan (headcount RO, doanh thu tháng...). Có cache Redis 15s theo từng tenant.</summary>
     [HttpGet("dashboard")]
     public async Task<IActionResult> Dashboard()
     {
-        const string key = "svc:dash";
+        var key = DashCacheKey;
         var cached = await cache.GetAsync<SvcDash>(key);
         if (cached == null)
         {
@@ -50,7 +53,7 @@ public class ApiV1Controller(IRoService svc, ICache cache, ILogger<ApiV1Controll
     {
         if (string.IsNullOrWhiteSpace(c.Name)) return BadRequest(new { error = "Cần tên khách hàng." });
         var id = await svc.CreateCustomerAsync(c);
-        await cache.RemoveByPrefixAsync("svc:");
+        await cache.RemoveAsync(DashCacheKey);
         log.LogInformation("Tạo khách hàng {Name} (id={Id})", c.Name, id);
         return Ok(new { id });
     }
@@ -142,7 +145,7 @@ public class ApiV1Controller(IRoService svc, ICache cache, ILogger<ApiV1Controll
             CarId = req.CarId, Odometer = req.Odometer, IntakeNote = req.IntakeNote, Technician = req.Technician,
             CustomerRequest = req.CustomerRequest, ServiceAdvisor = req.ServiceAdvisor, ExpectedDelivery = req.ExpectedDelivery
         });
-        await cache.RemoveByPrefixAsync("svc:");
+        await cache.RemoveAsync(DashCacheKey);
         return Ok(new { id });
     }
 
@@ -165,7 +168,7 @@ public class ApiV1Controller(IRoService svc, ICache cache, ILogger<ApiV1Controll
     public async Task<IActionResult> Transition(int id, [FromBody] TransitionReq req)
     {
         var (ok, msg) = await svc.TransitionAsync(id, req.To);
-        await cache.RemoveByPrefixAsync("svc:");
+        await cache.RemoveAsync(DashCacheKey);
         log.LogInformation("RO {Id} chuyển trạng thái → {To}: {Result}", id, req.To, ok ? "OK" : msg);
         return ok ? Ok(new { ok, msg }) : BadRequest(new { ok, msg });
     }

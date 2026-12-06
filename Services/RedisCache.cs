@@ -12,6 +12,7 @@ public interface ICache
     bool Enabled { get; }
     Task<T?> GetAsync<T>(string key);
     Task SetAsync<T>(string key, T value, TimeSpan ttl);
+    Task RemoveAsync(string key);
     Task RemoveByPrefixAsync(string prefix);
 }
 
@@ -57,6 +58,12 @@ public sealed class RedisCache : ICache
     {
         if (!Enabled) return;
         try { await _mux!.GetDatabase().StringSetAsync(key, JsonSerializer.Serialize(value), ttl); } catch { }
+    }
+
+    public async Task RemoveAsync(string key)
+    {
+        if (!Enabled) return;
+        try { await _mux!.GetDatabase().KeyDeleteAsync(key); } catch { }
     }
 
     public async Task RemoveByPrefixAsync(string prefix)
