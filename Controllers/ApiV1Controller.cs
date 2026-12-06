@@ -187,7 +187,11 @@ public class ApiV1Controller(IRoService svc, ICache cache, ILogger<ApiV1Controll
     }
 }
 
+/// <summary>Yêu cầu tạo mới hồ sơ xe cho khách hàng.</summary>
 public record CreateCarReq(string Plate, string? Vin, string? Model, int Year, string? EngineNo, string? Color, int CurrentKm, int CustomerId, string? ModelID = null, string? TradeMarkCode = null, string? TradeMarkName = null, string? DealerCode = null, string? FlagPlateNo = null);
+/// <summary>Yêu cầu tạo mới Lệnh sửa chữa (RO).</summary>
 public record CreateRoReq(int CarId, int Odometer, string? IntakeNote, string? Technician, string? CustomerRequest, string? ServiceAdvisor, DateTime? ExpectedDelivery);
+/// <summary>Yêu cầu bổ sung dòng công việc hoặc phụ tùng vào RO.</summary>
 public record AddLineReq(LineType Type, string Name, decimal Quantity, decimal UnitPrice);
+/// <summary>Yêu cầu chuyển đổi trạng thái RO theo state machine.</summary>
 public record TransitionReq(ROStatus To);

@@ -1,3 +1,6 @@
+/**
+ * GenericModulePage.jsx — Trang quản trị động chuẩn hóa cho 110 phân hệ danh mục & nghiệp vụ mở rộng.
+ */
 import React, { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api, downloadCsv } from '../api'

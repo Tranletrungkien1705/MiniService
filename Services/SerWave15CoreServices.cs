@@ -7,8 +7,12 @@ namespace MiniService.Services;
 // =========================================================================
 // 1. DashboardController -> IDashboardCanonicalService
 // =========================================================================
+/// <summary>
+/// Giao diện dịch vụ tổng hợp số liệu bảng điều hành đại lý (DAY/MONTH/QUARTER/YEAR và 12 tháng).
+/// </summary>
 public interface IDashboardCanonicalService
 {
+    /// <summary>Lấy dữ liệu tổng hợp dashboard theo mã đại lý.</summary>
     Task<SerApiResult<object>> GetDLAsync(string? dealerCode);
 }
 
@@ -17,6 +21,7 @@ public interface IDashboardCanonicalService
 /// </summary>
 public class DashboardCanonicalService(AppDbContext db) : IDashboardCanonicalService
 {
+    /// <summary>Tổng hợp lượt RO, doanh thu công, doanh thu phụ tùng và chỉ tiêu theo kỳ và 12 tháng.</summary>
     public async Task<SerApiResult<object>> GetDLAsync(string? dealerCode)
     {
         var dc = SerDebitPaymentCore.NormalizeDealer(dealerCode);

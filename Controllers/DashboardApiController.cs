@@ -12,6 +12,8 @@ namespace MiniService.Controllers;
 [Produces("application/json")]
 public class DashboardApiController(IDashboardCanonicalService svc) : SerWave14ControllerBase
 {
+    /// <summary>Truy vấn số liệu tổng hợp xưởng dịch vụ theo ngày/tháng/quý/năm và biểu đồ 12 tháng gần nhất.</summary>
+    /// <param name="dealerCode">Mã đại lý cần tra cứu (tự động ép theo phạm vi đại lý nếu không phải HQ).</param>
     [HttpGet("dl")]
     public async Task<IActionResult> GetDL([FromQuery] string? dealerCode)
         => ToActionResult(await svc.GetDLAsync(ResolveDealerScope(dealerCode)));

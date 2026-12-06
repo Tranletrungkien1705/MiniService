@@ -1839,6 +1839,404 @@ public static class Seeder
             db.SerROWarrantyReports.AddRange(wrCkd, wrSolati, wrHtmv);
             await db.SaveChangesAsync();
         }
+
+        await SeedRichVietnameseEnterpriseDataAsync(db);
+    }
+
+    /// <summary>
+    /// Bổ sung dữ liệu mẫu doanh nghiệp Việt Nam phong phú, idempotent (an toàn cho cả Neon Postgres &amp; SQLite):
+    /// 14+ khách hàng &amp; xe biển số 30K/51K/29E/43A, 16 phụ tùng &amp; 16 công việc, 14+ lệnh sửa chữa đa trạng thái,
+    /// 9 lịch hẹn, 6 phiếu nhập kho, 6 phiếu xuất kho và 6 hồ sơ bảo hành.
+    /// </summary>
+    private static async Task SeedRichVietnameseEnterpriseDataAsync(AppDbContext db)
+    {
+        var now = DateTime.Now;
+        var today = DateTime.Today;
+
+        // 1. Bổ sung 12 khách hàng & xe Hyundai biển số Việt Nam thực tế (tổng 14 khách & 14 xe)
+        var existingCusCodes = (await db.Customers.AsNoTracking().Select(c => c.Code).ToListAsync())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var existingPlates = (await db.Cars.AsNoTracking().Select(c => c.Plate).ToListAsync())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var customerCarSpecs = new (string Code, string Name, string Phone, string Address, string DealerCode, string ProvinceCode, string ProvinceName, string Plate, string Model, string ModelId, string ModelCode, int Year, string Vin, string Color, int Km)[]
+        {
+            ("KH0003", "Phạm Minh Tuấn", "0912386688", "88 Giải Phóng, Hoàng Mai, Hà Nội", "VNN054", "01", "Hà Nội", "30K-386.68", "Hyundai SantaFe 2.2D Premium", "SANTAFE", "SF24", 2024, "KMHSF81ABRU000301", "BLK", 18500),
+            ("KH0004", "Lê Thị Thu Hà", "0983512890", "215 Nguyễn Xiển, Thanh Xuân, Hà Nội", "VNN054", "01", "Hà Nội", "30K-512.89", "Hyundai Creta 1.5 Đặc biệt", "CRETA", "CR24", 2024, "MHHCR81BARU000402", "WHT", 12400),
+            ("KH0005", "Nguyễn Quốc Khánh", "0903745210", "120 Điện Biên Phủ, Bình Thạnh, TP.HCM", "VNN054", "79", "TP. Hồ Chí Minh", "51K-745.21", "Hyundai Stargazer X 2024", "STARGAZER", "SG24", 2024, "MHHSG81BBRU000503", "SLV", 9800),
+            ("KH0006", "Vũ Hoàng Long", "0918892340", "42 Lê Văn Lương, Cầu Giấy, Hà Nội", "VNN054", "01", "Hà Nội", "30K-668.19", "Hyundai Palisade Exclusive", "PALISADE", "PL24", 2024, "KMHPL81CDRU000604", "GRY", 14200),
+            ("KH0007", "Đỗ Ngọc Ánh", "0934892345", "305 Cộng Hòa, Tân Bình, TP.HCM", "VNN054", "79", "TP. Hồ Chí Minh", "51K-892.34", "Hyundai Elantra 2.0 N-Line", "ELANTRA", "EL23", 2023, "RLHEL41CARU000705", "RED", 28900),
+            ("KH0008", "Công ty CP Vận tải Đông Đô", "0904234560", "KCN Ngọc Hồi, Thanh Trì, Hà Nội", "VNN054", "01", "Hà Nội", "30K-234.56", "Hyundai Custin 2.0T Cao cấp", "CUSTIN", "CT24", 2024, "RLHCT81DDRU000806", "BLK", 36200),
+            ("KH0009", "Hoàng Văn Dũng", "0979909451", "18 Kim Đồng, Giáp Bát, Hà Nội", "VNN054", "01", "Hà Nội", "30K-909.45", "Hyundai Ioniq 5 Prestige", "IONIQ5", "IQ24", 2024, "KMHIQ81EFRU000907", "SLV", 7600),
+            ("KH0010", "Trịnh Bảo Ngọc", "0908418770", "64 Nguyễn Thị Minh Khai, Q.3, TP.HCM", "VNN054", "79", "TP. Hồ Chí Minh", "51K-418.77", "Hyundai Venue 1.0 T-GDi", "VENUE", "VN24", 2024, "MHHVN81GGRU001008", "BLU", 6300),
+            ("KH0011", "Bùi Tiến Đạt", "0915175880", "155 Minh Khai, Hai Bà Trưng, Hà Nội", "VNN054", "01", "Hà Nội", "30K-175.88", "Hyundai Accent 1.5 AT Đặc biệt", "ACCENT", "AC24", 2024, "RLHAC41HHRU001109", "WHT", 11200),
+            ("KH0012", "Nguyễn Thanh Hải", "0905562900", "92 Nguyễn Văn Linh, Hải Châu, Đà Nẵng", "VNN054", "48", "Đà Nẵng", "43A-562.90", "Hyundai Grand i10 Sedan", "I10", "I1023", 2023, "RLHI141JJRU001210", "SLV", 31500),
+            ("KH0013", "Ngô Đức Trọng", "0916440120", "76 Hồ Tùng Mậu, Nam Từ Liêm, Hà Nội", "VNN001", "01", "Hà Nội", "30K-440.12", "Hyundai Tucson 1.6 Turbo", "TUCSON", "TC24", 2024, "RLHTC81KKRU001311", "WHT", 19800),
+            ("KH0014", "Công ty TNHH Du lịch Phương Nam", "0909618990", "210 Pasteur, Quận 3, TP.HCM", "VNN001", "79", "TP. Hồ Chí Minh", "51K-618.99", "Hyundai Solati H350 Limousine", "SOLATI", "SL24", 2024, "RLHSL81LLRU001412", "BLK", 44500)
+        };
+
+        var newCustomers = new List<Customer>();
+        foreach (var sp in customerCarSpecs)
+        {
+            if (existingCusCodes.Contains(sp.Code) || existingPlates.Contains(sp.Plate)) continue;
+            newCustomers.Add(new Customer
+            {
+                Code = sp.Code, Name = sp.Name, Phone = sp.Phone, Mobile = sp.Phone,
+                Email = $"{sp.Code.ToLowerInvariant()}@hyundai-khachhang.vn",
+                Address = sp.Address, DealerCode = sp.DealerCode,
+                Sex = "1", ProvinceCode = sp.ProvinceCode, ProvinceName = sp.ProvinceName,
+                CusPersonType = sp.Name.StartsWith("Công ty") ? "2" : "1", IsContact = "1", IsActive = "1", CreatedBy = "seed",
+                Cars =
+                [
+                    new Car
+                    {
+                        Plate = sp.Plate, Model = sp.Model, ModelID = sp.ModelId, ModelCode = sp.ModelCode,
+                        TradeMarkCode = "HYUNDAI", TradeMarkName = "Hyundai", Year = sp.Year, Vin = sp.Vin,
+                        EngineNo = $"G4{sp.ModelCode}99", Color = sp.Color, CurrentKm = sp.Km,
+                        DealerCode = sp.DealerCode, FlagPlateNo = "1", IsActive = "1", CreatedBy = "seed",
+                        WarrantyRegistrationDate = today.AddYears(-1), WarrantyExpiresDate = today.AddYears(4)
+                    }
+                ]
+            });
+        }
+        if (newCustomers.Count > 0)
+        {
+            db.Customers.AddRange(newCustomers);
+            await db.SaveChangesAsync();
+        }
+
+        // 2. Bổ sung phụ tùng lên 16+ mã & công việc lên 16+ mã
+        var existingParts = (await db.Parts.AsNoTracking().Select(p => p.Code).ToListAsync())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var partSpecs = new (string Code, string Name, string EngName, string Unit, decimal Price, decimal Cost, decimal Vat, int Qty, int MinQty, string GroupId, string GroupName, string TypeId, string TypeName, string Loc, string Model)[]
+        {
+            ("PT006", "Lọc gió điều hòa than hoạt tính", "Cabin Air Filter Carbon", "cái", 320000m, 220000m, 10m, 28, 8, "PG01", "Phụ tùng chính hãng", "PT01", "Phụ tùng bảo dưỡng", "K1-B02", "Accent/Creta/Tucson"),
+            ("PT007", "Dầu hộp số tự động ATF SP-IV (4L)", "Hyundai ATF SP-IV 4L", "can", 980000m, 720000m, 10m, 18, 6, "PG02", "Dầu nhớt & Hóa chất", "PT01", "Phụ tùng bảo dưỡng", "K1-A03", "All AT"),
+            ("PT008", "Nước làm mát động cơ Hyundai (2L)", "Hyundai Genuine Coolant 2L", "can", 260000m, 180000m, 10m, 35, 10, "PG02", "Dầu nhớt & Hóa chất", "PT01", "Phụ tùng bảo dưỡng", "K1-A04", "All"),
+            ("PT009", "Đĩa phanh trước Tucson/SantaFe", "Front Brake Disc Rotor", "cái", 1650000m, 1220000m, 10m, 14, 4, "PG01", "Phụ tùng chính hãng", "PT02", "Phụ tùng sửa chữa chung", "K2-A02", "Tucson/SantaFe"),
+            ("PT010", "Chổi gạt mưa trước chính hãng", "Front Wiper Blade Set", "bộ", 420000m, 290000m, 10m, 24, 8, "PG03", "Phụ kiện & Đồ chơi", "PT01", "Phụ tùng bảo dưỡng", "K1-D01", "Accent/Elantra/Creta"),
+            ("PT011", "Dây curoa tổng Elantra/Accent", "Drive V-Ribbed Belt", "sợi", 490000m, 340000m, 10m, 16, 5, "PG01", "Phụ tùng chính hãng", "PT02", "Phụ tùng sửa chữa chung", "K2-B01", "Accent/Elantra"),
+            ("PT012", "Bình ắc quy Hyundai 12V-60Ah", "Battery 12V 60Ah Genuine", "bình", 2150000m, 1680000m, 10m, 10, 4, "PG01", "Phụ tùng chính hãng", "PT02", "Phụ tùng sửa chữa chung", "K2-C01", "Accent/Creta/Tucson"),
+            ("PT013", "Lọc nhiên liệu SantaFe Diesel", "Fuel Filter Cartridge Diesel", "cái", 740000m, 530000m, 10m, 20, 6, "PG01", "Phụ tùng chính hãng", "PT01", "Phụ tùng bảo dưỡng", "K1-B03", "SantaFe/Palisade"),
+            ("PT014", "Má phanh sau Creta/Accent", "Rear Brake Pad Kit", "bộ", 790000m, 560000m, 10m, 15, 5, "PG01", "Phụ tùng chính hãng", "PT02", "Phụ tùng sửa chữa chung", "K2-A03", "Accent/Creta"),
+            ("PT015", "Dung dịch vệ sinh kim phun GDI", "Fuel Injector Cleaner", "chai", 290000m, 195000m, 10m, 45, 12, "PG02", "Dầu nhớt & Hóa chất", "PT01", "Phụ tùng bảo dưỡng", "K1-A05", "All"),
+            ("PT016", "Cảm biến áp suất lốp TPMS", "TPMS Tire Pressure Sensor", "cái", 1180000m, 860000m, 10m, 12, 4, "PG01", "Phụ tùng chính hãng", "PT02", "Phụ tùng sửa chữa chung", "K2-D01", "Creta/Tucson/SantaFe")
+        };
+        var addParts = new List<Part>();
+        foreach (var ps in partSpecs)
+        {
+            if (existingParts.Contains(ps.Code)) continue;
+            addParts.Add(new Part
+            {
+                Code = ps.Code, Name = ps.Name, EngName = ps.EngName, Unit = ps.Unit,
+                Price = ps.Price, Cost = ps.Cost, VAT = ps.Vat,
+                OnHand = ps.Qty, Quantity = ps.Qty, InStockQuantity = ps.Qty, InventoryQuantity = ps.Qty, CouldUseQuantity = ps.Qty,
+                MinStock = ps.MinQty, MinQuantity = ps.MinQty, DealerCode = "VNN054",
+                PartGroupID = ps.GroupId, PartGroupName = ps.GroupName, GroupName = ps.GroupName,
+                PartTypeID = ps.TypeId, PartTypeName = ps.TypeName, TypeName = ps.TypeName,
+                Location = ps.Loc, LocationId = ps.Loc, LocationCode = ps.Loc, BalanceLocationId = ps.Loc, BalanceLocationCode = ps.Loc,
+                Model = ps.Model, FreqUsed = "1", FlagInTST = "1", IsActive = "1", CreatedBy = "seed"
+            });
+        }
+        if (addParts.Count > 0)
+        {
+            db.Parts.AddRange(addParts);
+            await db.SaveChangesAsync();
+        }
+
+        var existingSerIds = (await db.SerMstServices.AsNoTracking().Select(s => s.SerId).ToListAsync())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var svcSpecs = new (string SerId, string TypeId, string SerCode, string SerName, decimal Hours, decimal Cost, decimal Price)[]
+        {
+            ("SV04", "BDD", "BD10K", "Công bảo dưỡng cấp 10.000km", 1.0m, 220000m, 380000m),
+            ("SV05", "BDD", "BD40K", "Công bảo dưỡng cấp lớn 40.000km", 2.5m, 650000m, 1150000m),
+            ("SV06", "BDD", "BD80K", "Công bảo dưỡng toàn diện 80.000km", 3.5m, 950000m, 1650000m),
+            ("SV07", "SCC", "SCG01", "Thay má phanh & láng đĩa phanh trước", 1.5m, 350000m, 620000m),
+            ("SV08", "SCC", "SCG02", "Kiểm tra & thay thế giảm xóc trước", 2.0m, 480000m, 850000m),
+            ("SV09", "SCD", "SCD01", "Sơn dặm cản trước / sau tiêu chuẩn PPG", 3.0m, 900000m, 1550000m),
+            ("SV10", "SCD", "SCD02", "Gò phục hồi & sơn cánh cửa thân vỏ", 4.5m, 1400000m, 2350000m),
+            ("SV11", "SCC", "DCD01", "Đọc lỗi & chẩn đoán điện tử GDS Mobile", 0.5m, 150000m, 280000m),
+            ("SV12", "SCC", "DLH01", "Bảo dưỡng & nạp gas điều hòa R134a", 1.5m, 380000m, 680000m),
+            ("SV13", "SCC", "CAN01", "Cân chỉnh thước lái & góc đặt bánh xe 3D", 1.0m, 280000m, 520000m),
+            ("SV14", "PDI", "PDI01", "Kiểm tra xe mới trước giao khách (PDI)", 1.0m, 250000m, 450000m),
+            ("SV15", "SCC", "KTD01", "Kiểm tra hệ thống sạc & bình ắc quy", 0.5m, 120000m, 220000m),
+            ("SV16", "BDD", "VSB01", "Vệ sinh họng hút bướm ga & kim phun", 1.2m, 320000m, 580000m)
+        };
+        var addSvcs = new List<SerMstService>();
+        foreach (var sv in svcSpecs)
+        {
+            if (existingSerIds.Contains(sv.SerId)) continue;
+            addSvcs.Add(new SerMstService
+            {
+                SerId = sv.SerId, TypeID = sv.TypeId, SerTypeID = sv.TypeId, DealerCode = "VNN054",
+                SerCode = sv.SerCode, SerName = sv.SerName, StdManHour = sv.Hours,
+                Cost = sv.Cost, Price = sv.Price, VAT = 10m, ROType = sv.TypeId, Factor = 1m,
+                Model = "All", FlagWarranty = "0", FlagActive = "1", IsActive = "1", CreatedBy = "seed"
+            });
+        }
+        if (addSvcs.Count > 0)
+        {
+            db.SerMstServices.AddRange(addSvcs);
+            await db.SaveChangesAsync();
+        }
+
+        // 3. Bổ sung 13+ Lệnh sửa chữa (tổng 14+ RO) phủ đủ trạng thái WAIT/W4P/RPR/RPRD/CEND/PAID/FNS
+        // Lưu ý giữ nguyên constraint kiểm thử: VNN054 chỉ có ROSEED-001 ở trạng thái InGarage và 0 RO Finished trên VNN054.
+        var existingRos = (await db.ROs.AsNoTracking().Select(r => r.Code).ToListAsync())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var carsByPlate = (await db.Cars.Include(c => c.Customer).ToListAsync())
+            .GroupBy(c => c.Plate).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+        var roSpecs = new (string Code, string Plate, string DealerCode, ROStatus Status, int DaysAgo, string Advisor, string Tech, string Req, string LaborCode, string LaborName, decimal LaborPrice, string PartCode, string PartName, decimal PartQty, decimal PartPrice)[]
+        {
+            ("ROSEED-002", "30K-386.68", "VNN054", ROStatus.Created, 1, "CVDV Nam", "KTV Hùng", "Báo giá bảo dưỡng cấp 20.000km", "BD20K", "Công bảo dưỡng cấp 20.000km", 500000m, "PT001", "Dầu động cơ Hyundai 5W-30 (4L)", 1m, 650000m),
+            ("ROSEED-003", "30K-512.89", "VNN054", ROStatus.Printed, 1, "CVDV Tuấn", "KTV Minh", "Chờ khách duyệt báo giá sơn cản trước", "SCD01", "Sơn dặm cản trước / sau tiêu chuẩn PPG", 1550000m, "PT010", "Chổi gạt mưa trước chính hãng", 1m, 420000m),
+            ("ROSEED-004", "51K-745.21", "VNN054", ROStatus.Wait4Part, 2, "CVDV Nam", "KTV Hùng", "Chờ về đĩa phanh trước chính hãng", "SCG01", "Thay má phanh & láng đĩa phanh trước", 620000m, "PT009", "Đĩa phanh trước Tucson/SantaFe", 2m, 1650000m),
+            ("ROSEED-005", "30K-668.19", "VNN054", ROStatus.HasRO, 1, "CVDV Lan", "KTV Đức", "Đã lập lệnh sửa chữa bảo dưỡng 40.000km", "BD40K", "Công bảo dưỡng cấp lớn 40.000km", 1150000m, "PT007", "Dầu hộp số tự động ATF SP-IV (4L)", 2m, 980000m),
+            ("ROSEED-006", "51K-892.34", "VNN054", ROStatus.Repaired, 12, "CVDV Nam", "KTV Hùng", "Thay má phanh sau & vệ sinh kim phun", "VSB01", "Vệ sinh họng hút bướm ga & kim phun", 580000m, "PT014", "Má phanh sau Creta/Accent", 1m, 790000m),
+            ("ROSEED-007", "30K-234.56", "VNN054", ROStatus.Repaired, 18, "CVDV Tuấn", "KTV Minh", "Bảo dưỡng hệ thống điều hòa R134a", "DLH01", "Bảo dưỡng & nạp gas điều hòa R134a", 680000m, "PT006", "Lọc gió điều hòa than hoạt tính", 2m, 320000m),
+            ("ROSEED-008", "30K-909.45", "VNN054", ROStatus.CheckEnd, 15, "CVDV Lan", "KTV Đức", "Kiểm tra hệ thống điện & cân chỉnh thước lái", "CAN01", "Cân chỉnh thước lái & góc đặt bánh xe 3D", 520000m, "PT012", "Bình ắc quy Hyundai 12V-60Ah", 1m, 2150000m),
+            ("ROSEED-009", "51K-418.77", "VNN054", ROStatus.CheckEnd, 22, "CVDV Nam", "KTV Hùng", "Bảo dưỡng định kỳ 10.000km + thay lọc gió", "BD10K", "Công bảo dưỡng cấp 10.000km", 380000m, "PT006", "Lọc gió điều hòa than hoạt tính", 1m, 320000m),
+            ("ROSEED-010", "30K-175.88", "VNN054", ROStatus.Paid, 25, "CVDV Tuấn", "KTV Minh", "Bảo dưỡng 40.000km + thay dây curoa tổng", "BD40K", "Công bảo dưỡng cấp lớn 40.000km", 1150000m, "PT011", "Dây curoa tổng Elantra/Accent", 1m, 490000m),
+            ("ROSEED-011", "43A-562.90", "VNN054", ROStatus.Paid, 45, "CVDV Nam", "KTV Hùng", "Sửa chữa thân vỏ & thay cảm biến TPMS", "SCD02", "Gò phục hồi & sơn cánh cửa thân vỏ", 2350000m, "PT016", "Cảm biến áp suất lốp TPMS", 2m, 1180000m),
+            ("ROSEED-012", "30K-386.68", "VNN054", ROStatus.Paid, 75, "CVDV Lan", "KTV Đức", "Bảo dưỡng toàn diện & lọc nhiên liệu Diesel", "BD80K", "Công bảo dưỡng toàn diện 80.000km", 1650000m, "PT013", "Lọc nhiên liệu SantaFe Diesel", 2m, 740000m),
+            ("ROSEED-013", "30K-440.12", "VNN001", ROStatus.InGarage, 1, "CVDV Quân", "KTV Thắng", "Kiểm tra gầm & thay má phanh trước", "SCG01", "Thay má phanh & láng đĩa phanh trước", 620000m, "PT009", "Đĩa phanh trước Tucson/SantaFe", 1m, 1650000m),
+            ("ROSEED-014", "51K-618.99", "VNN001", ROStatus.Finished, 32, "CVDV Quân", "KTV Thắng", "Bảo dưỡng cấp 40.000km xe Solati hợp đồng", "BD40K", "Công bảo dưỡng cấp lớn 40.000km", 1150000m, "PT007", "Dầu hộp số tự động ATF SP-IV (4L)", 2m, 980000m),
+            ("ROSEED-015", "30K-440.12", "VNN001", ROStatus.Finished, 64, "CVDV Quân", "KTV Thắng", "Thay nước làm mát & vệ sinh kim phun", "VSB01", "Vệ sinh họng hút bướm ga & kim phun", 580000m, "PT008", "Nước làm mát động cơ Hyundai (2L)", 2m, 260000m)
+        };
+
+        var addRos = new List<RepairOrder>();
+        foreach (var rs in roSpecs)
+        {
+            if (existingRos.Contains(rs.Code)) continue;
+            if (!carsByPlate.TryGetValue(rs.Plate, out var car)) continue;
+            var dt = today.AddDays(-rs.DaysAgo).AddHours(9);
+            addRos.Add(new RepairOrder
+            {
+                Code = rs.Code, DealerCode = rs.DealerCode, CarId = car.Id, CustomerId = car.CustomerId,
+                Status = rs.Status, Odometer = car.CurrentKm,
+                IntakeNote = "Kiểm tra tổng quát ngoại thất & khoang máy", CustomerRequest = rs.Req,
+                ServiceAdvisor = rs.Advisor, Technician = rs.Tech, CreatedBy = "seed",
+                CreatedAt = dt, IntakeAt = dt,
+                StartDate = rs.Status >= ROStatus.InGarage ? dt.AddMinutes(30) : null,
+                FinishedDate = rs.Status >= ROStatus.Repaired ? dt.AddHours(3) : null,
+                CheckEndDate = rs.Status >= ROStatus.CheckEnd ? dt.AddHours(3.5) : null,
+                PaidCreatedDate = rs.Status >= ROStatus.Paid ? dt.AddHours(4) : null,
+                FinishedAt = rs.Status == ROStatus.Finished ? dt.AddHours(4.5) : null,
+                ExpectedDelivery = dt.AddHours(5),
+                CusName = car.Customer?.Name, CusAddress = car.Customer?.Address, CusMobile = car.Customer?.Mobile,
+                PlateNo = car.Plate, FrameNo = car.Vin, EngineNo = car.EngineNo,
+                ColorCode = car.Color, TradeMarkCode = car.TradeMarkCode, TradeMarkName = car.TradeMarkName,
+                ModelID = car.ModelID, ModelCode = car.ModelCode, ModelName = car.Model,
+                Lines =
+                [
+                    new RepairLine { Type = LineType.Labor, ItemCode = rs.LaborCode, Name = rs.LaborName, Quantity = 1m, UnitPrice = rs.LaborPrice, Factor = 1m, VAT = 10m, ROType = "BDD", ExpenseType = "ROREPAIR", Status = rs.Status >= ROStatus.Repaired ? "1" : "0" },
+                    new RepairLine { Type = LineType.Part, ItemCode = rs.PartCode, Name = rs.PartName, Unit = "cái", Quantity = rs.PartQty, Need = rs.PartQty, UnitPrice = rs.PartPrice, Factor = 1m, VAT = 10m, ExpenseType = "ROREPAIR" }
+                ]
+            });
+        }
+        if (addRos.Count > 0)
+        {
+            db.ROs.AddRange(addRos);
+            await db.SaveChangesAsync();
+        }
+
+        // 4. Bổ sung 8 Lịch hẹn dịch vụ (tổng 9 lịch hẹn Ser_App)
+        var existingApps = (await db.SerApps.AsNoTracking().Select(a => a.AppNo).ToListAsync())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var cavs = await db.SerCavities.OrderBy(c => c.Id).ToListAsync();
+        var appSpecs = new (string AppNo, string Plate, int DaysOffset, string TimeFrom, string TimeTo, string TypeCode, string Status, string Req)[]
+        {
+            ("HEN-VNN054-261206-002", "30K-386.68", 0, "08:30:00", "10:30:00", "BDD", SerAppStatusCode.Confirm, "Bảo dưỡng 20.000km + đảo lốp"),
+            ("HEN-VNN054-261206-003", "30K-512.89", 0, "10:00:00", "12:00:00", "SCC", SerAppStatusCode.Pending, "Kiểm tra tiếng ồn phanh trước"),
+            ("HEN-VNN054-261206-004", "51K-745.21", 1, "09:00:00", "11:30:00", "BDD", SerAppStatusCode.Confirm, "Bảo dưỡng cấp 10.000km"),
+            ("HEN-VNN054-261206-005", "30K-668.19", 1, "13:30:00", "16:00:00", "BDD", SerAppStatusCode.Pending, "Bảo dưỡng 15.000km + vệ sinh điều hòa"),
+            ("HEN-VNN054-261206-006", "51K-892.34", 2, "08:00:00", "11:00:00", "SCD", SerAppStatusCode.Confirm, "Sơn dặm cản sau"),
+            ("HEN-VNN054-261206-007", "30K-234.56", 2, "14:00:00", "16:30:00", "SCC", SerAppStatusCode.Pending, "Kiểm tra hệ thống làm mát"),
+            ("HEN-VNN054-261206-008", "30K-909.45", 3, "09:30:00", "11:30:00", "BH", SerAppStatusCode.Confirm, "Kiểm tra cập nhật phần mềm pin EV"),
+            ("HEN-VNN054-261206-009", "30K-175.88", -1, "15:00:00", "17:00:00", "BDD", SerAppStatusCode.Cancel, "Khách báo dời lịch sang tuần sau")
+        };
+        var addApps = new List<SerApp>();
+        for (int i = 0; i < appSpecs.Length; i++)
+        {
+            var ap = appSpecs[i];
+            if (existingApps.Contains(ap.AppNo)) continue;
+            if (!carsByPlate.TryGetValue(ap.Plate, out var car)) continue;
+            var cav = cavs.Count > 0 ? cavs[i % cavs.Count] : null;
+            var dt = today.AddDays(ap.DaysOffset);
+            addApps.Add(new SerApp
+            {
+                AppNo = ap.AppNo, DealerCode = car.DealerCode ?? "VNN054",
+                CusID = car.CustomerId, CusName = car.Customer?.Name, CusTel = car.Customer?.Phone, CusMobile = car.Customer?.Mobile, CusAddress = car.Customer?.Address,
+                CarID = car.Id, PlateNo = car.Plate, FrameNo = car.Vin, EngineNo = car.EngineNo,
+                TradeMarkCode = car.TradeMarkCode, TradeMarkName = car.TradeMarkName, ModelID = car.ModelID, ModelName = car.Model,
+                TrademarkNameModel = $"{car.TradeMarkName} - {car.Model}",
+                CavityID = cav?.Id.ToString() ?? "1", CavityName = cav?.CavityName ?? "Khoang Bảo dưỡng nhanh 01",
+                sc_CavityNo = cav?.CavityNo ?? "K01", sc_CavityName = cav?.CavityName ?? "Khoang Bảo dưỡng nhanh 01",
+                AppTypeCode = ap.TypeCode, AppDateTimeFrom = dt, AppTimeFrom = ap.TimeFrom,
+                AppDateTime = dt, AppTime = ap.TimeTo, AppStatus = ap.Status,
+                CusRequest = ap.Req, CVDVCode = "CVDV01", EngineerName = "Nguyễn Hoàng Nam",
+                Creator = "seed", UserName = "seed", Source = "DMS",
+                ServiceItems = [new SerAppServiceItem { SerID = "SV03", SerCode = "BD20K", SerName = "Công bảo dưỡng định kỳ", StdManHour = 1.5m }]
+            });
+        }
+        if (addApps.Count > 0)
+        {
+            db.SerApps.AddRange(addApps);
+            await db.SaveChangesAsync();
+        }
+
+        // 5. Bổ sung 5 Phiếu nhập kho (tổng 6) & 6 Phiếu xuất kho (ngày <= Today-18d để tách biệt khung 10 ngày của báo cáo test)
+        var partsByCode = (await db.Parts.Where(p => p.DealerCode == "VNN054").ToListAsync())
+            .GroupBy(p => p.Code).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+        var existingSis = (await db.SerInvStockIns.AsNoTracking().Select(s => s.StockInNo).ToListAsync())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var siSpecs = new (string No, int DaysAgo, string Status, string PartCode, decimal Qty, string BillNo, string Desc)[]
+        {
+            ("PN-VNN054-261206-002", 20, SerInvStockInStatusCode.Finished, "PT006", 12m, "HD-TST-1105", "Nhập bổ sung lọc gió điều hòa"),
+            ("PN-VNN054-261206-003", 24, SerInvStockInStatusCode.Finished, "PT007", 8m, "HD-TST-1108", "Nhập dầu hộp số ATF SP-IV"),
+            ("PN-VNN054-261206-004", 29, SerInvStockInStatusCode.Finished, "PT009", 6m, "HD-TST-1112", "Nhập đĩa phanh trước Tucson/SantaFe"),
+            ("PN-VNN054-261206-005", 35, SerInvStockInStatusCode.Executing, "PT012", 5m, "HD-TST-1116", "Đang kiểm đếm ắc quy 12V-60Ah"),
+            ("PN-VNN054-261206-006", 42, SerInvStockInStatusCode.Pending, "PT016", 10m, "HD-TST-1120", "Chờ nhập cảm biến áp suất lốp TPMS")
+        };
+        var addSis = new List<SerInvStockIn>();
+        foreach (var si in siSpecs)
+        {
+            if (existingSis.Contains(si.No)) continue;
+            if (!partsByCode.TryGetValue(si.PartCode, out var pt)) continue;
+            var unitCost = pt.Cost > 0 ? pt.Cost : pt.Price * 0.7m;
+            var dt = today.AddDays(-si.DaysAgo);
+            addSis.Add(new SerInvStockIn
+            {
+                StockInNo = si.No, StockInType = "1", StockInDate = dt, CreatedDate = dt,
+                DealerCode = "VNN054", SupplierID = "SUP02", SupplierName = "Kho Phụ tùng Chính hãng TST",
+                StaffID = "NVK01", UserCode = "nvk01", UserName = "Nguyễn Văn Kho", BillNo = si.BillNo,
+                Status = si.Status, Description = si.Desc, CreatedBy = "seed",
+                StockCommitted = si.Status == SerInvStockInStatusCode.Finished,
+                Details =
+                [
+                    new SerInvStockInDetail
+                    {
+                        StockInNO = si.No, DealerCode = "VNN054", PartID = pt.Id, PartCode = pt.Code, VieName = pt.Name, Unit = pt.Unit,
+                        Quantity = si.Qty, Price = unitCost, VAT = pt.VAT, InStock = pt.Quantity,
+                        BeforeTax = si.Qty * unitCost, AfterTax = si.Qty * unitCost * (1m + pt.VAT / 100m),
+                        PlanLocationID = pt.LocationId ?? "LOC01", PlanLocationCode = pt.LocationCode ?? "K1-A01",
+                        PlanLocationName = pt.Location ?? "K1-A01", ActualLocationID = pt.LocationId ?? "LOC01"
+                    }
+                ]
+            });
+        }
+        if (addSis.Count > 0)
+        {
+            db.SerInvStockIns.AddRange(addSis);
+            await db.SaveChangesAsync();
+        }
+
+        var existingSos = (await db.SerInvStockOuts.AsNoTracking().Select(s => s.StockOutNo).ToListAsync())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var soSpecs = new (string No, int DaysAgo, string Status, string OutType, string RoNo, string Plate, string CusName, string PartCode, decimal Qty, string Desc)[]
+        {
+            ("XK-VNN054-261108-001", 18, SerInvStockOutStatusCode.Finished, "1", "ROSEED-007", "30K-234.56", "Công ty CP Vận tải Đông Đô", "PT006", 2m, "Xuất kho lọc gió điều hòa cho ROSEED-007"),
+            ("XK-VNN054-261110-002", 22, SerInvStockOutStatusCode.Finished, "1", "ROSEED-008", "30K-909.45", "Hoàng Văn Dũng", "PT012", 1m, "Xuất ắc quy chính hãng cho ROSEED-008"),
+            ("XK-VNN054-261113-003", 26, SerInvStockOutStatusCode.Finished, "1", "ROSEED-010", "30K-175.88", "Bùi Tiến Đạt", "PT011", 1m, "Xuất dây curoa tổng cho ROSEED-010"),
+            ("XK-VNN054-261115-004", 31, SerInvStockOutStatusCode.Finished, "2", "", "51K-745.21", "Nguyễn Quốc Khánh", "PT010", 2m, "Xuất bán lẻ bộ chổi gạt mưa chính hãng"),
+            ("XK-VNN054-261118-005", 38, SerInvStockOutStatusCode.Executing, "1", "ROSEED-005", "30K-668.19", "Vũ Hoàng Long", "PT007", 2m, "Đang soạn dầu hộp số ATF SP-IV"),
+            ("XK-VNN054-261120-006", 45, SerInvStockOutStatusCode.Pending, "2", "", "43A-562.90", "Nguyễn Thanh Hải", "PT015", 3m, "Phiếu xuất chờ duyệt dung dịch GDI")
+        };
+        var addSos = new List<SerInvStockOut>();
+        foreach (var so in soSpecs)
+        {
+            if (existingSos.Contains(so.No)) continue;
+            if (!partsByCode.TryGetValue(so.PartCode, out var pt)) continue;
+            var dt = today.AddDays(-so.DaysAgo);
+            var amt = so.Qty * pt.Price * (1m + pt.VAT / 100m);
+            addSos.Add(new SerInvStockOut
+            {
+                DealerCode = "VNN054", StockOutNo = so.No, StockOutTime = dt, CreatedDate = dt,
+                StockOutType = so.OutType, Status = so.Status, RONo = string.IsNullOrEmpty(so.RoNo) ? null : so.RoNo,
+                PlateNo = so.Plate, CusName = so.CusName, Description = so.Desc,
+                StaffID = "NVK01", UserCode = "nvk01", UserName = "Nguyễn Văn Kho",
+                StockDeducted = so.Status == SerInvStockOutStatusCode.Finished, TotalAmount = amt,
+                Details =
+                [
+                    new SerInvStockOutDetail
+                    {
+                        DealerCode = "VNN054", PartId = pt.Id, PartCode = pt.Code, VieName = pt.Name, Unit = pt.Unit,
+                        Quantity = so.Qty, OrderQuantity = so.Qty, InStockQuantity = pt.Quantity,
+                        Price = pt.Price, PartPrice = pt.Price, VAT = pt.VAT, PartVAT = pt.VAT,
+                        Amount = amt, PlanLocationID = pt.LocationId ?? "LOC01", ActualLocationID = pt.LocationId ?? "LOC01"
+                    }
+                ]
+            });
+        }
+        if (addSos.Count > 0)
+        {
+            db.SerInvStockOuts.AddRange(addSos);
+            await db.SaveChangesAsync();
+        }
+
+        // 6. Bổ sung 3 Báo cáo bảo hành (tổng 6 hồ sơ bảo hành đa trạng thái PEND / SENT / ACCE)
+        var existingWrs = (await db.SerROWarrantyReports.AsNoTracking().Select(w => w.ROWNo).ToListAsync())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var wrExtra = new[]
+        {
+            new SerROWarrantyReport
+            {
+                ROWNo = "WR-VNN054-SB-004", DealerCode = "VNN054", ROId = 9004, RONo = "RO-SB-9004",
+                Creator = "CVDV Nam", CreatorName = "Nguyễn Hoàng Nam", CreatedDate = now.AddDays(-18), CreatedBy = "seed",
+                Assistant = "CVDV Nam", CusId = 3, CusName = "Phạm Minh Tuấn", CusAddress = "88 Giải Phóng, Hà Nội", CusTel = "0912386688",
+                CarId = 3, FrameNo = "KMHSF81ABRU000301", PlateNo = "30K-386.68", ModelName = "Hyundai SantaFe 2.2D Premium",
+                WarrantyRegistrationDate = now.AddYears(-1).Date, CheckInDate = now.AddDays(-19), StartDate = now.AddDays(-19), FinishedDate = now.AddDays(-18),
+                CusRequest = "Cảnh báo áp suất lốp hiển thị sai trên taplo", CarStatus = "Hỏng cảm biến TPMS bánh trước", Km = 18500,
+                WarrantyStatus = SerWarrantyStatusCode.Pending,
+                ROWTID = "8", ROWTypeCode = "SB", ROWTypeName = "Bảo hành xe sau bán", ROWTypeDtlCode = "W", ROWTypeDtlName = "Báo cáo bảo hành thông thường",
+                ErrorCodePN = "PN01", ErrorNamePN = "Cảnh báo hệ thống điện tử", ErrorCodeCD = "CD01", ErrorNameCD = "Lỗi cảm biến TPMS",
+                FlagReadySend = "0", TotalAmount = 1584000m,
+                ServiceItems = [new SerROWarrantyReportServiceItem { ROWNo = "WR-VNN054-SB-004", ROId = 9004, SerId = "SV11", SerCode = "DCD01", SerName = "Kiểm tra & cài đặt cảm biến TPMS", Factor = 1m, Price = 260000m, VAT = 10m, Amount = 286000m, WarrantyStatus = SerWarrantyStatusCode.Pending }],
+                PartItems = [new SerROWarrantyReportPartItem { ROWNo = "WR-VNN054-SB-004", ROId = 9004, PartId = 16, PartCode = "PT016", VieName = "Cảm biến áp suất lốp TPMS", Unit = "cái", Quantity = 1m, Need = 1m, Factor = 1m, Price = 1180000m, VAT = 10m, Amount = 1298000m, WarrantyStatus = SerWarrantyStatusCode.Pending, FlagMainPart = "1", ROWPartType = "PTC" }],
+                Transactions = [new SerROWarrantyReportTransaction { ROWNo = "WR-VNN054-SB-004", Creator = "CVDV Nam", CreatedDate = now.AddDays(-18), CurrentStatus = SerWarrantyStatusCode.Pending, Note = "Khởi tạo báo cáo bảo hành" }]
+            },
+            new SerROWarrantyReport
+            {
+                ROWNo = "WR-VNN054-PT-005", DealerCode = "VNN054", ROId = 9005, RONo = "RO-PT-9005",
+                Creator = "CVDV Tuấn", CreatorName = "Trần Minh Tuấn", CreatedDate = now.AddDays(-24), CreatedBy = "seed",
+                Assistant = "CVDV Tuấn", CusId = 4, CusName = "Lê Thị Thu Hà", CusAddress = "215 Nguyễn Xiển, Hà Nội", CusTel = "0983512890",
+                CarId = 4, FrameNo = "MHHCR81BARU000402", PlateNo = "30K-512.89", ModelName = "Hyundai Creta 1.5 Đặc biệt",
+                WarrantyRegistrationDate = now.AddMonths(-9).Date, CheckInDate = now.AddDays(-25), StartDate = now.AddDays(-25), FinishedDate = now.AddDays(-24),
+                CusRequest = "Đề máy yếu vào buổi sáng", CarStatus = "Ắc quy suy giảm dung lượng dưới chuẩn", Km = 12400,
+                WarrantyStatus = SerWarrantyStatusCode.Sent,
+                ROWTID = "6", ROWTypeCode = "SB", ROWTypeName = "Bảo hành xe sau bán", ROWTypeDtlCode = "B", ROWTypeDtlName = "Báo cáo bảo hành bình ắc quy",
+                ErrorCodePN = "PN01", ErrorNamePN = "Khởi động yếu", ErrorCodeCD = "CD01", ErrorNameCD = "Hỏng bình ắc quy 12V",
+                FlagReadySend = "1", TotalAmount = 2607000m,
+                ServiceItems = [new SerROWarrantyReportServiceItem { ROWNo = "WR-VNN054-PT-005", ROId = 9005, SerId = "SV15", SerCode = "KTD01", SerName = "Kiểm tra & thay bình ắc quy BH", Factor = 1m, Price = 220000m, VAT = 10m, Amount = 242000m, WarrantyStatus = SerWarrantyStatusCode.Sent }],
+                PartItems = [new SerROWarrantyReportPartItem { ROWNo = "WR-VNN054-PT-005", ROId = 9005, PartId = 12, PartCode = "PT012", VieName = "Bình ắc quy Hyundai 12V-60Ah", Unit = "bình", Quantity = 1m, Need = 1m, Factor = 1m, Price = 2150000m, VAT = 10m, Amount = 2365000m, WarrantyStatus = SerWarrantyStatusCode.Sent, FlagMainPart = "1", ROWPartType = "PTC" }],
+                Transactions = [new SerROWarrantyReportTransaction { ROWNo = "WR-VNN054-PT-005", Creator = "CVDV Tuấn", CreatedDate = now.AddDays(-24), CurrentStatus = SerWarrantyStatusCode.Sent, Note = "Đã gửi NPP thẩm định" }]
+            },
+            new SerROWarrantyReport
+            {
+                ROWNo = "WR-VNN054-TC-006", DealerCode = "VNN054", ROId = 9006, RONo = "RO-TC-9006",
+                Creator = "CVDV Lan", CreatorName = "Nguyễn Thị Lan", CreatedDate = now.AddDays(-30), CreatedBy = "seed",
+                Assistant = "CVDV Lan", CusId = 6, CusName = "Vũ Hoàng Long", CusAddress = "42 Lê Văn Lương, Hà Nội", CusTel = "0918892340",
+                CarId = 6, FrameNo = "KMHPL81CDRU000604", PlateNo = "30K-668.19", ModelName = "Hyundai Palisade Exclusive",
+                WarrantyRegistrationDate = now.AddMonths(-14).Date, CheckInDate = now.AddDays(-31), StartDate = now.AddDays(-31), FinishedDate = now.AddDays(-30),
+                CusRequest = "Phanh trước có tiếng rít nhẹ khi rà phanh", CarStatus = "Thay đĩa phanh theo chính sách thiện chí", Km = 14200,
+                WarrantyStatus = SerWarrantyStatusCode.Accepted,
+                ROWTID = "11", ROWTypeCode = "TC", ROWTypeName = "Bảo hành thiện chí", ROWTypeDtlCode = "R", ROWTypeDtlName = "Bảo hành thiện chí",
+                ErrorCodePN = "PN03", ErrorNamePN = "Tiếng ồn phanh", ErrorCodeCD = "CD03", ErrorNameCD = "Biến dạng bề mặt đĩa phanh",
+                FlagReadySend = "1", ApprovedDate = now.AddDays(-28), ApprovedBy = "htc-admin", SyncHMCDateTime = now.AddDays(-27),
+                HMCApiStatus = "1", ClmRcptNo = "CLM-TC-9006", HTCROWNo = "HTC-BH-TC-006", TotalAmount = 4312000m,
+                ServiceItems = [new SerROWarrantyReportServiceItem { ROWNo = "WR-VNN054-TC-006", ROId = 9006, SerId = "SV07", SerCode = "SCG01", SerName = "Thay đĩa phanh trước bảo hành", Factor = 1m, Price = 620000m, VAT = 10m, Amount = 682000m, WarrantyStatus = SerWarrantyStatusCode.Accepted }],
+                PartItems = [new SerROWarrantyReportPartItem { ROWNo = "WR-VNN054-TC-006", ROId = 9006, PartId = 9, PartCode = "PT009", VieName = "Đĩa phanh trước Tucson/SantaFe", Unit = "cái", Quantity = 2m, Need = 2m, Factor = 1m, Price = 1650000m, VAT = 10m, Amount = 3630000m, WarrantyStatus = SerWarrantyStatusCode.Accepted, FlagMainPart = "1", ROWPartType = "PTC" }],
+                Transactions = [new SerROWarrantyReportTransaction { ROWNo = "WR-VNN054-TC-006", Creator = "htc-admin", CreatedDate = now.AddDays(-28), CurrentStatus = SerWarrantyStatusCode.Accepted, Note = "HTC duyệt bảo hành thiện chí" }]
+            }
+        };
+        var toAddWr = wrExtra.Where(w => !existingWrs.Contains(w.ROWNo)).ToList();
+        if (toAddWr.Count > 0)
+        {
+            db.SerROWarrantyReports.AddRange(toAddWr);
+            await db.SaveChangesAsync();
+        }
     }
 
     /// <summary>

@@ -1,3 +1,6 @@
+/**
+ * AppointmentsPage.jsx — Quản lý Lịch hẹn Dịch vụ & Phân bổ Khoang sửa chữa (Ser_App).
+ */
 import React, { useEffect, useState } from 'react'
 import { api, downloadCsv, fmtDate, getSession, todayIso, addDaysIso } from '../api'
 import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge, getPropCI } from '../components/UiKit'

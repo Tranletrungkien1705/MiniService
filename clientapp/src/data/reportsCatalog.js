@@ -1,4 +1,4 @@
-// Tự động trích xuất 100% Báo cáo Dịch vụ (TurboBWave1..4) của MiniService
+// Danh mục 52 Báo cáo Dịch vụ (SerRpt*) chuẩn hóa cho Hyundai Service Workshop Pro
 export const REPORTS_CATALOG = [
   {
     "id": "report-kpi",

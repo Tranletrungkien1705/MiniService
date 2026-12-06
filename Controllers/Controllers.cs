@@ -6,11 +6,15 @@ using MiniService.Services;
 
 namespace MiniService.Controllers;
 
+/// <summary>
+/// Port 1:1 HomeController.cs (Home/Index.cshtml) — Điều hướng trang chủ SPA Hyundai Service Workshop Pro và giao diện Razor dự phòng.
+/// </summary>
 public class HomeController(IRoService svc) : Controller
 {
-    // Trang chính "/" = SPA client-side (wwwroot/index.html). UI Razor cũ vẫn truy cập qua /Razor.
+    /// <summary>Chuyển hướng về ứng dụng React SPA chính tại /index.html.</summary>
     public IActionResult Index() => Redirect("/index.html");
-    // Giữ UI Razor cũ (dashboard server-side) tại /Razor để tham chiếu.
+
+    /// <summary>Hiển thị giao diện tổng quan Razor server-side tại /Home/Razor.</summary>
     public async Task<IActionResult> Razor() { ViewBag.Dash = await svc.DashboardAsync(); return View("Index"); }
 }
 

@@ -1,3 +1,6 @@
+/**
+ * UiKit.jsx — Bộ điều khiển giao diện lõi: Flash thông báo, StatusBadge, Modal, Pager và PopupPickerModal.
+ */
 import React, { useEffect, useState } from 'react'
 import { lookups } from '../api'
 

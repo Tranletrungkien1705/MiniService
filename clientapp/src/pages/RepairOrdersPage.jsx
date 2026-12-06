@@ -1,6 +1,29 @@
+/**
+ * RepairOrdersPage.jsx — Quản lý Lệnh sửa chữa & Báo giá xưởng (Ser_RO).
+ * Hỗ trợ lưới Công việc & Phụ tùng đa dòng tự tính VAT, WorkflowStepper 6 bước,
+ * chuyển trạng thái RO, tạo YC xuất kho và In phiếu RO.
+ */
 import React, { useEffect, useState } from 'react'
 import { api, downloadCsv, fmtDateTime, fmtMoney, getSession, localDtInput } from '../api'
+import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
 import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge, getPropCI } from '../components/UiKit'
+
+const RO_WORKFLOW_STEPS = ['Tiếp nhận', 'Đang sửa', 'Xong CV', 'Kiểm tra cuối', 'Thanh toán', 'Hoàn tất']
+
+/**
+ * Ánh xạ mã trạng thái RO về chỉ số bước trên thanh WorkflowStepper.
+ * @param {string} statusCode
+ * @returns {number}
+ */
+function roStepIndex(statusCode = '') {
+  const s = String(statusCode).toUpperCase()
+  if (s === 'FNS') return 5
+  if (s === 'PAID') return 4
+  if (s === 'CEND') return 3
+  if (s === 'RPRD') return 2
+  if (s === 'INGA' || s === 'RPR') return 1
+  return 0
+}
 
 const emptySvcLine = () => ({
   itemID: null, serCode: 'BD20K', serName: 'Bảo dưỡng định kỳ', price: 500000, vat: 10,
@@ -499,6 +522,23 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
       <Flash msg={msg} onClose={() => setMsg(null)} />
       {!ro ? <div className="muted">Đang tải chi tiết Lệnh sửa chữa...</div> : (
         <>
+          <div className="print-only" style={{ borderBottom: '2px solid #0f172a', paddingBottom: 10, marginBottom: 14 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <div>
+                <div style={{ fontSize: 16, fontWeight: 800 }}>HYUNDAI SERVICE WORKSHOP PRO — PHIẾU LỆNH SỬA CHỮA</div>
+                <div style={{ fontSize: 12 }}>Đại lý: {h.dealerCode} · Số RO: <b>{h.roNo}</b></div>
+              </div>
+              <div style={{ textAlign: 'right', fontSize: 12 }}>
+                <div>Ngày vào xưởng: {fmtDateTime(h.checkInDate)}</div>
+                <div>Dự kiến giao xe: {fmtDateTime(h.planedDeliveryDate)}</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="no-print">
+            <WorkflowStepper steps={RO_WORKFLOW_STEPS} currentIdx={roStepIndex(st)} />
+          </div>
+
           <div className="dl">
             <div className="dl-item"><span className="k">Số RO / Trạng thái</span><span className="v"><span className="mono">{h.roNo}</span> <StatusBadge value={h.status} text={`${h.status} · ${h.statusName}`} /></span></div>
             <div className="dl-item"><span className="k">Biển số / Model / VIN</span><span className="v mono">{h.plateNo} · {h.modelName} · {h.frameNo}</span></div>
@@ -508,11 +548,14 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
             <div className="dl-item"><span className="k">YC Xuất kho (StockOutOrderID)</span><span className="v mono">{h.stockOutOrderID || 'Chưa tạo'}</span></div>
           </div>
 
-          <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginBottom: 14, padding: 10, background: '#f8fafc', borderRadius: 8, border: '1px solid var(--border)' }}>
-            <button className="btn ghost sm" onClick={() => onEdit(ro)}>✎ Sửa RO (Đa dòng)</button>
+          <div className="row no-print" style={{ flexWrap: 'wrap', gap: 6, marginBottom: 14, padding: 10, background: '#f8fafc', borderRadius: 8, border: '1px solid var(--border)' }}>
+            <button type="button" className="btn ghost sm" onClick={() => onEdit(ro)}>✎ Sửa RO (Đa dòng)</button>
+            <button type="button" className="btn ghost sm" onClick={() => window.print()}>
+              <Icon name="printer" size={14} /> In phiếu RO
+            </button>
             <button className="btn gray sm" disabled={busy} onClick={() => runAct(() => api.roToResponding(roId), 'Chuyển trạng thái WAIT')}>→ Chờ KH (WAIT)</button>
             <button className="btn gray sm" disabled={busy} onClick={() => runAct(() => api.roToWait4Part(roId), 'Chuyển chờ PT (PNDG)')}>→ Chờ PT (PNDG)</button>
-            <button className="btn sm" disabled={busy} onClick={() => runAct(() => api.roCreateRo(roId), 'Đã lập Lệnh SC (RPR)')}>▶ Lập Lệnh SC (CreateRODL)</button>
+            <button className="btn sm" disabled={busy} onClick={() => runAct(() => api.roCreateRo(roId), 'Đã lập Lệnh SC (RPR)')}>▶ Lập Lệnh SC (RPR)</button>
             <button className="btn ghost sm" disabled={busy} onClick={() => runAct(() => api.roServiceItemsOk(roId, (ro.lst_Ser_ROServiceItems || []).map(x => ({ itemID: x.itemID, status: '1', result: 'OK' }))), 'Đã hoàn thành công việc')}>✓ Hoàn thành CV</button>
             <button className="btn ghost sm" disabled={busy} onClick={() => runAct(() => api.roCheckEnd(roId), 'Đã kiểm tra cuối (CEND)')}>✓ Kiểm tra cuối (CEND)</button>
             <button className="btn ghost sm" disabled={busy} onClick={() => runAct(() => api.roUpdateMaintance({ roID: roId, reminderMaintanceDate: new Date(Date.now() + 90 * 86400000).toISOString(), reminderMaintanceKm: (h.km || 0) + 5000, workDoneSoon: 'Bảo dưỡng định kỳ cấp tiếp theo' }), 'Đã cập nhật Nhắc bảo dưỡng')}>📅 Nhắc bảo dưỡng</button>
@@ -522,7 +565,7 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
             <button className="btn gray sm" disabled={busy} onClick={() => runAct(() => api.roCopy(roId), 'Đã copy sang RO mới')}>⎘ Copy RO</button>
             <button className="btn gray sm" onClick={() => downloadCsv(`/ser-ro/${roId}/export`)}>Xuất CSV</button>
             {st !== 'FNS' && st !== 'RJCT' && (
-              <button className="btn danger sm" disabled={busy} onClick={() => runAct(() => api.roReject(roId, { rejectDate: new Date().toISOString(), rejectNote: 'Hủy qua React UI' }), 'Đã hủy RO')}>× Hủy RO</button>
+              <button className="btn danger sm" disabled={busy} onClick={() => runAct(() => api.roReject(roId, { rejectDate: new Date().toISOString(), rejectNote: 'Hủy qua giao diện' }), 'Đã hủy RO')}>× Hủy RO</button>
             )}
           </div>
 

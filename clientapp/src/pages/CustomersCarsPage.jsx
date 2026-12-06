@@ -1,3 +1,6 @@
+/**
+ * CustomersCarsPage.jsx — Quản lý hồ sơ Khách hàng & Xe dịch vụ (Ser_Customer / Ser_Car).
+ */
 import React, { useEffect, useState } from 'react'
 import { api, downloadCsv, fmtDate, fmtMoney, getSession } from '../api'
 import { Flash, Modal, Pager, PickerField, StatusBadge, getPropCI } from '../components/UiKit'

@@ -1,3 +1,6 @@
+/**
+ * WarrantyPage.jsx — Quản lý Báo cáo Bảo hành Đại lý & Nhà phân phối (Ser_ROWarrantyReport).
+ */
 import React, { useEffect, useState } from 'react'
 import { api, downloadCsv, fmtMoney } from '../api'
 import { Flash, Modal, Pager, PickerField, StatusBadge, getPropCI } from '../components/UiKit'

@@ -1,3 +1,7 @@
+/**
+ * api.js — Tầng giao tiếp REST API chuẩn hóa cho Hyundai Service Workshop Pro.
+ * Tự động gắn Bearer token, X-Dealer-Code và chuẩn hóa danh sách phân trang.
+ */
 const BASE = '/api/v1'
 const SESSION_KEY = 'miniservice_session_v1'
 
@@ -130,7 +134,7 @@ export const lookups = {
 
 export const api = {
   // Dashboard
-  dashboardLegacy: () => apiFetch('/dashboard'),
+  dashboardSummary: () => apiFetch('/dashboard'),
   dashboardCanonical: (dealerCode = '') => apiFetch('/ser-dashboard/dl' + qs({ dealerCode })),
   inventoryDashboard: () => apiFetch('/inventory/dashboard'),
 

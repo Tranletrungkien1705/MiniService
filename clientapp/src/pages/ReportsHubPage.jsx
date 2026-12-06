@@ -1,7 +1,34 @@
+/**
+ * ReportsHubPage.jsx — Trung tâm 52 Báo cáo Phân tích & Thống kê Xưởng Dịch vụ.
+ * Hỗ trợ phân loại theo nghiệp vụ (RO & Xưởng, Kho & Phụ tùng, Bảo hành, Khách hàng & Tài chính),
+ * chọn chế độ Đại lý / Hãng (HQ), xem trực tiếp bảng số liệu và xuất CSV.
+ */
 import React, { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { addDaysIso, api, downloadCsv, extractList, getSession, monthIso, todayIso } from '../api'
 import { REPORTS_CATALOG } from '../data/reportsCatalog'
 import { Flash, PickerField } from '../components/UiKit'
+
+const REPORT_CATEGORIES = [
+  { key: 'ALL', label: 'Tất cả' },
+  { key: 'RO', label: 'RO & Xưởng' },
+  { key: 'INV', label: 'Kho & PT' },
+  { key: 'WAR', label: 'Bảo hành' },
+  { key: 'CUS', label: 'KH & Tài chính' },
+]
+
+/**
+ * Xác định nhóm nghiệp vụ của báo cáo phục vụ lọc danh mục.
+ * @param {object} rpt
+ * @returns {'RO'|'INV'|'WAR'|'CUS'}
+ */
+function classifyReport(rpt) {
+  const s = `${rpt.code} ${rpt.title}`.toLowerCase()
+  if (s.includes('baohanh') || s.includes('bảo hành') || s.includes('warranty')) return 'WAR'
+  if (s.includes('inv') || s.includes('part') || s.includes('stock') || s.includes('phụ tùng') || s.includes('tồn kho') || s.includes('historycost')) return 'INV'
+  if (s.includes('customer') || s.includes('khách') || s.includes('debit') || s.includes('công nợ') || s.includes('campaign') || s.includes('chiến dịch') || s.includes('revenue') || s.includes('doanh thu')) return 'CUS'
+  return 'RO'
+}
 
 function detectRptPicker(name = '') {
   const n = name.toLowerCase()
@@ -38,23 +65,31 @@ function buildDefaultFilters(rpt, defaultDealer) {
 export default function ReportsHubPage() {
   const sess = getSession()
   const defaultDealer = sess?.dealerCode || 'VNN054'
+  const [searchParams] = useSearchParams()
   const [search, setSearch] = useState('')
-  const [wave, setWave] = useState('ALL')
-  const [selectedId, setSelectedId] = useState(REPORTS_CATALOG[0]?.id || '')
+  const [category, setCategory] = useState('ALL')
+  const [selectedId, setSelectedId] = useState(() => searchParams.get('rpt') || REPORTS_CATALOG[0]?.id || '')
   const [modeIdx, setModeIdx] = useState(0)
   const [filters, setFilters] = useState({})
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
   const [err, setErr] = useState('')
 
+  useEffect(() => {
+    const qRpt = searchParams.get('rpt')
+    if (qRpt && REPORTS_CATALOG.some(r => r.id === qRpt)) {
+      setSelectedId(qRpt)
+    }
+  }, [searchParams])
+
   const filteredList = useMemo(() => {
     const q = search.trim().toLowerCase()
     return REPORTS_CATALOG.filter(r => {
-      if (wave !== 'ALL' && r.wave !== wave) return false
+      if (category !== 'ALL' && classifyReport(r) !== category) return false
       if (!q) return true
       return r.code.toLowerCase().includes(q) || r.title.toLowerCase().includes(q) || r.path.toLowerCase().includes(q)
     })
-  }, [search, wave])
+  }, [search, category])
 
   const active = useMemo(() => REPORTS_CATALOG.find(r => r.id === selectedId) || filteredList[0], [selectedId, filteredList])
 
@@ -100,7 +135,7 @@ export default function ReportsHubPage() {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: 16, alignItems: 'start' }}>
       <div className="card" style={{ padding: 12, position: 'sticky', top: 68, maxHeight: 'calc(100vh - 90px)', display: 'flex', flexDirection: 'column' }}>
-        <h3 className="card-title" style={{ marginBottom: 8 }}>{REPORTS_CATALOG.length}/{REPORTS_CATALOG.length} Báo cáo Dịch vụ (SerRpt*)</h3>
+        <h3 className="card-title" style={{ marginBottom: 8 }}>{REPORTS_CATALOG.length} Báo cáo Quản trị Dịch vụ</h3>
         <input
           placeholder="Tìm tên hoặc mã báo cáo..."
           value={search}
@@ -108,9 +143,9 @@ export default function ReportsHubPage() {
           style={{ marginBottom: 8 }}
         />
         <div className="row" style={{ marginBottom: 8, flexWrap: 'wrap', gap: 4 }}>
-          {['ALL', 'W1', 'W2', 'W3', 'W4'].map(w => (
-            <button key={w} className={`btn xs ${wave === w ? '' : 'gray'}`} onClick={() => setWave(w)}>
-              {w === 'ALL' ? 'Tất cả' : w}
+          {REPORT_CATEGORIES.map(c => (
+            <button key={c.key} type="button" className={`btn xs ${category === c.key ? '' : 'gray'}`} onClick={() => setCategory(c.key)}>
+              {c.label}
             </button>
           ))}
         </div>
@@ -122,12 +157,12 @@ export default function ReportsHubPage() {
               onClick={() => setSelectedId(r.id)}
               style={{
                 textAlign: 'left', padding: '7px 9px', borderRadius: 6, border: '1px solid',
-                borderColor: active?.id === r.id ? 'var(--primary)' : 'transparent',
-                background: active?.id === r.id ? '#eff6ff' : 'transparent',
+                borderColor: active?.id === r.id ? 'var(--brand)' : 'transparent',
+                background: active?.id === r.id ? 'var(--brand-soft)' : 'transparent',
                 cursor: 'pointer'
               }}
             >
-              <div className="mono" style={{ fontWeight: 700, fontSize: 12, color: active?.id === r.id ? 'var(--primary)' : 'var(--ink)' }}>{r.code}</div>
+              <div className="mono" style={{ fontWeight: 700, fontSize: 12, color: active?.id === r.id ? 'var(--brand)' : 'var(--text)' }}>{r.code}</div>
               <div className="muted" style={{ fontSize: 11.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.title}</div>
             </button>
           ))}
@@ -140,7 +175,7 @@ export default function ReportsHubPage() {
             <div className="card-header">
               <div>
                 <h2 className="card-title">{active.title} <span className="pill">{active.code}</span></h2>
-                <div className="muted">API: <span className="mono">/api/v1{activePath}</span></div>
+                <div className="muted">Nguồn dữ liệu: <span className="mono">/api/v1{activePath}</span></div>
               </div>
               <div className="row">
                 {active.searchModes?.length > 1 && (
@@ -148,9 +183,9 @@ export default function ReportsHubPage() {
                     {active.searchModes.map((m, i) => <option key={m.path} value={i}>{m.label}</option>)}
                   </select>
                 )}
-                <button className="btn sm" onClick={() => runReport(active, filters, activePath)}>Chạy báo cáo</button>
+                <button type="button" className="btn sm" onClick={() => runReport(active, filters, activePath)}>Chạy báo cáo</button>
                 {active.exportPath && (
-                  <button className="btn ghost sm" onClick={() => downloadCsv(active.exportPath, filters)}>Xuất CSV</button>
+                  <button type="button" className="btn ghost sm" onClick={() => downloadCsv(active.exportPath, filters)}>Xuất CSV</button>
                 )}
               </div>
             </div>

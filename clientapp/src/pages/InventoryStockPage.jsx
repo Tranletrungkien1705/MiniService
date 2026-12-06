@@ -1,3 +1,6 @@
+/**
+ * InventoryStockPage.jsx — Quản lý Nhập kho, Xuất kho & Tồn kho Phụ tùng (Ser_Inv_StockIn / StockOut / Part).
+ */
 import React, { useEffect, useState } from 'react'
 import { api, downloadCsv, fmtDate, fmtMoney, getSession } from '../api'
 import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge, getPropCI } from '../components/UiKit'
