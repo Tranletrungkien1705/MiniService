@@ -1,0 +1,557 @@
+import React, { useEffect, useState } from 'react'
+import { api, downloadCsv, fmtDateTime, fmtMoney, getSession, localDtInput } from '../api'
+import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge, getPropCI } from '../components/UiKit'
+
+const emptySvcLine = () => ({
+  itemID: null, serCode: 'BD20K', serName: 'Bảo dưỡng định kỳ', price: 500000, vat: 10,
+  factor: 1, roType: 'BDD', expenseType: 'ROREPAIR', status: '0'
+})
+
+const emptyPartLine = () => ({
+  itemID: null, partID: '', partCode: '', vieName: '', quantity: 1, price: 0, vat: 10,
+  factor: 1, expenseType: 'ROREPAIR', flagPTC: '0'
+})
+
+export default function RepairOrdersPage() {
+  const sess = getSession()
+  const [rows, setRows] = useState([])
+  const [total, setTotal] = useState(0)
+  const [filter, setFilter] = useState({ plateNo: '', roNo: '', cusName: '', dealerCode: '', checkInDateFrom: '', checkInDateTo: '', ft_PageIndex: 0, ft_PageSize: 15 })
+  const [loading, setLoading] = useState(false)
+  const [msg, setMsg] = useState(null)
+  const [editModal, setEditModal] = useState(null) // null | { mode: 'create'|'edit', roData }
+  const [detailId, setDetailId] = useState(null)
+
+  const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 5000) }
+
+  const load = async (f = filter) => {
+    setLoading(true)
+    try {
+      const r = await api.roSearch(f)
+      setRows(r.items); setTotal(r.total)
+    } catch (e) { flash(false, e.message) }
+    finally { setLoading(false) }
+  }
+
+  useEffect(() => { load(filter) }, [filter.ft_PageIndex])
+
+  return (
+    <div>
+      <div className="card">
+        <div className="card-header">
+          <div>
+            <h2 className="card-title">Lệnh sửa chữa &amp; Báo giá xưởng (Ser_RO)</h2>
+            <div className="muted">Popup chọn Khách hàng &amp; Xe · Lưới Công việc &amp; Phụ tùng đa dòng tự tính VAT · Chuyển trạng thái RO · Tạo YC xuất kho</div>
+          </div>
+          <div className="row">
+            <button className="btn sm" onClick={() => setEditModal({ mode: 'create', roData: null })}>+ Tiếp nhận &amp; Lập Báo giá / RO</button>
+          </div>
+        </div>
+
+        <Flash msg={msg} onClose={() => setMsg(null)} />
+
+        <div className="filter-bar">
+          <div className="f-item"><label>Biển số (=)</label><input value={filter.plateNo} onChange={e => setFilter({ ...filter, plateNo: e.target.value })} placeholder="30K-..." /></div>
+          <div className="f-item"><label>Số RO (=)</label><input value={filter.roNo} onChange={e => setFilter({ ...filter, roNo: e.target.value })} placeholder="RO-..." /></div>
+          <div className="f-item"><label>Tên khách hàng</label><input value={filter.cusName} onChange={e => setFilter({ ...filter, cusName: e.target.value })} /></div>
+          <div className="f-item" style={{ minWidth: 185 }}><PickerField label="Đại lý" type="dealer" value={filter.dealerCode} onChange={v => setFilter({ ...filter, dealerCode: v })} /></div>
+          <div className="f-item"><label>Từ ngày</label><input type="date" value={filter.checkInDateFrom} onChange={e => setFilter({ ...filter, checkInDateFrom: e.target.value })} /></div>
+          <div className="f-item"><label>Đến ngày</label><input type="date" value={filter.checkInDateTo} onChange={e => setFilter({ ...filter, checkInDateTo: e.target.value })} /></div>
+          <button className="btn sm" onClick={() => { const nf = { ...filter, ft_PageIndex: 0 }; setFilter(nf); load(nf) }}>Tìm kiếm</button>
+          <button className="btn gray sm" onClick={() => { const nf = { plateNo: '', roNo: '', cusName: '', dealerCode: '', checkInDateFrom: '', checkInDateTo: '', ft_PageIndex: 0, ft_PageSize: 15 }; setFilter(nf); load(nf) }}>Làm mới</button>
+        </div>
+
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th><th>Số RO</th><th>Biển số</th><th>Khách hàng</th><th>Model</th><th>Đại lý</th>
+                <th className="right">Tổng sau VAT</th><th>Trạng thái</th><th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Đang tải...</td></tr>}
+              {!loading && rows.length === 0 && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Chưa có Lệnh sửa chữa nào.</td></tr>}
+              {!loading && rows.map(r => (
+                <tr key={r.roID} className="clickable" onClick={() => setDetailId(r.roID)}>
+                  <td className="mono">{r.roID}</td>
+                  <td className="mono"><b>{r.roNo}</b></td>
+                  <td className="mono"><b>{r.plateNo}</b></td>
+                  <td>{r.cusName}</td>
+                  <td>{r.modelName || '—'}</td>
+                  <td className="mono">{r.dealerCode}</td>
+                  <td className="right mono"><b>{fmtMoney(r.totalAfterVat)}</b></td>
+                  <td><StatusBadge value={r.status} text={`${r.status} · ${r.statusName}`} /></td>
+                  <td>
+                    <button className="btn ghost xs" onClick={e => { e.stopPropagation(); setDetailId(r.roID) }}>Chi tiết / Duyệt</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <Pager page={filter.ft_PageIndex + 1} pageSize={filter.ft_PageSize} total={total} onPage={p => setFilter({ ...filter, ft_PageIndex: p - 1 })} />
+      </div>
+
+      {editModal && (
+        <ROEditModal
+          mode={editModal.mode}
+          roData={editModal.roData}
+          defaultDealer={sess?.dealerCode || 'VNN054'}
+          onClose={() => setEditModal(null)}
+          onSaved={(savedId, message) => {
+            setEditModal(null)
+            flash(true, message)
+            load(filter)
+            if (savedId) setDetailId(savedId)
+          }}
+        />
+      )}
+
+      {detailId && (
+        <RODetailModal
+          roId={detailId}
+          onClose={() => setDetailId(null)}
+          onEdit={(roData) => { setDetailId(null); setEditModal({ mode: 'edit', roData }) }}
+          onChanged={(text) => { if (text) flash(true, text); load(filter) }}
+        />
+      )}
+    </div>
+  )
+}
+
+function ROEditModal({ mode, roData, defaultDealer, onClose, onSaved }) {
+  const h = roData?.ser_RO
+  const [form, setForm] = useState(() => h ? {
+    roID: h.roID,
+    carID: String(h.carID || ''),
+    cusID: String(h.cusID || ''),
+    cusName: h.cusName || '',
+    dealerCode: h.dealerCode || defaultDealer,
+    plateNo: h.plateNo || '',
+    frameNo: h.frameNo || '',
+    modelID: h.modelID || h.modelName || 'ACCENT',
+    modelName: h.modelName || '',
+    km: h.km || 20000,
+    checkInDate: h.checkInDate ? localDtInput(new Date(h.checkInDate)) : localDtInput(),
+    planedDeliveryDate: h.planedDeliveryDate ? localDtInput(new Date(h.planedDeliveryDate)) : localDtInput(new Date(Date.now() + 4 * 3600000)),
+    cusRequest: h.cusRequest || '',
+    carStatus: h.carStatus || '',
+    roType: h.roType || '',
+    receptionFNo: h.receptionFNo || '',
+    insuranceMienThuong: h.insuranceMienThuong || 0,
+    insuranceCheTai: h.insuranceCheTai || 0,
+  } : {
+    roID: null, carID: '', cusID: '', cusName: '', dealerCode: defaultDealer,
+    plateNo: '', frameNo: '', modelID: 'ACCENT', modelName: '',
+    km: 25000,
+    checkInDate: localDtInput(),
+    planedDeliveryDate: localDtInput(new Date(Date.now() + 4 * 3600000)),
+    cusRequest: 'Bảo dưỡng định kỳ + kiểm tra phanh gầm',
+    carStatus: 'Bình thường, đầy đủ phụ kiện',
+    roType: '', receptionFNo: '', insuranceMienThuong: 0, insuranceCheTai: 0,
+  })
+
+  const [svcs, setSvcs] = useState(() => h ? (roData.lst_Ser_ROServiceItems || []).map(s => ({
+    itemID: s.itemID, serCode: s.serCode || '', serName: s.serName || '', price: Number(s.price || 0),
+    vat: Number(s.vat ?? 10), factor: Number(s.factor ?? 1), roType: s.roType || 'BDD',
+    expenseType: s.expenseType || 'ROREPAIR', status: s.status || '0'
+  })) : [emptySvcLine()])
+
+  const [parts, setParts] = useState(() => h ? (roData.lst_Ser_ROPartItems || []).map(p => ({
+    itemID: p.itemID, partID: p.partID || '', partCode: p.partCode || '', vieName: p.vieName || '',
+    quantity: Number(p.quantity || 1), price: Number(p.price || 0), vat: Number(p.vat ?? 10),
+    factor: Number(p.factor ?? 1), expenseType: p.expenseType || 'ROREPAIR', flagPTC: p.flagPTC || '0'
+  })) : [])
+
+  const [picker, setPicker] = useState(null) // null | { kind: 'svc'|'part', multi: bool, rowIdx?: number }
+  const [err, setErr] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  // Tự động tính tổng tiền Công + Phụ tùng + VAT
+  const calc = (() => {
+    let laborBefore = 0, laborVat = 0, partBefore = 0, partVat = 0
+    svcs.forEach(s => {
+      if (!s.serName?.trim()) return
+      const b = (Number(s.price) || 0) * (Number(s.factor) || 1)
+      laborBefore += b
+      laborVat += b * ((Number(s.vat) || 0) / 100)
+    })
+    parts.forEach(p => {
+      if (!p.vieName?.trim() && !p.partCode?.trim()) return
+      const b = (Number(p.quantity) || 0) * (Number(p.price) || 0) * (Number(p.factor) || 1)
+      partBefore += b
+      partVat += b * ((Number(p.vat) || 0) / 100)
+    })
+    return {
+      laborBefore, laborVat, laborAfter: laborBefore + laborVat,
+      partBefore, partVat, partAfter: partBefore + partVat,
+      totalBefore: laborBefore + partBefore,
+      totalVat: laborVat + partVat,
+      totalAfter: laborBefore + laborVat + partBefore + partVat,
+    }
+  })()
+
+  const handleSubmit = async (e) => {
+    e.preventDefault(); setErr('')
+    if (!form.carID || !form.cusID) return setErr('Vui lòng chọn Khách hàng & Xe qua nút Chọn.')
+    const validSvcs = svcs.filter(s => s.serName?.trim())
+    const validParts = parts.filter(p => p.vieName?.trim() || p.partID)
+    if (validSvcs.length === 0 && validParts.length === 0) return setErr('Cần ít nhất 1 dòng Công việc hoặc Phụ tùng.')
+
+    setSaving(true)
+    try {
+      const payload = {
+        ser_RO: {
+          roID: form.roID ? Number(form.roID) : null,
+          carID: Number(form.carID),
+          cusID: Number(form.cusID),
+          cusName: form.cusName || 'Khách hàng',
+          dealerCode: form.dealerCode || defaultDealer,
+          plateNo: form.plateNo,
+          frameNo: form.frameNo || 'VIN-DEMO',
+          modelID: form.modelID || form.modelName || 'MODEL',
+          modelName: form.modelName || form.modelID,
+          km: Number(form.km) || 0,
+          checkInDate: form.checkInDate,
+          planedDeliveryDate: form.planedDeliveryDate,
+          cusRequest: form.cusRequest,
+          carStatus: form.carStatus,
+          roType: form.roType || null,
+          receptionFNo: form.receptionFNo?.trim() || null,
+          insuranceMienThuong: Number(form.insuranceMienThuong) || 0,
+          insuranceCheTai: Number(form.insuranceCheTai) || 0,
+        },
+        lst_Ser_ROServiceItems: validSvcs.map(s => ({
+          itemID: s.itemID || null,
+          serCode: s.serCode?.trim() || 'CV01',
+          serName: s.serName.trim(),
+          price: Number(s.price) || 0,
+          factor: Number(s.factor) || 1,
+          vat: Number(s.vat) || 0,
+          roType: s.roType || 'BDD',
+          expenseType: s.expenseType || 'ROREPAIR',
+          status: s.status || '0',
+        })),
+        lst_Ser_ROPartItems: validParts.map(p => ({
+          itemID: p.itemID || null,
+          partID: p.partID ? Number(p.partID) : null,
+          partCode: p.partCode?.trim() || 'PT-CUSTOM',
+          vieName: p.vieName.trim(),
+          quantity: Number(p.quantity) || 1,
+          price: Number(p.price) || 0,
+          factor: Number(p.factor) || 1,
+          vat: Number(p.vat) || 0,
+          expenseType: p.expenseType || 'ROREPAIR',
+          flagPTC: p.flagPTC === '1' ? '1' : '0',
+        })),
+      }
+      const res = mode === 'edit' ? await api.roUpdate(payload) : await api.roCreate(payload)
+      const savedRo = res?.data?.ser_RO
+      onSaved(savedRo?.roID, res?.message || `Đã lưu RO ${savedRo?.roNo || ''} thành công!`)
+    } catch (ex) { setErr(ex.message) }
+    finally { setSaving(false) }
+  }
+
+  return (
+    <Modal
+      title={mode === 'edit' ? `Cập nhật Lệnh sửa chữa #${form.roID} (${h?.roNo})` : 'Tiếp nhận xe & Lập Báo giá / Lệnh sửa chữa (Ser_RO)'}
+      size="xl"
+      onClose={onClose}
+      footer={
+        <>
+          <span className="muted" style={{ marginRight: 'auto' }}>
+            Công: <b>{fmtMoney(calc.laborAfter)}</b> · PT: <b>{fmtMoney(calc.partAfter)}</b> · VAT: <b>{fmtMoney(calc.totalVat)}</b> · <span style={{ color: 'var(--primary)', fontSize: 14 }}>Tổng sau VAT: <b>{fmtMoney(calc.totalAfter)}</b></span>
+          </span>
+          <button type="button" className="btn gray" onClick={onClose}>Hủy</button>
+          <button type="submit" form="ro-edit-form" className="btn" disabled={saving}>{saving ? 'Đang lưu...' : 'Lưu Lệnh sửa chữa'}</button>
+        </>
+      }
+    >
+      <form id="ro-edit-form" onSubmit={handleSubmit}>
+        {err && <Flash msg={{ ok: false, text: err }} onClose={() => setErr('')} />}
+
+        <div className="form-grid">
+          <PickerField label="Khách hàng & Xe (CarID)" type="customerCar" required value={form.carID}
+            onChange={v => setForm({ ...form, carID: v })}
+            onPickRow={row => setForm(f => ({
+              ...f,
+              carID: String(getPropCI(row, 'carID') ?? f.carID),
+              cusID: String(getPropCI(row, 'cusID') ?? f.cusID),
+              cusName: getPropCI(row, 'cusName') || f.cusName,
+              plateNo: getPropCI(row, 'plateNo') || f.plateNo,
+              frameNo: getPropCI(row, 'frameNo') || f.frameNo,
+              modelID: getPropCI(row, 'modelID') || getPropCI(row, 'modelName') || f.modelID,
+              modelName: getPropCI(row, 'modelName') || f.modelName,
+              dealerCode: getPropCI(row, 'dealerCode') || f.dealerCode,
+              km: getPropCI(row, 'currentKm') || f.km,
+            }))}
+          />
+          <div><label>Biển số / Khách hàng</label><input readOnly value={form.plateNo ? `${form.plateNo} · ${form.cusName} (${form.modelName})` : 'Chưa chọn xe'} /></div>
+          <PickerField label="Đại lý" type="dealer" value={form.dealerCode} onChange={v => setForm({ ...form, dealerCode: v })} />
+          <div><label>Số KM hiện tại *</label><input type="number" required value={form.km} onChange={e => setForm({ ...form, km: e.target.value })} /></div>
+          <div><label>Ngày vào xưởng *</label><input type="datetime-local" required value={form.checkInDate} onChange={e => setForm({ ...form, checkInDate: e.target.value })} /></div>
+          <div><label>Dự kiến giao xe *</label><input type="datetime-local" required value={form.planedDeliveryDate} onChange={e => setForm({ ...form, planedDeliveryDate: e.target.value })} /></div>
+          <div><label>Yêu cầu của khách hàng</label><input value={form.cusRequest} onChange={e => setForm({ ...form, cusRequest: e.target.value })} /></div>
+          <div><label>Tình trạng xe khi nhận</label><input value={form.carStatus} onChange={e => setForm({ ...form, carStatus: e.target.value })} /></div>
+          <div>
+            <label>Loại RO</label>
+            <select value={form.roType} onChange={e => setForm({ ...form, roType: e.target.value })}>
+              <option value="">Thường</option>
+              <option value="PDI">PDI</option>
+            </select>
+          </div>
+          <div><label>Miễn thường BH</label><input type="number" value={form.insuranceMienThuong} onChange={e => setForm({ ...form, insuranceMienThuong: e.target.value })} /></div>
+          <div><label>Chế tài BH</label><input type="number" value={form.insuranceCheTai} onChange={e => setForm({ ...form, insuranceCheTai: e.target.value })} /></div>
+          <div><label>Số phiếu tiếp nhận</label><input value={form.receptionFNo} onChange={e => setForm({ ...form, receptionFNo: e.target.value })} /></div>
+        </div>
+
+        {/* Lưới Công việc */}
+        <div className="section-h">
+          <span>1. Hạng mục Công việc sửa chữa ({svcs.length} dòng)</span>
+          <div className="row">
+            <button type="button" className="btn ghost sm" onClick={() => setPicker({ kind: 'svc', multi: true })}>+ Chọn Công việc (Popup)</button>
+            <button type="button" className="btn gray sm" onClick={() => setSvcs([...svcs, emptySvcLine()])}>+ Thêm dòng trống</button>
+          </div>
+        </div>
+        <div className="table-wrap" style={{ marginBottom: 12 }}>
+          <table>
+            <thead>
+              <tr>
+                <th style={{ width: 130 }}>Mã CV</th>
+                <th>Tên công việc *</th>
+                <th style={{ width: 120 }}>Đơn giá</th>
+                <th style={{ width: 70 }}>VAT%</th>
+                <th style={{ width: 90 }}>Loại SC</th>
+                <th style={{ width: 125 }}>Đối tượng</th>
+                <th className="right" style={{ width: 125 }}>Sau VAT</th>
+                <th style={{ width: 38 }}></th>
+              </tr>
+            </thead>
+            <tbody>
+              {svcs.map((s, i) => {
+                const after = (Number(s.price) || 0) * (Number(s.factor) || 1) * (1 + (Number(s.vat) || 0) / 100)
+                return (
+                  <tr key={i}>
+                    <td>
+                      <div className="picker-box">
+                        <input value={s.serCode} onChange={e => setSvcs(p => p.map((x, j) => j === i ? { ...x, serCode: e.target.value } : x))} />
+                        <button type="button" className="btn ghost xs" onClick={() => setPicker({ kind: 'svc', multi: false, rowIdx: i })}>…</button>
+                      </div>
+                    </td>
+                    <td><input style={{ width: '100%' }} value={s.serName} onChange={e => setSvcs(p => p.map((x, j) => j === i ? { ...x, serName: e.target.value } : x))} /></td>
+                    <td><input type="number" style={{ width: 110 }} value={s.price} onChange={e => setSvcs(p => p.map((x, j) => j === i ? { ...x, price: e.target.value } : x))} /></td>
+                    <td><input type="number" style={{ width: 62 }} value={s.vat} onChange={e => setSvcs(p => p.map((x, j) => j === i ? { ...x, vat: e.target.value } : x))} /></td>
+                    <td>
+                      <select value={s.roType} onChange={e => setSvcs(p => p.map((x, j) => j === i ? { ...x, roType: e.target.value } : x))}>
+                        <option value="BDD">BDD</option><option value="SCC">SCC</option><option value="SCD">SCD</option><option value="SCS">SCS</option><option value="SPK">SPK</option><option value="PDI">PDI</option>
+                      </select>
+                    </td>
+                    <td>
+                      <select value={s.expenseType} onChange={e => setSvcs(p => p.map((x, j) => j === i ? { ...x, expenseType: e.target.value } : x))}>
+                        <option value="ROREPAIR">ROREPAIR</option><option value="ROINSURANCE">ROINSURANCE</option><option value="ROWARRANTY">ROWARRANTY</option><option value="LOCAL">LOCAL</option>
+                      </select>
+                    </td>
+                    <td className="right mono"><b>{fmtMoney(after)}</b></td>
+                    <td><button type="button" className="btn danger xs" onClick={() => setSvcs(p => p.filter((_, j) => j !== i))}>×</button></td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Lưới Phụ tùng */}
+        <div className="section-h">
+          <span>2. Hạng mục Phụ tùng xuất xưởng ({parts.length} dòng)</span>
+          <div className="row">
+            <button type="button" className="btn ghost sm" onClick={() => setPicker({ kind: 'part', multi: true })}>+ Chọn nhiều Phụ tùng (Popup)</button>
+            <button type="button" className="btn gray sm" onClick={() => setParts([...parts, emptyPartLine()])}>+ Thêm dòng PT</button>
+          </div>
+        </div>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style={{ width: 150 }}>Mã PT</th>
+                <th>Tên phụ tùng *</th>
+                <th style={{ width: 75 }}>SL</th>
+                <th style={{ width: 120 }}>Đơn giá</th>
+                <th style={{ width: 70 }}>VAT%</th>
+                <th style={{ width: 125 }}>Đối tượng</th>
+                <th className="center" style={{ width: 45 }}>PTC</th>
+                <th className="right" style={{ width: 125 }}>Sau VAT</th>
+                <th style={{ width: 38 }}></th>
+              </tr>
+            </thead>
+            <tbody>
+              {parts.length === 0 && <tr><td colSpan={9} className="center muted">Chưa chọn phụ tùng — bấm "+ Chọn nhiều Phụ tùng (Popup)" để thêm nhanh.</td></tr>}
+              {parts.map((p, i) => {
+                const after = (Number(p.quantity) || 0) * (Number(p.price) || 0) * (1 + (Number(p.vat) || 0) / 100)
+                return (
+                  <tr key={i}>
+                    <td>
+                      <div className="picker-box">
+                        <input value={p.partCode} onChange={e => setParts(prev => prev.map((x, j) => j === i ? { ...x, partCode: e.target.value } : x))} placeholder="Mã PT" />
+                        <button type="button" className="btn ghost xs" onClick={() => setPicker({ kind: 'part', multi: false, rowIdx: i })}>…</button>
+                      </div>
+                    </td>
+                    <td><input style={{ width: '100%' }} value={p.vieName} onChange={e => setParts(prev => prev.map((x, j) => j === i ? { ...x, vieName: e.target.value } : x))} placeholder="Tên phụ tùng" /></td>
+                    <td><input type="number" step="0.01" min="0.01" style={{ width: 68 }} value={p.quantity} onChange={e => setParts(prev => prev.map((x, j) => j === i ? { ...x, quantity: e.target.value } : x))} /></td>
+                    <td><input type="number" style={{ width: 110 }} value={p.price} onChange={e => setParts(prev => prev.map((x, j) => j === i ? { ...x, price: e.target.value } : x))} /></td>
+                    <td><input type="number" style={{ width: 62 }} value={p.vat} onChange={e => setParts(prev => prev.map((x, j) => j === i ? { ...x, vat: e.target.value } : x))} /></td>
+                    <td>
+                      <select value={p.expenseType} onChange={e => setParts(prev => prev.map((x, j) => j === i ? { ...x, expenseType: e.target.value } : x))}>
+                        <option value="ROREPAIR">ROREPAIR</option><option value="ROINSURANCE">ROINSURANCE</option><option value="ROWARRANTY">ROWARRANTY</option><option value="LOCAL">LOCAL</option>
+                      </select>
+                    </td>
+                    <td className="center"><input type="checkbox" checked={p.flagPTC === '1'} onChange={e => setParts(prev => prev.map((x, j) => j === i ? { ...x, flagPTC: e.target.checked ? '1' : '0' } : x))} /></td>
+                    <td className="right mono"><b>{fmtMoney(after)}</b></td>
+                    <td><button type="button" className="btn danger xs" onClick={() => setParts(prev => prev.filter((_, j) => j !== i))}>×</button></td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="summary-bar">
+          <div className="sb-item"><span className="sb-k">Tiền công trước VAT</span><span className="sb-v">{fmtMoney(calc.laborBefore)}</span></div>
+          <div className="sb-item"><span className="sb-k">Tiền phụ tùng trước VAT</span><span className="sb-v">{fmtMoney(calc.partBefore)}</span></div>
+          <div className="sb-item"><span className="sb-k">Tổng VAT</span><span className="sb-v">{fmtMoney(calc.totalVat)}</span></div>
+          <div className="sb-item"><span className="sb-k">TỔNG CỘNG SAU VAT</span><span className="sb-v" style={{ color: 'var(--primary)' }}>{fmtMoney(calc.totalAfter)}</span></div>
+        </div>
+      </form>
+
+      {picker && (
+        <PopupPickerModal
+          type={picker.kind === 'svc' ? 'service' : 'part'}
+          multi={picker.multi}
+          onClose={() => setPicker(null)}
+          onSelect={(sel) => {
+            const arr = Array.isArray(sel) ? sel : [sel]
+            if (picker.kind === 'svc') {
+              const mapped = arr.map(r => ({
+                itemID: null,
+                serCode: getPropCI(r, 'serCode') || '',
+                serName: getPropCI(r, 'serName') || '',
+                price: Number(getPropCI(r, 'price') ?? 500000),
+                vat: Number(getPropCI(r, 'vat') ?? 10),
+                factor: 1,
+                roType: getPropCI(r, 'roType') || 'BDD',
+                expenseType: 'ROREPAIR',
+                status: '0'
+              }))
+              if (picker.multi) setSvcs(prev => [...prev, ...mapped])
+              else setSvcs(prev => prev.map((x, j) => j === picker.rowIdx ? { ...x, ...mapped[0], itemID: x.itemID } : x))
+            } else {
+              const mapped = arr.map(r => ({
+                itemID: null,
+                partID: getPropCI(r, 'partID') || '',
+                partCode: getPropCI(r, 'partCode') || '',
+                vieName: getPropCI(r, 'vieName') || '',
+                quantity: 1,
+                price: Number(getPropCI(r, 'price') ?? 0),
+                vat: Number(getPropCI(r, 'vat') ?? 10),
+                factor: 1,
+                expenseType: 'ROREPAIR',
+                flagPTC: '0'
+              }))
+              if (picker.multi) setParts(prev => [...prev, ...mapped])
+              else setParts(prev => prev.map((x, j) => j === picker.rowIdx ? { ...x, ...mapped[0], itemID: x.itemID } : x))
+            }
+          }}
+        />
+      )}
+    </Modal>
+  )
+}
+
+function RODetailModal({ roId, onClose, onEdit, onChanged }) {
+  const [ro, setRo] = useState(null)
+  const [msg, setMsg] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  const load = async () => {
+    try { setRo(await api.roGet(roId)) }
+    catch (e) { setMsg({ ok: false, text: e.message }) }
+  }
+  useEffect(() => { load() }, [roId])
+
+  const runAct = async (fn, okText) => {
+    setBusy(true); setMsg(null)
+    try {
+      const r = await fn()
+      const text = r?.message || okText
+      setMsg({ ok: true, text })
+      await load()
+      onChanged(text)
+    } catch (e) { setMsg({ ok: false, text: e.message }) }
+    finally { setBusy(false) }
+  }
+
+  const h = ro?.ser_RO
+  const s = ro?.summary
+  const st = (h?.status || '').toUpperCase()
+
+  return (
+    <Modal title={h ? `Chi tiết RO #${h.roID} — ${h.roNo}` : `Chi tiết RO #${roId}`} size="xl" onClose={onClose}>
+      <Flash msg={msg} onClose={() => setMsg(null)} />
+      {!ro ? <div className="muted">Đang tải chi tiết Lệnh sửa chữa...</div> : (
+        <>
+          <div className="dl">
+            <div className="dl-item"><span className="k">Số RO / Trạng thái</span><span className="v"><span className="mono">{h.roNo}</span> <StatusBadge value={h.status} text={`${h.status} · ${h.statusName}`} /></span></div>
+            <div className="dl-item"><span className="k">Biển số / Model / VIN</span><span className="v mono">{h.plateNo} · {h.modelName} · {h.frameNo}</span></div>
+            <div className="dl-item"><span className="k">Khách hàng / KM</span><span className="v">{h.cusName} · {h.km} km</span></div>
+            <div className="dl-item"><span className="k">Tổng sau VAT</span><span className="v" style={{ color: 'var(--primary)' }}>{fmtMoney(s?.totalAfterVat)}</span></div>
+            <div className="dl-item"><span className="k">Khách hàng trả</span><span className="v">{fmtMoney(s?.customerPayment)}</span></div>
+            <div className="dl-item"><span className="k">YC Xuất kho (StockOutOrderID)</span><span className="v mono">{h.stockOutOrderID || 'Chưa tạo'}</span></div>
+          </div>
+
+          <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginBottom: 14, padding: 10, background: '#f8fafc', borderRadius: 8, border: '1px solid var(--border)' }}>
+            <button className="btn ghost sm" onClick={() => onEdit(ro)}>✎ Sửa RO (Đa dòng)</button>
+            <button className="btn gray sm" disabled={busy} onClick={() => runAct(() => api.roToResponding(roId), 'Chuyển trạng thái WAIT')}>→ Chờ KH (WAIT)</button>
+            <button className="btn gray sm" disabled={busy} onClick={() => runAct(() => api.roToWait4Part(roId), 'Chuyển chờ PT (PNDG)')}>→ Chờ PT (PNDG)</button>
+            <button className="btn sm" disabled={busy} onClick={() => runAct(() => api.roCreateRo(roId), 'Đã lập Lệnh SC (RPR)')}>▶ Lập Lệnh SC (CreateRODL)</button>
+            <button className="btn ghost sm" disabled={busy} onClick={() => runAct(() => api.roServiceItemsOk(roId, (ro.lst_Ser_ROServiceItems || []).map(x => ({ itemID: x.itemID, status: '1', result: 'OK' }))), 'Đã hoàn thành công việc')}>✓ Hoàn thành CV</button>
+            <button className="btn ghost sm" disabled={busy} onClick={() => runAct(() => api.roCheckEnd(roId), 'Đã kiểm tra cuối (CEND)')}>✓ Kiểm tra cuối (CEND)</button>
+            <button className="btn ghost sm" disabled={busy} onClick={() => runAct(() => api.roUpdateMaintance({ roID: roId, reminderMaintanceDate: new Date(Date.now() + 90 * 86400000).toISOString(), reminderMaintanceKm: (h.km || 0) + 5000, workDoneSoon: 'Bảo dưỡng định kỳ cấp tiếp theo' }), 'Đã cập nhật Nhắc bảo dưỡng')}>📅 Nhắc bảo dưỡng</button>
+            <button className="btn success sm" disabled={busy} onClick={() => runAct(() => api.roPaid({ roID: roId, amountDiscountOther: 0, amountFromMC: 0 }), 'Đã thanh toán (PAID)')}>₫ Thanh toán (PAID)</button>
+            <button className="btn success sm" disabled={busy} onClick={() => runAct(() => api.roFinish(roId), 'Đã giao xe - Hoàn tất (FNS)')}>★ Giao xe (FNS)</button>
+            <button className="btn ghost sm" disabled={busy} onClick={() => runAct(() => api.roStockOutOrder(roId), 'Đã tạo/lấy Phiếu YC xuất kho')}>📦 Tạo YC Xuất kho</button>
+            <button className="btn gray sm" disabled={busy} onClick={() => runAct(() => api.roCopy(roId), 'Đã copy sang RO mới')}>⎘ Copy RO</button>
+            <button className="btn gray sm" onClick={() => downloadCsv(`/ser-ro/${roId}/export`)}>Xuất CSV</button>
+            {st !== 'FNS' && st !== 'RJCT' && (
+              <button className="btn danger sm" disabled={busy} onClick={() => runAct(() => api.roReject(roId, { rejectDate: new Date().toISOString(), rejectNote: 'Hủy qua React UI' }), 'Đã hủy RO')}>× Hủy RO</button>
+            )}
+          </div>
+
+          <div className="section-h">Công việc sửa chữa ({ro.lst_Ser_ROServiceItems?.length || 0})</div>
+          <div className="table-wrap" style={{ marginBottom: 12 }}>
+            <table>
+              <thead><tr><th>Mã CV</th><th>Tên công việc</th><th>Loại</th><th>Đối tượng</th><th>TT</th><th className="right">Đơn giá</th><th className="right">VAT%</th><th className="right">Sau VAT</th></tr></thead>
+              <tbody>
+                {(ro.lst_Ser_ROServiceItems || []).map(l => (
+                  <tr key={l.itemID}><td className="mono">{l.serCode}</td><td>{l.serName}</td><td>{l.roType}</td><td>{l.expenseType}</td><td>{l.status === '1' ? 'OK' : 'Chưa'}</td><td className="right">{fmtMoney(l.price)}</td><td className="right">{l.vat}%</td><td className="right mono"><b>{fmtMoney(l.afterVat)}</b></td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="section-h">Phụ tùng xuất xưởng ({ro.lst_Ser_ROPartItems?.length || 0})</div>
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Mã PT</th><th>Tên phụ tùng</th><th>Đối tượng</th><th className="right">SL</th><th className="right">Đơn giá</th><th className="right">VAT%</th><th className="right">Sau VAT</th></tr></thead>
+              <tbody>
+                {(ro.lst_Ser_ROPartItems || []).length === 0 && <tr><td colSpan={7} className="center muted">Không có phụ tùng.</td></tr>}
+                {(ro.lst_Ser_ROPartItems || []).map(p => (
+                  <tr key={p.itemID}><td className="mono">{p.partCode}</td><td>{p.vieName}</td><td>{p.expenseType}</td><td className="right">{p.quantity}</td><td className="right">{fmtMoney(p.price)}</td><td className="right">{p.vat}%</td><td className="right mono"><b>{fmtMoney(p.afterVat)}</b></td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </Modal>
+  )
+}

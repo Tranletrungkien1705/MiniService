@@ -1,10 +1,231 @@
-// Lớp gọi API v1 (JSON). Mọi màn hình React dùng chung → dễ soi API.
-const BASE = '/api/v1';
-export let lastApi = { path: '—' };
-export async function api(path, opts) {
-  lastApi.path = (opts?.method || 'GET') + ' ' + BASE + path;
-  const r = await fetch(BASE + path, { headers: { 'Content-Type': 'application/json' }, ...opts });
-  if (!r.ok) { let e; try { e = await r.json(); } catch { e = { error: r.status }; } throw new Error(e.error || e.msg || ('HTTP ' + r.status)); }
-  return r.status === 204 ? null : r.json();
+const BASE = '/api/v1'
+const SESSION_KEY = 'miniservice_session_v1'
+
+export function getSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch { return null }
 }
-export const fmtM = n => (n || 0).toLocaleString('vi-VN') + 'đ';
+
+export function setSession(sess) {
+  try {
+    if (!sess) localStorage.removeItem(SESSION_KEY)
+    else localStorage.setItem(SESSION_KEY, JSON.stringify(sess))
+  } catch {}
+}
+
+export function qs(params = {}) {
+  const sp = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && String(v).trim() !== '') {
+      sp.set(k, String(v).trim())
+    }
+  }
+  const s = sp.toString()
+  return s ? `?${s}` : ''
+}
+
+export let lastApi = { path: '—' }
+
+export async function apiFetch(path, opts = {}) {
+  const url = path.startsWith('/api/') ? path : BASE + path
+  lastApi.path = `${opts.method || 'GET'} ${url}`
+  const sess = getSession()
+  const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) }
+  if (sess?.token) headers['Authorization'] = `Bearer ${sess.token}`
+  if (sess?.dealerCode && sess.dealerCode.toUpperCase() !== 'HTC' && !opts.skipDealerHeader) {
+    headers['X-Dealer-Code'] = sess.dealerCode
+  }
+  const res = await fetch(url, {
+    credentials: 'same-origin',
+    ...opts,
+    headers,
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
+  })
+  const text = await res.text()
+  let data = null
+  try { data = text ? JSON.parse(text) : null } catch { data = text }
+  if (!res.ok || (data && typeof data === 'object' && data.ok === false)) {
+    const code = data?.errorCode ? `[${data.errorCode}] ` : ''
+    const msg = data?.error || data?.message || data?.title || (typeof data === 'string' && data) || `Lỗi HTTP ${res.status}`
+    throw new Error(code + msg)
+  }
+  return data
+}
+
+export function extractList(data) {
+  if (!data) return { items: [], total: 0, page: 1, pageSize: 20 }
+  if (Array.isArray(data)) return { items: data, total: data.length, page: 1, pageSize: data.length || 20 }
+  const inner = (data.data && typeof data.data === 'object' && !Array.isArray(data.data)) ? data.data : data
+  let items = null
+  if (Array.isArray(data.data)) items = data.data
+  else items = inner.items || inner.Items || inner.data || inner.Data || inner.rows || inner.Rows || inner.results || null
+
+  if (!Array.isArray(items) && inner && typeof inner === 'object') {
+    for (const k of Object.keys(inner)) {
+      if (Array.isArray(inner[k])) { items = inner[k]; break }
+    }
+  }
+  if (!Array.isArray(items)) items = []
+  const total = inner?.itemCount ?? inner?.ItemCount ?? inner?.total ?? inner?.Total ?? inner?.totalCount ?? items.length
+  const page = (inner?.pageIndex ?? inner?.PageIndex ?? 0) + 1
+  const pageSize = inner?.pageSize ?? inner?.PageSize ?? 20
+  return { items, total, page, pageSize, raw: data }
+}
+
+export function downloadCsv(path, params = {}) {
+  const url = (path.startsWith('/api/') ? path : BASE + path) + qs(params)
+  window.open(url, '_blank')
+}
+
+export function fmtMoney(n) {
+  if (n === null || n === undefined || n === '') return '—'
+  const v = Number(n)
+  return Number.isNaN(v) ? String(n) : v.toLocaleString('vi-VN') + ' đ'
+}
+
+export function fmtNum(n) {
+  if (n === null || n === undefined || n === '') return '—'
+  const v = Number(n)
+  return Number.isNaN(v) ? String(n) : v.toLocaleString('vi-VN')
+}
+
+export function fmtDate(s) {
+  if (!s) return '—'
+  const d = new Date(s)
+  return Number.isNaN(d.getTime()) ? String(s) : d.toLocaleDateString('vi-VN')
+}
+
+export function fmtDateTime(s) {
+  if (!s) return '—'
+  const d = new Date(s)
+  return Number.isNaN(d.getTime()) ? String(s) : d.toLocaleString('vi-VN')
+}
+
+export function todayIso() { return new Date().toISOString().slice(0, 10) }
+export function monthIso() { return new Date().toISOString().slice(0, 7) }
+export function addDaysIso(days) {
+  const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().slice(0, 10)
+}
+export function localDtInput(date = new Date()) {
+  const d = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+  return d.toISOString().slice(0, 16)
+}
+
+// Lookups cho Popup Picker toàn hệ thống MiniService
+export const lookups = {
+  dealers: (q = '') => apiFetch('/mst-dealer/search' + qs({ dealerName: q || undefined, ft_PageIndex: 0, ft_PageSize: 50 })).then(extractList),
+  customers: (q = '') => apiFetch('/ser-customer/search-dl' + qs({ cusName: q || undefined, ft_PageIndex: 0, ft_PageSize: 50 })).then(extractList),
+  customerCars: (q = '') => apiFetch('/ser-customer/customer-car/search-all-dl' + qs({ plateNo: undefined, cusName: q || undefined, ft_PageIndex: 0, ft_PageSize: 50 })).then(extractList),
+  parts: (q = '') => apiFetch('/ser-mst-part/search-dl' + qs({ vieName: q || undefined, isActive: '1', ft_PageIndex: 0, ft_PageSize: 60 })).then(extractList),
+  services: (q = '') => apiFetch('/ser-mst-service/search-dl' + qs({ serName: q || undefined, isActive: '1', ft_PageIndex: 0, ft_PageSize: 60 })).then(extractList),
+  suppliers: (q = '') => apiFetch('/ser-mst-supplier/search-dl' + qs({ supplierName: q || undefined, isActive: '1', ft_PageIndex: 0, ft_PageSize: 50 })).then(extractList),
+  cavities: (q = '') => apiFetch('/ser-cavity/search-dl' + qs({ cavityName: q || undefined, isActive: '1', ft_PageIndex: 0, ft_PageSize: 50 })).then(extractList),
+  models: (q = '') => apiFetch('/mst-car-model-std/search' + qs({ modelName: q || undefined, ft_PageIndex: 0, ft_PageSize: 50 })).then(extractList),
+  provinces: (q = '') => apiFetch('/mst-province/search' + qs({ provinceName: q || undefined, ft_PageIndex: 0, ft_PageSize: 80 })).then(extractList),
+  ros: (q = '') => apiFetch('/ser-ro/search-stockout-dl' + qs({ cusName: q || undefined, ft_PageIndex: 0, ft_PageSize: 50 })).then(extractList),
+  stockOutOrders: (q = '') => apiFetch('/ser-inv-stock-out-order/search-dl' + qs({ stockOutOrderNo: q || undefined, ft_PageIndex: 0, ft_PageSize: 50 })).then(extractList),
+}
+
+export const api = {
+  // Dashboard
+  dashboardLegacy: () => apiFetch('/dashboard'),
+  dashboardCanonical: (dealerCode = '') => apiFetch('/ser-dashboard/dl' + qs({ dealerCode })),
+  inventoryDashboard: () => apiFetch('/inventory/dashboard'),
+
+  // Lệnh sửa chữa (Ser_RO)
+  roSearch: (f) => apiFetch('/ser-ro/search-stockout-dl' + qs(f)).then(extractList),
+  roGet: (id) => apiFetch(`/ser-ro/${id}`).then(r => r.data),
+  roCreate: (b) => apiFetch('/ser-ro/create', { method: 'POST', body: b }),
+  roUpdate: (b) => apiFetch('/ser-ro/update', { method: 'PUT', body: b }),
+  roDelete: (id) => apiFetch(`/ser-ro/${id}`, { method: 'DELETE' }),
+  roCopy: (id) => apiFetch(`/ser-ro/${id}/copy`, { method: 'POST' }),
+  roStockOutOrder: (id) => apiFetch(`/ser-ro/${id}/stockout-order`, { method: 'POST' }),
+  roToResponding: (id) => apiFetch(`/ser-ro/${id}/status/not-responding`, { method: 'POST' }),
+  roToWait4Part: (id) => apiFetch(`/ser-ro/${id}/status/wait4part`, { method: 'POST' }),
+  roCreateRo: (id) => apiFetch(`/ser-ro/${id}/create-ro`, { method: 'POST' }),
+  roCheckEnd: (id) => apiFetch(`/ser-ro/${id}/status/check-end`, { method: 'POST' }),
+  roPaid: (b) => apiFetch('/ser-ro/status/paid', { method: 'POST', body: b }),
+  roFinish: (id) => apiFetch(`/ser-ro/${id}/status/finished`, { method: 'POST' }),
+  roReject: (id, b) => apiFetch(`/ser-ro/${id}/status/reject`, { method: 'POST', body: b }),
+  roServiceItemsOk: (id, items) => apiFetch(`/ser-ro/${id}/service-items-status`, { method: 'POST', body: items }),
+  roUpdateMaintance: (b) => apiFetch('/ser-ro/update-maintance', { method: 'POST', body: b }),
+  roUpdateRoMeta: (b) => apiFetch('/ser-ro/update-ro', { method: 'POST', body: b }),
+
+  // Nhập kho phụ tùng (Ser_Inv_StockIn)
+  stockInSearch: (f) => apiFetch('/ser-inv-stockin/search-dl' + qs(f)).then(extractList),
+  stockInMaxNo: (dealerCode) => apiFetch('/ser-inv-stockin/max-stockin-no' + qs({ dealerCode })),
+  stockInGet: (id) => apiFetch(`/ser-inv-stockin/${id}`).then(r => r.data),
+  stockInCreate: (b) => apiFetch('/ser-inv-stockin/create', { method: 'POST', body: b }),
+  stockInUpdate: (b) => apiFetch('/ser-inv-stockin/update', { method: 'PUT', body: b }),
+  stockInExecuting: (id) => apiFetch(`/ser-inv-stockin/${id}/executing`, { method: 'POST', body: {} }),
+  stockInPending: (id) => apiFetch(`/ser-inv-stockin/${id}/pending`, { method: 'POST', body: {} }),
+  stockInFinished: (id) => apiFetch(`/ser-inv-stockin/${id}/finished`, { method: 'POST', body: {} }),
+  stockInReject: (id, rejectDescription) => apiFetch(`/ser-inv-stockin/${id}/reject` + qs({ rejectDescription }), { method: 'POST', body: { rejectDescription } }),
+  stockInDelete: (id) => apiFetch(`/ser-inv-stockin/${id}`, { method: 'DELETE' }),
+
+  // Xuất kho phụ tùng (Ser_Inv_StockOut)
+  stockOutSearch: (f) => apiFetch('/ser-inv-stockout/search-dl' + qs(f)).then(extractList),
+  stockOutMaxNo: (dealerCode) => apiFetch('/ser-inv-stockout/max-stockout-no' + qs({ dealerCode })),
+  stockOutGet: (id) => apiFetch(`/ser-inv-stockout/${id}`).then(r => r.data),
+  stockOutForCreate: (kind, id) => apiFetch(`/ser-inv-stockout/for-create/${kind}/${id}`).then(r => r.data),
+  stockOutCreate: (b) => apiFetch('/ser-inv-stockout/create', { method: 'POST', body: b }),
+  stockOutUpdate: (isService, b) => apiFetch(`/ser-inv-stockout/${isService ? 'update-service' : 'update'}`, { method: 'PUT', body: b }),
+  stockOutExecService: (b) => apiFetch('/ser-inv-stockout/executing-service', { method: 'POST', body: b }),
+  stockOutFinish: (isService, b) => apiFetch(`/ser-inv-stockout/${isService ? 'finish-service' : 'finish'}`, { method: 'POST', body: b }),
+  stockOutRevertService: (b) => apiFetch('/ser-inv-stockout/revert-service', { method: 'POST', body: b }),
+  stockOutReject: (id, note) => apiFetch(`/ser-inv-stockout/${id}/reject`, { method: 'POST', body: { note } }),
+  stockOutDelete: (id) => apiFetch(`/ser-inv-stockout/${id}`, { method: 'DELETE' }),
+
+  // Phụ tùng (Ser_MST_Part) & Kho nhanh (/inventory)
+  partsSearch: (f) => apiFetch('/ser-mst-part/search-dl' + qs(f)).then(extractList),
+  partCreate: (b) => apiFetch('/ser-mst-part/create', { method: 'POST', body: b }),
+  partUpdate: (b) => apiFetch('/ser-mst-part/update', { method: 'PUT', body: b }),
+  partMeta: () => apiFetch('/ser-mst-part/meta'),
+  invParts: () => apiFetch('/inventory/parts'),
+  invPartCreate: (b) => apiFetch('/inventory/parts', { method: 'POST', body: b }),
+  invReceive: (id, qty) => apiFetch(`/inventory/parts/${id}/receive`, { method: 'POST', body: { qty } }),
+  invIssue: (b) => apiFetch('/inventory/issue', { method: 'POST', body: b }),
+
+  // Khách hàng & Xe (Ser_CustomerCar)
+  customerCarsSearch: (f) => apiFetch('/ser-customer/customer-car/search-all-dl' + qs(f)).then(extractList),
+  customersSearch: (f) => apiFetch('/ser-customer/search-dl' + qs(f)).then(extractList),
+  customerCreate: (b) => apiFetch('/ser-customer/create', { method: 'POST', body: b }),
+  customerUpdate: (b) => apiFetch('/ser-customer/update', { method: 'PUT', body: b }),
+  customerActive: (id, on) => apiFetch(`/ser-customer/${id}/${on ? 'active' : 'delete'}`, { method: 'POST' }),
+  customerDebit: (id) => apiFetch(`/ser-customer/${id}/debit/dl`),
+  customerRoHistory: (plateNo, frameNo) => apiFetch('/ser-customer/ro-claim/dl' + qs({ plateNo, frameNo })),
+  carCreate: (b) => apiFetch('/ser-customer/cars/create', { method: 'POST', body: b }),
+  carUpdate: (b) => apiFetch('/ser-customer/cars/update', { method: 'PUT', body: b }),
+  carDelete: (carId, cusID) => apiFetch(`/ser-customer/cars/${carId}` + qs({ cusID }), { method: 'DELETE' }),
+
+  // Lịch hẹn (Ser_App)
+  appMeta: () => apiFetch('/ser-app/meta').then(r => r.data),
+  appSearch: (f) => apiFetch('/ser-app/search-dl' + qs(f)).then(extractList),
+  appGet: (id) => apiFetch(`/ser-app/${id}`).then(r => r.data),
+  appCreate: (b) => apiFetch('/ser-app/create', { method: 'POST', body: b }),
+  appUpdate: (b) => apiFetch('/ser-app/update', { method: 'PUT', body: b }),
+  appConfirm: (id) => apiFetch(`/ser-app/${id}/confirm`, { method: 'POST' }),
+  appCancel: (id) => apiFetch(`/ser-app/${id}/cancel`, { method: 'POST' }),
+
+  // Bảo hành (Ser_ROWarrantyReport)
+  warMeta: () => apiFetch('/ser-ro-warranty-report/meta').then(r => r.data),
+  warSearch: (f) => apiFetch('/ser-ro-warranty-report/search-dl' + qs(f)).then(extractList),
+  warGet: (id) => apiFetch(`/ser-ro-warranty-report/${id}`).then(r => r.data),
+  warCreate: (b) => apiFetch('/ser-ro-warranty-report/create', { method: 'POST', body: b }),
+  warUpdate: (b) => apiFetch('/ser-ro-warranty-report/update', { method: 'PUT', body: b }),
+  warSentNpp: (b) => apiFetch('/ser-ro-warranty-report/sent-npp', { method: 'POST', body: b }),
+  warNppConfirm: (id, b) => apiFetch(`/ser-ro-warranty-report/${id}/npp/confirm`, { method: 'POST', body: b || {} }),
+  warNppAcceptRevert: (b) => apiFetch('/ser-ro-warranty-report/npp/accept-revert', { method: 'POST', body: b }),
+  warNppReject: (id, b) => apiFetch(`/ser-ro-warranty-report/${id}/npp/reject`, { method: 'POST', body: b || {} }),
+  warDelete: (id) => apiFetch(`/ser-ro-warranty-report/${id}`, { method: 'DELETE' }),
+
+  // Generic & Reports
+  listUrl: (listPath, f) => apiFetch(listPath + qs(f)).then(extractList),
+  createUrl: (createPath, b) => apiFetch(createPath, { method: 'POST', body: b }),
+  updateUrl: (updatePath, method, b) => apiFetch(updatePath, { method: method || 'PUT', body: b }),
+  deleteUrl: (deletePath) => apiFetch(deletePath, { method: 'DELETE' }),
+  postUrl: (path, b = {}) => apiFetch(path, { method: 'POST', body: b }),
+  report: (path, f) => apiFetch(path + qs(f)),
+}

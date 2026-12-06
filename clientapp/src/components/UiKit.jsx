@@ -1,0 +1,371 @@
+import React, { useEffect, useState } from 'react'
+import { lookups } from '../api'
+
+export function Flash({ msg, onClose }) {
+  if (!msg) return null
+  return (
+    <div className={`flash ${msg.ok ? 'ok' : 'err'}`} role="alert">
+      <span>{msg.text}</span>
+      {onClose && <button type="button" className="btn xs gray" onClick={onClose}>×</button>}
+    </div>
+  )
+}
+
+export function StatusBadge({ value, text }) {
+  const v = String(value ?? '').toUpperCase()
+  const map = {
+    '0': ['warning', 'Chờ xử lý'],
+    '1': ['info', 'Mới tạo / Đang hoạt động'],
+    '2': ['primary', 'Đang thực hiện'],
+    '3': ['success', 'Hoàn thành'],
+    '4': ['warning', 'Điều chỉnh'],
+    '5': ['danger', 'Đã hủy'],
+    ING: ['info', 'Chờ tiếp nhận (ING)'],
+    WAIT: ['info', 'Đợi (WAIT)'],
+    PNDG: ['warning', 'Chờ PT (PNDG)'],
+    RPR: ['primary', 'Đang sửa (RPR)'],
+    RPRD: ['info', 'Sửa xong (RPRD)'],
+    CEND: ['info', 'Kiểm tra cuối (CEND)'],
+    PAID: ['success', 'Đã thanh toán (PAID)'],
+    FNS: ['success', 'Hoàn tất (FNS)'],
+    RJCT: ['danger', 'Từ chối / Hủy (RJCT)'],
+    CONF: ['primary', 'Đã xác nhận (CONF)'],
+    PEND: ['warning', 'Chờ duyệt (PEND)'],
+    SENT: ['info', 'Đã gửi NPP (SENT)'],
+    ACCE: ['success', 'Đã chấp nhận (ACCE)'],
+    REVERT: ['warning', 'Hoàn lại (REVERT)'],
+    CANC: ['danger', 'Đã hủy (CANC)'],
+    P: ['warning', 'Chờ duyệt (P)'],
+    A: ['success', 'Đã duyệt (A)'],
+    F: ['primary', 'Hoàn tất (F)'],
+    C: ['dark', 'Đã hủy (C)'],
+  }
+  const [css, fallback] = map[v] || ['secondary', text || value || '—']
+  return <span className={`badge ${css}`}>{text || fallback}</span>
+}
+
+export function Modal({ title, onClose, size = '', top = false, footer, children }) {
+  return (
+    <div className={`modal-bg ${top ? 'top' : ''}`} onClick={onClose}>
+      <div className={`modal ${size}`} onClick={e => e.stopPropagation()}>
+        <div className="modal-head">
+          <h2>{title}</h2>
+          <button type="button" className="btn gray sm" onClick={onClose}>Đóng</button>
+        </div>
+        <div className="modal-body">{children}</div>
+        {footer && <div className="modal-foot">{footer}</div>}
+      </div>
+    </div>
+  )
+}
+
+export function Pager({ page, pageSize, total, onPage }) {
+  const pages = Math.max(1, Math.ceil((total || 0) / (pageSize || 20)))
+  return (
+    <div className="pager">
+      <span>Tổng <b>{total}</b> bản ghi · Trang <b>{page}/{pages}</b></span>
+      <div className="row">
+        <button type="button" className="btn sm gray" disabled={page <= 1} onClick={() => onPage(page - 1)}>← Trước</button>
+        <button type="button" className="btn sm gray" disabled={page >= pages} onClick={() => onPage(page + 1)}>Sau →</button>
+      </div>
+    </div>
+  )
+}
+
+export function getPropCI(obj, key) {
+  if (!obj || !key) return undefined
+  if (obj[key] !== undefined) return obj[key]
+  const low = key.toLowerCase()
+  for (const k of Object.keys(obj)) {
+    if (k.toLowerCase() === low) return obj[k]
+  }
+  return undefined
+}
+
+export const PICKER_CONFIGS = {
+  dealer: {
+    title: 'Chọn Đại lý (Mst_Dealer)',
+    fetch: lookups.dealers,
+    keyField: 'dealerCode',
+    labelField: 'dealerName',
+    cols: [
+      { k: 'dealerCode', l: 'Mã ĐL' },
+      { k: 'dealerName', l: 'Tên đại lý' },
+      { k: 'provinceCode', l: 'Tỉnh' },
+      { k: 'flagActive', l: 'TT' },
+    ]
+  },
+  customer: {
+    title: 'Chọn Khách hàng (Ser_Customer)',
+    fetch: lookups.customers,
+    keyField: 'cusID',
+    labelField: 'cusName',
+    cols: [
+      { k: 'cusID', l: 'CusID' },
+      { k: 'cusName', l: 'Tên khách hàng' },
+      { k: 'mobile', l: 'SĐT' },
+      { k: 'address', l: 'Địa chỉ' },
+      { k: 'dealerCode', l: 'Đại lý' },
+    ]
+  },
+  customerCar: {
+    title: 'Chọn Khách hàng & Xe (Ser_CustomerCar)',
+    fetch: lookups.customerCars,
+    keyField: 'carID',
+    labelField: 'plateNo',
+    cols: [
+      { k: 'carID', l: 'CarID' },
+      { k: 'plateNo', l: 'Biển số' },
+      { k: 'frameNo', l: 'VIN' },
+      { k: 'modelName', l: 'Model' },
+      { k: 'cusName', l: 'Khách hàng' },
+      { k: 'mobile', l: 'SĐT' },
+      { k: 'dealerCode', l: 'ĐL' },
+    ]
+  },
+  part: {
+    title: 'Chọn Phụ tùng (Ser_MST_Part)',
+    fetch: lookups.parts,
+    keyField: 'partCode',
+    labelField: 'vieName',
+    cols: [
+      { k: 'partID', l: 'ID' },
+      { k: 'partCode', l: 'Mã PT' },
+      { k: 'vieName', l: 'Tên phụ tùng' },
+      { k: 'unit', l: 'ĐVT' },
+      { k: 'price', l: 'Đơn giá' },
+      { k: 'vat', l: 'VAT%' },
+      { k: 'quantity', l: 'Tồn' },
+    ]
+  },
+  service: {
+    title: 'Chọn Công việc sửa chữa (Ser_MST_Service)',
+    fetch: lookups.services,
+    keyField: 'serCode',
+    labelField: 'serName',
+    cols: [
+      { k: 'serID', l: 'SerID' },
+      { k: 'serCode', l: 'Mã CV' },
+      { k: 'serName', l: 'Tên công việc' },
+      { k: 'roType', l: 'Loại' },
+      { k: 'stdManHour', l: 'Giờ TC' },
+      { k: 'price', l: 'Đơn giá' },
+      { k: 'vat', l: 'VAT%' },
+    ]
+  },
+  supplier: {
+    title: 'Chọn Nhà cung cấp (Ser_Mst_Supplier)',
+    fetch: lookups.suppliers,
+    keyField: 'supplierID',
+    labelField: 'supplierName',
+    cols: [
+      { k: 'supplierID', l: 'ID' },
+      { k: 'supplierCode', l: 'Mã NCC' },
+      { k: 'supplierName', l: 'Tên nhà cung cấp' },
+      { k: 'phone', l: 'SĐT' },
+      { k: 'dealerCode', l: 'Đại lý' },
+    ]
+  },
+  cavity: {
+    title: 'Chọn Khoang sửa chữa (Ser_Cavity)',
+    fetch: lookups.cavities,
+    keyField: 'cavityID',
+    labelField: 'cavityName',
+    cols: [
+      { k: 'cavityID', l: 'ID' },
+      { k: 'cavityNo', l: 'Mã khoang' },
+      { k: 'cavityName', l: 'Tên khoang' },
+      { k: 'cavityType', l: 'Loại' },
+      { k: 'statusUse', l: 'Trạng thái' },
+    ]
+  },
+  model: {
+    title: 'Chọn Model Xe (Mst_CarModelStd)',
+    fetch: lookups.models,
+    keyField: 'modelCode',
+    labelField: 'modelName',
+    cols: [
+      { k: 'modelCode', l: 'Mã Model' },
+      { k: 'modelName', l: 'Tên Model' },
+      { k: 'flagActive', l: 'TT' },
+    ]
+  },
+  province: {
+    title: 'Chọn Tỉnh / Thành phố (Mst_Province)',
+    fetch: lookups.provinces,
+    keyField: 'provinceCode',
+    labelField: 'provinceName',
+    cols: [
+      { k: 'provinceCode', l: 'Mã tỉnh' },
+      { k: 'provinceName', l: 'Tên tỉnh/TP' },
+    ]
+  },
+  ro: {
+    title: 'Chọn Lệnh sửa chữa (Ser_RO)',
+    fetch: lookups.ros,
+    keyField: 'roID',
+    labelField: 'roNo',
+    cols: [
+      { k: 'roID', l: 'ROID' },
+      { k: 'roNo', l: 'Số RO' },
+      { k: 'plateNo', l: 'Biển số' },
+      { k: 'cusName', l: 'Khách hàng' },
+      { k: 'statusName', l: 'Trạng thái' },
+      { k: 'totalAfterVat', l: 'Sau VAT' },
+    ]
+  },
+  stockOutOrder: {
+    title: 'Chọn Lệnh xuất kho (Ser_Inv_StockOutOrder)',
+    fetch: lookups.stockOutOrders,
+    keyField: 'stockOutOrderID',
+    labelField: 'stockOutOrderNo',
+    cols: [
+      { k: 'stockOutOrderID', l: 'ID' },
+      { k: 'stockOutOrderNo', l: 'Số Lệnh XK' },
+      { k: 'roNo', l: 'Số RO' },
+      { k: 'plateNo', l: 'Biển số' },
+      { k: 'cusName', l: 'Khách hàng' },
+      { k: 'statusText', l: 'Trạng thái' },
+    ]
+  }
+}
+
+export function PopupPickerModal({ type, multi = false, onSelect, onClose, title }) {
+  const cfg = PICKER_CONFIGS[type]
+  const [q, setQ] = useState('')
+  const [rows, setRows] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [err, setErr] = useState('')
+  const [picked, setPicked] = useState({})
+
+  const load = async (kw = q) => {
+    setLoading(true); setErr('')
+    try {
+      const r = await cfg.fetch(kw)
+      setRows(r.items || [])
+    } catch (e) { setErr(e.message) }
+    finally { setLoading(false) }
+  }
+  useEffect(() => { load('') }, [type])
+
+  // Lọc thêm phía client để khớp cả mã, biển số, SĐT
+  const filteredRows = rows.filter(row => {
+    const kw = q.trim().toLowerCase()
+    if (!kw) return true
+    return cfg.cols.some(c => String(getPropCI(row, c.k) ?? '').toLowerCase().includes(kw))
+  })
+
+  const toggle = (row, idx) => {
+    const k = String(getPropCI(row, cfg.keyField) ?? idx)
+    setPicked(prev => {
+      const next = { ...prev }
+      if (next[k]) delete next[k]
+      else next[k] = row
+      return next
+    })
+  }
+
+  const confirmMulti = () => {
+    const arr = Object.values(picked)
+    if (arr.length > 0) onSelect(arr)
+    onClose()
+  }
+
+  return (
+    <Modal
+      title={title || cfg?.title || 'Chọn dữ liệu'}
+      size="wide"
+      top
+      onClose={onClose}
+      footer={multi ? (
+        <>
+          <span className="muted" style={{ marginRight: 'auto' }}>Đã chọn: <b>{Object.keys(picked).length}</b> dòng</span>
+          <button type="button" className="btn gray" onClick={onClose}>Hủy</button>
+          <button type="button" className="btn" disabled={Object.keys(picked).length === 0} onClick={confirmMulti}>
+            Áp dụng ({Object.keys(picked).length})
+          </button>
+        </>
+      ) : null}
+    >
+      <div className="toolbar">
+        <input
+          style={{ flex: 1 }}
+          placeholder="Nhập mã / tên / biển số để lọc nhanh..."
+          value={q}
+          onChange={e => setQ(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), load(q))}
+          autoFocus
+        />
+        <button type="button" className="btn sm" onClick={() => load(q)}>Tìm API</button>
+      </div>
+      {err && <Flash msg={{ ok: false, text: err }} />}
+      <div className="table-wrap" style={{ maxHeight: 420, overflowY: 'auto' }}>
+        <table>
+          <thead>
+            <tr>
+              {multi && <th style={{ width: 34 }}>Chọn</th>}
+              {cfg.cols.map(c => <th key={c.k}>{c.l}</th>)}
+              {!multi && <th style={{ width: 76 }}>Thao tác</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {loading && <tr><td colSpan={cfg.cols.length + 1} className="muted center" style={{ padding: 18 }}>Đang tải dữ liệu thực từ API...</td></tr>}
+            {!loading && filteredRows.length === 0 && <tr><td colSpan={cfg.cols.length + 1} className="muted center" style={{ padding: 18 }}>Không có dữ liệu phù hợp.</td></tr>}
+            {!loading && filteredRows.map((row, idx) => {
+              const kv = String(getPropCI(row, cfg.keyField) ?? idx)
+              const isSel = Boolean(picked[kv])
+              return (
+                <tr key={kv + '_' + idx} className="clickable" onClick={() => multi ? toggle(row, idx) : (onSelect(row), onClose())}>
+                  {multi && <td className="center"><input type="checkbox" checked={isSel} onChange={() => toggle(row, idx)} onClick={e => e.stopPropagation()} /></td>}
+                  {cfg.cols.map(c => {
+                    const rawVal = getPropCI(row, c.k)
+                    const disp = (c.k === 'price' && rawVal !== undefined && rawVal !== null) ? Number(rawVal).toLocaleString('vi-VN') : String(rawVal ?? '—')
+                    return <td key={c.k} className={c.k === cfg.keyField ? 'mono' : ''}>{disp}</td>
+                  })}
+                  {!multi && (
+                    <td>
+                      <button type="button" className="btn xs" onClick={e => { e.stopPropagation(); onSelect(row); onClose() }}>Chọn</button>
+                    </td>
+                  )}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Modal>
+  )
+}
+
+export function PickerField({ label, type, value, onChange, onPickRow, placeholder, required, readOnly }) {
+  const [open, setOpen] = useState(false)
+  const cfg = PICKER_CONFIGS[type]
+  return (
+    <div>
+      {label && <label>{label}{required && <span style={{ color: 'var(--danger)' }}> *</span>}</label>}
+      <div className="picker-box">
+        <input
+          value={value ?? ''}
+          onChange={e => onChange(e.target.value)}
+          placeholder={placeholder || `Nhập hoặc chọn ${label || type}...`}
+          readOnly={readOnly}
+          required={required}
+        />
+        <button type="button" className="btn ghost sm" title={`Mở popup chọn ${cfg?.title || type}`} onClick={() => setOpen(true)}>
+          Chọn
+        </button>
+      </div>
+      {open && (
+        <PopupPickerModal
+          type={type}
+          onClose={() => setOpen(false)}
+          onSelect={(row) => {
+            const val = getPropCI(row, cfg.keyField) ?? ''
+            onChange(String(val))
+            if (onPickRow) onPickRow(row)
+          }}
+        />
+      )}
+    </div>
+  )
+}

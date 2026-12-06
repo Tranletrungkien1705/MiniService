@@ -1,0 +1,268 @@
+import React, { useEffect, useState } from 'react'
+import { api, downloadCsv, fmtDate, getSession, todayIso, addDaysIso } from '../api'
+import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge, getPropCI } from '../components/UiKit'
+
+export default function AppointmentsPage() {
+  const sess = getSession()
+  const [meta, setMeta] = useState({ appTypes: [], cavities: [], services: [] })
+  const [rows, setRows] = useState([])
+  const [total, setTotal] = useState(0)
+  const [filter, setFilter] = useState({ appNo: '', plateNo: '', cusName: '', appStatus: '', ft_PageIndex: 0, ft_PageSize: 15 })
+  const [loading, setLoading] = useState(false)
+  const [msg, setMsg] = useState(null)
+  const [showCreate, setShowCreate] = useState(false)
+  const [detail, setDetail] = useState(null)
+
+  const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
+
+  useEffect(() => { api.appMeta().then(d => d && setMeta(d)).catch(() => {}) }, [])
+
+  const load = async (f = filter) => {
+    setLoading(true)
+    try {
+      const r = await api.appSearch(f)
+      setRows(r.items); setTotal(r.total)
+    } catch (e) { flash(false, e.message) }
+    finally { setLoading(false) }
+  }
+
+  useEffect(() => { load(filter) }, [filter.ft_PageIndex])
+
+  const openDetail = async (id) => {
+    try { setDetail(await api.appGet(id)) }
+    catch (e) { flash(false, e.message) }
+  }
+
+  const doAction = async (id, fn, okMsg) => {
+    try {
+      await fn(id)
+      flash(true, okMsg)
+      load(filter)
+      if (detail) openDetail(id)
+    } catch (e) { flash(false, e.message) }
+  }
+
+  return (
+    <div>
+      <div className="card">
+        <div className="card-header">
+          <div>
+            <h2 className="card-title">Đặt hẹn Dịch vụ &amp; Phân bổ Khoang (Ser_App)</h2>
+            <div className="muted">Tiếp nhận lịch hẹn · Popup chọn Khách/Xe, Khoang sửa chữa, Công việc &amp; Phụ tùng dự kiến · Xác nhận / Hủy</div>
+          </div>
+          <div className="row">
+            <button className="btn ghost sm" onClick={() => downloadCsv('/ser-app/export-dl', filter)}>Xuất CSV</button>
+            <button className="btn sm" onClick={() => setShowCreate(true)}>+ Tạo lịch hẹn mới</button>
+          </div>
+        </div>
+
+        <Flash msg={msg} onClose={() => setMsg(null)} />
+
+        <div className="filter-bar">
+          <div className="f-item"><label>Số hẹn</label><input value={filter.appNo} onChange={e => setFilter({ ...filter, appNo: e.target.value })} placeholder="HEN-..." /></div>
+          <div className="f-item"><label>Biển số</label><input value={filter.plateNo} onChange={e => setFilter({ ...filter, plateNo: e.target.value })} placeholder="30A-..." /></div>
+          <div className="f-item"><label>Khách hàng</label><input value={filter.cusName} onChange={e => setFilter({ ...filter, cusName: e.target.value })} /></div>
+          <div className="f-item">
+            <label>Trạng thái</label>
+            <select value={filter.appStatus} onChange={e => setFilter({ ...filter, appStatus: e.target.value })}>
+              <option value="">Tất cả</option>
+              <option value="WAIT">Chờ xác nhận (WAIT)</option>
+              <option value="CONF">Đã xác nhận (CONF)</option>
+              <option value="CANC">Đã hủy (CANC)</option>
+            </select>
+          </div>
+          <button className="btn sm" onClick={() => { const nf = { ...filter, ft_PageIndex: 0 }; setFilter(nf); load(nf) }}>Tìm kiếm</button>
+        </div>
+
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr><th>ID</th><th>Số hẹn</th><th>Biển số</th><th>Khách hàng</th><th>Ngày giờ hẹn</th><th>Khoang</th><th>Loại</th><th>Trạng thái</th><th>Thao tác</th></tr>
+            </thead>
+            <tbody>
+              {loading && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Đang tải...</td></tr>}
+              {!loading && rows.length === 0 && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Chưa có lịch hẹn nào.</td></tr>}
+              {!loading && rows.map(r => (
+                <tr key={r.appId} className="clickable" onClick={() => openDetail(r.appId)}>
+                  <td className="mono">{r.appId}</td>
+                  <td className="mono"><b>{r.appNo}</b></td>
+                  <td className="mono">{r.plateNo}</td>
+                  <td>{r.cusName}</td>
+                  <td className="mono">{fmtDate(r.appDateTimeFrom)} {r.appTimeFrom}</td>
+                  <td>{r.cavityName || r.cavityID || '—'}</td>
+                  <td>{r.appTypeName || r.appTypeCode || '—'}</td>
+                  <td><StatusBadge value={r.appStatus} text={r.appStatusName} /></td>
+                  <td><button className="btn ghost xs" onClick={e => { e.stopPropagation(); openDetail(r.appId) }}>Chi tiết</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <Pager page={filter.ft_PageIndex + 1} pageSize={filter.ft_PageSize} total={total} onPage={p => setFilter({ ...filter, ft_PageIndex: p - 1 })} />
+      </div>
+
+      {showCreate && (
+        <AppointmentCreateModal
+          meta={meta}
+          defaultDealer={sess?.dealerCode || 'VNN054'}
+          onClose={() => setShowCreate(false)}
+          onSaved={(r) => { setShowCreate(false); flash(true, 'Đã tạo lịch hẹn thành công!'); load(filter); const id = r?.ser_App?.appId ?? r?.appId; if (id) openDetail(id) }}
+        />
+      )}
+
+      {detail && (
+        <Modal title={`Lịch hẹn ${detail.ser_App?.appNo || ''} (#${detail.ser_App?.appId})`} size="wide" onClose={() => setDetail(null)}
+          footer={
+            <>
+              <button className="btn success sm" onClick={() => doAction(detail.ser_App.appId, api.appConfirm, 'Đã xác nhận lịch hẹn!')}>✓ Xác nhận hẹn (ConfirmDL)</button>
+              <button className="btn danger sm" onClick={() => doAction(detail.ser_App.appId, api.appCancel, 'Đã hủy lịch hẹn!')}>× Hủy hẹn (CancelDL)</button>
+            </>
+          }>
+          <div className="dl">
+            <div className="dl-item"><span className="k">Số hẹn</span><span className="v mono">{detail.ser_App?.appNo}</span></div>
+            <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={detail.ser_App?.appStatus} text={detail.ser_App?.appStatusName} /></span></div>
+            <div className="dl-item"><span className="k">Khách hàng</span><span className="v">{detail.ser_App?.cusName} ({detail.ser_App?.cusTel || '—'})</span></div>
+            <div className="dl-item"><span className="k">Xe / Biển số</span><span className="v mono">{detail.ser_App?.plateNo} · {detail.ser_App?.modelName}</span></div>
+            <div className="dl-item"><span className="k">Thời gian hẹn</span><span className="v">{fmtDate(detail.ser_App?.appDateTimeFrom)} {detail.ser_App?.appTimeFrom}</span></div>
+            <div className="dl-item"><span className="k">Khoang / CVDV</span><span className="v">{detail.ser_App?.cavityName || '—'} · {detail.ser_App?.cvdvCode || '—'}</span></div>
+          </div>
+          <div className="section-h">Công việc dự kiến ({detail.lst_Ser_AppServiceItems?.length || 0})</div>
+          <div className="table-wrap" style={{ marginBottom: 10 }}>
+            <table><thead><tr><th>Mã CV</th><th>Tên công việc</th><th className="right">Giờ TC</th></tr></thead>
+              <tbody>{(detail.lst_Ser_AppServiceItems || []).map((s, i) => <tr key={i}><td className="mono">{s.serCode}</td><td>{s.serName}</td><td className="right">{s.stdManHour ?? 1}</td></tr>)}</tbody>
+            </table>
+          </div>
+          <div className="section-h">Phụ tùng dự kiến ({detail.lst_Ser_AppPartItems?.length || 0})</div>
+          <div className="table-wrap">
+            <table><thead><tr><th>Mã PT</th><th>Tên phụ tùng</th><th className="right">SL</th></tr></thead>
+              <tbody>{(detail.lst_Ser_AppPartItems || []).map((p, i) => <tr key={i}><td className="mono">{p.partCode}</td><td>{p.vieName}</td><td className="right">{p.quantity}</td></tr>)}</tbody>
+            </table>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+function AppointmentCreateModal({ meta, defaultDealer, onClose, onSaved }) {
+  const [f, setF] = useState({
+    carID: '', cusID: '', plateNo: '', cusName: '', dealerCode: defaultDealer,
+    cavityID: meta.cavities?.[0]?.id || '', appTypeCode: meta.appTypes?.[0]?.appTypeCode || 'BD',
+    appDateTimeFrom: addDaysIso(1), appTimeFrom: '08:30',
+    appDateTime: addDaysIso(1), appTime: '11:30',
+    cusRequest: 'Bảo dưỡng định kỳ', cvdvCode: 'CVDV01'
+  })
+  const [svcs, setSvcs] = useState([])
+  const [parts, setParts] = useState([])
+  const [picker, setPicker] = useState(null) // 'svc' | 'part'
+  const [err, setErr] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const submit = async (e) => {
+    e.preventDefault(); setErr('')
+    if (!f.carID || !f.cusID) return setErr('Vui lòng chọn Xe & Khách hàng qua nút Chọn.')
+    setSaving(true)
+    try {
+      const payload = {
+        Ser_App: {
+          DealerCode: f.dealerCode || defaultDealer,
+          CarID: Number(f.carID),
+          CusID: Number(f.cusID),
+          CavityID: String(f.cavityID || meta.cavities?.[0]?.id || '1'),
+          AppTypeCode: f.appTypeCode || 'BD',
+          AppDateTimeFrom: f.appDateTimeFrom,
+          AppTimeFrom: f.appTimeFrom,
+          AppDateTime: f.appDateTime,
+          AppTime: f.appTime,
+          CusRequest: f.cusRequest,
+          CVDVCode: f.cvdvCode,
+        },
+        Lst_Ser_AppServiceItems: svcs.map(s => ({ SerID: String(s.serID || s.serCode), SerCode: s.serCode, SerName: s.serName, StdManHour: Number(s.stdManHour) || 1 })),
+        Lst_Ser_AppPartItems: parts.map(p => ({ PartID: Number(p.partID), PartCode: p.partCode, Quantity: Number(p.quantity) || 1 }))
+      }
+      const res = await api.appCreate(payload)
+      onSaved(res?.data)
+    } catch (ex) { setErr(ex.message) }
+    finally { setSaving(false) }
+  }
+
+  return (
+    <Modal title="Tạo lịch hẹn dịch vụ mới (Ser_App)" size="xl" onClose={onClose}
+      footer={<><button type="button" className="btn gray" onClick={onClose}>Hủy</button><button type="submit" form="app-form" className="btn" disabled={saving}>{saving ? 'Đang lưu...' : 'Lưu Lịch hẹn'}</button></>}>
+      <form id="app-form" onSubmit={submit}>
+        {err && <Flash msg={{ ok: false, text: err }} onClose={() => setErr('')} />}
+        <div className="form-grid">
+          <PickerField label="Xe & Khách hàng (CarID)" type="customerCar" required value={f.carID}
+            onChange={v => setF({ ...f, carID: v })}
+            onPickRow={row => setF(p => ({
+              ...p,
+              carID: String(getPropCI(row, 'carID') ?? p.carID),
+              cusID: String(getPropCI(row, 'cusID') ?? p.cusID),
+              plateNo: getPropCI(row, 'plateNo') || '',
+              cusName: getPropCI(row, 'cusName') || '',
+              dealerCode: getPropCI(row, 'dealerCode') || p.dealerCode,
+            }))} />
+          <div><label>Thông tin Xe / Khách</label><input readOnly value={f.plateNo ? `${f.plateNo} — ${f.cusName}` : 'Chưa chọn xe'} /></div>
+          <PickerField label="Khoang sửa chữa" type="cavity" value={f.cavityID} onChange={v => setF({ ...f, cavityID: v })} />
+          <div>
+            <label>Loại cuộc hẹn</label>
+            <select value={f.appTypeCode} onChange={e => setF({ ...f, appTypeCode: e.target.value })}>
+              {(meta.appTypes || []).map(t => <option key={t.appTypeCode} value={t.appTypeCode}>{t.appTypeName}</option>)}
+              {(!meta.appTypes || meta.appTypes.length === 0) && <option value="BD">Bảo dưỡng</option>}
+            </select>
+          </div>
+          <div><label>Ngày hẹn *</label><input type="date" required value={f.appDateTimeFrom} onChange={e => setF({ ...f, appDateTimeFrom: e.target.value })} /></div>
+          <div><label>Giờ hẹn</label><input value={f.appTimeFrom} onChange={e => setF({ ...f, appTimeFrom: e.target.value })} /></div>
+          <div><label>Ngày dự kiến giao</label><input type="date" value={f.appDateTime} onChange={e => setF({ ...f, appDateTime: e.target.value })} /></div>
+          <div><label>Giờ dự kiến giao</label><input value={f.appTime} onChange={e => setF({ ...f, appTime: e.target.value })} /></div>
+          <div style={{ gridColumn: '1 / -1' }}><label>Yêu cầu khách hàng</label><input value={f.cusRequest} onChange={e => setF({ ...f, cusRequest: e.target.value })} /></div>
+        </div>
+
+        <div className="section-h">
+          <span>Công việc dự kiến ({svcs.length} dòng)</span>
+          <button type="button" className="btn ghost sm" onClick={() => setPicker('svc')}>+ Chọn Công việc (Popup)</button>
+        </div>
+        <div className="table-wrap" style={{ marginBottom: 10 }}>
+          <table><thead><tr><th>Mã CV</th><th>Tên công việc</th><th style={{ width: 90 }}>Giờ TC</th><th style={{ width: 42 }}></th></tr></thead>
+            <tbody>
+              {svcs.length === 0 && <tr><td colSpan={4} className="center muted">Chưa chọn công việc dự kiến.</td></tr>}
+              {svcs.map((s, i) => (
+                <tr key={i}><td className="mono">{s.serCode}</td><td>{s.serName}</td>
+                  <td><input type="number" step="0.1" style={{ width: 75 }} value={s.stdManHour} onChange={e => setSvcs(p => p.map((x, j) => j === i ? { ...x, stdManHour: e.target.value } : x))} /></td>
+                  <td><button type="button" className="btn danger xs" onClick={() => setSvcs(p => p.filter((_, j) => j !== i))}>×</button></td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="section-h">
+          <span>Phụ tùng dự kiến ({parts.length} dòng)</span>
+          <button type="button" className="btn ghost sm" onClick={() => setPicker('part')}>+ Chọn Phụ tùng (Popup)</button>
+        </div>
+        <div className="table-wrap">
+          <table><thead><tr><th>Mã PT</th><th>Tên phụ tùng</th><th style={{ width: 90 }}>SL</th><th style={{ width: 42 }}></th></tr></thead>
+            <tbody>
+              {parts.length === 0 && <tr><td colSpan={4} className="center muted">Chưa chọn phụ tùng dự kiến.</td></tr>}
+              {parts.map((p, i) => (
+                <tr key={i}><td className="mono">{p.partCode}</td><td>{p.vieName}</td>
+                  <td><input type="number" min="1" style={{ width: 75 }} value={p.quantity} onChange={e => setParts(prev => prev.map((x, j) => j === i ? { ...x, quantity: e.target.value } : x))} /></td>
+                  <td><button type="button" className="btn danger xs" onClick={() => setParts(prev => prev.filter((_, j) => j !== i))}>×</button></td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </form>
+
+      {picker === 'svc' && (
+        <PopupPickerModal type="service" multi onClose={() => setPicker(null)} onSelect={arr => {
+          setSvcs(prev => [...prev, ...arr.map(x => ({ serID: getPropCI(x, 'serID'), serCode: getPropCI(x, 'serCode'), serName: getPropCI(x, 'serName'), stdManHour: getPropCI(x, 'stdManHour') || 1 }))])
+        }} />
+      )}
+      {picker === 'part' && (
+        <PopupPickerModal type="part" multi onClose={() => setPicker(null)} onSelect={arr => {
+          setParts(prev => [...prev, ...arr.map(x => ({ partID: getPropCI(x, 'partID'), partCode: getPropCI(x, 'partCode'), vieName: getPropCI(x, 'vieName'), quantity: 1 }))])
+        }} />
+      )}
+    </Modal>
+  )
+}
