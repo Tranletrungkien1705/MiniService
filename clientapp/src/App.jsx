@@ -1,7 +1,10 @@
 /**
- * App.jsx — Khung ứng dụng chính Hyundai Service Workshop Pro.
- * Bao gồm: Cổng đăng nhập đại lý, Sidebar điều hướng 168+ phân hệ & báo cáo,
- * Topbar cố định kèm Breadcrumb trực tiếp và Command Palette (Ctrl+K).
+ * App.jsx — Khung ứng dụng Hyundai Service Workshop Pro theo chuẩn eCore+ 2-Level Clean Enterprise Layout.
+ * Gồm:
+ *  - Solid Blue-Steel Top Navbar (.ecore-topbar, 56px) với 5 Tab nghiệp vụ cấp cao
+ *  - Collapsible Light White Left Sub-Sidebar (.ecore-sidebar, 236px) chỉ hiển thị phân hệ của Tab đang chọn
+ *  - Breadcrumb Bar (.ecore-subbar), Command Palette (Ctrl+K) cho 168+ màn hình & báo cáo,
+ *    Cổng Khách hàng và thông tin Đại lý làm việc.
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
@@ -19,24 +22,32 @@ import WarrantyPage from './pages/WarrantyPage'
 import GenericModulePage from './pages/GenericModulePage'
 import ReportsHubPage from './pages/ReportsHubPage'
 
-const CORE_GROUPS = [
-  {
-    key: 'core',
-    title: '1. Nghiệp vụ Xưởng Cốt lõi',
-    items: [
-      { to: '/', label: 'Tổng quan Xưởng', icon: 'dashboard', end: true },
-      { to: '/repair-orders', label: 'Lệnh sửa chữa (Ser_RO)', icon: 'order' },
-      { to: '/inventory-stock', label: 'Kho & Phụ tùng', icon: 'warehouse' },
-      { to: '/appointments', label: 'Đặt hẹn Dịch vụ', icon: 'calendar' },
-      { to: '/customers-cars', label: 'Khách hàng & Xe', icon: 'car' },
-      { to: '/warranty', label: 'Bảo hành Chính hãng', icon: 'shield' },
-      { to: '/reports', label: 'Trung tâm Báo cáo', icon: 'chart', count: REPORTS_CATALOG.length },
-    ]
-  }
+const TOP_TABS = [
+  { key: 'overview', label: 'Tổng quan', icon: 'dashboard', defaultTo: '/' },
+  { key: 'workshop', label: 'Xưởng & Lệnh sửa chữa', icon: 'order', defaultTo: '/repair-orders' },
+  { key: 'inventory', label: 'Kho phụ tùng & Bảo hành', icon: 'warehouse', defaultTo: '/inventory-stock' },
+  { key: 'catalog', label: `Danh mục (${CATALOG_REGISTRY.length})`, icon: 'layers', defaultTo: `/catalog/${CATALOG_REGISTRY[0]?.id || 'ser-mst-part'}` },
+  { key: 'reports', label: `Báo cáo (${REPORTS_CATALOG.length})`, icon: 'chart', defaultTo: '/reports' },
 ]
 
 /**
- * Chọn biểu tượng SVG phù hợp theo nhóm phân hệ.
+ * Suy ra Top Tab tương ứng với đường dẫn hiện hành.
+ * @param {string} pathname
+ * @param {string} prevTab
+ * @returns {string}
+ */
+function inferTopTab(pathname, prevTab = 'overview') {
+  if (pathname === '/') return 'overview'
+  if (['/repair-orders', '/appointments', '/customers-cars'].includes(pathname)) return 'workshop'
+  if (['/inventory-stock', '/warranty'].includes(pathname)) return 'inventory'
+  if (pathname === '/catalog/ser-mst-part' && prevTab === 'inventory') return 'inventory'
+  if (pathname.startsWith('/catalog/')) return 'catalog'
+  if (pathname.startsWith('/reports')) return 'reports'
+  return 'overview'
+}
+
+/**
+ * Chọn biểu tượng SVG phù hợp theo nhóm phân hệ danh mục.
  * @param {string} groupTitle
  * @returns {string}
  */
@@ -106,24 +117,22 @@ function LoginScreen({ onLogin }) {
 }
 
 /**
- * Khung giao diện điều hướng chính (Sidebar + Topbar + Breadcrumb + CommandPalette).
+ * Khung 2-Level eCore+ Shell (Top Navbar + White Sub-Sidebar + Breadcrumb + Workspace + CommandPalette).
  * @param {{ sess: object, onLogout: () => void }} props
  */
 function Shell({ sess, onLogout }) {
-  const [navQuery, setNavQuery] = useState('')
-  const [cmdOpen, setCmdOpen] = useState(false)
-  const [openGroups, setOpenGroups] = useState({
-    core: true,
-    '2. Lệnh sửa chữa & Xưởng (RO)': true,
-    '3. Phụ tùng & Kho xưởng': true,
-    '4. Bảo hành · Chiến dịch · PDI': false,
-    '5. Đặt hẹn · Khách hàng · CSKH': false,
-    '6. Tài chính · Công nợ · Bảo hiểm': false,
-    '7. Danh mục Hệ thống (Mst / Map / File)': false,
-  })
-  const [apiText, setApiText] = useState(lastApi.path)
   const loc = useLocation()
   const navigate = useNavigate()
+
+  const [activeTab, setActiveTab] = useState(() => inferTopTab(loc.pathname))
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [navQuery, setNavQuery] = useState('')
+  const [cmdOpen, setCmdOpen] = useState(false)
+  const [apiText, setApiText] = useState(lastApi.path)
+
+  useEffect(() => {
+    setActiveTab(prev => inferTopTab(loc.pathname, prev))
+  }, [loc.pathname])
 
   useEffect(() => {
     const t = setInterval(() => setApiText(lastApi.path), 600)
@@ -142,7 +151,8 @@ function Shell({ sess, onLogout }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const dynamicGroups = useMemo(() => {
+  // Nhóm 110 phân hệ danh mục theo group
+  const catalogGroups = useMemo(() => {
     const map = new Map()
     for (const m of CATALOG_REGISTRY) {
       if (!map.has(m.group)) map.set(m.group, [])
@@ -151,127 +161,317 @@ function Shell({ sess, onLogout }) {
     return Array.from(map.entries())
       .sort((a, b) => a[0].localeCompare(b[0]))
       .map(([title, items]) => ({
-        key: title,
         title,
         icon: iconForGroup(title),
-        items: items.map(m => ({ to: `/catalog/${m.id}`, label: m.title, sub: m.code, icon: iconForGroup(title) }))
+        items: items.map(m => ({
+          to: `/catalog/${m.id}`,
+          label: m.title,
+          code: m.code,
+          icon: iconForGroup(title),
+        }))
       }))
   }, [])
 
   // Tập hợp toàn bộ 168+ màn hình & báo cáo cho Command Palette (Ctrl+K)
   const paletteItems = useMemo(() => {
-    const core = CORE_GROUPS[0].items.map(it => ({ label: it.label, group: 'Nghiệp vụ cốt lõi', path: it.to }))
-    const mods = CATALOG_REGISTRY.map(m => ({ label: `${m.title}`, group: m.group, path: `/catalog/${m.id}` }))
-    const rpts = REPORTS_CATALOG.map(r => ({ label: `${r.title} (${r.code})`, group: 'Báo cáo phân tích', path: `/reports?rpt=${r.id}` }))
+    const core = [
+      { label: 'Tổng quan Xưởng & Khoang sửa chữa', group: 'Tổng quan', path: '/' },
+      { label: 'Lệnh sửa chữa (Ser_RO)', group: 'Xưởng & Lệnh sửa chữa', path: '/repair-orders' },
+      { label: 'Đặt hẹn dịch vụ', group: 'Xưởng & Lệnh sửa chữa', path: '/appointments' },
+      { label: 'Khách hàng & Xe', group: 'Xưởng & Lệnh sửa chữa', path: '/customers-cars' },
+      { label: 'Nhập/Xuất kho phụ tùng', group: 'Kho phụ tùng & Bảo hành', path: '/inventory-stock' },
+      { label: 'Danh mục phụ tùng (Ser_MST_Part)', group: 'Kho phụ tùng & Bảo hành', path: '/catalog/ser-mst-part' },
+      { label: 'Báo cáo bảo hành NPP', group: 'Kho phụ tùng & Bảo hành', path: '/warranty' },
+      { label: `Trung tâm Báo cáo (${REPORTS_CATALOG.length})`, group: 'Báo cáo', path: '/reports' },
+    ]
+    const mods = CATALOG_REGISTRY.map(m => ({ label: m.title, group: m.group, path: `/catalog/${m.id}` }))
+    const rpts = REPORTS_CATALOG.map(r => ({ label: `${r.title} (${r.code})`, group: 'Báo cáo dịch vụ', path: `/reports?rpt=${r.id}` }))
     return [...core, ...mods, ...rpts]
   }, [])
 
   // Breadcrumb trực tiếp theo đường dẫn hiện hành
   const breadcrumb = useMemo(() => {
     const p = loc.pathname
-    if (p === '/') return { group: 'Tổng quan', title: 'Bảng điều hành Xưởng Dịch vụ' }
-    if (p === '/repair-orders') return { group: 'Nghiệp vụ Xưởng', title: 'Lệnh sửa chữa & Báo giá (Ser_RO)' }
-    if (p === '/inventory-stock') return { group: 'Kho & Phụ tùng', title: 'Nhập / Xuất kho & Tồn kho Phụ tùng' }
-    if (p === '/appointments') return { group: 'Đặt hẹn & Tiếp nhận', title: 'Lịch hẹn Dịch vụ & Khoang sửa chữa' }
-    if (p === '/customers-cars') return { group: 'Khách hàng & Xe', title: 'Hồ sơ Khách hàng & Phương tiện' }
-    if (p === '/warranty') return { group: 'Bảo hành', title: 'Báo cáo Bảo hành Đại lý & NPP' }
-    if (p === '/reports') return { group: 'Phân tích & Thống kê', title: `Trung tâm Báo cáo (${REPORTS_CATALOG.length})` }
+    if (p === '/') return { group: 'Tổng quan', title: 'Dashboard Xưởng & Khoang sửa chữa' }
+    if (p === '/repair-orders') return { group: 'Xưởng & Lệnh sửa chữa', title: 'Lệnh sửa chữa RO (Ser_RO)' }
+    if (p === '/appointments') return { group: 'Xưởng & Lệnh sửa chữa', title: 'Đặt hẹn dịch vụ' }
+    if (p === '/customers-cars') return { group: 'Xưởng & Lệnh sửa chữa', title: 'Khách hàng & Xe' }
+    if (p === '/inventory-stock') return { group: 'Kho phụ tùng & Bảo hành', title: 'Nhập/Xuất kho phụ tùng' }
+    if (p === '/warranty') return { group: 'Kho phụ tùng & Bảo hành', title: 'Báo cáo bảo hành NPP' }
+    if (p === '/reports') {
+      const sp = new URLSearchParams(loc.search)
+      const rptId = sp.get('rpt')
+      const rpt = rptId ? REPORTS_CATALOG.find(x => x.id === rptId) : null
+      return {
+        group: `Báo cáo (${REPORTS_CATALOG.length})`,
+        title: rpt ? `${rpt.title} (${rpt.code})` : `Trung tâm ${REPORTS_CATALOG.length} báo cáo dịch vụ`
+      }
+    }
     if (p.startsWith('/catalog/')) {
       const id = p.replace('/catalog/', '')
       const m = CATALOG_REGISTRY.find(x => x.id === id)
       if (m) return { group: m.group, title: m.title }
     }
     return { group: 'Phân hệ', title: p }
-  }, [loc.pathname])
+  }, [loc.pathname, loc.search])
 
-  const q = navQuery.trim().toLowerCase()
-  const filterItems = (items) => {
-    if (!q) return items
-    return items.filter(it => it.label.toLowerCase().includes(q) || (it.sub || '').toLowerCase().includes(q) || it.to.toLowerCase().includes(q))
+  const handleTabClick = (tab) => {
+    setActiveTab(tab.key)
+    setNavQuery('')
+    if (inferTopTab(loc.pathname, tab.key) !== tab.key) {
+      navigate(tab.defaultTo)
+    }
   }
 
-  const toggleGroup = (k) => setOpenGroups(p => ({ ...p, [k]: !p[k] }))
-  const totalScreens = CATALOG_REGISTRY.length + REPORTS_CATALOG.length + CORE_GROUPS[0].items.length
+  const q = navQuery.trim().toLowerCase()
+  const activeTabMeta = TOP_TABS.find(t => t.key === activeTab) || TOP_TABS[0]
+  const currentRptId = new URLSearchParams(loc.search).get('rpt')
+
+  const filteredCatalogGroups = useMemo(() => {
+    if (!q) return catalogGroups
+    return catalogGroups
+      .map(g => ({
+        ...g,
+        items: g.items.filter(it =>
+          it.label.toLowerCase().includes(q) ||
+          it.code.toLowerCase().includes(q) ||
+          it.to.toLowerCase().includes(q)
+        )
+      }))
+      .filter(g => g.items.length > 0)
+  }, [catalogGroups, q])
+
+  const filteredReports = useMemo(() => {
+    if (!q) return REPORTS_CATALOG
+    return REPORTS_CATALOG.filter(r =>
+      r.title.toLowerCase().includes(q) ||
+      r.code.toLowerCase().includes(q) ||
+      r.id.toLowerCase().includes(q)
+    )
+  }, [q])
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <div className="sidebar-brand">
-          <div className="brand-mark">H</div>
-          <div className="brand-info">
-            <div className="brand-title">Hyundai Service Pro</div>
-            <div className="brand-sub">Quản trị Xưởng Dịch vụ 3S</div>
+    <div className="ecore-shell">
+      {/* 1. Solid Blue-Steel Top Navbar (56px) */}
+      <header className="ecore-topbar">
+        <NavLink to="/" className="ecore-brand" onClick={() => setActiveTab('overview')}>
+          <div className="ecore-brand-mark">H</div>
+          <div>
+            <div className="ecore-brand-name">Hyundai Service Pro</div>
+            <div className="ecore-brand-sub">Quản trị Xưởng Dịch vụ 3S</div>
+          </div>
+        </NavLink>
+
+        <nav className="ecore-top-tabs" aria-label="Phân hệ chính">
+          {TOP_TABS.map(tab => (
+            <button
+              key={tab.key}
+              type="button"
+              className={`ecore-top-tab ${activeTab === tab.key ? 'active' : ''}`}
+              onClick={() => handleTabClick(tab)}
+            >
+              <Icon name={tab.icon} size={15} />
+              <span>{tab.label}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="ecore-top-right">
+          <button
+            type="button"
+            className="ecore-top-btn"
+            onClick={() => setCmdOpen(true)}
+            title="Tìm nhanh phân hệ & báo cáo (Ctrl+K)"
+          >
+            <Icon name="search" size={14} />
+            <span>Tìm nhanh</span>
+            <span className="ecore-kbd">Ctrl+K</span>
+          </button>
+
+          <a
+            href="https://minisso.onrender.com/customer"
+            target="_blank"
+            rel="noreferrer"
+            className="ecore-top-btn"
+            title="Mở Cổng Khách hàng Hyundai"
+          >
+            <Icon name="users" size={14} />
+            <span>Cổng Khách hàng</span>
+          </a>
+
+          <div className="ecore-dealer-badge" title={`Nhân viên: ${sess.userName} · Đại lý: ${sess.dealerCode}`}>
+            <span>Đại lý: <b>{sess.dealerCode}</b></span>
+            <span style={{ opacity: 0.7 }}>·</span>
+            <span>{sess.userName}</span>
           </div>
         </div>
-        <div className="sidebar-search">
-          <input
-            placeholder={`Lọc nhanh (${totalScreens} màn hình)...`}
-            value={navQuery}
-            onChange={e => setNavQuery(e.target.value)}
-          />
-        </div>
-        <nav className="sidebar-nav">
-          {[...CORE_GROUPS, ...dynamicGroups].map(g => {
-            const visible = filterItems(g.items)
-            if (visible.length === 0) return null
-            const isOpen = q ? true : Boolean(openGroups[g.key])
-            return (
-              <div key={g.key} className="nav-group">
-                <button type="button" className="nav-group-btn" onClick={() => toggleGroup(g.key)}>
-                  <span>{g.title}</span>
-                  <span>{isOpen ? '▾' : '▸'} {visible.length}</span>
-                </button>
-                {isOpen && visible.map(it => (
-                  <NavLink key={it.to} to={it.to} end={it.end} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-                    <Icon name={it.icon || 'layers'} size={15} />
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
-                    {it.count !== undefined && <span className="nav-badge">{it.count}</span>}
+      </header>
+
+      {/* 2. Body: White Collapsible Left Sub-Sidebar + Workspace */}
+      <div className="ecore-body">
+        <aside className={`ecore-sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
+          <div className="ecore-sidebar-head">
+            <div className="ecore-sidebar-title">{activeTabMeta.label}</div>
+            <button
+              type="button"
+              className="ecore-collapse-btn"
+              onClick={() => setSidebarCollapsed(v => !v)}
+              title={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+              aria-label="Thu gọn hoặc mở rộng thanh điều hướng"
+            >
+              {sidebarCollapsed ? '»' : '«'}
+            </button>
+          </div>
+
+          {(activeTab === 'catalog' || activeTab === 'reports') && (
+            <div className="ecore-sidebar-search">
+              <input
+                value={navQuery}
+                onChange={e => setNavQuery(e.target.value)}
+                placeholder={activeTab === 'catalog'
+                  ? `Tìm trong ${CATALOG_REGISTRY.length} danh mục...`
+                  : `Tìm trong ${REPORTS_CATALOG.length} báo cáo...`}
+              />
+            </div>
+          )}
+
+          <nav className="ecore-subnav" aria-label="Điều hướng phân hệ con">
+            {activeTab === 'overview' && (
+              <>
+                <NavLink to="/" end className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`} title="Dashboard Xưởng & Khoang sửa chữa">
+                  <Icon name="dashboard" size={16} />
+                  <span className="ecore-sublink-text">Dashboard Xưởng &amp; Khoang SC</span>
+                </NavLink>
+                <a href="/ser-ro.html" target="_blank" rel="noreferrer" className="ecore-sublink" title="Mẫu phiếu Lệnh sửa chữa">
+                  <Icon name="printer" size={16} />
+                  <span className="ecore-sublink-text">Mẫu phiếu RO (HTML)</span>
+                </a>
+                <a href="/swagger" target="_blank" rel="noreferrer" className="ecore-sublink" title="Tài liệu OpenAPI / Swagger">
+                  <Icon name="settings" size={16} />
+                  <span className="ecore-sublink-text">Tài liệu API (Swagger)</span>
+                </a>
+              </>
+            )}
+
+            {activeTab === 'workshop' && (
+              <>
+                <NavLink to="/repair-orders" className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`} title="Lệnh sửa chữa RO">
+                  <Icon name="order" size={16} />
+                  <span className="ecore-sublink-text">Lệnh sửa chữa RO</span>
+                </NavLink>
+                <NavLink to="/appointments" className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`} title="Đặt hẹn dịch vụ">
+                  <Icon name="calendar" size={16} />
+                  <span className="ecore-sublink-text">Đặt hẹn dịch vụ</span>
+                </NavLink>
+                <NavLink to="/customers-cars" className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`} title="Khách hàng & Xe">
+                  <Icon name="car" size={16} />
+                  <span className="ecore-sublink-text">Khách hàng &amp; Xe</span>
+                </NavLink>
+              </>
+            )}
+
+            {activeTab === 'inventory' && (
+              <>
+                <NavLink to="/inventory-stock" className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`} title="Nhập/Xuất kho phụ tùng">
+                  <Icon name="warehouse" size={16} />
+                  <span className="ecore-sublink-text">Nhập/Xuất kho phụ tùng</span>
+                </NavLink>
+                <NavLink to="/catalog/ser-mst-part" className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`} title="Danh mục phụ tùng (Ser_MST_Part)">
+                  <Icon name="wrench" size={16} />
+                  <span className="ecore-sublink-text">Danh mục phụ tùng</span>
+                </NavLink>
+                <NavLink to="/warranty" className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`} title="Báo cáo bảo hành NPP">
+                  <Icon name="shield" size={16} />
+                  <span className="ecore-sublink-text">Báo cáo bảo hành NPP</span>
+                </NavLink>
+              </>
+            )}
+
+            {activeTab === 'catalog' && (
+              <>
+                {filteredCatalogGroups.length === 0 && (
+                  <div className="muted center" style={{ padding: 14 }}>Không tìm thấy phân hệ phù hợp.</div>
+                )}
+                {filteredCatalogGroups.map(g => (
+                  <div key={g.title}>
+                    <div className="ecore-subgroup-label">{g.title} ({g.items.length})</div>
+                    {g.items.map(it => (
+                      <NavLink
+                        key={it.to}
+                        to={it.to}
+                        className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`}
+                        title={`${it.label} (${it.code})`}
+                      >
+                        <Icon name={it.icon} size={15} />
+                        <span className="ecore-sublink-text">{it.label}</span>
+                      </NavLink>
+                    ))}
+                  </div>
+                ))}
+              </>
+            )}
+
+            {activeTab === 'reports' && (
+              <>
+                <NavLink
+                  to="/reports"
+                  end
+                  className={() => `ecore-sublink ${loc.pathname === '/reports' && !currentRptId ? 'active' : ''}`}
+                  title="Trung tâm 52 báo cáo dịch vụ"
+                >
+                  <Icon name="chart" size={16} />
+                  <span className="ecore-sublink-text">Trung tâm Báo cáo ({REPORTS_CATALOG.length})</span>
+                </NavLink>
+                <div className="ecore-subgroup-label">Danh sách báo cáo ({filteredReports.length})</div>
+                {filteredReports.length === 0 && (
+                  <div className="muted center" style={{ padding: 14 }}>Không tìm thấy báo cáo phù hợp.</div>
+                )}
+                {filteredReports.map(r => (
+                  <NavLink
+                    key={r.id}
+                    to={`/reports?rpt=${r.id}`}
+                    className={() => `ecore-sublink ${loc.pathname === '/reports' && currentRptId === r.id ? 'active' : ''}`}
+                    title={`${r.title} (${r.code})`}
+                  >
+                    <Icon name="order" size={15} />
+                    <span className="ecore-sublink-text">{r.title}</span>
                   </NavLink>
                 ))}
-              </div>
-            )
-          })}
-        </nav>
-        <div className="sidebar-footer">
-          <a href="/ser-ro.html" target="_blank" rel="noreferrer">Mẫu phiếu RO</a>
-          <a href="/swagger" target="_blank" rel="noreferrer">API Docs</a>
-          <button type="button" onClick={onLogout}>Đăng xuất</button>
-        </div>
-      </aside>
+              </>
+            )}
+          </nav>
 
-      <div className="main-area">
-        <header className="topbar">
-          <div className="topbar-left">
+          <div className="ecore-sidebar-foot">
+            <a href="/ser-ro.html" target="_blank" rel="noreferrer">Phiếu RO</a>
+            <button type="button" onClick={onLogout}>Đăng xuất</button>
+          </div>
+        </aside>
+
+        {/* 3. Main Content Area */}
+        <div className="ecore-main">
+          <div className="ecore-subbar">
             <div className="breadcrumb">
               <span>{breadcrumb.group}</span>
               <span>/</span>
               <strong>{breadcrumb.title}</strong>
             </div>
-            <span className="pill">{sess.userName} · {sess.dealerCode}</span>
+            <div className="row">
+              <span className="muted mono" style={{ fontSize: 11.5, maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={apiText}>
+                {apiText}
+              </span>
+              <NavLink to="/repair-orders" className="btn ghost xs">
+                <Icon name="order" size={13} /> Lệnh SC
+              </NavLink>
+              <NavLink to="/inventory-stock" className="btn ghost xs">
+                <Icon name="warehouse" size={13} /> Kho PT
+              </NavLink>
+            </div>
           </div>
-          <div className="topbar-right">
-            <button type="button" className="cmd-trigger" onClick={() => setCmdOpen(true)} title="Tìm nhanh phân hệ & báo cáo (Ctrl+K)">
-              <Icon name="search" size={14} />
-              <span>Tìm nhanh...</span>
-              <span className="kbd">Ctrl+K</span>
-            </button>
-            <span className="muted mono" style={{ fontSize: 11, maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={apiText}>
-              {apiText}
-            </span>
-            <NavLink to="/repair-orders" className="btn ghost sm">
-              <Icon name="order" size={14} /> Lệnh SC
-            </NavLink>
-            <NavLink to="/inventory-stock" className="btn ghost sm">
-              <Icon name="warehouse" size={14} /> Kho PT
-            </NavLink>
-            <NavLink to="/reports" className="btn sm">
-              <Icon name="chart" size={14} /> {REPORTS_CATALOG.length} Báo cáo
-            </NavLink>
-          </div>
-        </header>
-        <main className="content-body">
-          <Outlet />
-        </main>
+
+          <main className="content-body">
+            <Outlet />
+          </main>
+        </div>
       </div>
 
       <CommandPalette
