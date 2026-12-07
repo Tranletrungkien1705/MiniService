@@ -5,7 +5,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { addDaysIso, api, downloadCsv, extractList, getSession, monthIso, todayIso } from '../api'
+import { addDaysIso, api, downloadCsv, exportTablePdf, exportTableXlsx, extractList, getSession, monthIso, todayIso } from '../api'
 import { REPORTS_CATALOG } from '../data/reportsCatalog'
 import { Flash, Modal, PickerField } from '../components/UiKit'
 
@@ -185,6 +185,32 @@ export default function ReportsHubPage() {
                   </select>
                 )}
                 <button type="button" className="btn sm" onClick={() => runReport(active, filters, activePath)}>Chạy báo cáo</button>
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  onClick={() => exportTableXlsx({
+                    title: active.title,
+                    sheetName: active.code || 'BaoCao',
+                    fileName: active.code || 'BaoCao',
+                    columns: cols.length > 0 ? cols : ['Dữ liệu'],
+                    rows: cols.length > 0 ? rows.map(r => cols.map(c => r[c])) : []
+                  }).catch(e => setErr(e.message))}
+                >
+                  Xuất Excel (.xlsx)
+                </button>
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  onClick={() => exportTablePdf({
+                    title: active.title,
+                    sheetName: active.code || 'BaoCao',
+                    fileName: active.code || 'BaoCao',
+                    columns: cols.length > 0 ? cols : ['Dữ liệu'],
+                    rows: cols.length > 0 ? rows.map(r => cols.map(c => r[c])) : []
+                  }).catch(e => setErr(e.message))}
+                >
+                  Tải PDF
+                </button>
                 {active.exportPath && (
                   <button type="button" className="btn ghost sm" onClick={() => downloadCsv(active.exportPath, filters)}>Xuất CSV</button>
                 )}

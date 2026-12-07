@@ -5,13 +5,16 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MiniService.Data;
+using MiniService.Endpoints;
 using MiniService.Models;
 using MiniService.Services;
+using QuestPDF.Infrastructure;
 using Serilog;
 using Serilog.Sinks.OpenSearch;
 
 JwtSecurityTokenHandler.DefaultMapInboundClaims = false;   // giữ claim gốc từ MiniSSO
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+QuestPDF.Settings.License = LicenseType.Community;
 
 // ---- Logging xuyên suốt: Serilog structured, đẩy Elasticsearch (ELK) khi có ELASTIC_URL, kèm CorrelationId ----
 var elasticUrl = Environment.GetEnvironmentVariable("ELASTIC_URL");
@@ -52,6 +55,7 @@ builder.Services.AddDbContext<AppDbContext>(o =>
     else o.UseSqlite(conn);
 });
 builder.Services.AddScoped<ITenantContext, TenantContext>();
+builder.Services.AddScoped<IServiceExportService, ServiceExportService>();
 builder.Services.AddHttpClient();
 builder.Services.AddSingleton<ICache, RedisCache>();          // Redis cache (mềm, fallback no-op)
 builder.Services.AddScoped<IIntegrationService, IntegrationService>();
@@ -376,6 +380,7 @@ app.MapPost("/api/orgs/register", async (RegisterOrgDto dto, AppDbContext db) =>
 });
 
 app.MapControllers();   // API v1 ([ApiController]) cho SPA
+app.MapExportEndpoints();
 app.MapControllerRoute(name: "default", pattern: "{controller=Home}/{action=Index}/{id?}");
 foreach (var spaRoute in new[] { "/repair-orders", "/appointments", "/customers-cars", "/inventory-stock", "/warranty", "/reports", "/catalog/{**slug}" })
 {
@@ -405,3 +410,5 @@ finally { Log.CloseAndFlush(); }
 record RegisterOrgDto(string Name);
 record ImportCustomerDto(string? Name, string? Phone, string? Email, string? Address, string? TaxCode, string? DealerCode);
 record ImportRoDto(string? RoNo, string? Plate, string? Model, string? OwnerName, string? OwnerPhone, decimal Total, DateTime CreatedAt);
+
+public partial class Program { }

@@ -3,7 +3,7 @@
  */
 import React, { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { api, downloadCsv, fmtDate, fmtMoney, getSession } from '../api'
+import { api, downloadCsv, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, getSession } from '../api'
 import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge, getPropCI } from '../components/UiKit'
 
 export default function InventoryStockPage() {
@@ -33,12 +33,40 @@ export default function InventoryStockPage() {
     setSearchParams(next, { replace: true })
   }
 
+  const exportPartsStock = async (kind) => {
+    try {
+      const res = await api.partsSearch({ isActive: '1', ft_PageIndex: 0, ft_PageSize: 500 })
+      const list = res.items || []
+      const payload = {
+        title: 'Danh mục & Tồn kho Phụ tùng',
+        sheetName: 'TonKhoPhuTung',
+        fileName: 'TonKhoPhuTung',
+        columns: ['ID', 'Mã PT', 'Tên phụ tùng', 'ĐVT', 'Giá bán', 'VAT %', 'Tồn kho', 'Định mức', 'Trạng thái'],
+        rows: list.map(p => [
+          p.partID, p.partCode || '', p.vieName || '', p.unit || '',
+          p.price ?? 0, p.vat ?? 0, p.quantity ?? p.qty ?? 0, p.minQuantity ?? 0,
+          p.isActive === '1' ? 'Hoạt động' : 'Ngưng'
+        ])
+      }
+      if (kind === 'xlsx') await exportTableXlsx(payload)
+      else await exportTablePdf(payload)
+    } catch (e) {
+      alert(e.message)
+    }
+  }
+
   return (
     <div>
-      <div className="tabs">
-        <button className={`tab-btn ${tab === 'stockin' ? 'active' : ''}`} onClick={() => setTab('stockin')}>1. Nhập kho phụ tùng</button>
-        <button className={`tab-btn ${tab === 'stockout' ? 'active' : ''}`} onClick={() => setTab('stockout')}>2. Xuất kho phụ tùng</button>
-        <button className={`tab-btn ${tab === 'parts' ? 'active' : ''}`} onClick={() => setTab('parts')}>3. Tồn kho &amp; Danh mục Phụ tùng</button>
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+        <div className="tabs" style={{ marginBottom: 0 }}>
+          <button className={`tab-btn ${tab === 'stockin' ? 'active' : ''}`} onClick={() => setTab('stockin')}>1. Nhập kho phụ tùng</button>
+          <button className={`tab-btn ${tab === 'stockout' ? 'active' : ''}`} onClick={() => setTab('stockout')}>2. Xuất kho phụ tùng</button>
+          <button className={`tab-btn ${tab === 'parts' ? 'active' : ''}`} onClick={() => setTab('parts')}>3. Tồn kho &amp; Danh mục Phụ tùng</button>
+        </div>
+        <div className="row" style={{ gap: 6 }}>
+          <button type="button" className="btn ghost sm" onClick={() => exportPartsStock('xlsx')}>Xuất Excel Tồn kho (.xlsx)</button>
+          <button type="button" className="btn ghost sm" onClick={() => exportPartsStock('pdf')}>Tải PDF</button>
+        </div>
       </div>
       {tab === 'stockin' && <StockInTab />}
       {tab === 'stockout' && (
@@ -630,13 +658,49 @@ function PartsTab() {
           <h2 className="card-title">Danh mục Phụ tùng &amp; Tồn kho</h2>
           <div className="muted">Tra cứu mã phụ tùng, đơn giá bán, giá vốn, định mức tồn kho · Bấm dòng để xem &amp; cập nhật chi tiết</div>
         </div>
-        <button className="btn sm" onClick={() => setModal({
-          mode: 'create',
-          data: {
-            dealerCode: sess?.dealerCode || 'VNN054', partCode: '', vieName: '', engName: '', unit: 'Cái',
-            price: 250000, cost: 180000, vat: 10, minQuantity: 5, quantity: 20, partTypeID: 'PT01', partGroupID: 'PG01', isActive: '1', location: 'K1-A01', model: ''
-          }
-        })}>+ Thêm Phụ tùng mới</button>
+        <div className="row">
+          <button
+            type="button"
+            className="btn ghost sm"
+            onClick={() => exportTableXlsx({
+              title: 'Danh mục & Tồn kho Phụ tùng',
+              sheetName: 'TonKhoPhuTung',
+              fileName: 'TonKhoPhuTung',
+              columns: ['ID', 'Mã PT', 'Tên tiếng Việt', 'ĐVT', 'Giá bán', 'VAT %', 'Tồn kho', 'Định mức', 'Trạng thái'],
+              rows: rows.map(p => [
+                p.partID, p.partCode || '', p.vieName || '', p.unit || '',
+                p.price ?? 0, p.vat ?? 0, p.quantity ?? p.qty ?? 0, p.minQuantity ?? 0,
+                p.isActive === '1' ? 'Hoạt động' : 'Ngưng'
+              ])
+            }).catch(e => flash(false, e.message))}
+          >
+            Xuất Excel Tồn kho (.xlsx)
+          </button>
+          <button
+            type="button"
+            className="btn ghost sm"
+            onClick={() => exportTablePdf({
+              title: 'Danh mục & Tồn kho Phụ tùng',
+              sheetName: 'TonKhoPhuTung',
+              fileName: 'TonKhoPhuTung',
+              columns: ['ID', 'Mã PT', 'Tên tiếng Việt', 'ĐVT', 'Giá bán', 'VAT %', 'Tồn kho', 'Định mức', 'Trạng thái'],
+              rows: rows.map(p => [
+                p.partID, p.partCode || '', p.vieName || '', p.unit || '',
+                p.price ?? 0, p.vat ?? 0, p.quantity ?? p.qty ?? 0, p.minQuantity ?? 0,
+                p.isActive === '1' ? 'Hoạt động' : 'Ngưng'
+              ])
+            }).catch(e => flash(false, e.message))}
+          >
+            Tải PDF
+          </button>
+          <button className="btn sm" onClick={() => setModal({
+            mode: 'create',
+            data: {
+              dealerCode: sess?.dealerCode || 'VNN054', partCode: '', vieName: '', engName: '', unit: 'Cái',
+              price: 250000, cost: 180000, vat: 10, minQuantity: 5, quantity: 20, partTypeID: 'PT01', partGroupID: 'PG01', isActive: '1', location: 'K1-A01', model: ''
+            }
+          })}>+ Thêm Phụ tùng mới</button>
+        </div>
       </div>
       <Flash msg={msg} onClose={() => setMsg(null)} />
       <div className="filter-bar">

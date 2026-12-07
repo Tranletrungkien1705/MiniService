@@ -5,7 +5,7 @@
  */
 import React, { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, downloadCsv, fmtDateTime, fmtMoney, getSession, localDtInput } from '../api'
+import { api, downloadCsv, downloadExportFile, fmtDateTime, fmtMoney, getSession, localDtInput } from '../api'
 import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
 import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge, getPropCI } from '../components/UiKit'
 
@@ -123,6 +123,18 @@ export default function RepairOrdersPage() {
             <div className="muted">Tiếp nhận xe · Lưới Công việc &amp; Phụ tùng đa dòng tự tính VAT · Điều phối trạng thái · Tạo YC Xuất kho</div>
           </div>
           <div className="row">
+            <button
+              type="button"
+              className="btn ghost sm"
+              onClick={() => downloadExportFile('/export/ro.xlsx', {
+                dealerCode: filter.dealerCode,
+                plateNo: filter.plateNo,
+                roNo: filter.roNo,
+                cusName: filter.cusName
+              }, 'LenhSuaChua_RO.xlsx').catch(e => flash(false, e.message))}
+            >
+              Xuất Excel RO (.xlsx)
+            </button>
             <button className="btn sm" onClick={() => setEditModal({ mode: 'create', roData: null, prefill: null })}>+ Tiếp nhận &amp; Lập Báo giá / RO</button>
           </div>
         </div>
@@ -162,7 +174,17 @@ export default function RepairOrdersPage() {
                   <td className="right mono"><b>{fmtMoney(r.totalAfterVat)}</b></td>
                   <td><StatusBadge value={r.status} text={`${r.status} · ${r.statusName}`} /></td>
                   <td>
-                    <button className="btn ghost xs" onClick={e => { e.stopPropagation(); setDetailId(r.roID) }}>Chi tiết / Xử lý</button>
+                    <div className="row" style={{ gap: 4, flexWrap: 'nowrap' }} onClick={e => e.stopPropagation()}>
+                      <button className="btn ghost xs" onClick={() => setDetailId(r.roID)}>Chi tiết / Xử lý</button>
+                      <button
+                        type="button"
+                        className="btn ghost xs"
+                        title="In / Tải Phiếu Lệnh sửa chữa (.pdf)"
+                        onClick={() => downloadExportFile(`/export/ro/${r.roID}/slip.pdf`, `Phieu_RO_${r.roNo || r.roID}.pdf`).catch(e => flash(false, e.message))}
+                      >
+                        In Phiếu RO (.pdf)
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -870,8 +892,15 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
 
             <div className="workflow-actions-group">
               {canEdit && <button type="button" className="btn ghost sm" onClick={() => onEdit(ro)}>✎ Sửa RO</button>}
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => downloadExportFile(`/export/ro/${roId}/slip.pdf`, `Phieu_RO_${h.roNo || roId}.pdf`).catch(e => setMsg({ ok: false, text: e.message }))}
+              >
+                <Icon name="printer" size={14} /> In Phiếu RO (.pdf)
+              </button>
               <button type="button" className="btn ghost sm" onClick={() => window.print()}>
-                <Icon name="printer" size={14} /> In phiếu RO
+                In nhanh
               </button>
               <button type="button" className="btn gray sm" disabled={busy} onClick={() => runAct(() => api.roCopy(roId), 'Đã sao chép sang RO mới')}>⎘ Sao chép RO</button>
               <button type="button" className="btn gray sm" onClick={() => downloadCsv(`/ser-ro/${roId}/export`)}>Xuất CSV</button>

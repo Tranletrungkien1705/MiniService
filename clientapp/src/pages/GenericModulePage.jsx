@@ -3,7 +3,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { api, downloadCsv } from '../api'
+import { api, downloadCsv, exportTablePdf, exportTableXlsx } from '../api'
 import { CATALOG_REGISTRY } from '../data/catalogRegistry'
 import { Flash, Modal, Pager, PickerField, StatusBadge, getPropCI } from '../components/UiKit'
 
@@ -108,6 +108,32 @@ export default function GenericModulePage() {
           <div className="muted">Phân hệ: {mod.group} · Bấm vào dòng bất kỳ để xem chi tiết đầy đủ</div>
         </div>
         <div className="row">
+          <button
+            type="button"
+            className="btn ghost sm"
+            onClick={() => exportTableXlsx({
+              title: mod.title,
+              sheetName: mod.code || 'DanhMuc',
+              fileName: mod.code || 'DanhMuc',
+              columns: cols,
+              rows: rows.map(r => cols.map(c => r[c]))
+            }).catch(e => flash(false, e.message))}
+          >
+            Xuất Excel (.xlsx)
+          </button>
+          <button
+            type="button"
+            className="btn ghost sm"
+            onClick={() => exportTablePdf({
+              title: mod.title,
+              sheetName: mod.code || 'DanhMuc',
+              fileName: mod.code || 'DanhMuc',
+              columns: cols,
+              rows: rows.map(r => cols.map(c => r[c]))
+            }).catch(e => flash(false, e.message))}
+          >
+            Tải PDF
+          </button>
           {mod.exportPath && <button className="btn ghost sm" onClick={() => downloadCsv(mod.exportPath, filters)}>Xuất CSV</button>}
           {canCreate && (
             <button className="btn sm" onClick={() => {

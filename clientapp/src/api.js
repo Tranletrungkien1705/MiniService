@@ -83,6 +83,89 @@ export function downloadCsv(path, params = {}) {
   window.open(url, '_blank')
 }
 
+function buildExportHeaders(extra = {}) {
+  const sess = getSession()
+  const headers = { ...extra }
+  if (sess?.token) headers['Authorization'] = `Bearer ${sess.token}`
+  if (sess?.dealerCode && sess.dealerCode.toUpperCase() !== 'HTC') {
+    headers['X-Dealer-Code'] = sess.dealerCode
+  }
+  return headers
+}
+
+function triggerBlobDownload(blob, fileName) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = fileName
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+function parseFileNameFromDisposition(header, fallback) {
+  if (!header) return fallback
+  const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(header)
+  if (utf8Match?.[1]) return decodeURIComponent(utf8Match[1].trim())
+  const asciiMatch = /filename="?([^";]+)"?/i.exec(header)
+  if (asciiMatch?.[1]) return asciiMatch[1].trim()
+  return fallback
+}
+
+export async function downloadExportFile(path, paramsOrFallback = 'export', fallbackName = 'export') {
+  let query = ''
+  let fallback = fallbackName
+  if (typeof paramsOrFallback === 'string') {
+    fallback = paramsOrFallback
+  } else if (paramsOrFallback && typeof paramsOrFallback === 'object') {
+    query = qs(paramsOrFallback)
+  }
+  const url = (path.startsWith('/api/') ? path : BASE + path) + query
+  lastApi.path = `GET ${url}`
+  const res = await fetch(url, { credentials: 'same-origin', headers: buildExportHeaders() })
+  if (!res.ok) {
+    const text = await res.text()
+    throw new Error(text || `Lỗi tải file (${res.status})`)
+  }
+  const blob = await res.blob()
+  const fileName = parseFileNameFromDisposition(res.headers.get('Content-Disposition'), fallback)
+  triggerBlobDownload(blob, fileName)
+}
+
+async function postTableExport(endpoint, payload, ext) {
+  const url = BASE + endpoint
+  lastApi.path = `POST ${url}`
+  const body = {
+    title: payload?.title || 'Báo cáo dữ liệu',
+    sheetName: payload?.sheetName || payload?.title || 'Export',
+    columns: payload?.columns || [],
+    rows: payload?.rows || []
+  }
+  const res = await fetch(url, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: buildExportHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(body)
+  })
+  if (!res.ok) {
+    const text = await res.text()
+    throw new Error(text || `Lỗi xuất file ${ext} (${res.status})`)
+  }
+  const blob = await res.blob()
+  const fallback = `${String(payload?.fileName || body.sheetName || 'export').replace(/\s+/g, '_')}.${ext}`
+  const fileName = parseFileNameFromDisposition(res.headers.get('Content-Disposition'), fallback)
+  triggerBlobDownload(blob, fileName)
+}
+
+export function exportTableXlsx(payload) {
+  return postTableExport('/export/table.xlsx', payload, 'xlsx')
+}
+
+export function exportTablePdf(payload) {
+  return postTableExport('/export/table.pdf', payload, 'pdf')
+}
+
 export function fmtMoney(n) {
   if (n === null || n === undefined || n === '') return '—'
   const v = Number(n)
