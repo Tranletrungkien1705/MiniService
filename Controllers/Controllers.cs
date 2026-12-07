@@ -11,8 +11,9 @@ namespace MiniService.Controllers;
 /// </summary>
 public class HomeController(IRoService svc) : Controller
 {
-    /// <summary>Chuyển hướng về ứng dụng React SPA chính tại /index.html.</summary>
-    public IActionResult Index() => Redirect("/index.html");
+    /// <summary>Phục vụ trực tiếp ứng dụng React SPA chính tại "/" (HTTP 200, không redirect /index.html).</summary>
+    public IActionResult Index([FromServices] IWebHostEnvironment env)
+        => PhysicalFile(Path.Combine(env.WebRootPath, "index.html"), "text/html; charset=utf-8");
 
     /// <summary>Hiển thị giao diện tổng quan Razor server-side tại /Home/Razor.</summary>
     public async Task<IActionResult> Razor() { ViewBag.Dash = await svc.DashboardAsync(); return View("Index"); }

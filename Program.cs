@@ -209,6 +209,15 @@ app.UseSerilogRequestLogging(o => o.GetLevel = (ctx, _, ex) =>   // bỏ log /he
     : ctx.Request.Path.StartsWithSegments("/healthz") ? Serilog.Events.LogEventLevel.Verbose
     : Serilog.Events.LogEventLevel.Information);
 
+app.Use(async (ctx, next) =>
+{
+    if (ctx.Request.Path.Equals("/index.html", StringComparison.OrdinalIgnoreCase))
+    {
+        ctx.Response.Redirect("/" + ctx.Request.QueryString.Value, permanent: true);
+        return;
+    }
+    await next();
+});
 app.UseDefaultFiles();   // wwwroot/index.html = SPA client-side là trang chính "/"
 app.UseStaticFiles();
 
@@ -243,7 +252,6 @@ app.Use(async (ctx, next) =>
     await next();
 });
 
-app.UseStaticFiles();
 app.MapGet("/healthz", () => "ok");
 
 // API tra cứu trạng thái RO (KH/đại lý tra qua biển số)
@@ -333,6 +341,7 @@ foreach (var spaRoute in new[] { "/repair-orders", "/appointments", "/customers-
 {
     app.MapFallbackToFile(spaRoute, "index.html");
 }
+app.MapFallbackToFile("index.html");
 
 // Bản quyền: tự báo cáo về MiniSSO khi khởi động (công khai, fire-and-forget, không chặn app nếu MiniSSO offline).
 async Task ReportLicenseAsync(string ssoAuthority, string appSlug)
