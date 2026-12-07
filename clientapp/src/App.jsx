@@ -21,7 +21,7 @@ const TOP_TABS = [
   { key: 'overview', label: 'Tổng quan', icon: 'dashboard', defaultTo: '/' },
   { key: 'workshop', label: 'Xưởng & Lệnh sửa chữa', icon: 'order', defaultTo: '/repair-orders' },
   { key: 'inventory', label: 'Kho phụ tùng & Bảo hành', icon: 'warehouse', defaultTo: '/inventory-stock' },
-  { key: 'catalog', label: `Danh mục (${CATALOG_REGISTRY.length})`, icon: 'layers', defaultTo: `/catalog/${CATALOG_REGISTRY[0]?.id || 'ser-mst-part'}` },
+  { key: 'catalog', label: `Danh mục Master (${CATALOG_REGISTRY.length})`, icon: 'layers', defaultTo: `/catalog/${CATALOG_REGISTRY[0]?.id || 'ser-mst-part'}` },
   { key: 'reports', label: `Báo cáo (${REPORTS_CATALOG.length})`, icon: 'chart', defaultTo: '/reports' },
 ]
 
@@ -140,14 +140,22 @@ function Shell({ sess, onLogout }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // Nhóm 110 phân hệ danh mục theo group
+  // Nhóm 110 phân hệ danh mục theo group + ghim mục Danh mục Master (Mst_*) rõ ràng ở đầu
   const catalogGroups = useMemo(() => {
+    const masterItems = CATALOG_REGISTRY
+      .filter(m => m.id.startsWith('mst-') || m.id.startsWith('ser-mst-'))
+      .map(m => ({
+        to: `/catalog/${m.id}`,
+        label: m.title,
+        code: m.code,
+        icon: 'settings',
+      }))
     const map = new Map()
     for (const m of CATALOG_REGISTRY) {
       if (!map.has(m.group)) map.set(m.group, [])
       map.get(m.group).push(m)
     }
-    return Array.from(map.entries())
+    const grouped = Array.from(map.entries())
       .sort((a, b) => a[0].localeCompare(b[0]))
       .map(([title, items]) => ({
         title,
@@ -159,6 +167,10 @@ function Shell({ sess, onLogout }) {
           icon: iconForGroup(title),
         }))
       }))
+    return [
+      { title: 'Danh mục Master (Mst_*)', icon: 'settings', items: masterItems },
+      ...grouped
+    ]
   }, [])
 
   // Tập hợp toàn bộ 168+ màn hình & báo cáo cho Command Palette (Ctrl+K)

@@ -1,4 +1,12 @@
 @{ ViewData["Title"] = "Bảng điều khiển"; var d = (SvcDash)ViewBag.Dash; }
+<!-- port 1:1 Index.cshtml — 2023.H.CarServices/13.ClientGate/V10/idn.CarSv/01.Publish/Views/Home/Index.cshtml -->
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h5 class="mb-0 fw-bold">Bảng điều hành Xưởng Dịch vụ <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-2" style="font-size:11px">port 1:1 Index.cshtml</span></h5>
+    <div class="d-flex gap-2">
+        <a href="/screens/index.html" class="btn btn-sm btn-outline-secondary">Portal Index 1:1</a>
+        <a href="/" class="btn btn-sm btn-primary">Mở React SPA</a>
+    </div>
+</div>
 <div class="row g-3 mb-3">
     <div class="col-6 col-lg-3"><div class="card"><div class="card-body"><div class="text-muted small">RO đang mở</div><div class="stat-num" style="color:#1d4ed8">@d.OpenRO</div></div></div></div>
     <div class="col-6 col-lg-3"><div class="card"><div class="card-body"><div class="text-muted small">Đang sửa</div><div class="stat-num text-primary">@d.InGarage</div></div></div></div>

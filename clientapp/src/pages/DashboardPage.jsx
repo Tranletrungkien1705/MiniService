@@ -113,16 +113,19 @@ export default function DashboardPage() {
 
   return (
     <div>
+      {/* port 1:1 Index.cshtml — 2023.H.CarServices/13.ClientGate/V10/idn.CarSv/01.Publish/Views/Home/Index.cshtml */}
       <div className="card">
         <div className="card-header">
           <div>
             <h2 className="card-title">
               <Icon name="dashboard" size={18} />
               Bảng điều hành Xưởng Dịch vụ 3S
+              <span className="pill" style={{ marginLeft: 8, fontSize: 11 }}>port 1:1 Index.cshtml</span>
             </h2>
             <div className="muted">Giám sát công suất khoang sửa chữa, tiến độ lệnh sửa chữa (RO), tồn kho phụ tùng và doanh thu theo thời gian thực.</div>
           </div>
           <div className="row" style={{ alignItems: 'flex-end' }}>
+            <a href="/screens/index.html" className="btn ghost sm">Portal Index (1:1)</a>
             <div style={{ minWidth: 220 }}>
               <PickerField label="Chi nhánh / Đại lý" type="dealer" value={dealerCode} onChange={setDealerCode} />
             </div>
