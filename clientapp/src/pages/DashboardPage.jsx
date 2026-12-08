@@ -8,6 +8,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api, downloadExportFile, fmtMoney, fmtNum, getSession } from '../api'
 import { EnterpriseBarChart, EnterpriseDonutChart, Icon, SkeletonRows } from '../components/EnterprisePrimitives'
 import { Flash, Modal, PickerField, StatusBadge } from '../components/UiKit'
+import { VinaWorkflowMap } from '../vinacore-ui'
 
 /**
  * Chuẩn hóa mã trạng thái RO về 6 giai đoạn pipeline chuẩn trên biểu đồ Donut.
@@ -33,6 +34,9 @@ export default function DashboardPage() {
   const [canon, setCanon] = useState(null)
   const [inv, setInv] = useState(null)
   const [roQueue, setRoQueue] = useState([])
+  const [apps, setApps] = useState([])
+  const [warranties, setWarranties] = useState([])
+  const [stockOuts, setStockOuts] = useState([])
   const [barMode, setBarMode] = useState('revenue') // 'revenue' | 'count'
   const [err, setErr] = useState('')
   const [loading, setLoading] = useState(true)
@@ -52,16 +56,23 @@ export default function DashboardPage() {
   const loadAll = async (dc = dealerCode) => {
     setLoading(true); setErr('')
     try {
-      const [l, c, iv, ros] = await Promise.allSettled([
+      const dcParam = dc === 'ALL' || dc === 'HTC' ? '' : dc
+      const [l, c, iv, ros, ap, wr, so] = await Promise.allSettled([
         api.dashboardSummary(),
         api.dashboardCanonical(dc),
         api.inventoryDashboard(),
-        api.roSearch({ dealerCode: dc === 'ALL' || dc === 'HTC' ? '' : dc, ft_PageIndex: 0, ft_PageSize: 120 }),
+        api.roSearch({ dealerCode: dcParam, ft_PageIndex: 0, ft_PageSize: 120 }),
+        api.appSearch({ dealerCode: dcParam, ft_PageIndex: 0, ft_PageSize: 100 }),
+        api.warSearch({ dealerCode: dcParam, ft_PageIndex: 0, ft_PageSize: 100 }),
+        api.stockOutSearch({ dealerCode: dcParam, ft_PageIndex: 0, ft_PageSize: 100 }),
       ])
       if (l.status === 'fulfilled') setSummary(l.value)
       if (c.status === 'fulfilled') setCanon(c.value?.data || null)
       if (iv.status === 'fulfilled') setInv(iv.value)
       if (ros.status === 'fulfilled') setRoQueue(ros.value?.items || [])
+      if (ap.status === 'fulfilled') setApps(ap.value?.items || [])
+      if (wr.status === 'fulfilled') setWarranties(wr.value?.items || [])
+      if (so.status === 'fulfilled') setStockOuts(so.value?.items || [])
       if (l.status === 'rejected' && c.status === 'rejected') {
         setErr(c.reason?.message || l.reason?.message || 'Lỗi tải dữ liệu bảng điều hành')
       }
@@ -112,8 +123,115 @@ export default function DashboardPage() {
   const monthRow = listD.find(x => x.type === 'MONTH')
   const monthRevenue = monthRow?.totalAmount ?? summary?.revenueMonth ?? 0
 
+  const workflowSteps = useMemo(() => {
+    const pendingApps = apps.filter(a => ['1', '2', '5'].includes(String(a.appStatus || ''))).length
+    const waitRos = roQueue.filter(r => mapRoStage(r.status) === 'WAIT').length
+    const inRepair = roQueue.filter(r => mapRoStage(r.status) === 'RPR').length || Number(summary?.inGarage || 0)
+    const qcQueue = roQueue.filter(r => ['RPRD', 'CEND'].includes(mapRoStage(r.status))).length
+    const pendingWar = warranties.filter(w => ['PEND', 'SENT'].includes(String(w.status || '').toUpperCase())).length
+    const billingQueue = roQueue.filter(r => ['CEND', 'PAID'].includes(mapRoStage(r.status))).length
+    const finishedCount = roQueue.filter(r => mapRoStage(r.status) === 'FNS').length || Number(summary?.doneToday || 0)
+    const lowStock = Number(inv?.lowStock || 0)
+    const openRoTotal = waitRos || Number(summary?.openRO || 0)
+
+    return [
+      {
+        id: 'msv-b1',
+        stepNo: 1,
+        phase: 'input',
+        title: 'Tiếp nhận Đặt hẹn & Khách xe',
+        subtitle: 'Check-in lịch hẹn dịch vụ, tra cứu hồ sơ xe & tiếp nhận yêu cầu khách hàng.',
+        role: 'Cố vấn DV',
+        count: apps.length,
+        countLabel: pendingApps > 0 ? `(${pendingApps} chờ)` : 'lịch hẹn',
+        status: pendingApps > 0 ? 'warn' : 'ok',
+        route: '/appointments',
+      },
+      {
+        id: 'msv-b2',
+        stepNo: 2,
+        phase: 'input',
+        title: 'Mở Lệnh sửa chữa (RO) & Báo giá',
+        subtitle: 'Lập Lệnh SC (RO), kê công việc, phụ tùng & chốt báo giá dịch vụ.',
+        role: 'Cố vấn DV',
+        count: openRoTotal,
+        countLabel: 'RO đang mở',
+        status: waitRos > 0 ? 'warn' : 'ok',
+        route: '/repair-orders',
+      },
+      {
+        id: 'msv-b3',
+        stepNo: 3,
+        phase: 'process',
+        title: 'Phân công Khoang & KTV',
+        subtitle: 'Điều phối khoang sửa chữa, gán KTV & theo dõi tiến độ Workshop Tablet.',
+        role: 'Điều phối',
+        count: inRepair,
+        countLabel: 'xe tại khoang',
+        status: 'ok',
+        route: '/workshop-tablet-stock?section=tablet',
+      },
+      {
+        id: 'msv-b4',
+        stepNo: 4,
+        phase: 'process',
+        title: 'Xuất Phụ tùng & Vật tư Xưởng',
+        subtitle: 'Lĩnh vật tư theo phiếu RO, kiểm soát tồn khả dụng & cảnh báo thiếu kho.',
+        role: 'Kho PT',
+        count: stockOuts.length || Number(inv?.parts || 0),
+        countLabel: lowStock > 0 ? `(${lowStock} thiếu)` : 'phiếu xuất PT',
+        status: lowStock > 0 ? 'danger' : 'ok',
+        route: '/inventory-stock?tab=stockout',
+      },
+      {
+        id: 'msv-b5',
+        stepNo: 5,
+        phase: 'approve',
+        title: 'Kiểm tra Chất lượng (QC) & Bảo hành',
+        subtitle: 'Nghiệm thu KCS (RPRD/CEND), đối chiếu ảnh QC & gửi yêu cầu bảo hành NPP.',
+        role: 'KCS',
+        count: qcQueue + pendingWar,
+        countLabel: 'QC / bảo hành',
+        status: qcQueue + pendingWar > 0 ? 'warn' : 'ok',
+        route: '/warranty',
+      },
+      {
+        id: 'msv-b6',
+        stepNo: 6,
+        phase: 'finance',
+        title: 'Quyết toán, Thu ngân & HĐĐT',
+        subtitle: 'Xác nhận thanh toán RO (PAID), thu ngân & xuất chứng từ quyết toán.',
+        role: 'Kế toán',
+        count: billingQueue,
+        countLabel: 'RO quyết toán',
+        status: billingQueue > 0 ? 'warn' : 'ok',
+        route: '/catalog/ser-payment',
+      },
+      {
+        id: 'msv-b7',
+        stepNo: 7,
+        phase: 'done',
+        title: 'Giao xe, CSKH 72h & Báo cáo BI',
+        subtitle: 'Bàn giao xe (FNS), khảo sát CSKH sau 72h & BI công suất Xưởng 3S.',
+        role: 'Quản lý',
+        count: finishedCount,
+        countLabel: 'lượt giao xe',
+        status: 'ok',
+        route: '/workshop-bi',
+      },
+    ]
+  }, [apps, roQueue, summary, inv, warranties, stockOuts])
+
   return (
     <div>
+      <VinaWorkflowMap
+        title="Bản đồ Luồng Xưởng Dịch vụ 3S — 7 Bước Chuẩn"
+        subtitle="Lọc theo vai trò (Cố vấn DV, Điều phối, Kho PT, KCS, Kế toán, Quản lý) hoặc bấm trực tiếp từng bước để thao tác."
+        steps={workflowSteps}
+        activeStepId="msv-b2"
+        onSelectStep={(step) => step?.route && navigate(step.route)}
+      />
+
       <div className="card">
         <div className="card-header">
           <div>

@@ -22,12 +22,59 @@ import './vinacore-ui/styles/vinacore-responsive.css'
 import { VinaCopilotDrawer, VinaConsentCheckbox, submitVinaConsent } from './vinacore-ui'
 
 const TOP_TABS = [
-  { key: 'overview', label: 'Tổng quan', icon: 'dashboard', defaultTo: '/' },
+  { key: 'overview', label: 'Luồng 3S (4 Tầng)', icon: 'dashboard', defaultTo: '/' },
   { key: 'workshop', label: 'Xưởng & Lệnh SC', icon: 'order', defaultTo: '/repair-orders' },
   { key: 'inventory', label: 'Kho PT & Bảo hành', icon: 'warehouse', defaultTo: '/inventory-stock' },
   { key: 'catalog', label: `Danh mục Master (${CATALOG_REGISTRY.length})`, icon: 'layers', defaultTo: `/catalog/${CATALOG_REGISTRY[0]?.id || 'ser-mst-part'}` },
   { key: 'reports', label: `Báo cáo (${REPORTS_CATALOG.length})`, icon: 'chart', defaultTo: '/reports' },
 ]
+
+const OVERVIEW_TIERS = [
+  {
+    tier: 'Tầng 1 · Tiếp nhận & Báo giá (B1–B2)',
+    items: [
+      { to: '/', label: 'Tổng quan Xưởng 3S', icon: 'dashboard', end: true },
+      { to: '/appointments', label: 'B1. Đặt hẹn Dịch vụ', icon: 'calendar' },
+      { to: '/customers-cars', label: 'B1. Hồ sơ Khách & Xe', icon: 'users' },
+      { to: '/repair-orders', label: 'B2. Mở Lệnh SC (RO) & Báo giá', icon: 'order' },
+    ],
+  },
+  {
+    tier: 'Tầng 2 · Điều phối & Kho PT (B3–B4)',
+    items: [
+      { to: '/workshop-tablet-stock?section=tablet', label: 'B3. Phân công Khoang & Tablet', icon: 'wrench' },
+      { to: '/catalog/ser-assignment-work', label: 'B3. Lệnh Giao việc KTV', icon: 'users' },
+      { to: '/inventory-stock?tab=stockout', label: 'B4. Xuất Phụ tùng Xưởng', icon: 'warehouse' },
+      { to: '/catalog/ser-mst-part', label: 'B4. Danh mục Phụ tùng', icon: 'layers' },
+    ],
+  },
+  {
+    tier: 'Tầng 3 · KCS QC & Quyết toán (B5–B6)',
+    items: [
+      { to: '/warranty', label: 'B5. QC & Bảo hành NPP/HMC', icon: 'shield' },
+      { to: '/catalog/ser-payment', label: 'B6. Quyết toán & Thu ngân RO', icon: 'finance' },
+      { to: '/catalog/ser-cus-debit-payment', label: 'B6. Công nợ & Thanh toán KH', icon: 'finance' },
+    ],
+  },
+  {
+    tier: 'Tầng 4 · Giao xe, CSKH & BI (B7)',
+    items: [
+      { to: '/catalog/ser-customer-care-72h', label: 'B7. Chăm sóc Khách hàng 72h', icon: 'users' },
+      { to: '/workshop-bi', label: 'B7. BI Công suất Xưởng & KTV', icon: 'chart' },
+      { to: '/reports', label: `B7. Trung tâm Báo cáo (${REPORTS_CATALOG.length})`, icon: 'chart' },
+      { to: `/catalog/${CATALOG_REGISTRY[0]?.id || 'ser-mst-part'}`, label: `Danh mục Master (${CATALOG_REGISTRY.length})`, icon: 'settings' },
+    ],
+  },
+]
+
+const OVERVIEW_PATH_SET = new Set(OVERVIEW_TIERS.flatMap(t => t.items.map(i => i.to.split('?')[0])))
+
+function matchOverviewLink(loc, to) {
+  const [p, q] = to.split('?')
+  if (q) return loc.pathname === p && loc.search === `?${q}`
+  if (p === '/') return loc.pathname === '/'
+  return loc.pathname === p && (!loc.search || !OVERVIEW_TIERS.some(t => t.items.some(i => i.to === `${loc.pathname}${loc.search}`)))
+}
 
 /**
  * Suy ra Top Tab tương ứng với đường dẫn hiện hành.
@@ -187,7 +234,10 @@ function Shell({ sess, onLogout }) {
   const [consentMsg, setConsentMsg] = useState('')
 
   useEffect(() => {
-    setActiveTab(prev => inferTopTab(loc.pathname, prev))
+    setActiveTab(prev => {
+      if (prev === 'overview' && OVERVIEW_PATH_SET.has(loc.pathname)) return 'overview'
+      return inferTopTab(loc.pathname, prev)
+    })
     setMobileNavOpen(false)
   }, [loc.pathname])
 
@@ -419,26 +469,23 @@ function Shell({ sess, onLogout }) {
           >
             {activeTab === 'overview' && (
               <>
-                <NavLink to="/" end className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`} title="Dashboard Xưởng & Khoang sửa chữa">
-                  <Icon name="dashboard" size={16} />
-                  <span className="msv-sublink-text">Dashboard Xưởng &amp; Khoang SC</span>
-                </NavLink>
-                <NavLink to="/repair-orders" className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`} title="Quản lý Lệnh sửa chữa">
-                  <Icon name="order" size={16} />
-                  <span className="msv-sublink-text">Lệnh sửa chữa RO</span>
-                </NavLink>
-                <NavLink to="/appointments" className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`} title="Đặt hẹn dịch vụ">
-                  <Icon name="calendar" size={16} />
-                  <span className="msv-sublink-text">Đặt hẹn dịch vụ</span>
-                </NavLink>
-                <NavLink to="/workshop-bi" className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`} title="BI Công suất Xưởng & KTV">
-                  <Icon name="chart" size={16} />
-                  <span className="msv-sublink-text">BI Công suất Xưởng</span>
-                </NavLink>
-                <NavLink to="/workshop-tablet-stock" className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`} title="Workshop Tablet & Tồn kho khả dụng">
-                  <Icon name="warehouse" size={16} />
-                  <span className="msv-sublink-text">Workshop Tablet &amp; Tồn kho</span>
-                </NavLink>
+                {OVERVIEW_TIERS.map(group => (
+                  <div key={group.tier}>
+                    <div className="msv-subgroup-label">{group.tier}</div>
+                    {group.items.map(it => (
+                      <NavLink
+                        key={it.to}
+                        to={it.to}
+                        end={it.end}
+                        className={() => `msv-sublink ${matchOverviewLink(loc, it.to) ? 'active' : ''}`}
+                        title={it.label}
+                      >
+                        <Icon name={it.icon} size={15} />
+                        <span className="msv-sublink-text">{it.label}</span>
+                      </NavLink>
+                    ))}
+                  </div>
+                ))}
               </>
             )}
 
@@ -651,7 +698,15 @@ function Shell({ sess, onLogout }) {
       <VinaCopilotDrawer
         key={`${sess.userName}:${sess.role}`}
         botName="WorkshopCopilot"
+        providerLabel="Gemini 3.5 Flash"
         roleLabel={sess.role === 'admin' ? 'Admin' : sess.role === 'foreman' ? 'Quản đốc' : sess.role === 'ktv' ? 'KTV' : 'Cố vấn dịch vụ'}
+        welcomeMessage="Xin chào! Tôi là WorkshopCopilot (Gemini 3.5 Flash AI v1.2.0) — hỗ trợ tra cứu RO theo biển số/VIN, kiểm tra tồn kho phụ tùng, lập nháp RO mới hoặc tạm dừng/tiếp tục RO."
+        suggestedPrompts={[
+          'Tra cứu RO biển số 30A-123.45',
+          'Kiểm tra tồn kho phụ tùng lọc dầu',
+          'Lập nháp RO mới cho xe 51G-678.90 bảo dưỡng 40.000km',
+          'Tạm dừng lệnh sửa chữa ROSEED-001'
+        ]}
       />
 
       <CommandPalette

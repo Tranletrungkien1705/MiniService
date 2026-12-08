@@ -2,6 +2,7 @@
  * WorkshopTabletStockPage.jsx — Điều hành Workshop Tablet & Cân đối Tồn kho Phụ tùng (SerInvStockBalance + WSCarSvTab).
  */
 import React, { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { api, downloadExportFile, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, getSession } from '../api'
 import { Flash, Modal, Pager, StatusBadge } from '../components/UiKit'
 
@@ -16,8 +17,16 @@ const TAB_REPORTS = [
 
 export default function WorkshopTabletStockPage() {
   const sess = getSession()
-  const [section, setSection] = useState('stock') // 'stock' | 'tablet' | 'tab-reports'
+  const [searchParams] = useSearchParams()
+  const qSection = searchParams.get('section')
+  const [section, setSection] = useState(() => (['stock', 'tablet', 'tab-reports'].includes(qSection) ? qSection : 'stock')) // 'stock' | 'tablet' | 'tab-reports'
   const [msg, setMsg] = useState(null)
+
+  useEffect(() => {
+    if (qSection && ['stock', 'tablet', 'tab-reports'].includes(qSection)) {
+      setSection(qSection)
+    }
+  }, [qSection])
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4500) }
 
   // === 1. Stock Balance State ===
