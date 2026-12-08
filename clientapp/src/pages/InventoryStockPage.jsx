@@ -102,7 +102,7 @@ function StockInTab() {
     catch (e) { flash(false, e.message) }
     finally { setLoading(false) }
   }
-  useEffect(() => { load(filter) }, [filter.ft_PageIndex])
+  useEffect(() => { load(filter) }, [filter.ft_PageIndex, filter.ft_PageSize])
 
   return (
     <div className="card">
@@ -146,7 +146,13 @@ function StockInTab() {
           </tbody>
         </table>
       </div>
-      <Pager page={filter.ft_PageIndex + 1} pageSize={filter.ft_PageSize} total={total} onPage={p => setFilter({ ...filter, ft_PageIndex: p - 1 })} />
+      <Pager
+        page={filter.ft_PageIndex + 1}
+        pageSize={filter.ft_PageSize}
+        total={total}
+        onPage={p => setFilter({ ...filter, ft_PageIndex: p - 1 })}
+        onPageSize={s => setFilter({ ...filter, ft_PageIndex: 0, ft_PageSize: s })}
+      />
 
       {showCreate && (
         <StockInCreateModal
@@ -348,7 +354,7 @@ function StockOutTab({ initialStockOutOrderId, initialStockOutId, onHandledDeepL
     catch (e) { flash(false, e.message) }
     finally { setLoading(false) }
   }
-  useEffect(() => { load(filter) }, [filter.ft_PageIndex])
+  useEffect(() => { load(filter) }, [filter.ft_PageIndex, filter.ft_PageSize])
 
   // Xử lý nhảy thẳng từ RO (StockOutOrderID) hoặc link trực tiếp (stockOutId)
   useEffect(() => {
@@ -425,7 +431,13 @@ function StockOutTab({ initialStockOutOrderId, initialStockOutId, onHandledDeepL
           </tbody>
         </table>
       </div>
-      <Pager page={filter.ft_PageIndex + 1} pageSize={filter.ft_PageSize} total={total} onPage={p => setFilter({ ...filter, ft_PageIndex: p - 1 })} />
+      <Pager
+        page={filter.ft_PageIndex + 1}
+        pageSize={filter.ft_PageSize}
+        total={total}
+        onPage={p => setFilter({ ...filter, ft_PageIndex: p - 1 })}
+        onPageSize={s => setFilter({ ...filter, ft_PageIndex: 0, ft_PageSize: s })}
+      />
 
       {createModal && (
         <StockOutCreateModal
@@ -457,7 +469,7 @@ function StockOutCreateModal({ initialOrderId = '', onClose, onSaved, onOpenExis
   const [err, setErr] = useState('')
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => { api.stockOutMaxNo().then(r => r?.data && setStockOutNo(r.data)).catch(() => {}) }, [])
+  useEffect(() => { api.stockOutMaxNo().then(r => r?.data && setStockOutNo(r.data)).catch(e => setErr(e?.message || 'Không lấy được số phiếu gợi ý')) }, [])
 
   const loadFromSource = async (id = sourceId, kind = sourceKind) => {
     if (!id) return setErr('Vui lòng chọn hoặc nhập ID Lệnh xuất kho.')
@@ -478,7 +490,7 @@ function StockOutCreateModal({ initialOrderId = '', onClose, onSaved, onOpenExis
           const sr = await api.stockOutSearch({ ft_PageIndex: 0, ft_PageSize: 100 })
           const match = (sr.items || []).find(x => Number(x.stockOutOrderID) === Number(id) && String(x.status) !== '5')
           if (match) { onOpenExisting(match.stockOutID); return }
-        } catch {}
+        } catch (lookupErr) { console.debug('StockOut lookup fallback:', lookupErr?.message) }
       }
       setErr(e.message)
     }
@@ -649,7 +661,7 @@ function PartsTab() {
     catch (e) { flash(false, e.message) }
     finally { setLoading(false) }
   }
-  useEffect(() => { load(filter) }, [filter.ft_PageIndex])
+  useEffect(() => { load(filter) }, [filter.ft_PageIndex, filter.ft_PageSize])
 
   return (
     <div className="card">
@@ -726,7 +738,13 @@ function PartsTab() {
           </tbody>
         </table>
       </div>
-      <Pager page={filter.ft_PageIndex + 1} pageSize={filter.ft_PageSize} total={total} onPage={p => setFilter({ ...filter, ft_PageIndex: p - 1 })} />
+      <Pager
+        page={filter.ft_PageIndex + 1}
+        pageSize={filter.ft_PageSize}
+        total={total}
+        onPage={p => setFilter({ ...filter, ft_PageIndex: p - 1 })}
+        onPageSize={s => setFilter({ ...filter, ft_PageIndex: 0, ft_PageSize: s })}
+      />
 
       {modal && <PartFormModal mode={modal.mode} initial={modal.data} onClose={() => setModal(null)} onSaved={(t) => { setModal(null); flash(true, t); load(filter) }} />}
     </div>

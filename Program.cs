@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MiniService.Data;
@@ -188,6 +189,7 @@ builder.Services.AddTurboBWave1Reports();
 builder.Services.AddTurboBWave2Reports();
 builder.Services.AddTurboBWave3Reports();
 builder.Services.AddTurboBWave4Reports();
+builder.Services.AddScoped<IWorkshopBiService, WorkshopBiService>();
 // SSO chung: tin token MiniSSO (OIDC RS256).
 var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
@@ -201,7 +203,13 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
     };
 });
 builder.Services.AddAuthorization();
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllers();
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.KnownNetworks.Clear();
+    o.KnownProxies.Clear();
+});
 builder.Services.AddEndpointsApiExplorer();                  // Swagger/OpenAPI
 builder.Services.AddSwaggerGen(c => c.SwaggerDoc("v1", new() { Title = "MiniService API", Version = "v1", Description = "Car Service (RO) — API-first cho SPA + tích hợp HĐĐT" }));
 
@@ -244,6 +252,7 @@ else
     await InitializeDatabaseAsync(app.Services, app.Logger);
 }
 
+app.UseForwardedHeaders();
 app.UseMiddleware<CorrelationMiddleware>();   // gán/đọc X-Correlation-Id trước tiên
 app.UseSerilogRequestLogging(o => o.GetLevel = (ctx, _, ex) =>   // bỏ log /healthz (Render health-check spam Bonsai)
     ex != null || ctx.Response.StatusCode >= 500 ? Serilog.Events.LogEventLevel.Error
@@ -381,11 +390,6 @@ app.MapPost("/api/orgs/register", async (RegisterOrgDto dto, AppDbContext db) =>
 
 app.MapControllers();   // API v1 ([ApiController]) cho SPA
 app.MapExportEndpoints();
-app.MapControllerRoute(name: "default", pattern: "{controller=Home}/{action=Index}/{id?}");
-foreach (var spaRoute in new[] { "/repair-orders", "/appointments", "/customers-cars", "/inventory-stock", "/warranty", "/reports", "/catalog/{**slug}" })
-{
-    app.MapFallbackToFile(spaRoute, "index.html");
-}
 app.MapFallbackToFile("index.html");
 
 // Bản quyền: tự báo cáo về MiniSSO khi khởi động (công khai, fire-and-forget, không chặn app nếu MiniSSO offline).

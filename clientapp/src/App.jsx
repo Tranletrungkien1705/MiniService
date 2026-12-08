@@ -16,11 +16,12 @@ import CustomersCarsPage from './pages/CustomersCarsPage'
 import WarrantyPage from './pages/WarrantyPage'
 import GenericModulePage from './pages/GenericModulePage'
 import ReportsHubPage from './pages/ReportsHubPage'
+import WorkshopBiPage from './pages/WorkshopBiPage'
 
 const TOP_TABS = [
   { key: 'overview', label: 'Tổng quan', icon: 'dashboard', defaultTo: '/' },
-  { key: 'workshop', label: 'Xưởng & Lệnh sửa chữa', icon: 'order', defaultTo: '/repair-orders' },
-  { key: 'inventory', label: 'Kho phụ tùng & Bảo hành', icon: 'warehouse', defaultTo: '/inventory-stock' },
+  { key: 'workshop', label: 'Xưởng & Lệnh SC', icon: 'order', defaultTo: '/repair-orders' },
+  { key: 'inventory', label: 'Kho PT & Bảo hành', icon: 'warehouse', defaultTo: '/inventory-stock' },
   { key: 'catalog', label: `Danh mục Master (${CATALOG_REGISTRY.length})`, icon: 'layers', defaultTo: `/catalog/${CATALOG_REGISTRY[0]?.id || 'ser-mst-part'}` },
   { key: 'reports', label: `Báo cáo (${REPORTS_CATALOG.length})`, icon: 'chart', defaultTo: '/reports' },
 ]
@@ -37,7 +38,7 @@ function inferTopTab(pathname, prevTab = 'overview') {
   if (['/inventory-stock', '/warranty'].includes(pathname)) return 'inventory'
   if (pathname === '/catalog/ser-mst-part' && prevTab === 'inventory') return 'inventory'
   if (pathname.startsWith('/catalog/')) return 'catalog'
-  if (pathname.startsWith('/reports')) return 'reports'
+  if (pathname.startsWith('/reports') || pathname === '/workshop-bi') return 'reports'
   return 'overview'
 }
 
@@ -183,6 +184,7 @@ function Shell({ sess, onLogout }) {
       { label: 'Nhập/Xuất kho phụ tùng', group: 'Kho phụ tùng & Bảo hành', path: '/inventory-stock' },
       { label: 'Danh mục phụ tùng', group: 'Kho phụ tùng & Bảo hành', path: '/catalog/ser-mst-part' },
       { label: 'Báo cáo bảo hành NPP', group: 'Kho phụ tùng & Bảo hành', path: '/warranty' },
+      { label: 'BI Công suất Xưởng & Hiệu suất KTV', group: 'Báo cáo', path: '/workshop-bi' },
       { label: `Trung tâm Báo cáo (${REPORTS_CATALOG.length})`, group: 'Báo cáo', path: '/reports' },
     ]
     const mods = CATALOG_REGISTRY.map(m => ({ label: m.title, group: m.group, path: `/catalog/${m.id}` }))
@@ -199,6 +201,7 @@ function Shell({ sess, onLogout }) {
     if (p === '/customers-cars') return { group: 'Xưởng & Lệnh sửa chữa', title: 'Khách hàng & Xe' }
     if (p === '/inventory-stock') return { group: 'Kho phụ tùng & Bảo hành', title: 'Nhập/Xuất kho phụ tùng' }
     if (p === '/warranty') return { group: 'Kho phụ tùng & Bảo hành', title: 'Báo cáo bảo hành NPP' }
+    if (p === '/workshop-bi') return { group: 'Báo cáo', title: 'BI Công suất Xưởng & Hiệu suất KTV' }
     if (p === '/reports') {
       const sp = new URLSearchParams(loc.search)
       const rptId = sp.get('rpt')
@@ -252,23 +255,23 @@ function Shell({ sess, onLogout }) {
   }, [q])
 
   return (
-    <div className="ecore-shell">
+    <div className="msv-shell">
       {/* 1. Solid Blue-Steel Top Navbar (56px) */}
-      <header className="ecore-topbar">
-        <NavLink to="/" className="ecore-brand" onClick={() => setActiveTab('overview')}>
-          <div className="ecore-brand-mark">H</div>
+      <header className="msv-topbar">
+        <NavLink to="/" className="msv-brand" onClick={() => setActiveTab('overview')}>
+          <div className="msv-brand-mark">H</div>
           <div>
-            <div className="ecore-brand-name">Hyundai Service Pro</div>
-            <div className="ecore-brand-sub">Quản trị Xưởng Dịch vụ 3S</div>
+            <div className="msv-brand-name">Hyundai Service Pro</div>
+            <div className="msv-brand-sub">Quản trị Xưởng Dịch vụ 3S</div>
           </div>
         </NavLink>
 
-        <nav className="ecore-top-tabs" aria-label="Phân hệ chính">
+        <nav className="msv-top-tabs" aria-label="Phân hệ chính">
           {TOP_TABS.map(tab => (
             <button
               key={tab.key}
               type="button"
-              className={`ecore-top-tab ${activeTab === tab.key ? 'active' : ''}`}
+              className={`msv-top-tab ${activeTab === tab.key ? 'active' : ''}`}
               onClick={() => handleTabClick(tab)}
             >
               <Icon name={tab.icon} size={15} />
@@ -277,28 +280,28 @@ function Shell({ sess, onLogout }) {
           ))}
         </nav>
 
-        <div className="ecore-top-right">
+        <div className="msv-top-right">
           <button
             type="button"
-            className="ecore-top-btn"
+            className="msv-top-btn"
             onClick={() => setCmdOpen(true)}
             title="Tìm nhanh phân hệ & báo cáo (Ctrl+K)"
           >
             <Icon name="search" size={14} />
             <span>Tìm nhanh</span>
-            <span className="ecore-kbd">Ctrl+K</span>
+            <span className="msv-kbd">Ctrl+K</span>
           </button>
 
           <NavLink
             to="/customers-cars"
-            className="ecore-top-btn"
+            className="msv-top-btn"
             title="Tra cứu hồ sơ Khách hàng & Xe"
           >
             <Icon name="users" size={14} />
-            <span>Hồ sơ Khách &amp; Xe</span>
+            <span>Khách &amp; Xe</span>
           </NavLink>
 
-          <div className="ecore-dealer-badge" title={`Nhân viên: ${sess.userName} · Đại lý: ${sess.dealerCode}`}>
+          <div className="msv-dealer-badge" title={`Nhân viên: ${sess.userName} · Đại lý: ${sess.dealerCode}`}>
             <span>Đại lý: <b>{sess.dealerCode}</b></span>
             <span style={{ opacity: 0.7 }}>·</span>
             <span>{sess.userName}</span>
@@ -307,13 +310,13 @@ function Shell({ sess, onLogout }) {
       </header>
 
       {/* 2. Body: White Collapsible Left Sub-Sidebar + Workspace */}
-      <div className="ecore-body">
-        <aside className={`ecore-sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
-          <div className="ecore-sidebar-head">
-            <div className="ecore-sidebar-title">{activeTabMeta.label}</div>
+      <div className="msv-body">
+        <aside className={`msv-sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
+          <div className="msv-sidebar-head">
+            <div className="msv-sidebar-title">{activeTabMeta.label}</div>
             <button
               type="button"
-              className="ecore-collapse-btn"
+              className="msv-collapse-btn"
               onClick={() => setSidebarCollapsed(v => !v)}
               title={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
               aria-label="Thu gọn hoặc mở rộng thanh điều hướng"
@@ -323,7 +326,7 @@ function Shell({ sess, onLogout }) {
           </div>
 
           {(activeTab === 'catalog' || activeTab === 'reports') && (
-            <div className="ecore-sidebar-search">
+            <div className="msv-sidebar-search">
               <input
                 value={navQuery}
                 onChange={e => setNavQuery(e.target.value)}
@@ -334,54 +337,58 @@ function Shell({ sess, onLogout }) {
             </div>
           )}
 
-          <nav className="ecore-subnav" aria-label="Điều hướng phân hệ con">
+          <nav className="msv-subnav" aria-label="Điều hướng phân hệ con">
             {activeTab === 'overview' && (
               <>
-                <NavLink to="/" end className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`} title="Dashboard Xưởng & Khoang sửa chữa">
+                <NavLink to="/" end className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`} title="Dashboard Xưởng & Khoang sửa chữa">
                   <Icon name="dashboard" size={16} />
-                  <span className="ecore-sublink-text">Dashboard Xưởng &amp; Khoang SC</span>
+                  <span className="msv-sublink-text">Dashboard Xưởng &amp; Khoang SC</span>
                 </NavLink>
-                <NavLink to="/repair-orders" className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`} title="Quản lý Lệnh sửa chữa">
+                <NavLink to="/repair-orders" className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`} title="Quản lý Lệnh sửa chữa">
                   <Icon name="order" size={16} />
-                  <span className="ecore-sublink-text">Lệnh sửa chữa RO</span>
+                  <span className="msv-sublink-text">Lệnh sửa chữa RO</span>
                 </NavLink>
-                <NavLink to="/appointments" className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`} title="Đặt hẹn dịch vụ">
+                <NavLink to="/appointments" className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`} title="Đặt hẹn dịch vụ">
                   <Icon name="calendar" size={16} />
-                  <span className="ecore-sublink-text">Đặt hẹn dịch vụ</span>
+                  <span className="msv-sublink-text">Đặt hẹn dịch vụ</span>
+                </NavLink>
+                <NavLink to="/workshop-bi" className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`} title="BI Công suất Xưởng & KTV">
+                  <Icon name="chart" size={16} />
+                  <span className="msv-sublink-text">BI Công suất Xưởng</span>
                 </NavLink>
               </>
             )}
 
             {activeTab === 'workshop' && (
               <>
-                <NavLink to="/repair-orders" className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`} title="Lệnh sửa chữa RO">
+                <NavLink to="/repair-orders" className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`} title="Lệnh sửa chữa RO">
                   <Icon name="order" size={16} />
-                  <span className="ecore-sublink-text">Lệnh sửa chữa RO</span>
+                  <span className="msv-sublink-text">Lệnh sửa chữa RO</span>
                 </NavLink>
-                <NavLink to="/appointments" className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`} title="Đặt hẹn dịch vụ">
+                <NavLink to="/appointments" className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`} title="Đặt hẹn dịch vụ">
                   <Icon name="calendar" size={16} />
-                  <span className="ecore-sublink-text">Đặt hẹn dịch vụ</span>
+                  <span className="msv-sublink-text">Đặt hẹn dịch vụ</span>
                 </NavLink>
-                <NavLink to="/customers-cars" className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`} title="Khách hàng & Xe">
+                <NavLink to="/customers-cars" className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`} title="Khách hàng & Xe">
                   <Icon name="car" size={16} />
-                  <span className="ecore-sublink-text">Khách hàng &amp; Xe</span>
+                  <span className="msv-sublink-text">Khách hàng &amp; Xe</span>
                 </NavLink>
               </>
             )}
 
             {activeTab === 'inventory' && (
               <>
-                <NavLink to="/inventory-stock" className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`} title="Nhập/Xuất kho phụ tùng">
+                <NavLink to="/inventory-stock" className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`} title="Nhập/Xuất kho phụ tùng">
                   <Icon name="warehouse" size={16} />
-                  <span className="ecore-sublink-text">Nhập/Xuất kho phụ tùng</span>
+                  <span className="msv-sublink-text">Nhập/Xuất kho phụ tùng</span>
                 </NavLink>
-                <NavLink to="/catalog/ser-mst-part" className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`} title="Danh mục phụ tùng">
+                <NavLink to="/catalog/ser-mst-part" className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`} title="Danh mục phụ tùng">
                   <Icon name="wrench" size={16} />
-                  <span className="ecore-sublink-text">Danh mục phụ tùng</span>
+                  <span className="msv-sublink-text">Danh mục phụ tùng</span>
                 </NavLink>
-                <NavLink to="/warranty" className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`} title="Báo cáo bảo hành NPP">
+                <NavLink to="/warranty" className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`} title="Báo cáo bảo hành NPP">
                   <Icon name="shield" size={16} />
-                  <span className="ecore-sublink-text">Báo cáo bảo hành NPP</span>
+                  <span className="msv-sublink-text">Báo cáo bảo hành NPP</span>
                 </NavLink>
               </>
             )}
@@ -393,16 +400,16 @@ function Shell({ sess, onLogout }) {
                 )}
                 {filteredCatalogGroups.map(g => (
                   <div key={g.title}>
-                    <div className="ecore-subgroup-label">{g.title} ({g.items.length})</div>
+                    <div className="msv-subgroup-label">{g.title} ({g.items.length})</div>
                     {g.items.map(it => (
                       <NavLink
                         key={it.to}
                         to={it.to}
-                        className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`}
+                        className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`}
                         title={`${it.label} (${it.code})`}
                       >
                         <Icon name={it.icon} size={15} />
-                        <span className="ecore-sublink-text">{it.label}</span>
+                        <span className="msv-sublink-text">{it.label}</span>
                       </NavLink>
                     ))}
                   </div>
@@ -413,15 +420,23 @@ function Shell({ sess, onLogout }) {
             {activeTab === 'reports' && (
               <>
                 <NavLink
+                  to="/workshop-bi"
+                  className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`}
+                  title="BI Công suất Xưởng & Hiệu suất KTV"
+                >
+                  <Icon name="wrench" size={16} />
+                  <span className="msv-sublink-text">BI Công suất Xưởng &amp; KTV</span>
+                </NavLink>
+                <NavLink
                   to="/reports"
                   end
-                  className={() => `ecore-sublink ${loc.pathname === '/reports' && !currentRptId ? 'active' : ''}`}
+                  className={() => `msv-sublink ${loc.pathname === '/reports' && !currentRptId ? 'active' : ''}`}
                   title="Trung tâm 52 báo cáo dịch vụ"
                 >
                   <Icon name="chart" size={16} />
-                  <span className="ecore-sublink-text">Trung tâm Báo cáo ({REPORTS_CATALOG.length})</span>
+                  <span className="msv-sublink-text">Trung tâm Báo cáo ({REPORTS_CATALOG.length})</span>
                 </NavLink>
-                <div className="ecore-subgroup-label">Danh sách báo cáo ({filteredReports.length})</div>
+                <div className="msv-subgroup-label">Danh sách báo cáo ({filteredReports.length})</div>
                 {filteredReports.length === 0 && (
                   <div className="muted center" style={{ padding: 14 }}>Không tìm thấy báo cáo phù hợp.</div>
                 )}
@@ -429,26 +444,26 @@ function Shell({ sess, onLogout }) {
                   <NavLink
                     key={r.id}
                     to={`/reports?rpt=${r.id}`}
-                    className={() => `ecore-sublink ${loc.pathname === '/reports' && currentRptId === r.id ? 'active' : ''}`}
+                    className={() => `msv-sublink ${loc.pathname === '/reports' && currentRptId === r.id ? 'active' : ''}`}
                     title={`${r.title} (${r.code})`}
                   >
                     <Icon name="order" size={15} />
-                    <span className="ecore-sublink-text">{r.title}</span>
+                    <span className="msv-sublink-text">{r.title}</span>
                   </NavLink>
                 ))}
               </>
             )}
           </nav>
 
-          <div className="ecore-sidebar-foot">
+          <div className="msv-sidebar-foot">
             <NavLink to="/repair-orders">Phiếu RO</NavLink>
             <button type="button" onClick={onLogout}>Đăng xuất</button>
           </div>
         </aside>
 
         {/* 3. Main Content Area */}
-        <div className="ecore-main">
-          <div className="ecore-subbar">
+        <div className="msv-main">
+          <div className="msv-subbar">
             <div className="breadcrumb">
               <span>{breadcrumb.group}</span>
               <span>/</span>
@@ -516,6 +531,7 @@ export default function App() {
         <Route path="/appointments" element={<AppointmentsPage />} />
         <Route path="/customers-cars" element={<CustomersCarsPage />} />
         <Route path="/warranty" element={<WarrantyPage />} />
+        <Route path="/workshop-bi" element={<WorkshopBiPage />} />
         <Route path="/reports" element={<ReportsHubPage />} />
         <Route path="/catalog/:moduleId" element={<GenericModulePage />} />
         <Route path="*" element={<DashboardPage />} />

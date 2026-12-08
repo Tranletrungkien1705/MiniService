@@ -24,6 +24,8 @@ public interface IServiceExportService
     Task<byte[]?> ExportRoSlipPdfAsync(int roId, CancellationToken ct = default);
     Task<byte[]> ExportServiceSummaryPdfAsync(string? dealerCode = null, CancellationToken ct = default);
     Task<byte[]> ExportWarrantyWorkbookAsync(string? dealerCode = null, string? plateNo = null, string? frameNo = null, CancellationToken ct = default);
+    Task<byte[]> ExportWorkshopBiWorkbookAsync(string? dealerCode = null, CancellationToken ct = default);
+    Task<byte[]> ExportWorkshopBiPdfAsync(string? dealerCode = null, CancellationToken ct = default);
 }
 
 public sealed class ServiceExportService(AppDbContext db) : IServiceExportService
@@ -814,6 +816,155 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
         using var ms = new MemoryStream();
         wb.SaveAs(ms);
         return ms.ToArray();
+    }
+
+    public async Task<byte[]> ExportWorkshopBiWorkbookAsync(string? dealerCode = null, CancellationToken ct = default)
+    {
+        var bi = await WorkshopBiService.ComputeAsync(db, dealerCode, ct);
+        using var wb = new XLWorkbook();
+
+        var kpiRows = new List<List<object?>>
+        {
+            new() { "Công suất Xưởng", "Tổng số Lệnh sửa chữa (RO)", bi.TotalROs, bi.DealerScope },
+            new() { "Công suất Xưởng", "RO đang mở tại xưởng", bi.ActiveWorkshopROs, "Đang xử lý" },
+            new() { "Công suất Xưởng", "RO đã bàn giao xe (FNS)", bi.FinishedROs, "Hoàn tất" },
+            new() { "Chất lượng & SLA", "Tỷ lệ Sửa xong lần đầu (FTFR %)", bi.FirstTimeFixRatePct, "First-Time Fix Rate" },
+            new() { "Chất lượng & SLA", "Tỷ lệ Giao xe đúng hẹn (%)", bi.OnTimeDeliveryPct, "On-Time Delivery" },
+            new() { "Chất lượng & SLA", "Thời gian chu kỳ RO TB (giờ)", bi.AvgCycleHours, "Intake -> Finish" },
+            new() { "Doanh thu Xưởng", "Tổng doanh thu quyết toán (sau VAT)", bi.TotalRevenueVnd, "PAID + FNS" },
+            new() { "Bảo hành NPP/OEM", "Tổng Yêu cầu Bảo hành", bi.Warranty.TotalClaims, $"Chờ={bi.Warranty.PendingCount} / Gửi NPP={bi.Warranty.SentNppCount} / XN={bi.Warranty.ConfirmedCount}" },
+            new() { "Bảo hành NPP/OEM", "Đã chấp thuận bồi thường (ACCE)", bi.Warranty.ApprovedCount, $"Tỷ lệ duyệt {bi.Warranty.OemApprovalRatePct}%" },
+            new() { "Bảo hành NPP/OEM", "Tổng giá trị yêu cầu / Được duyệt (VNĐ)", bi.Warranty.TotalClaimedAmount, $"Duyệt thu hồi: {bi.Warranty.ApprovedRecoveryAmount:N0} đ" }
+        };
+        foreach (var s in bi.StageFunnel)
+        {
+            kpiRows.Add(new List<object?> { "Phễu Chặng RO", s.StageName, s.Count, $"{s.SharePct}% ({s.Code})" });
+        }
+        WriteStyledSheet(wb.Worksheets.Add("TongQuan_Xuong_BI"), ["Nhóm", "Chỉ số", "Giá trị", "Chi tiết / Tỷ lệ"], kpiRows, new double[] { 22, 38, 18, 36 });
+
+        var techRows = bi.Technicians.Select(t => new List<object?>
+        {
+            t.EngineerKey, t.EngineerName, t.JobTitle, t.DealerCode, t.RoCount, t.CompletedTasks,
+            t.StdManHours, t.ActManHours, t.EfficiencyPct, t.LaborRevenue
+        }).ToList();
+        WriteStyledSheet(wb.Worksheets.Add("HieuSuat_KTV"),
+            ["Mã KTV", "Họ và tên", "Chức danh", "Đại lý", "Số RO", "CV OK", "Giờ TC", "Giờ TT", "Hiệu suất (%)", "Doanh thu công"],
+            techRows, new double[] { 14, 24, 18, 12, 10, 10, 10, 10, 14, 18 });
+
+        var bayRows = bi.Bays.Select(b => new List<object?>
+        {
+            b.CavityNo, b.CavityName, b.CavityType, b.DealerCode, b.Status, b.AssignedJobs, b.InUseNow ? "Đang hoạt động" : "Trống"
+        }).ToList();
+        WriteStyledSheet(wb.Worksheets.Add("Khoang_SuaChua"),
+            ["Mã khoang", "Tên khoang", "Loại", "Đại lý", "Trạng thái", "Số phân công", "Đang sử dụng"],
+            bayRows, new double[] { 14, 26, 12, 12, 16, 14, 16 });
+
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        return ms.ToArray();
+    }
+
+    public async Task<byte[]> ExportWorkshopBiPdfAsync(string? dealerCode = null, CancellationToken ct = default)
+    {
+        var bi = await WorkshopBiService.ComputeAsync(db, dealerCode, ct);
+
+        var doc = Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                page.Size(PageSizes.A4.Landscape());
+                page.Margin(22);
+                page.DefaultTextStyle(x => x.FontFamily(PdfFont).FontSize(8.5f).FontColor("#0F172A"));
+
+                page.Header().PaddingBottom(8).Column(col =>
+                {
+                    col.Item().Row(row =>
+                    {
+                        row.RelativeItem().Column(c =>
+                        {
+                            c.Item().Text("BÁO CÁO BI HIỆU SUẤT XƯỞNG DỊCH VỤ & KỸ THUẬT VIÊN").FontSize(14).Bold().FontColor("#0369A1");
+                            c.Item().Text($"Phạm vi: {bi.DealerScope}  |  Ngày tổng hợp: {bi.GeneratedAt:dd/MM/yyyy HH:mm}").FontSize(8.5f).FontColor("#475569");
+                        });
+                        row.ConstantItem(280).AlignRight().Column(c =>
+                        {
+                            c.Item().AlignRight().Text("Hyundai Service Workshop Pro · BI").FontSize(9).Bold().FontColor("#0369A1");
+                            c.Item().AlignRight().Text($"RO: {bi.TotalROs} · FTFR: {bi.FirstTimeFixRatePct}% · Doanh thu: {FormatMoney(bi.TotalRevenueVnd)} đ").FontSize(8).FontColor("#64748B");
+                        });
+                    });
+                    col.Item().PaddingTop(5).LineHorizontal(1.2f).LineColor("#0369A1");
+                });
+
+                page.Content().PaddingTop(6).Column(col =>
+                {
+                    col.Spacing(10);
+
+                    col.Item().Text("1. Phễu Công suất Lệnh Sửa chữa theo Trạng thái").FontSize(10).Bold().FontColor("#0369A1");
+                    col.Item().Table(table =>
+                    {
+                        table.ColumnsDefinition(cols =>
+                        {
+                            for (int i = 0; i < bi.StageFunnel.Count; i++) cols.RelativeColumn();
+                        });
+                        table.Header(h =>
+                        {
+                            foreach (var st in bi.StageFunnel)
+                                h.Cell().Background("#0369A1").Padding(4).AlignCenter().Text(st.StageName).FontColor("#FFFFFF").Bold().FontSize(7.5f);
+                        });
+                        foreach (var st in bi.StageFunnel)
+                        {
+                            table.Cell().Border(0.5f).BorderColor("#CBD5E1").Padding(5).AlignCenter().Text($"{st.Count} ({st.SharePct}%)").Bold();
+                        }
+                    });
+
+                    col.Item().Text($"2. Hiệu suất Kỹ thuật viên ({bi.Technicians.Count} KTV) & Khôi phục Bảo hành ({bi.Warranty.TotalClaims} yêu cầu · Duyệt: {bi.Warranty.OemApprovalRatePct}%)").FontSize(10).Bold().FontColor("#0369A1");
+                    col.Item().Table(table =>
+                    {
+                        table.ColumnsDefinition(cols =>
+                        {
+                            cols.ConstantColumn(70);
+                            cols.RelativeColumn(1.8f);
+                            cols.RelativeColumn(1.2f);
+                            cols.ConstantColumn(55);
+                            cols.ConstantColumn(55);
+                            cols.ConstantColumn(55);
+                            cols.ConstantColumn(55);
+                            cols.ConstantColumn(70);
+                            cols.ConstantColumn(95);
+                        });
+                        table.Header(h =>
+                        {
+                            foreach (var t in new[] { "Mã KTV", "Họ và tên", "Chức danh", "Số RO", "CV OK", "Giờ TC", "Giờ TT", "Hiệu suất", "Doanh thu công" })
+                                h.Cell().Background("#0369A1").Padding(5).Text(t).FontColor("#FFFFFF").Bold().FontSize(8);
+                        });
+                        for (int i = 0; i < bi.Technicians.Count; i++)
+                        {
+                            var t = bi.Technicians[i];
+                            var bg = i % 2 == 1 ? "#F8FAFC" : "#FFFFFF";
+                            table.Cell().Background(bg).BorderBottom(0.5f).BorderColor("#E2E8F0").Padding(4).Text(t.EngineerKey).Bold();
+                            table.Cell().Background(bg).BorderBottom(0.5f).BorderColor("#E2E8F0").Padding(4).Text(t.EngineerName);
+                            table.Cell().Background(bg).BorderBottom(0.5f).BorderColor("#E2E8F0").Padding(4).Text(t.JobTitle);
+                            table.Cell().Background(bg).BorderBottom(0.5f).BorderColor("#E2E8F0").Padding(4).AlignRight().Text(t.RoCount.ToString());
+                            table.Cell().Background(bg).BorderBottom(0.5f).BorderColor("#E2E8F0").Padding(4).AlignRight().Text(t.CompletedTasks.ToString());
+                            table.Cell().Background(bg).BorderBottom(0.5f).BorderColor("#E2E8F0").Padding(4).AlignRight().Text(FormatDec(t.StdManHours));
+                            table.Cell().Background(bg).BorderBottom(0.5f).BorderColor("#E2E8F0").Padding(4).AlignRight().Text(FormatDec(t.ActManHours));
+                            table.Cell().Background(bg).BorderBottom(0.5f).BorderColor("#E2E8F0").Padding(4).AlignRight().Text($"{t.EfficiencyPct}%").Bold();
+                            table.Cell().Background(bg).BorderBottom(0.5f).BorderColor("#E2E8F0").Padding(4).AlignRight().Text(FormatMoney(t.LaborRevenue) + " đ");
+                        }
+                    });
+                });
+
+                page.Footer().AlignCenter().Text(t =>
+                {
+                    t.DefaultTextStyle(x => x.FontFamily(PdfFont).FontSize(8).FontColor("#64748B"));
+                    t.Span("Báo cáo BI Xưởng Dịch vụ MiniService — Trang ");
+                    t.CurrentPageNumber();
+                    t.Span(" / ");
+                    t.TotalPages();
+                });
+            });
+        });
+
+        return doc.GeneratePdf();
     }
 
     private static void WriteStyledSheet(

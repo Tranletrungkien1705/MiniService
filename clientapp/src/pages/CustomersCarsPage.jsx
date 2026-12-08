@@ -30,7 +30,7 @@ export default function CustomersCarsPage() {
     finally { setLoading(false) }
   }
 
-  useEffect(() => { load(filter) }, [filter.ft_PageIndex])
+  useEffect(() => { load(filter) }, [filter.ft_PageIndex, filter.ft_PageSize])
 
   const toggleActive = async (row) => {
     try {
@@ -147,7 +147,13 @@ export default function CustomersCarsPage() {
             </tbody>
           </table>
         </div>
-        <Pager page={filter.ft_PageIndex + 1} pageSize={filter.ft_PageSize} total={total} onPage={p => setFilter({ ...filter, ft_PageIndex: p - 1 })} />
+        <Pager
+          page={filter.ft_PageIndex + 1}
+          pageSize={filter.ft_PageSize}
+          total={total}
+          onPage={p => setFilter({ ...filter, ft_PageIndex: p - 1 })}
+          onPageSize={s => setFilter({ ...filter, ft_PageIndex: 0, ft_PageSize: s })}
+        />
       </div>
 
       {detailRow && (

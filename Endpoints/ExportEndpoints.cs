@@ -85,6 +85,30 @@ public static class ExportEndpoints
             return Results.File(bytes, XlsxMime, fileName);
         });
 
+        group.MapGet("/workshop-bi.xlsx", async (
+            HttpContext http,
+            string? dealerCode,
+            IServiceExportService exportSvc,
+            CancellationToken ct) =>
+        {
+            var effectiveDealer = ResolveDealer(http, dealerCode);
+            var bytes = await exportSvc.ExportWorkshopBiWorkbookAsync(effectiveDealer, ct);
+            var fileName = $"MiniService-Workshop-BI-{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
+            return Results.File(bytes, XlsxMime, fileName);
+        });
+
+        group.MapGet("/workshop-bi.pdf", async (
+            HttpContext http,
+            string? dealerCode,
+            IServiceExportService exportSvc,
+            CancellationToken ct) =>
+        {
+            var effectiveDealer = ResolveDealer(http, dealerCode);
+            var bytes = await exportSvc.ExportWorkshopBiPdfAsync(effectiveDealer, ct);
+            var fileName = $"MiniService-Workshop-BI-{DateTime.Now:yyyyMMdd_HHmm}.pdf";
+            return Results.File(bytes, PdfMime, fileName);
+        });
+
         return app;
     }
 

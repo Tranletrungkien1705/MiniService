@@ -33,7 +33,7 @@ export default function AppointmentsPage() {
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
 
-  useEffect(() => { api.appMeta().then(d => d && setMeta(d)).catch(() => {}) }, [])
+  useEffect(() => { api.appMeta().then(d => d && setMeta(d)).catch(e => flash(false, e?.message || 'Không tải được metadata lịch hẹn')) }, [])
 
   const load = async (f = filter) => {
     setLoading(true)
@@ -44,7 +44,7 @@ export default function AppointmentsPage() {
     finally { setLoading(false) }
   }
 
-  useEffect(() => { load(filter) }, [filter.ft_PageIndex])
+  useEffect(() => { load(filter) }, [filter.ft_PageIndex, filter.ft_PageSize])
 
   const openDetail = async (id) => {
     try { setDetail(await api.appGet(id)) }
@@ -135,7 +135,13 @@ export default function AppointmentsPage() {
             </tbody>
           </table>
         </div>
-        <Pager page={filter.ft_PageIndex + 1} pageSize={filter.ft_PageSize} total={total} onPage={p => setFilter({ ...filter, ft_PageIndex: p - 1 })} />
+        <Pager
+          page={filter.ft_PageIndex + 1}
+          pageSize={filter.ft_PageSize}
+          total={total}
+          onPage={p => setFilter({ ...filter, ft_PageIndex: p - 1 })}
+          onPageSize={s => setFilter({ ...filter, ft_PageIndex: 0, ft_PageSize: s })}
+        />
       </div>
 
       {showCreate && (

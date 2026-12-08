@@ -2,8 +2,26 @@
  * WarrantyPage.jsx — Quản lý Báo cáo Bảo hành Đại lý & Nhà phân phối (Ser_ROWarrantyReport).
  */
 import React, { useEffect, useState } from 'react'
-import { api, downloadCsv, downloadExportFile, exportTablePdf, fmtMoney } from '../api'
+import { api, downloadCsv, downloadExportFile, exportTablePdf, fmtDateTime, fmtMoney } from '../api'
+import { WorkflowStepper } from '../components/EnterprisePrimitives'
 import { Flash, Modal, Pager, PickerField, StatusBadge, getPropCI } from '../components/UiKit'
+
+const WARRANTY_STEPS = [
+  'Khởi tạo (PEND)',
+  'Gửi NPP (SENT)',
+  'NPP Xác nhận (CONF)',
+  'Duyệt / Hoàn (ACCE)',
+  'Đồng bộ Hãng HMC'
+]
+
+function warrantyStepIdx(status = '', hmcSynced = false) {
+  const s = String(status).toUpperCase()
+  if (hmcSynced) return 4
+  if (s === 'ACCE') return 3
+  if (s === 'CONF') return 2
+  if (s === 'SENT') return 1
+  return 0
+}
 
 export default function WarrantyPage() {
   const [meta, setMeta] = useState({ warrantyTypes: [], errorCodesPN: [], errorCodesCD: [] })
@@ -14,10 +32,15 @@ export default function WarrantyPage() {
   const [msg, setMsg] = useState(null)
   const [showCreate, setShowCreate] = useState(false)
   const [detail, setDetail] = useState(null)
+  const [attachments, setAttachments] = useState([])
+  const [newPhotoName, setNewPhotoName] = useState('')
+  const [newPhotoType, setNewPhotoType] = useState('WARRANTY_PART')
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4500) }
 
-  useEffect(() => { api.warMeta().then(d => d && setMeta(d)).catch(() => {}) }, [])
+  useEffect(() => {
+    api.warMeta().then(d => d && setMeta(d)).catch(e => flash(false, e?.message || 'Không tải được danh mục bảo hành'))
+  }, [])
 
   const load = async (f = filter) => {
     setLoading(true)
@@ -25,10 +48,20 @@ export default function WarrantyPage() {
     catch (e) { flash(false, e.message) }
     finally { setLoading(false) }
   }
-  useEffect(() => { load(filter) }, [filter.ft_PageIndex])
+  useEffect(() => { load(filter) }, [filter.ft_PageIndex, filter.ft_PageSize])
 
   const openDetail = async (id) => {
-    try { setDetail(await api.warGet(id)) }
+    try {
+      const d = await api.warGet(id)
+      setDetail(d)
+      const roId = d?.header?.roID || d?.ser_ROWarrantyReport?.roID
+      if (roId) {
+        const atts = await api.roAttachments(roId).catch(() => [])
+        setAttachments(Array.isArray(atts) ? atts : [])
+      } else {
+        setAttachments([])
+      }
+    }
     catch (e) { flash(false, e.message) }
   }
 
@@ -61,14 +94,41 @@ export default function WarrantyPage() {
     } catch (e) { flash(false, e.message) }
   }
 
-  const nppAct = async (kind) => {
+  const sendHmc = async () => {
     if (!h) return
     try {
-      if (kind === 'confirm') await api.warNppConfirm(h.rowID, { Note: 'NPP Xác nhận qua UI' })
-      else if (kind === 'reject') await api.warNppReject(h.rowID, { Note: 'Từ chối qua UI' })
-      else await api.warNppAcceptRevert({ Ser_ROWarrantyReport: { ROWID: h.rowID, ROID: h.roID, WarrantyStatus: kind, Note: `NPP ${kind}` } })
-      flash(true, `Đã thực hiện ${kind} cho BCBH #${h.rowID}`)
+      const r = await api.warSendHmc(h.rowID)
+      flash(true, r?.message || 'Đã đồng bộ BCBH sang HMC / OEM!')
       load(filter); openDetail(h.rowID)
+    } catch (e) { flash(false, e.message) }
+  }
+
+  const addEvidencePhoto = async () => {
+    if (!h?.roID || !newPhotoName.trim()) return flash(false, 'Nhập tên tệp ảnh minh chứng bảo hành.')
+    try {
+      await api.roUploadAttachments({
+        ROID: h.roID,
+        Lst_Ser_ROAttachment: [{
+          ImageName: newPhotoName.trim(),
+          AttachmentType: newPhotoType,
+          ROWPTCode: h.errorCodePN || 'BH',
+          FlagHMC: '1',
+          Remark: `Ảnh chứng từ BCBH ${h.rowNo}`
+        }]
+      })
+      setNewPhotoName('')
+      flash(true, 'Đã thêm ảnh minh chứng bảo hành!')
+      openDetail(h.rowID)
+    } catch (e) { flash(false, e.message) }
+  }
+
+  const toggleFlagHmc = async (att) => {
+    try {
+      const next = att.flagHMC === '1' ? '0' : '1'
+      await api.warUpdateAttachmentFlagHmc({ Lst_Ser_ROAttachment: [{ ID: att.id, FlagHMC: next }] })
+      await api.warUpdateAttachmentType({ Lst_Ser_ROAttachment: [{ ID: att.id, AttachmentType: att.attachmentType || 'WARRANTY_PART', ROWPTCode: h?.errorCodePN || 'BH' }] })
+      flash(true, next === '1' ? 'Đã đánh dấu gửi HMC!' : 'Đã bỏ đánh dấu gửi HMC!')
+      openDetail(h.rowID)
     } catch (e) { flash(false, e.message) }
   }
 
@@ -148,7 +208,13 @@ export default function WarrantyPage() {
             </tbody>
           </table>
         </div>
-        <Pager page={filter.ft_PageIndex + 1} pageSize={filter.ft_PageSize} total={total} onPage={p => setFilter({ ...filter, ft_PageIndex: p - 1 })} />
+        <Pager
+          page={filter.ft_PageIndex + 1}
+          pageSize={filter.ft_PageSize}
+          total={total}
+          onPage={p => setFilter({ ...filter, ft_PageIndex: p - 1 })}
+          onPageSize={s => setFilter({ ...filter, ft_PageIndex: 0, ft_PageSize: s })}
+        />
       </div>
 
       {showCreate && (
@@ -161,12 +227,14 @@ export default function WarrantyPage() {
 
       {detail && h && (
         <Modal title={`Báo cáo Bảo hành ${h.rowNo} (#${h.rowID})`} size="xl" onClose={() => setDetail(null)}>
+          <WorkflowStepper steps={WARRANTY_STEPS} currentIdx={warrantyStepIdx(wst, h.hmcApiStatus === 'A')} />
           <div className="dl">
             <div className="dl-item"><span className="k">Số BCBH / Trạng thái</span><span className="v"><span className="mono">{h.rowNo}</span> <StatusBadge value={h.warrantyStatus} /></span></div>
             <div className="dl-item"><span className="k">RO / Khách hàng</span><span className="v">{h.roNo} (ID={h.roID}) · {h.cusName}</span></div>
             <div className="dl-item"><span className="k">Biển số / VIN</span><span className="v mono">{h.plateNo} / {h.frameNo}</span></div>
             <div className="dl-item"><span className="k">Loại BH / Lỗi PN-CD</span><span className="v">{h.rowTypeName} · {h.errorCodePN}/{h.errorCodeCD}</span></div>
             <div className="dl-item"><span className="k">Tổng tiền BH</span><span className="v" style={{ color: 'var(--primary)' }}>{fmtMoney(h.totalAmount)}</span></div>
+            <div className="dl-item"><span className="k">Đồng bộ HMC / Số tiếp nhận OEM</span><span className="v mono">{h.clmRcptNo || (h.hmcApiStatus === 'A' ? 'Đã gửi HMC' : 'Chưa đồng bộ')}</span></div>
           </div>
           <div className="row" style={{ gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
             {(wst === 'PEND' || wst === 'REVERT' || !wst) && (
@@ -185,6 +253,10 @@ export default function WarrantyPage() {
                 <button className="btn danger sm" onClick={() => nppAct('reject')}>× NPP Từ chối</button>
               </>
             )}
+            {(wst === 'CONF' || wst === 'ACCE') && h.hmcApiStatus !== 'A' && (
+              <button className="btn sm" onClick={sendHmc}>🏭 Gửi Hãng HMC / OEM</button>
+            )}
+            {h.hmcApiStatus === 'A' && <span className="badge info">🏭 Đã đồng bộ HMC ({h.clmRcptNo || 'OK'})</span>}
             {wst === 'ACCE' && <span className="badge success">★ Đã chấp nhận bảo hành</span>}
             {wst === 'REJ' && <span className="badge danger">× Đã từ chối bảo hành</span>}
           </div>
@@ -195,11 +267,51 @@ export default function WarrantyPage() {
             </table>
           </div>
           <div className="section-h">Phụ tùng Bảo hành</div>
-          <div className="table-wrap">
+          <div className="table-wrap" style={{ marginBottom: 12 }}>
             <table><thead><tr><th>Mã PT</th><th>Tên phụ tùng</th><th>Loại</th><th className="right">SL</th><th className="right">Đơn giá</th><th className="right">Thành tiền</th></tr></thead>
               <tbody>{(detail.lst_Ser_ROWarrantyReportPartItems || []).map((p, i) => <tr key={i}><td className="mono">{p.partCode}</td><td>{p.vieName}</td><td>{p.rowPartType}</td><td className="right">{p.quantity}</td><td className="right">{fmtMoney(p.price)}</td><td className="right">{fmtMoney(p.amount)}</td></tr>)}</tbody>
             </table>
           </div>
+          <div className="section-h">Hồ sơ Ảnh &amp; Chứng từ Bảo hành ({attachments.length})</div>
+          <div className="row" style={{ marginBottom: 8 }}>
+            <input placeholder="Tên tệp ảnh (VD: pt_loi_bom_xang.jpg)" value={newPhotoName} onChange={e => setNewPhotoName(e.target.value)} style={{ flex: 1 }} />
+            <select value={newPhotoType} onChange={e => setNewPhotoType(e.target.value)} style={{ width: 'auto' }}>
+              <option value="BEFORE_REPAIR">Trước sửa chữa</option>
+              <option value="WARRANTY_PART">Phụ tùng lỗi</option>
+              <option value="AFTER_REPAIR">Sau sửa chữa</option>
+            </select>
+            <button type="button" className="btn sm" onClick={addEvidencePhoto}>+ Thêm chứng từ</button>
+          </div>
+          <div className="table-wrap" style={{ marginBottom: 12 }}>
+            <table><thead><tr><th>Tệp ảnh</th><th>Phân loại</th><th>Gửi HMC</th><th>Ghi chú</th><th>Thao tác</th></tr></thead>
+              <tbody>
+                {attachments.length === 0 && <tr><td colSpan={5} className="center muted">Chưa có tệp ảnh/chứng từ đính kèm cho RO #{h.roID}.</td></tr>}
+                {attachments.map(a => (
+                  <tr key={a.id}>
+                    <td className="mono">{a.imageName}</td>
+                    <td>{a.attachmentType}</td>
+                    <td><StatusBadge value={a.flagHMC === '1' ? '3' : '0'} text={a.flagHMC === '1' ? 'Đã chọn gửi HMC' : 'Nội bộ'} /></td>
+                    <td>{a.remark || '—'}</td>
+                    <td><button type="button" className="btn ghost xs" onClick={() => toggleFlagHmc(a)}>{a.flagHMC === '1' ? 'Bỏ gửi HMC' : 'Đánh dấu gửi HMC'}</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {(detail.lst_Ser_ROWarrantyReportTransaction || []).length > 0 && (
+            <>
+              <div className="section-h">Lịch sử Thẩm định Bảo hành ({detail.lst_Ser_ROWarrantyReportTransaction.length})</div>
+              <div className="table-wrap">
+                <table><thead><tr><th>Thời gian</th><th>Trạng thái</th><th>Người xử lý</th><th>Ghi chú</th></tr></thead>
+                  <tbody>
+                    {detail.lst_Ser_ROWarrantyReportTransaction.map((t, i) => (
+                      <tr key={i}><td className="mono">{fmtDateTime(t.createdDate)}</td><td><StatusBadge value={t.currentStatus} /></td><td className="mono">{t.creator}</td><td>{t.note || '—'}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
         </Modal>
       )}
     </div>

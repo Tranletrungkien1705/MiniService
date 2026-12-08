@@ -7,7 +7,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { addDaysIso, api, downloadCsv, exportTablePdf, exportTableXlsx, extractList, getSession, monthIso, todayIso } from '../api'
 import { REPORTS_CATALOG } from '../data/reportsCatalog'
-import { Flash, Modal, PickerField } from '../components/UiKit'
+import { Flash, Modal, Pager, PickerField } from '../components/UiKit'
 
 const REPORT_CATEGORIES = [
   { key: 'ALL', label: 'Tất cả' },
@@ -75,6 +75,8 @@ export default function ReportsHubPage() {
   const [loading, setLoading] = useState(false)
   const [err, setErr] = useState('')
   const [detailRow, setDetailRow] = useState(null)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(15)
 
   useEffect(() => {
     const qRpt = searchParams.get('rpt')
@@ -104,7 +106,7 @@ export default function ReportsHubPage() {
 
   const runReport = async (rpt = active, flt = filters, p = activePath) => {
     if (!rpt || !p) return
-    setLoading(true); setErr('')
+    setLoading(true); setErr(''); setPage(1)
     try {
       const data = await api.report(p, flt)
       setResult(data)
@@ -262,7 +264,7 @@ export default function ReportsHubPage() {
                       Không có bản ghi nào khớp điều kiện lọc hiện tại.
                     </td></tr>
                   )}
-                  {rows.slice(0, 100).map((r, i) => (
+                  {rows.slice((page - 1) * pageSize, page * pageSize).map((r, i) => (
                     <tr key={i} className="clickable" onClick={() => setDetailRow(r)}>
                       {cols.map(c => <td key={c}>{r[c] === null || r[c] === undefined ? '—' : String(r[c])}</td>)}
                     </tr>
@@ -270,6 +272,7 @@ export default function ReportsHubPage() {
                 </tbody>
               </table>
             </div>
+            <Pager page={page} pageSize={pageSize} total={rows.length} onPage={setPage} onPageSize={s => { setPageSize(s); setPage(1) }} />
           </div>
         )}
       </div>

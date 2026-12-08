@@ -16,7 +16,7 @@ export function setSession(sess) {
   try {
     if (!sess) localStorage.removeItem(SESSION_KEY)
     else localStorage.setItem(SESSION_KEY, JSON.stringify(sess))
-  } catch {}
+  } catch (e) { console.debug('Session storage warning:', e?.message) }
 }
 
 export function qs(params = {}) {
@@ -239,6 +239,17 @@ export const api = {
   roServiceItemsOk: (id, items) => apiFetch(`/ser-ro/${id}/service-items-status`, { method: 'POST', body: items }),
   roUpdateMaintance: (b) => apiFetch('/ser-ro/update-maintance', { method: 'POST', body: b }),
   roUpdateRoMeta: (b) => apiFetch('/ser-ro/update-ro', { method: 'POST', body: b }),
+  roTimeline: (id) => apiFetch(`/ser-ro/${id}/workflow-timeline`).then(r => r.data),
+  roIssueEInvoice: (id) => apiFetch(`/ros/${id}/einvoice`, { method: 'POST', body: {} }),
+  roAttachments: (id) => apiFetch(`/ser-ro/${id}/attachments`).then(r => r.data || []),
+  roUploadAttachments: (b) => apiFetch('/ser-ro/attachments/upload', { method: 'POST', body: b }),
+
+  // Điều phối Khoang & Kỹ thuật viên (Ser_Cavity, Ser_Engineer, Ser_AssignmentWork)
+  cavitiesAssignment: (dealerCode = '') => apiFetch('/ser-cavity/for-assignment-dl' + qs({ dealerCode })).then(extractList),
+  engineersAssignment: (dealerCode = '') => apiFetch('/ser-engineer/for-assignment-dl' + qs({ dealerCode })).then(extractList),
+  assignmentGetByRo: (roId) => apiFetch(`/ser-assignment-work/by-ro-dl/${roId}`).then(r => r.data),
+  assignmentCreate: (b) => apiFetch('/ser-assignment-work/create-dl', { method: 'POST', body: b }),
+  assignmentUpdate: (b) => apiFetch('/ser-assignment-work/update-dl', { method: 'PUT', body: b }),
 
   // Nhập kho phụ tùng (Ser_Inv_StockIn)
   stockInSearch: (f) => apiFetch('/ser-inv-stockin/search-dl' + qs(f)).then(extractList),
@@ -306,7 +317,13 @@ export const api = {
   warNppConfirm: (id, b) => apiFetch(`/ser-ro-warranty-report/${id}/npp/confirm`, { method: 'POST', body: b || {} }),
   warNppAcceptRevert: (b) => apiFetch('/ser-ro-warranty-report/npp/accept-revert', { method: 'POST', body: b }),
   warNppReject: (id, b) => apiFetch(`/ser-ro-warranty-report/${id}/npp/reject`, { method: 'POST', body: b || {} }),
+  warSendHmc: (id) => apiFetch(`/ser-ro-warranty-report/${id}/npp/send-hmc`, { method: 'POST', body: {} }),
+  warUpdateAttachmentType: (b) => apiFetch('/ser-ro-warranty-report/update-attachment-type', { method: 'POST', body: b }),
+  warUpdateAttachmentFlagHmc: (b) => apiFetch('/ser-ro-warranty-report/npp/update-attachment-flag-hmc', { method: 'POST', body: b }),
   warDelete: (id) => apiFetch(`/ser-ro-warranty-report/${id}`, { method: 'DELETE' }),
+
+  // Báo cáo BI Công suất Xưởng & KTV
+  workshopBi: (dealerCode = '') => apiFetch('/reports/workshop-bi' + qs({ dealerCode })).then(r => r.data),
 
   // Generic & Reports
   listUrl: (listPath, f) => apiFetch(listPath + qs(f)).then(extractList),

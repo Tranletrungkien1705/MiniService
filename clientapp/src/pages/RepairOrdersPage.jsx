@@ -12,25 +12,27 @@ import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge, getPro
 const RO_WORKFLOW_STEPS = [
   'Tiếp nhận / BG',
   'Lập Lệnh SC',
-  'Đang sửa chữa',
+  'Khoang / Đang sửa',
+  'Cấp phát PT',
   'Xong công việc',
   'Kiểm tra cuối',
-  'Thanh toán',
-  'Hoàn tất'
+  'Thanh toán & HĐĐT',
+  'Bàn giao Xe'
 ]
 
 /**
- * Ánh xạ mã trạng thái RO về chỉ số bước trên thanh WorkflowStepper.
+ * Ánh xạ mã trạng thái RO + cấp phát phụ tùng về chỉ số 8 bước WorkflowStepper.
  * @param {string} statusCode
+ * @param {boolean} hasPartsIssued
  * @returns {number}
  */
-function roStepIndex(statusCode = '') {
+function roStepIndex(statusCode = '', hasPartsIssued = false) {
   const s = String(statusCode).toUpperCase()
-  if (s === 'FNS') return 6
-  if (s === 'PAID') return 5
-  if (s === 'CEND') return 4
-  if (s === 'RPRD') return 3
-  if (s === 'INGA' || s === 'RPR') return 2
+  if (s === 'FNS') return 7
+  if (s === 'PAID') return 6
+  if (s === 'CEND') return 5
+  if (s === 'RPRD') return 4
+  if (s === 'INGA' || s === 'RPR') return hasPartsIssued ? 3 : 2
   if (s === 'HRO') return 1
   return 0
 }
@@ -70,7 +72,7 @@ export default function RepairOrdersPage() {
     finally { setLoading(false) }
   }
 
-  useEffect(() => { load(filter) }, [filter.ft_PageIndex])
+  useEffect(() => { load(filter) }, [filter.ft_PageIndex, filter.ft_PageSize])
 
   // Nhận chuyển bước 1-click từ Lịch hẹn (fromAppointment), Khách hàng/Xe (fromCustomerCar) hoặc deep-link ?roId=
   useEffect(() => {
@@ -191,7 +193,13 @@ export default function RepairOrdersPage() {
             </tbody>
           </table>
         </div>
-        <Pager page={filter.ft_PageIndex + 1} pageSize={filter.ft_PageSize} total={total} onPage={p => setFilter({ ...filter, ft_PageIndex: p - 1 })} />
+        <Pager
+          page={filter.ft_PageIndex + 1}
+          pageSize={filter.ft_PageSize}
+          total={total}
+          onPage={p => setFilter({ ...filter, ft_PageIndex: p - 1 })}
+          onPageSize={s => setFilter({ ...filter, ft_PageIndex: 0, ft_PageSize: s })}
+        />
       </div>
 
       {editModal && (
@@ -376,7 +384,7 @@ function ROEditModal({ mode, roData, prefill, defaultDealer, onClose, onSaved })
               km: match.currentKm || f.km,
             }))
           }
-        }).catch(() => {})
+        }).catch(e => setErr(e?.message || 'Không thể tự điền thông tin xe'))
     }
   }, [mode, form.carID])
 
@@ -688,11 +696,36 @@ function ROEditModal({ mode, roData, prefill, defaultDealer, onClose, onSaved })
 function RODetailModal({ roId, onClose, onEdit, onChanged }) {
   const navigate = useNavigate()
   const [ro, setRo] = useState(null)
+  const [timeline, setTimeline] = useState(null)
+  const [cavities, setCavities] = useState([])
+  const [engineers, setEngineers] = useState([])
+  const [selCavityId, setSelCavityId] = useState('')
+  const [selEngineerId, setSelEngineerId] = useState('')
+  const [discOther, setDiscOther] = useState('0')
+  const [amtFromMc, setAmtFromMc] = useState('0')
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
 
   const load = async () => {
-    try { setRo(await api.roGet(roId)) }
+    try {
+      const [d, tl] = await Promise.all([
+        api.roGet(roId),
+        api.roTimeline(roId).catch(() => null),
+      ])
+      setRo(d)
+      setTimeline(tl)
+      const dc = d?.ser_RO?.dealerCode || ''
+      const [cavRes, engRes] = await Promise.all([
+        api.cavitiesAssignment(dc).catch(() => ({ items: [] })),
+        api.engineersAssignment(dc).catch(() => ({ items: [] })),
+      ])
+      setCavities(cavRes.items || [])
+      setEngineers(engRes.items || [])
+      const assignedCav = tl?.assignment?.sccCavityID || cavRes.items?.[0]?.cavityID || cavRes.items?.[0]?.id || ''
+      const assignedEng = tl?.assignment?.engineers?.[0]?.engineerID || engRes.items?.[0]?.engineerID || engRes.items?.[0]?.id || ''
+      if (assignedCav) setSelCavityId(String(assignedCav))
+      if (assignedEng) setSelEngineerId(String(assignedEng))
+    }
     catch (e) { setMsg({ ok: false, text: e.message }) }
   }
   useEffect(() => { load() }, [roId])
@@ -701,12 +734,38 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
     setBusy(true); setMsg(null)
     try {
       const r = await fn()
-      const text = r?.message || okText
+      const text = r?.message || r?.msg || okText
       setMsg({ ok: true, text })
       await load()
       onChanged(text)
     } catch (e) { setMsg({ ok: false, text: e.message }) }
     finally { setBusy(false) }
+  }
+
+  const startWorkshopRepair = async () => {
+    const selectedEng = engineers.find(e => String(e.engineerID || e.id) === String(selEngineerId))
+    const engLabel = selectedEng ? (selectedEng.engineerName || selectedEng.engineerNo) : (h?.engineer || '')
+    const engIdNum = Number(selEngineerId)
+    const cavIdNum = Number(selCavityId)
+    if (engIdNum > 0) {
+      const assignPayload = {
+        ROID: roId,
+        DealerCode: h?.dealerCode,
+        SCCCavityID: cavIdNum > 0 ? cavIdNum : undefined,
+        SCCPlanStartDTime: new Date().toISOString(),
+        SCCPlanFinishDTime: new Date(Date.now() + 2 * 3600000).toISOString(),
+        Engineers: [{ EngineerID: engIdNum, WorkType: 'SCC' }]
+      }
+      if (timeline?.assignment?.id) await api.assignmentUpdate(assignPayload)
+      else await api.assignmentCreate(assignPayload)
+    }
+    return api.roUpdateRoMeta({
+      roID: roId,
+      levelOfInspection: h.levelOfInspection || '1',
+      startDate: new Date().toISOString(),
+      targetStatus: 'INGA',
+      engineer: engLabel || undefined
+    })
   }
 
   const h = ro?.ser_RO
@@ -719,6 +778,7 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
   const canEdit = !['PAID', 'FNS', 'REJ', 'RJCT'].includes(st)
   const canCancel = ['CRE', 'PRT', 'W4P', 'HPA', 'NORE', 'HRO', 'INGA', 'RPR'].includes(st)
   const hasParts = (ro?.lst_Ser_ROPartItems || []).length > 0
+  const hasPartsIssued = Boolean(h?.stockOutOrderID) || !hasParts
   const hasReminder = Boolean(h?.reminderMaintanceDate && h?.reminderMaintanceKm && h?.workDoneSoon)
 
   const openStockOut = () => {
@@ -751,7 +811,7 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
                 <span>Lệnh sửa chữa này đã bị hủy ({h.rejectNote || 'Không có ghi chú'}).</span>
               </div>
             ) : (
-              <WorkflowStepper steps={RO_WORKFLOW_STEPS} currentIdx={roStepIndex(st)} />
+              <WorkflowStepper steps={RO_WORKFLOW_STEPS} currentIdx={roStepIndex(st, hasPartsIssued)} />
             )}
           </div>
 
@@ -778,7 +838,63 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
                 )}
               </span>
             </div>
+            <div className="dl-item">
+              <span className="k">Khoang &amp; KTV Phân công</span>
+              <span className="v">
+                {timeline?.assignment?.engineers?.length > 0
+                  ? timeline.assignment.engineers.map(e => `${e.engineerName} (${e.workType})`).join(', ')
+                  : (timeline?.technician || h.engineer || 'Chưa phân công')}
+              </span>
+            </div>
+            <div className="dl-item">
+              <span className="k">Hóa đơn điện tử (MiniTVAN)</span>
+              <span className="v">
+                {timeline?.eInvoice?.code
+                  ? <><span className="mono">{timeline.eInvoice.code}</span> <StatusBadge value={timeline.eInvoice.status} /></>
+                  : <span className="muted">{timeline?.eInvoice?.status || 'Chưa phát hành'}</span>}
+              </span>
+            </div>
           </div>
+
+          {st === 'HRO' && (
+            <div className="filter-bar no-print" style={{ marginBottom: 12 }}>
+              <div className="f-item">
+                <label>Chọn Khoang SC (`SerCavity`)</label>
+                <select value={selCavityId} onChange={e => setSelCavityId(e.target.value)}>
+                  <option value="">-- Chọn khoang xưởng --</option>
+                  {cavities.map(c => (
+                    <option key={c.cavityID || c.id} value={c.cavityID || c.id}>
+                      {c.cavityNo} — {c.cavityName} ({c.cavityType})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="f-item">
+                <label>Phân công KTV (`SerEngineer`)</label>
+                <select value={selEngineerId} onChange={e => setSelEngineerId(e.target.value)}>
+                  <option value="">-- Chọn kỹ thuật viên --</option>
+                  {engineers.map(en => (
+                    <option key={en.engineerID || en.id} value={en.engineerID || en.id}>
+                      {en.engineerNo} — {en.engineerName} ({en.typeEngineer || 'KTV'})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+
+          {st === 'CEND' && (
+            <div className="filter-bar no-print" style={{ marginBottom: 12 }}>
+              <div className="f-item">
+                <label>Giảm giá khác (đ)</label>
+                <input type="number" min="0" value={discOther} onChange={e => setDiscOther(e.target.value)} />
+              </div>
+              <div className="f-item">
+                <label>Thanh toán thẻ hội viên / MC (đ)</label>
+                <input type="number" min="0" value={amtFromMc} onChange={e => setAmtFromMc(e.target.value)} />
+              </div>
+            </div>
+          )}
 
           {/* Thanh điều phối trạng thái — chỉ hiển thị bước chuyển tiếp hợp lệ theo trạng thái hiện tại */}
           <div className="workflow-actions-bar no-print">
@@ -786,7 +902,7 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
               {isQuotePhase && (
                 <>
                   <button className="btn sm" disabled={busy} onClick={() => runAct(() => api.roCreateRo(roId), 'Đã lập Lệnh sửa chữa (HRO)')}>
-                    ▶ Lập Lệnh SC
+                    ▶ Duyệt Báo giá &amp; Lập Lệnh SC
                   </button>
                   {st !== 'W4P' && (
                     <button className="btn gray sm" disabled={busy} onClick={() => runAct(() => api.roToWait4Part(roId), 'Đã chuyển trạng thái Chờ phụ tùng')}>
@@ -806,15 +922,9 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
                   <button
                     className="btn sm"
                     disabled={busy}
-                    onClick={() => runAct(() => api.roUpdateRoMeta({
-                      roID: roId,
-                      levelOfInspection: h.levelOfInspection || '1',
-                      startDate: new Date().toISOString(),
-                      targetStatus: 'INGA',
-                      engineer: h.engineer || 'KTV01'
-                    }), 'Xe đã vào khoang sửa chữa (INGA)')}
+                    onClick={() => runAct(startWorkshopRepair, 'Đã phân công KTV/Khoang và bắt đầu sửa chữa (INGA)')}
                   >
-                    🔧 Bắt đầu sửa chữa
+                    🔧 Phân công &amp; Bắt đầu sửa
                   </button>
                   <button
                     className="btn ghost sm"
@@ -846,7 +956,7 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
 
               {st === 'RPRD' && (
                 <button className="btn sm" disabled={busy} onClick={() => runAct(() => api.roCheckEnd(roId), 'Đã hoàn tất Kiểm tra cuối')}>
-                  ✓ Kiểm tra chất lượng cuối
+                  ✓ Kiểm tra chất lượng cuối (QC)
                 </button>
               )}
 
@@ -868,11 +978,21 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
                     className="btn success sm"
                     disabled={busy || !hasReminder}
                     title={hasReminder ? 'Quyết toán và thu tiền' : 'Vui lòng lưu Nhắc bảo dưỡng trước khi thanh toán'}
-                    onClick={() => runAct(() => api.roPaid({ roID: roId, amountDiscountOther: 0, amountFromMC: 0 }), 'Đã quyết toán & thanh toán')}
+                    onClick={() => runAct(() => api.roPaid({
+                      roID: roId,
+                      amountDiscountOther: Number(discOther) || 0,
+                      amountFromMC: Number(amtFromMc) || 0
+                    }), 'Đã quyết toán & thanh toán')}
                   >
                     ₫ Quyết toán &amp; Thanh toán
                   </button>
                 </>
+              )}
+
+              {(st === 'PAID' || st === 'FNS') && !timeline?.eInvoice?.code && (
+                <button className="btn ghost sm" disabled={busy} onClick={() => runAct(() => api.roIssueEInvoice(roId), 'Đã phát hành hóa đơn điện tử MiniTVAN')}>
+                  🧾 Xuất HĐĐT MiniTVAN
+                </button>
               )}
 
               {st === 'PAID' && (
@@ -925,7 +1045,7 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
           </div>
 
           <div className="section-h">Phụ tùng xuất xưởng ({ro.lst_Ser_ROPartItems?.length || 0})</div>
-          <div className="table-wrap">
+          <div className="table-wrap" style={{ marginBottom: 12 }}>
             <table>
               <thead><tr><th>Mã PT</th><th>Tên phụ tùng</th><th>Đối tượng</th><th className="right">SL</th><th className="right">Đơn giá</th><th className="right">VAT%</th><th className="right">Sau VAT</th></tr></thead>
               <tbody>
@@ -936,6 +1056,27 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
               </tbody>
             </table>
           </div>
+
+          {timeline?.histories?.length > 0 && (
+            <>
+              <div className="section-h">Nhật ký Điều phối Xưởng (`SerROHistory` · {timeline.histories.length})</div>
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Thời gian</th><th>Trạng thái</th><th>Người thực hiện</th><th>Ghi chú</th></tr></thead>
+                  <tbody>
+                    {timeline.histories.map(hs => (
+                      <tr key={hs.id}>
+                        <td className="mono">{fmtDateTime(hs.logLUDateTime)}</td>
+                        <td><StatusBadge value={hs.status} /></td>
+                        <td className="mono">{hs.logLUBy || '—'}</td>
+                        <td>{hs.note || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
         </>
       )}
     </Modal>
