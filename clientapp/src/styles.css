@@ -326,6 +326,51 @@ tbody tr.clickable:hover { background: #f0f9ff; }
 
 .print-only { display: none; }
 
+.msv-mobile-toggle {
+  display: none; align-items: center; justify-content: center;
+  width: 38px; height: 38px; border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.14);
+  color: #fff; cursor: pointer; flex-shrink: 0; font-size: 18px; line-height: 1;
+}
+.mobile-nav-backdrop {
+  position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); z-index: 1190;
+}
+
+@media (max-width: 1024px) {
+  .msv-mobile-toggle { display: inline-flex; }
+  .msv-sidebar {
+    position: fixed; top: 0; left: 0; bottom: 0; height: 100vh;
+    width: min(290px, 84vw); min-width: 0; z-index: 1200;
+    transform: translateX(-100%); transition: transform 0.22s ease;
+    box-shadow: 0 20px 44px rgba(15, 23, 42, 0.25);
+  }
+  .msv-sidebar.mobile-open { transform: translateX(0); }
+}
+
+@media (max-width: 900px) {
+  .rpt-hub-grid { grid-template-columns: 1fr !important; }
+  .rpt-hub-grid > .card { position: static !important; max-height: none !important; }
+}
+
+@media (max-width: 768px) {
+  .msv-shell, .msv-body, .msv-main, .content-body, .content { min-width: 0; max-width: 100%; overflow-x: clip; }
+  .msv-topbar { height: auto; min-height: 54px; padding: 8px 12px; flex-wrap: wrap; row-gap: 6px; }
+  .msv-top-tabs { order: 3; flex: 1 1 100%; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .msv-top-btn span:not(.msv-kbd), .msv-dealer-badge { display: none; }
+  .msv-subbar { padding: 10px 12px; }
+  .content-body, .content { padding: 12px; }
+  .kpi-grid, .kpi-mini-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .charts-grid, .form-grid, .dl { grid-template-columns: 1fr; }
+  .table-wrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .modal, .modal.wide, .modal.xl { width: calc(100vw - 24px); max-width: calc(100vw - 24px); max-height: 90dvh; overflow-y: auto; margin: 12px; }
+  input, select, textarea { font-size: 16px; }
+  .btn { min-height: 38px; }
+}
+
+@media (max-width: 480px) {
+  .kpi-grid, .kpi-mini-grid { grid-template-columns: 1fr; }
+}
+
 @media print {
   .msv-topbar, .msv-sidebar, .msv-subbar, .no-print, .modal-head button { display: none !important; }
   .content-body, .content { padding: 0 !important; max-width: none !important; }

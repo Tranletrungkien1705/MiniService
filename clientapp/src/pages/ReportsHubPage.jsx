@@ -136,7 +136,7 @@ export default function ReportsHubPage() {
   }, [rows])
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: 16, alignItems: 'start' }}>
+    <div className="rpt-hub-grid" style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: 16, alignItems: 'start' }}>
       <div className="card" style={{ padding: 12, position: 'sticky', top: 68, maxHeight: 'calc(100vh - 90px)', display: 'flex', flexDirection: 'column' }}>
         <h3 className="card-title" style={{ marginBottom: 8 }}>{REPORTS_CATALOG.length} Báo cáo Quản trị Dịch vụ</h3>
         <input

@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -11,6 +12,8 @@ using MiniService.Models;
 using MiniService.Services;
 using Serilog;
 using Serilog.Sinks.OpenSearch;
+using VinaCore.Core;
+using VinaCore.Core.Consent;
 
 JwtSecurityTokenHandler.DefaultMapInboundClaims = false;   // giữ claim gốc từ MiniSSO
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
@@ -190,6 +193,7 @@ builder.Services.AddTurboBWave4Reports();
 builder.Services.AddScoped<IWorkshopBiService, WorkshopBiService>();
 builder.Services.AddScoped<ISerInvStockBalanceService, SerInvStockBalanceService>();
 builder.Services.AddScoped<IServiceWsParityService, ServiceWsParityService>();
+builder.Services.AddMiniServiceVinaPlatform(conn);
 // SSO chung: tin token MiniSSO (OIDC RS256).
 var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
@@ -388,8 +392,68 @@ app.MapPost("/api/orgs/register", async (RegisterOrgDto dto, AppDbContext db) =>
     return Results.Ok(new { orgId = org.Id, apiKey = org.ApiKey });
 });
 
+app.MapPost("/api/v1/auth/session", async (
+    WorkshopSessionReq req,
+    HttpContext http,
+    IDataProtectionProvider dp,
+    VinaConsentStore consentStore,
+    CancellationToken ct) =>
+{
+    var check = VinaConsentValidator.ValidateRegistration(req.ConsentProfileAndLogin);
+    if (!check.IsValid)
+    {
+        return Results.BadRequest(new { error = check.ErrorCode, message = check.Message });
+    }
+
+    var user = string.IsNullOrWhiteSpace(req.UserName) ? "kien" : req.UserName.Trim();
+    var dealer = string.IsNullOrWhiteSpace(req.DealerCode) ? "VNN054" : req.DealerCode.Trim();
+    var role = string.IsNullOrWhiteSpace(req.Role) ? "dealer" : req.Role.Trim();
+    var email = string.IsNullOrWhiteSpace(req.Email)
+        ? $"{user.ToLowerInvariant().Replace(" ", "")}@miniservice.vn"
+        : req.Email.Trim();
+
+    var ip = http.Request.Headers["X-Forwarded-For"].FirstOrDefault()?.Split(',')[0].Trim()
+        ?? http.Connection.RemoteIpAddress?.ToString();
+    var ua = http.Request.Headers.UserAgent.ToString();
+    await consentStore.AcceptAsync(new AcceptConsentRequest(
+        UserId: user,
+        Email: email,
+        FullName: user,
+        Role: role,
+        SystemCode: "MiniService",
+        ConsentProfileAndLogin: true,
+        ConsentPreferencesAndAiHistory: req.ConsentPreferencesAndAiHistory), ip, ua, ct);
+
+    var token = WorkshopCopilotPlatformExtensions.ProtectSessionCookie(dp, user, email, dealer, role);
+    http.Response.Cookies.Append(WorkshopCopilotPlatformExtensions.SessionCookieName, token, new CookieOptions
+    {
+        HttpOnly = true,
+        SameSite = SameSiteMode.Lax,
+        Secure = http.Request.IsHttps,
+        Path = "/",
+        Expires = DateTimeOffset.UtcNow.AddHours(12)
+    });
+
+    return Results.Ok(new
+    {
+        ok = true,
+        userName = user,
+        email,
+        dealerCode = dealer,
+        role,
+        roles = WorkshopCopilotPlatformExtensions.MapAppRole(role)
+    });
+});
+
+app.MapPost("/api/v1/auth/logout", (HttpContext http) =>
+{
+    http.Response.Cookies.Delete(WorkshopCopilotPlatformExtensions.SessionCookieName, new CookieOptions { Path = "/" });
+    return Results.Ok(new { ok = true });
+});
+
 app.MapControllers();   // API v1 ([ApiController]) cho SPA
 app.MapExportEndpoints();
+app.UseVinaCorePlatform();
 app.MapFallbackToFile("index.html");
 
 // Bản quyền: tự báo cáo về MiniSSO khi khởi động (công khai, fire-and-forget, không chặn app nếu MiniSSO offline).
@@ -414,5 +478,6 @@ finally { Log.CloseAndFlush(); }
 record RegisterOrgDto(string Name);
 record ImportCustomerDto(string? Name, string? Phone, string? Email, string? Address, string? TaxCode, string? DealerCode);
 record ImportRoDto(string? RoNo, string? Plate, string? Model, string? OwnerName, string? OwnerPhone, decimal Total, DateTime CreatedAt);
+record WorkshopSessionReq(string? UserName, string? Email, string? DealerCode, string? Role, bool ConsentProfileAndLogin = false, bool ConsentPreferencesAndAiHistory = false);
 
 public partial class Program { }

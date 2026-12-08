@@ -139,9 +139,16 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
         lock (FontLock)
         {
             if (_fontResolverInitialized) return;
-            if (GlobalFontSettings.FontResolver is not UnicodePdfFontResolver)
+            if (GlobalFontSettings.FontResolver is null)
             {
-                GlobalFontSettings.FontResolver = new UnicodePdfFontResolver();
+                try
+                {
+                    GlobalFontSettings.FontResolver = new UnicodePdfFontResolver();
+                }
+                catch (InvalidOperationException)
+                {
+                    // FontResolver already settled in process
+                }
             }
             _fontResolverInitialized = true;
         }

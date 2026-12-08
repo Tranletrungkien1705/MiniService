@@ -20,10 +20,16 @@
     <PackageReference Include="ClosedXML" Version="0.104.2" />
     <PackageReference Include="PdfSharpCore" Version="1.3.65" />
   </ItemGroup>
-  <!-- Dự án test nằm trong thư mục con — KHÔNG đưa vào web project (tránh glob nhầm) -->
+  <!-- Dự án test & Platform nằm trong thư mục con — KHÔNG đưa vào web project (tránh glob nhầm) -->
   <ItemGroup>
     <Compile Remove="MiniService.Tests/**/*.cs" />
     <Content Remove="MiniService.Tests/**/*" />
     <None Remove="MiniService.Tests/**/*" />
+    <Compile Remove="Platform/**/*.cs" />
+    <Content Remove="Platform/**/*" />
+    <None Remove="Platform/**/*" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="Platform\VinaCore.Core\VinaCore.Core.csproj" />
   </ItemGroup>
 </Project>

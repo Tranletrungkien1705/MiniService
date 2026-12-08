@@ -18,6 +18,8 @@ import GenericModulePage from './pages/GenericModulePage'
 import ReportsHubPage from './pages/ReportsHubPage'
 import WorkshopBiPage from './pages/WorkshopBiPage'
 import WorkshopTabletStockPage from './pages/WorkshopTabletStockPage'
+import './vinacore-ui/styles/vinacore-responsive.css'
+import { VinaCopilotDrawer, VinaConsentCheckbox, submitVinaConsent } from './vinacore-ui'
 
 const TOP_TABS = [
   { key: 'overview', label: 'Tổng quan', icon: 'dashboard', defaultTo: '/' },
@@ -64,18 +66,50 @@ function iconForGroup(groupTitle = '') {
  */
 function LoginScreen({ onLogin }) {
   const [userName, setUserName] = useState('kien')
+  const [email, setEmail] = useState('kien@miniservice.vn')
   const [dealerCode, setDealerCode] = useState('VNN054')
   const [role, setRole] = useState('admin')
+  const [consent, setConsent] = useState({ consentProfileAndLogin: false, consentPreferencesAndAiHistory: false })
+  const [showConsentError, setShowConsentError] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
+    if (!consent.consentProfileAndLogin) {
+      setShowConsentError(true)
+      return
+    }
+    setBusy(true); setErr('')
+    const uName = userName.trim() || 'kien'
+    const dCode = dealerCode.trim() || 'VNN054'
+    const uEmail = email.trim() || `${uName.toLowerCase().replace(/\s+/g, '')}@miniservice.vn`
+    try {
+      await fetch('/api/v1/auth/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          userName: uName,
+          email: uEmail,
+          dealerCode: dCode,
+          role,
+          consentProfileAndLogin: consent.consentProfileAndLogin,
+          consentPreferencesAndAiHistory: consent.consentPreferencesAndAiHistory
+        })
+      })
+    } catch { /* fallback offline session */ }
+
     const sess = {
-      userName: userName.trim() || 'kien',
-      dealerCode: dealerCode.trim() || 'VNN054',
+      userName: uName,
+      email: uEmail,
+      dealerCode: dCode,
       role,
+      consentPreferencesAndAiHistory: consent.consentPreferencesAndAiHistory,
       loginAt: new Date().toISOString()
     }
     setSession(sess)
+    setBusy(false)
     onLogin(sess)
   }
 
@@ -90,22 +124,41 @@ function LoginScreen({ onLogin }) {
         <p className="muted" style={{ marginTop: 0, marginBottom: 18 }}>
           Chọn tài khoản vận hành và mã Đại lý để truy cập hệ thống quản trị sửa chữa, phụ tùng &amp; bảo hành.
         </p>
+        {err && <div className="flash err" role="alert"><span>{err}</span></div>}
         <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div>
             <label>Tên đăng nhập / Nhân viên *</label>
             <input required value={userName} onChange={e => setUserName(e.target.value)} placeholder="kien" />
           </div>
+          <div>
+            <label>Email công việc *</label>
+            <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="kien@miniservice.vn" />
+          </div>
           <PickerField label="Đại lý làm việc" type="dealer" required value={dealerCode} onChange={setDealerCode} />
           <div>
             <label>Vai trò nghiệp vụ</label>
             <select value={role} onChange={e => setRole(e.target.value)}>
-              <option value="admin">Quản trị xưởng / Cố vấn dịch vụ (Admin)</option>
-              <option value="dealer">Cố vấn dịch vụ Đại lý (DL)</option>
+              <option value="admin">Quản trị xưởng / Admin</option>
+              <option value="dealer">Cố vấn dịch vụ Đại lý (CVDV)</option>
+              <option value="foreman">Quản đốc xưởng</option>
+              <option value="ktv">Kỹ thuật viên (KTV)</option>
               <option value="hq">Nhà phân phối / Hãng (HQ)</option>
             </select>
           </div>
-          <button type="submit" className="btn" style={{ marginTop: 6, padding: '10px 14px', fontSize: 14 }}>
-            Vào hệ thống Xưởng Dịch vụ →
+          <VinaConsentCheckbox
+            consentProfileAndLogin={consent.consentProfileAndLogin}
+            consentPreferencesAndAiHistory={consent.consentPreferencesAndAiHistory}
+            onChange={(next) => { setConsent(next); if (next.consentProfileAndLogin) setShowConsentError(false) }}
+            showError={showConsentError}
+            disabled={busy}
+          />
+          <button
+            type="submit"
+            className="btn"
+            style={{ marginTop: 6, padding: '10px 14px', fontSize: 14 }}
+            disabled={busy || !consent.consentProfileAndLogin}
+          >
+            {busy ? 'Đang xác thực...' : 'Vào hệ thống Xưởng Dịch vụ →'}
           </button>
         </form>
       </div>
@@ -123,11 +176,19 @@ function Shell({ sess, onLogout }) {
 
   const [activeTab, setActiveTab] = useState(() => inferTopTab(loc.pathname))
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [navQuery, setNavQuery] = useState('')
   const [cmdOpen, setCmdOpen] = useState(false)
+  const [consentOpen, setConsentOpen] = useState(false)
+  const [consentVal, setConsentVal] = useState({
+    consentProfileAndLogin: true,
+    consentPreferencesAndAiHistory: Boolean(sess?.consentPreferencesAndAiHistory)
+  })
+  const [consentMsg, setConsentMsg] = useState('')
 
   useEffect(() => {
     setActiveTab(prev => inferTopTab(loc.pathname, prev))
+    setMobileNavOpen(false)
   }, [loc.pathname])
 
   // Phím tắt toàn cục Ctrl+K / Cmd+K mở Command Palette
@@ -261,13 +322,23 @@ function Shell({ sess, onLogout }) {
     <div className="msv-shell">
       {/* 1. Solid Blue-Steel Top Navbar (56px) */}
       <header className="msv-topbar">
-        <NavLink to="/" className="msv-brand" onClick={() => setActiveTab('overview')}>
-          <div className="msv-brand-mark">H</div>
-          <div>
-            <div className="msv-brand-name">Hyundai Service Pro</div>
-            <div className="msv-brand-sub">Quản trị Xưởng Dịch vụ 3S</div>
-          </div>
-        </NavLink>
+        <div className="row" style={{ gap: 8, flexWrap: 'nowrap', flexShrink: 0 }}>
+          <button
+            type="button"
+            className="msv-mobile-toggle"
+            onClick={() => setMobileNavOpen(o => !o)}
+            aria-label="Mở menu điều hướng"
+          >
+            ☰
+          </button>
+          <NavLink to="/" className="msv-brand" onClick={() => setActiveTab('overview')}>
+            <div className="msv-brand-mark">H</div>
+            <div>
+              <div className="msv-brand-name">Hyundai Service Pro</div>
+              <div className="msv-brand-sub">Quản trị Xưởng Dịch vụ 3S</div>
+            </div>
+          </NavLink>
+        </div>
 
         <nav className="msv-top-tabs" aria-label="Phân hệ chính">
           {TOP_TABS.map(tab => (
@@ -314,7 +385,8 @@ function Shell({ sess, onLogout }) {
 
       {/* 2. Body: White Collapsible Left Sub-Sidebar + Workspace */}
       <div className="msv-body">
-        <aside className={`msv-sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
+        {mobileNavOpen && <div className="mobile-nav-backdrop" onClick={() => setMobileNavOpen(false)} />}
+        <aside className={`msv-sidebar ${sidebarCollapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`}>
           <div className="msv-sidebar-head">
             <div className="msv-sidebar-title">{activeTabMeta.label}</div>
             <button
@@ -340,7 +412,11 @@ function Shell({ sess, onLogout }) {
             </div>
           )}
 
-          <nav className="msv-subnav" aria-label="Điều hướng phân hệ con">
+          <nav
+            className="msv-subnav"
+            aria-label="Điều hướng phân hệ con"
+            onClick={(e) => { if (e.target.closest('a.msv-sublink')) setMobileNavOpen(false) }}
+          >
             {activeTab === 'overview' && (
               <>
                 <NavLink to="/" end className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`} title="Dashboard Xưởng & Khoang sửa chữa">
@@ -508,6 +584,13 @@ function Shell({ sess, onLogout }) {
               <NavLink to="/inventory-stock" className="btn ghost xs">
                 <Icon name="warehouse" size={13} /> Kho PT
               </NavLink>
+              <button
+                type="button"
+                className="btn ghost xs"
+                onClick={() => { setConsentMsg(''); setConsentOpen(true) }}
+              >
+                <Icon name="shield" size={13} /> NĐ 13/2023
+              </button>
             </div>
           </div>
 
@@ -516,6 +599,60 @@ function Shell({ sess, onLogout }) {
           </main>
         </div>
       </div>
+
+      {consentOpen && (
+        <div className="modal-bg top" onClick={() => setConsentOpen(false)}>
+          <div className="modal" role="dialog" aria-modal="true" aria-label="Đồng thuận dữ liệu cá nhân NĐ 13/2023" onClick={e => e.stopPropagation()}>
+            <div className="modal-head">
+              <h2>Quản lý Đồng thuận Dữ liệu Cá nhân (NĐ 13/2023)</h2>
+              <button type="button" className="btn gray sm" onClick={() => setConsentOpen(false)}>Đóng</button>
+            </div>
+            <div className="modal-body" style={{ display: 'grid', gap: 12 }}>
+              <div className="muted">
+                Tài khoản: <strong>{sess.userName}</strong> ({sess.email || `${sess.userName}@miniservice.vn`}) · Đại lý <strong>{sess.dealerCode}</strong>
+              </div>
+              {consentMsg && <div className="flash ok" role="status"><span>{consentMsg}</span></div>}
+              <VinaConsentCheckbox
+                consentProfileAndLogin={consentVal.consentProfileAndLogin}
+                consentPreferencesAndAiHistory={consentVal.consentPreferencesAndAiHistory}
+                onChange={setConsentVal}
+              />
+            </div>
+            <div className="modal-foot">
+              <button type="button" className="btn gray sm" onClick={() => setConsentOpen(false)}>Đóng</button>
+              <button
+                type="button"
+                className="btn sm"
+                disabled={!consentVal.consentProfileAndLogin}
+                onClick={async () => {
+                  try {
+                    await submitVinaConsent('', {
+                      userId: sess.userName,
+                      email: sess.email || `${sess.userName}@miniservice.vn`,
+                      fullName: sess.userName,
+                      role: sess.role,
+                      systemCode: 'MiniService',
+                      consentProfileAndLogin: consentVal.consentProfileAndLogin,
+                      consentPreferencesAndAiHistory: consentVal.consentPreferencesAndAiHistory
+                    })
+                    setConsentMsg('Đã cập nhật đồng thuận NĐ 13/2023 vào cơ sở dữ liệu.')
+                  } catch (ex) {
+                    setConsentMsg(ex?.message || 'Lỗi lưu đồng thuận.')
+                  }
+                }}
+              >
+                Lưu đồng thuận
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <VinaCopilotDrawer
+        key={`${sess.userName}:${sess.role}`}
+        botName="WorkshopCopilot"
+        roleLabel={sess.role === 'admin' ? 'Admin' : sess.role === 'foreman' ? 'Quản đốc' : sess.role === 'ktv' ? 'KTV' : 'Cố vấn dịch vụ'}
+      />
 
       <CommandPalette
         open={cmdOpen}
@@ -537,9 +674,15 @@ export default function App() {
     return <LoginScreen onLogin={setSess} />
   }
 
+  const handleLogout = () => {
+    fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {})
+    setSession(null)
+    setSess(null)
+  }
+
   return (
     <Routes>
-      <Route element={<Shell sess={sess} onLogout={() => { setSession(null); setSess(null) }} />}>
+      <Route element={<Shell sess={sess} onLogout={handleLogout} />}>
         <Route path="/" element={<DashboardPage />} />
         <Route path="/repair-orders" element={<RepairOrdersPage />} />
         <Route path="/inventory-stock" element={<InventoryStockPage />} />
