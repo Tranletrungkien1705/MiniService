@@ -5,7 +5,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { api, fmtMoney, fmtNum, getSession } from '../api'
+import { api, downloadExportFile, fmtMoney, fmtNum, getSession } from '../api'
 import { EnterpriseBarChart, EnterpriseDonutChart, Icon, SkeletonRows } from '../components/EnterprisePrimitives'
 import { Flash, Modal, PickerField, StatusBadge } from '../components/UiKit'
 
@@ -36,6 +36,7 @@ export default function DashboardPage() {
   const [barMode, setBarMode] = useState('revenue') // 'revenue' | 'count'
   const [err, setErr] = useState('')
   const [loading, setLoading] = useState(true)
+  const [exporting, setExporting] = useState('')
   const [roPreview, setRoPreview] = useState(null) // { row, detail }
   const [periodPreview, setPeriodPreview] = useState(null) // { title, item, kind }
 
@@ -125,6 +126,32 @@ export default function DashboardPage() {
             <div className="muted">Giám sát công suất khoang sửa chữa, tiến độ lệnh sửa chữa (RO), tồn kho phụ tùng và doanh thu theo thời gian thực.</div>
           </div>
           <div className="row" style={{ alignItems: 'flex-end' }}>
+            <button
+              type="button"
+              className="btn ghost sm"
+              disabled={!!exporting}
+              onClick={async () => {
+                setErr(''); setExporting('xlsx')
+                try { await downloadExportFile('/export/ro.xlsx', { dealerCode }, 'MiniService-LenhSuaChua.xlsx') }
+                catch (e) { setErr(e.message) }
+                finally { setExporting('') }
+              }}
+            >
+              <Icon name="order" size={14} /> {exporting === 'xlsx' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}
+            </button>
+            <button
+              type="button"
+              className="btn ghost sm"
+              disabled={!!exporting}
+              onClick={async () => {
+                setErr(''); setExporting('pdf')
+                try { await downloadExportFile('/export/service.pdf', { dealerCode }, 'MiniService-BaoCao-TongHop.pdf') }
+                catch (e) { setErr(e.message) }
+                finally { setExporting('') }
+              }}
+            >
+              <Icon name="printer" size={14} /> {exporting === 'pdf' ? 'Đang tạo...' : 'In / Tải PDF'}
+            </button>
             <a href="/screens/index.html" className="btn ghost sm">Portal Index (1:1)</a>
             <div style={{ minWidth: 220 }}>
               <PickerField label="Chi nhánh / Đại lý" type="dealer" value={dealerCode} onChange={setDealerCode} />

@@ -201,4 +201,17 @@ public class ExportEndpointsTests
         Assert.True(wb.Worksheets.Contains("BaoCaoBaoHanh"));
         Assert.Equal(1, wb.Worksheet("BaoCaoBaoHanh").SheetView.SplitRow);
     }
+
+    [Fact]
+    public async Task GetServiceSummaryPdf_ReturnsValidPdf()
+    {
+        await using var host = await TestExportHost.CreateAsync();
+
+        var resp = await host.Client.GetAsync("/api/v1/export/service.pdf");
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+
+        var bytes = await resp.Content.ReadAsByteArrayAsync();
+        Assert.True(bytes.Length > 1000);
+        Assert.Equal("%PDF-", Encoding.ASCII.GetString(bytes, 0, 5));
+    }
 }

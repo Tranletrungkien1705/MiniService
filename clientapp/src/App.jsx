@@ -3,7 +3,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { getSession, setSession } from './api'
+import { downloadExportFile, getSession, setSession } from './api'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import { PickerField } from './components/UiKit'
 import { CATALOG_REGISTRY } from './data/catalogRegistry'
@@ -455,6 +455,20 @@ function Shell({ sess, onLogout }) {
               <strong>{breadcrumb.title}</strong>
             </div>
             <div className="row">
+              <button
+                type="button"
+                className="btn ghost xs"
+                onClick={() => downloadExportFile('/export/ro.xlsx', { dealerCode: sess.dealerCode }, 'MiniService-LenhSuaChua.xlsx').catch(e => alert(e.message))}
+              >
+                <Icon name="order" size={13} /> Xuất Excel (.xlsx)
+              </button>
+              <button
+                type="button"
+                className="btn ghost xs"
+                onClick={() => downloadExportFile('/export/service.pdf', { dealerCode: sess.dealerCode }, 'MiniService-BaoCao-TongHop.pdf').catch(e => alert(e.message))}
+              >
+                <Icon name="printer" size={13} /> In / Tải PDF
+              </button>
               <NavLink to="/appointments" className="btn ghost xs">
                 <Icon name="calendar" size={13} /> Đặt hẹn
               </NavLink>

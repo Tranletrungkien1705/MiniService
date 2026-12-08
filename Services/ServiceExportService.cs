@@ -22,6 +22,7 @@ public interface IServiceExportService
     byte[] ExportTablePdf(TableExportRequest req);
     Task<byte[]> ExportRoWorkbookAsync(string? dealerCode = null, string? plateNo = null, string? roNo = null, string? cusName = null, CancellationToken ct = default);
     Task<byte[]?> ExportRoSlipPdfAsync(int roId, CancellationToken ct = default);
+    Task<byte[]> ExportServiceSummaryPdfAsync(string? dealerCode = null, CancellationToken ct = default);
     Task<byte[]> ExportWarrantyWorkbookAsync(string? dealerCode = null, string? plateNo = null, string? frameNo = null, CancellationToken ct = default);
 }
 
@@ -135,6 +136,123 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
                                     .PaddingVertical(4).PaddingHorizontal(4)
                                     .Text(val).FontSize(8);
                             }
+                        }
+                    }
+                });
+
+                page.Footer().AlignCenter().Text(t =>
+                {
+                    t.DefaultTextStyle(x => x.FontFamily(PdfFont).FontSize(8).FontColor("#64748B"));
+                    t.Span("Trang ");
+                    t.CurrentPageNumber();
+                    t.Span(" / ");
+                    t.TotalPages();
+                });
+            });
+        });
+
+        return doc.GeneratePdf();
+    }
+
+    public async Task<byte[]> ExportServiceSummaryPdfAsync(string? dealerCode = null, CancellationToken ct = default)
+    {
+        var roQuery = db.ROs.AsNoTracking()
+            .Include(r => r.Car)
+            .Include(r => r.Customer)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(dealerCode))
+        {
+            var dc = dealerCode.Trim().ToUpperInvariant();
+            roQuery = roQuery.Where(r => r.DealerCode != null && r.DealerCode.ToUpper() == dc);
+        }
+
+        var ros = await roQuery.OrderByDescending(r => r.Id).Take(100).ToListAsync(ct);
+        var totalAfterVat = ros.Sum(r => r.TotalAfterVat);
+        var dealerTitle = string.IsNullOrWhiteSpace(dealerCode) ? "Tất cả đại lý" : dealerCode.Trim().ToUpperInvariant();
+
+        var doc = Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                page.Size(PageSizes.A4.Landscape());
+                page.Margin(22);
+                page.DefaultTextStyle(x => x.FontFamily(PdfFont).FontSize(8.5f).FontColor("#0F172A"));
+
+                page.Header().PaddingBottom(8).Column(col =>
+                {
+                    col.Item().Row(row =>
+                    {
+                        row.RelativeItem().Column(left =>
+                        {
+                            left.Item().Text("HYUNDAI SERVICE WORKSHOP PRO")
+                                .FontSize(8).Bold().FontColor("#0F766E");
+                            left.Item().PaddingTop(2).Text("BÁO CÁO TỔNG HỢP LỆNH SỬA CHỮA & XƯỞNG DỊCH VỤ")
+                                .FontSize(13.5f).Bold().FontColor("#0F172A");
+                            left.Item().PaddingTop(2).Text($"Phạm vi: {dealerTitle} · Số lệnh RO: {ros.Count:N0} · Tổng doanh thu sau VAT: {FormatMoney(totalAfterVat)} đ")
+                                .FontSize(8.5f).FontColor("#475569");
+                        });
+                        row.AutoItem().AlignRight().Column(right =>
+                        {
+                            right.Item().AlignRight().Text($"Ngày xuất: {DateTime.Now:dd/MM/yyyy HH:mm}")
+                                .FontSize(8).FontColor("#475569");
+                        });
+                    });
+                    col.Item().PaddingTop(5).LineHorizontal(1.2f).LineColor("#0F766E");
+                });
+
+                page.Content().PaddingTop(4).Table(table =>
+                {
+                    table.ColumnsDefinition(columns =>
+                    {
+                        columns.RelativeColumn(1.2f);
+                        columns.RelativeColumn(0.8f);
+                        columns.RelativeColumn(1.0f);
+                        columns.RelativeColumn(1.3f);
+                        columns.RelativeColumn(1.6f);
+                        columns.RelativeColumn(1.2f);
+                        columns.RelativeColumn(1.0f);
+                        columns.RelativeColumn(1.0f);
+                        columns.RelativeColumn(1.1f);
+                        columns.RelativeColumn(1.1f);
+                    });
+
+                    table.Header(h =>
+                    {
+                        AddSlipHeaderCell(h, "Số RO");
+                        AddSlipHeaderCell(h, "Đại lý", true);
+                        AddSlipHeaderCell(h, "Biển số");
+                        AddSlipHeaderCell(h, "Model xe");
+                        AddSlipHeaderCell(h, "Khách hàng");
+                        AddSlipHeaderCell(h, "Ngày vào xưởng");
+                        AddSlipHeaderCell(h, "Tiền công", false, true);
+                        AddSlipHeaderCell(h, "Phụ tùng", false, true);
+                        AddSlipHeaderCell(h, "Tổng sau VAT", false, true);
+                        AddSlipHeaderCell(h, "Trạng thái");
+                    });
+
+                    if (ros.Count == 0)
+                    {
+                        table.Cell().ColumnSpan(10).Border(0.5f).BorderColor("#CBD5E1").Padding(14)
+                            .AlignCenter().Text("Chưa có dữ liệu Lệnh sửa chữa.").FontColor("#64748B");
+                    }
+                    else
+                    {
+                        for (var i = 0; i < ros.Count; i++)
+                        {
+                            var r = ros[i];
+                            var bg = i % 2 == 1 ? "#F8FAFC" : "#FFFFFF";
+                            var st = Ui.Status(r.Status);
+                            AddSlipBodyCell(table, r.Code, bg, bold: true);
+                            AddSlipBodyCell(table, r.DealerCode ?? "—", bg, center: true);
+                            AddSlipBodyCell(table, r.PlateNo ?? r.Car?.Plate ?? "—", bg);
+                            AddSlipBodyCell(table, r.ModelName ?? r.Car?.Model ?? "—", bg);
+                            AddSlipBodyCell(table, r.CusName ?? r.Customer?.Name ?? "—", bg);
+                            AddSlipBodyCell(table, (r.IntakeAt ?? r.CreatedAt).ToString("dd/MM/yyyy HH:mm"), bg);
+                            AddSlipBodyCell(table, FormatMoney(r.LaborTotal), bg, right: true);
+                            AddSlipBodyCell(table, FormatMoney(r.PartTotal), bg, right: true);
+                            AddSlipBodyCell(table, FormatMoney(r.TotalAfterVat), bg, right: true, bold: true);
+                            AddSlipBodyCell(table, $"{st.code} - {st.text}", bg);
                         }
                     }
                 });

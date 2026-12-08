@@ -46,6 +46,18 @@ public static class ExportEndpoints
             return Results.File(bytes, XlsxMime, fileName);
         });
 
+        group.MapGet("/service.pdf", async (
+            HttpContext http,
+            string? dealerCode,
+            IServiceExportService exportSvc,
+            CancellationToken ct) =>
+        {
+            var effectiveDealer = ResolveDealer(http, dealerCode);
+            var bytes = await exportSvc.ExportServiceSummaryPdfAsync(effectiveDealer, ct);
+            var fileName = $"BaoCao_XuongDichVu_{DateTime.Now:yyyyMMdd_HHmm}.pdf";
+            return Results.File(bytes, PdfMime, fileName);
+        });
+
         group.MapGet("/ro/{id:int}/slip.pdf", async (
             int id,
             IServiceExportService exportSvc,
