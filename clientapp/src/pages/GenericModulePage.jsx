@@ -68,6 +68,11 @@ export default function GenericModulePage() {
     return mod.fields.map(f => f.name)
   }, [rows, mod])
 
+  const getColLabel = (c) => {
+    const fMeta = mod.fields.find(f => f.name.toLowerCase() === c.toLowerCase() || (f.csName && f.csName.toLowerCase() === c.toLowerCase()))
+    return fMeta?.label || c
+  }
+
   const getRowKey = (row) => {
     const val = getPropCI(row, mod.keyParam)
     if (val !== undefined && val !== null && val !== '') return String(val)
@@ -115,7 +120,7 @@ export default function GenericModulePage() {
               title: mod.title,
               sheetName: mod.code || 'DanhMuc',
               fileName: mod.code || 'DanhMuc',
-              columns: cols,
+              columns: cols.map(getColLabel),
               rows: rows.map(r => cols.map(c => r[c]))
             }).catch(e => flash(false, e.message))}
           >
@@ -128,7 +133,7 @@ export default function GenericModulePage() {
               title: mod.title,
               sheetName: mod.code || 'DanhMuc',
               fileName: mod.code || 'DanhMuc',
-              columns: cols,
+              columns: cols.map(getColLabel),
               rows: rows.map(r => cols.map(c => r[c]))
             }).catch(e => flash(false, e.message))}
           >
@@ -178,7 +183,7 @@ export default function GenericModulePage() {
         <table>
           <thead>
             <tr>
-              {cols.map(c => <th key={c}>{c}</th>)}
+              {cols.map(c => <th key={c}>{getColLabel(c)}</th>)}
               {(canEdit || canDelete || mod.actions.length > 0) && <th>Thao tác</th>}
             </tr>
           </thead>
@@ -292,6 +297,7 @@ function GenericEditModal({ mod, mode, initialRow, editKey, onClose, onSaved }) 
     try {
       const inner = {}
       mod.fields.forEach(f => {
+        if (f.readOnly) return
         const raw = form[f.name]
         if (f.type === 'number') {
           if (raw !== '' && raw !== undefined) inner[f.csName || f.name] = Number(raw)
@@ -301,7 +307,17 @@ function GenericEditModal({ mod, mode, initialRow, editKey, onClose, onSaved }) 
           if (raw !== '') inner[f.csName || f.name] = raw
         }
       })
-      const payload = mod.wrapKey ? { [mod.wrapKey]: inner } : inner
+      let payload = inner
+      const shouldWrapKey = mod.wrapKey && (!mod.wrapCreateOnly || mode === 'create')
+      if (mod.wrapArrayKey) {
+        payload = { [mod.wrapArrayKey]: [inner] }
+        if (Array.isArray(mod.wrapParentKeys)) {
+          mod.wrapParentKeys.forEach(pk => { if (inner[pk] !== undefined) payload[pk] = inner[pk] })
+        }
+      } else if (shouldWrapKey) {
+        payload = { [mod.wrapKey]: inner }
+        if (mod.wrapFixed) Object.assign(payload, mod.wrapFixed)
+      }
       if (mode === 'create') {
         await api.createUrl(mod.createPath, payload)
         onSaved(`Đã thêm mới ${mod.code} thành công!`)
@@ -330,10 +346,11 @@ function GenericEditModal({ mod, mode, initialRow, editKey, onClose, onSaved }) 
       <form id="gen-edit-form" onSubmit={submit}>
         {err && <Flash msg={{ ok: false, text: err }} onClose={() => setErr('')} />}
         <div className="form-grid">
-          {mod.fields.map(f => {
+          {mod.fields.filter(f => !f.readOnly || mode === 'edit').map(f => {
             const ptype = detectPickerType(f.name)
             const isKeyEdit = mode === 'edit' && f.name.toLowerCase() === mod.keyParam.toLowerCase()
-            if (ptype && !isKeyEdit) {
+            const isLocked = isKeyEdit || Boolean(f.readOnly)
+            if (ptype && !isLocked) {
               return (
                 <PickerField
                   key={f.name}
@@ -348,7 +365,7 @@ function GenericEditModal({ mod, mode, initialRow, editKey, onClose, onSaved }) 
               return (
                 <div key={f.name}>
                   <label>{f.label}</label>
-                  <select value={form[f.name] || '1'} onChange={e => setForm(prev => ({ ...prev, [f.name]: e.target.value }))}>
+                  <select disabled={Boolean(f.readOnly)} value={form[f.name] || '1'} onChange={e => setForm(prev => ({ ...prev, [f.name]: e.target.value }))}>
                     <option value="1">Hoạt động (1)</option>
                     <option value="0">Ngưng (0)</option>
                   </select>
@@ -361,7 +378,7 @@ function GenericEditModal({ mod, mode, initialRow, editKey, onClose, onSaved }) 
                 <input
                   type={f.type === 'date' ? 'date' : f.type === 'month' ? 'month' : f.type === 'number' ? 'number' : 'text'}
                   step={f.type === 'number' ? 'any' : undefined}
-                  readOnly={isKeyEdit}
+                  readOnly={isLocked}
                   value={form[f.name] ?? ''}
                   onChange={e => setForm(prev => ({ ...prev, [f.name]: e.target.value }))}
                 />

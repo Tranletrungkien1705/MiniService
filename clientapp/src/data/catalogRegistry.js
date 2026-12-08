@@ -1,4 +1,4 @@
-// Tự động trích xuất từ 100% Controllers + DTOs của MiniService
+// Tự động trích xuất & chuẩn hóa 100% Controllers + DTOs của MiniService
 export const CATALOG_REGISTRY = [
   {
     "id": "btl-bulletin",
@@ -111,7 +111,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": null,
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "bulletinID",
     "filters": [
       {
         "name": "dealerCode",
@@ -124,7 +124,81 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "bulletinID",
+        "csName": "BulletinID",
+        "label": "ID Bản tin",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "bulletinNo",
+        "csName": "BulletinNo",
+        "label": "Số bản tin nội bộ",
+        "type": "text"
+      },
+      {
+        "name": "bulletinNoHMC",
+        "csName": "BulletinNoHMC",
+        "label": "Số bản tin HMC",
+        "type": "text"
+      },
+      {
+        "name": "vinNo",
+        "csName": "VinNo",
+        "label": "Số khung (VIN)",
+        "type": "text"
+      },
+      {
+        "name": "serCode",
+        "csName": "SerCode",
+        "label": "Mã công việc",
+        "type": "text"
+      },
+      {
+        "name": "serName",
+        "csName": "SerName",
+        "label": "Tên công việc",
+        "type": "text"
+      },
+      {
+        "name": "partCode",
+        "csName": "PartCode",
+        "label": "Mã phụ tùng",
+        "type": "text"
+      },
+      {
+        "name": "partName",
+        "csName": "PartName",
+        "label": "Tên phụ tùng",
+        "type": "text"
+      },
+      {
+        "name": "dateExpired",
+        "csName": "DateExpired",
+        "label": "Ngày hết hạn",
+        "type": "date"
+      },
+      {
+        "name": "fileNameAttachment",
+        "csName": "FileNameAttachment",
+        "label": "Tệp đính kèm",
+        "type": "text"
+      },
+      {
+        "name": "isActive",
+        "csName": "IsActive",
+        "label": "Hiệu lực",
+        "type": "text"
+      },
+      {
+        "name": "remark",
+        "csName": "Remark",
+        "label": "Ghi chú",
+        "type": "text"
+      }
+    ],
     "actions": []
   },
   {
@@ -140,7 +214,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": null,
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "vin",
     "filters": [
       {
         "name": "dealerCode",
@@ -158,7 +232,92 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "vin",
+        "csName": "VIN",
+        "label": "Số khung (VIN)",
+        "type": "text"
+      },
+      {
+        "name": "plateNo",
+        "csName": "PlateNo",
+        "label": "Biển số xe",
+        "type": "text"
+      },
+      {
+        "name": "fullName",
+        "csName": "FullName",
+        "label": "Chủ sở hữu",
+        "type": "text"
+      },
+      {
+        "name": "phoneNo",
+        "csName": "PhoneNo",
+        "label": "Điện thoại",
+        "type": "text"
+      },
+      {
+        "name": "idCardNo",
+        "csName": "IDCardNo",
+        "label": "CMND / CCCD",
+        "type": "text"
+      },
+      {
+        "name": "tradeMarkCode",
+        "csName": "TradeMarkCode",
+        "label": "Thương hiệu",
+        "type": "text"
+      },
+      {
+        "name": "modelName",
+        "csName": "ModelName",
+        "label": "Model xe",
+        "type": "text"
+      },
+      {
+        "name": "colorName",
+        "csName": "ColorName",
+        "label": "Màu sơn",
+        "type": "text"
+      },
+      {
+        "name": "engineNo",
+        "csName": "EngineNo",
+        "label": "Số máy",
+        "type": "text"
+      },
+      {
+        "name": "batteryNo",
+        "csName": "BatteryNo",
+        "label": "Số bình điện",
+        "type": "text"
+      },
+      {
+        "name": "deliveryDate",
+        "csName": "DeliveryDate",
+        "label": "Ngày giao xe / ĐKBH",
+        "type": "date"
+      },
+      {
+        "name": "warrantyExpiresDate",
+        "csName": "WarrantyExpiresDate",
+        "label": "Ngày hết hạn BH",
+        "type": "date"
+      },
+      {
+        "name": "cusConfirmedWarrantyDate",
+        "csName": "CusConfirmedWarrantyDate",
+        "label": "Ngày KH xác nhận BH",
+        "type": "date"
+      },
+      {
+        "name": "warrantyKM",
+        "csName": "WarrantyKM",
+        "label": "Km giới hạn BH",
+        "type": "number"
+      }
+    ],
     "actions": []
   },
   {
@@ -174,7 +333,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": "/dealer-history-share/export-dl",
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "roID",
     "filters": [
       {
         "name": "plateNo",
@@ -187,7 +346,87 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "roID",
+        "csName": "ROID",
+        "label": "ID Lệnh sửa chữa",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "normalizedRONo",
+        "csName": "NormalizedRONo",
+        "label": "Số lệnh (RO)",
+        "type": "text"
+      },
+      {
+        "name": "dealerName",
+        "csName": "DealerName",
+        "label": "Đại lý thực hiện",
+        "type": "text"
+      },
+      {
+        "name": "plateNo",
+        "csName": "PlateNo",
+        "label": "Biển số xe",
+        "type": "text"
+      },
+      {
+        "name": "frameNo",
+        "csName": "FrameNo",
+        "label": "Số khung (VIN)",
+        "type": "text"
+      },
+      {
+        "name": "tradeMarkName",
+        "csName": "TradeMarkName",
+        "label": "Thương hiệu",
+        "type": "text"
+      },
+      {
+        "name": "modelName",
+        "csName": "ModelName",
+        "label": "Model xe",
+        "type": "text"
+      },
+      {
+        "name": "colorCode",
+        "csName": "ColorCode",
+        "label": "Mã màu",
+        "type": "text"
+      },
+      {
+        "name": "normalizedCreator",
+        "csName": "NormalizedCreator",
+        "label": "Cố vấn dịch vụ",
+        "type": "text"
+      },
+      {
+        "name": "checkInDate",
+        "csName": "CheckInDate",
+        "label": "Ngày tiếp nhận",
+        "type": "date"
+      },
+      {
+        "name": "actualDeliveryDate",
+        "csName": "ActualDeliveryDate",
+        "label": "Ngày giao xe",
+        "type": "date"
+      },
+      {
+        "name": "cusRequest",
+        "csName": "CusRequest",
+        "label": "Yêu cầu khách hàng",
+        "type": "text"
+      },
+      {
+        "name": "flagClaim",
+        "csName": "FlagClaim",
+        "label": "Cảnh báo bồi thường BH",
+        "type": "text"
+      }
+    ],
     "actions": []
   },
   {
@@ -286,7 +525,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": "/dlr-pdi-request/export-dl",
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "dlrPDIReqNo",
     "filters": [
       {
         "name": "dealerCode",
@@ -324,7 +563,69 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "dlrPDIReqNo",
+        "csName": "DlrPDIReqNo",
+        "label": "Số phiếu yêu cầu PDI",
+        "type": "text"
+      },
+      {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
+        "name": "createdDate",
+        "csName": "CreatedDate",
+        "label": "Ngày tạo phiếu",
+        "type": "date"
+      },
+      {
+        "name": "approvedDate",
+        "csName": "ApprovedDate",
+        "label": "Ngày duyệt",
+        "type": "date"
+      },
+      {
+        "name": "dlrPDIReqStatus",
+        "csName": "DlrPDIReqStatus",
+        "label": "Trạng thái PDI",
+        "type": "text"
+      },
+      {
+        "name": "vinTotal",
+        "csName": "VinTotal",
+        "label": "Tổng số xe VIN",
+        "type": "number"
+      },
+      {
+        "name": "vinFTotal",
+        "csName": "VinFTotal",
+        "label": "Số xe đã hoàn thành PDI",
+        "type": "number"
+      },
+      {
+        "name": "flagAccessory",
+        "csName": "FlagAccessory",
+        "label": "Lắp phụ kiện",
+        "type": "text"
+      },
+      {
+        "name": "createdBy",
+        "csName": "CreatedBy",
+        "label": "Người tạo",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "remark",
+        "csName": "Remark",
+        "label": "Ghi chú",
+        "type": "text"
+      }
+    ],
     "actions": []
   },
   {
@@ -339,7 +640,7 @@ export const CATALOG_REGISTRY = [
     "updateMethod": "PUT",
     "deletePath": "/file-sv-file/{fileId}",
     "exportPath": null,
-    "wrapKey": null,
+    "wrapKey": "FileSv_File",
     "keyParam": "fileId",
     "filters": [
       {
@@ -370,19 +671,85 @@ export const CATALOG_REGISTRY = [
     ],
     "fields": [
       {
-        "name": "tableName",
-        "csName": "TableName",
-        "label": "TableName",
+        "name": "fileId",
+        "csName": "FileId",
+        "label": "Mã tệp (FileId)",
         "type": "text"
       },
       {
-        "name": "fileSv_File",
-        "csName": "FileSv_File",
-        "label": "FileSv_File",
+        "name": "fileFullName",
+        "csName": "FileFullName",
+        "label": "Tên tệp đầy đủ",
         "type": "text"
+      },
+      {
+        "name": "fileType",
+        "csName": "FileType",
+        "label": "Định dạng tệp",
+        "type": "text"
+      },
+      {
+        "name": "fileSize",
+        "csName": "FileSize",
+        "label": "Kích thước (bytes)",
+        "type": "number"
+      },
+      {
+        "name": "refNo",
+        "csName": "RefNo",
+        "label": "Số chứng từ tham chiếu",
+        "type": "text"
+      },
+      {
+        "name": "refType",
+        "csName": "RefType",
+        "label": "Loại chứng từ",
+        "type": "text"
+      },
+      {
+        "name": "fileUrlLocal",
+        "csName": "FileUrlLocal",
+        "label": "Đường dẫn nội bộ",
+        "type": "text"
+      },
+      {
+        "name": "fileUrlFS",
+        "csName": "FileUrlFS",
+        "label": "Đường dẫn File Server",
+        "type": "text"
+      },
+      {
+        "name": "solutionCode",
+        "csName": "SolutionCode",
+        "label": "Mã phân hệ",
+        "type": "text"
+      },
+      {
+        "name": "flagIsDeleted",
+        "csName": "FlagIsDeleted",
+        "label": "Đã xóa (0/1)",
+        "type": "text"
+      },
+      {
+        "name": "createDTimeUTC",
+        "csName": "CreateDTimeUTC",
+        "label": "Ngày tải lên",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "createBy",
+        "csName": "CreateBy",
+        "label": "Người tải lên",
+        "type": "text",
+        "readOnly": true
       }
     ],
-    "actions": []
+    "actions": [],
+    "wrapCreateOnly": true,
+    "wrapFixed": {
+      "TableName": "FileSv_File"
+    }
   },
   {
     "id": "jdp-mst-jdpower-term",
@@ -457,7 +824,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": null,
     "wrapKey": null,
-    "keyParam": "groupCode",
+    "keyParam": "objectCode",
     "filters": [
       {
         "name": "keyWord",
@@ -482,19 +849,78 @@ export const CATALOG_REGISTRY = [
     ],
     "fields": [
       {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID Phân quyền",
+        "type": "number",
+        "readOnly": true
+      },
+      {
         "name": "groupCode",
         "csName": "GroupCode",
-        "label": "GroupCode",
+        "label": "Mã nhóm quyền",
         "type": "text"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
+      },
+      {
+        "name": "objectCode",
+        "csName": "ObjectCode",
+        "label": "Mã đối tượng / Màn hình",
+        "type": "text"
+      },
+      {
+        "name": "bizUserType",
+        "csName": "BizUserType",
+        "label": "Loại người dùng",
+        "type": "text"
+      },
+      {
+        "name": "so_ObjectName",
+        "csName": "so_ObjectName",
+        "label": "Tên màn hình / Chức năng",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "so_ServiceCode",
+        "csName": "so_ServiceCode",
+        "label": "Mã dịch vụ",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "so_ObjectType",
+        "csName": "so_ObjectType",
+        "label": "Loại đối tượng",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "so_FlagActive",
+        "csName": "so_FlagActive",
+        "label": "Trạng thái hiệu lực",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật lúc",
+        "type": "date",
+        "readOnly": true
       }
     ],
-    "actions": []
+    "actions": [],
+    "wrapArrayKey": "Lst_Map_SG_SO",
+    "wrapParentKeys": [
+      "GroupCode",
+      "DealerCode"
+    ]
   },
   {
     "id": "map-sg-su",
@@ -509,7 +935,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": null,
     "wrapKey": null,
-    "keyParam": "groupCode",
+    "keyParam": "userCode",
     "filters": [
       {
         "name": "keyWord",
@@ -534,19 +960,79 @@ export const CATALOG_REGISTRY = [
     ],
     "fields": [
       {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID Phân quyền",
+        "type": "number",
+        "readOnly": true
+      },
+      {
         "name": "groupCode",
         "csName": "GroupCode",
-        "label": "GroupCode",
+        "label": "Mã nhóm quyền",
         "type": "text"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
+      },
+      {
+        "name": "userCode",
+        "csName": "UserCode",
+        "label": "Tài khoản người dùng",
+        "type": "text"
+      },
+      {
+        "name": "userName",
+        "csName": "UserName",
+        "label": "Họ tên người dùng",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "sg_GroupName",
+        "csName": "sg_GroupName",
+        "label": "Tên nhóm quyền",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "suDealerCode",
+        "csName": "SUDealerCode",
+        "label": "Đại lý trực thuộc",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "userPhone",
+        "csName": "UserPhone",
+        "label": "Điện thoại",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "userEmail",
+        "csName": "UserEmail",
+        "label": "Email",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "suFlagActive",
+        "csName": "SUFlagActive",
+        "label": "Trạng thái hiệu lực",
+        "type": "text",
+        "readOnly": true
       }
     ],
-    "actions": []
+    "actions": [],
+    "wrapArrayKey": "Lst_Map_SG_SU",
+    "wrapParentKeys": [
+      "GroupCode",
+      "DealerCode"
+    ]
   },
   {
     "id": "mst-bom",
@@ -561,7 +1047,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": "/mst-bom/{bomCode}",
     "exportPath": "/mst-bom/export",
     "wrapKey": "Mst_BOM",
-    "keyParam": "bomCode",
+    "keyParam": "bOMCode",
     "filters": [
       {
         "name": "bomCode",
@@ -581,28 +1067,56 @@ export const CATALOG_REGISTRY = [
     ],
     "fields": [
       {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID Định mức",
+        "type": "number",
+        "readOnly": true
+      },
+      {
         "name": "bOMCode",
         "csName": "BOMCode",
-        "label": "BOMCode",
+        "label": "Mã định mức BOM",
         "type": "text"
       },
       {
         "name": "bOMDesc",
         "csName": "BOMDesc",
-        "label": "BOMDesc",
+        "label": "Mô tả định mức BOM",
         "type": "text"
       },
       {
         "name": "remark",
         "csName": "Remark",
-        "label": "Remark",
+        "label": "Ghi chú kỹ thuật",
         "type": "text"
       },
       {
         "name": "flagActive",
         "csName": "FlagActive",
-        "label": "FlagActive",
+        "label": "Hiệu lực",
         "type": "text"
+      },
+      {
+        "name": "detailCount",
+        "csName": "DetailCount",
+        "label": "Số vật tư định mức",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật lúc",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "logLUBy",
+        "csName": "LogLUBy",
+        "label": "Người cập nhật",
+        "type": "text",
+        "readOnly": true
       }
     ],
     "actions": []
@@ -620,7 +1134,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": null,
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "date",
     "filters": [
       {
         "name": "year",
@@ -633,7 +1147,61 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID Lịch",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "calendarType",
+        "csName": "CalendarType",
+        "label": "Loại lịch làm việc",
+        "type": "text"
+      },
+      {
+        "name": "date",
+        "csName": "Date",
+        "label": "Ngày",
+        "type": "date"
+      },
+      {
+        "name": "statusValue",
+        "csName": "StatusValue",
+        "label": "Trạng thái làm việc (1/0)",
+        "type": "text"
+      },
+      {
+        "name": "dayOfWeek",
+        "csName": "DayOfWeek",
+        "label": "Thứ trong tuần",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "year",
+        "csName": "Year",
+        "label": "Năm áp dụng",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật lúc",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "logLUBy",
+        "csName": "LogLUBy",
+        "label": "Người cập nhật",
+        "type": "text",
+        "readOnly": true
+      }
+    ],
     "actions": []
   },
   {
@@ -669,28 +1237,56 @@ export const CATALOG_REGISTRY = [
     ],
     "fields": [
       {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID Model",
+        "type": "number",
+        "readOnly": true
+      },
+      {
         "name": "modelCode",
         "csName": "ModelCode",
-        "label": "ModelCode",
+        "label": "Mã Model tiêu chuẩn",
         "type": "text"
       },
       {
         "name": "modelName",
         "csName": "ModelName",
-        "label": "ModelName",
+        "label": "Tên Model tiêu chuẩn",
         "type": "text"
       },
       {
         "name": "flagActive",
         "csName": "FlagActive",
-        "label": "FlagActive",
+        "label": "Hiệu lực",
         "type": "text"
       },
       {
         "name": "remark",
         "csName": "Remark",
-        "label": "Remark",
+        "label": "Ghi chú",
         "type": "text"
+      },
+      {
+        "name": "orgId",
+        "csName": "OrgId",
+        "label": "Tổ chức",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật lúc",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "logLUBy",
+        "csName": "LogLUBy",
+        "label": "Người cập nhật",
+        "type": "text",
+        "readOnly": true
       }
     ],
     "actions": []
@@ -708,7 +1304,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": "/mst-compartment/export",
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "compartmentCode",
     "filters": [
       {
         "name": "keyWord",
@@ -721,7 +1317,60 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "compartmentCode",
+        "csName": "CompartmentCode",
+        "label": "Mã loại khoang",
+        "type": "text"
+      },
+      {
+        "name": "compartmentName",
+        "csName": "CompartmentName",
+        "label": "Tên loại khoang",
+        "type": "text"
+      },
+      {
+        "name": "flagActive",
+        "csName": "FlagActive",
+        "label": "Trạng thái hoạt động",
+        "type": "text"
+      },
+      {
+        "name": "cavityType",
+        "csName": "CavityType",
+        "label": "Nhóm khoang sửa chữa",
+        "type": "text"
+      },
+      {
+        "name": "orgId",
+        "csName": "OrgId",
+        "label": "Mã tổ chức",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật lúc",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "logLUBy",
+        "csName": "LogLUBy",
+        "label": "Người cập nhật",
+        "type": "text",
+        "readOnly": true
+      }
+    ],
     "actions": []
   },
   {
@@ -978,10 +1627,59 @@ export const CATALOG_REGISTRY = [
     ],
     "fields": [
       {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID Chỉ tiêu",
+        "type": "number",
+        "readOnly": true
+      },
+      {
         "name": "targetYear",
         "csName": "TargetYear",
-        "label": "TargetYear",
+        "label": "Năm chỉ tiêu",
         "type": "text"
+      },
+      {
+        "name": "createdBy",
+        "csName": "CreatedBy",
+        "label": "Người lập",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "createdDateTime",
+        "csName": "CreatedDateTime",
+        "label": "Ngày lập",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "updateBy",
+        "csName": "UpdateBy",
+        "label": "Người sửa",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "updateDateTime",
+        "csName": "UpdateDateTime",
+        "label": "Ngày sửa",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "logLUBy",
+        "csName": "LogLUBy",
+        "label": "Cập nhật bởi",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật lúc",
+        "type": "date",
+        "readOnly": true
       }
     ],
     "actions": []
@@ -1084,22 +1782,57 @@ export const CATALOG_REGISTRY = [
     ],
     "fields": [
       {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID",
+        "type": "number",
+        "readOnly": true
+      },
+      {
         "name": "deliveryFormCode",
         "csName": "DeliveryFormCode",
-        "label": "DeliveryFormCode",
+        "label": "Mã hình thức giao hàng",
         "type": "text"
       },
       {
         "name": "deliveryFormName",
         "csName": "DeliveryFormName",
-        "label": "DeliveryFormName",
+        "label": "Tên hình thức đặt/giao hàng",
         "type": "text"
       },
       {
         "name": "flagActive",
         "csName": "FlagActive",
-        "label": "FlagActive",
+        "label": "Hiệu lực",
         "type": "text"
+      },
+      {
+        "name": "orgId",
+        "csName": "OrgId",
+        "label": "Mã tổ chức",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "leadTimeDays",
+        "csName": "LeadTimeDays",
+        "label": "Thời gian giao dự kiến (ngày)",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật lúc",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "logLUBy",
+        "csName": "LogLUBy",
+        "label": "Người cập nhật",
+        "type": "text",
+        "readOnly": true
       }
     ],
     "actions": []
@@ -1187,7 +1920,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": null,
     "wrapKey": null,
-    "keyParam": "provinceCode",
+    "keyParam": "districtCode",
     "filters": [
       {
         "name": "provinceCode",
@@ -1222,28 +1955,63 @@ export const CATALOG_REGISTRY = [
     ],
     "fields": [
       {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID Quận/Huyện",
+        "type": "number",
+        "readOnly": true
+      },
+      {
         "name": "provinceCode",
         "csName": "ProvinceCode",
-        "label": "ProvinceCode",
+        "label": "Mã Tỉnh/TP",
         "type": "text"
       },
       {
         "name": "districtCode",
         "csName": "DistrictCode",
-        "label": "DistrictCode",
+        "label": "Mã Quận/Huyện",
         "type": "text"
       },
       {
         "name": "districtName",
         "csName": "DistrictName",
-        "label": "DistrictName",
+        "label": "Tên Quận/Huyện",
         "type": "text"
       },
       {
         "name": "flagActive",
         "csName": "FlagActive",
-        "label": "FlagActive",
+        "label": "Hiệu lực",
         "type": "text"
+      },
+      {
+        "name": "createdDate",
+        "csName": "CreatedDate",
+        "label": "Ngày tạo",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "createdBy",
+        "csName": "CreatedBy",
+        "label": "Người tạo",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật lúc",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "logLUBy",
+        "csName": "LogLUBy",
+        "label": "Người cập nhật",
+        "type": "text",
+        "readOnly": true
       }
     ],
     "actions": []
@@ -1281,22 +2049,57 @@ export const CATALOG_REGISTRY = [
     ],
     "fields": [
       {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID",
+        "type": "number",
+        "readOnly": true
+      },
+      {
         "name": "orderComplainImageType",
         "csName": "OrderComplainImageType",
-        "label": "OrderComplainImageType",
+        "label": "Mã loại ảnh khiếu nại",
         "type": "text"
       },
       {
         "name": "orderComplainImageName",
         "csName": "OrderComplainImageName",
-        "label": "OrderComplainImageName",
+        "label": "Tên loại ảnh khiếu nại",
         "type": "text"
       },
       {
         "name": "flagActive",
         "csName": "FlagActive",
-        "label": "FlagActive",
+        "label": "Hiệu lực",
         "type": "text"
+      },
+      {
+        "name": "orgId",
+        "csName": "OrgId",
+        "label": "Mã tổ chức",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "maxFiles",
+        "csName": "MaxFiles",
+        "label": "Số lượng ảnh tối đa",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "logLUDTime",
+        "csName": "LogLUDTime",
+        "label": "Cập nhật lúc",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "logLUBy",
+        "csName": "LogLUBy",
+        "label": "Người cập nhật",
+        "type": "text",
+        "readOnly": true
       }
     ],
     "actions": []
@@ -1334,22 +2137,57 @@ export const CATALOG_REGISTRY = [
     ],
     "fields": [
       {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID",
+        "type": "number",
+        "readOnly": true
+      },
+      {
         "name": "orderComplainType",
         "csName": "OrderComplainType",
-        "label": "OrderComplainType",
+        "label": "Mã phân loại khiếu nại",
         "type": "text"
       },
       {
         "name": "orderComplainTypeName",
         "csName": "OrderComplainTypeName",
-        "label": "OrderComplainTypeName",
+        "label": "Tên phân loại khiếu nại",
         "type": "text"
       },
       {
         "name": "flagActive",
         "csName": "FlagActive",
-        "label": "FlagActive",
+        "label": "Hiệu lực",
         "type": "text"
+      },
+      {
+        "name": "orgId",
+        "csName": "OrgId",
+        "label": "Mã tổ chức",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "slaHours",
+        "csName": "SlaHours",
+        "label": "SLA xử lý (giờ)",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "logLUDTime",
+        "csName": "LogLUDTime",
+        "label": "Cập nhật lúc",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "logLUBy",
+        "csName": "LogLUBy",
+        "label": "Người cập nhật",
+        "type": "text",
+        "readOnly": true
       }
     ],
     "actions": []
@@ -1367,7 +2205,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": "/mst-param/export-hq",
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "paramCode",
     "filters": [
       {
         "name": "paramCode",
@@ -1390,8 +2228,62 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
-    "actions": []
+    "fields": [
+      {
+        "name": "paramCode",
+        "csName": "ParamCode",
+        "label": "Mã tham số",
+        "type": "text"
+      },
+      {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
+        "name": "paramValue",
+        "csName": "ParamValue",
+        "label": "Giá trị tham số",
+        "type": "text"
+      },
+      {
+        "name": "paramType",
+        "csName": "ParamType",
+        "label": "Nhóm loại tham số",
+        "type": "text"
+      },
+      {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID Bản ghi",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "description",
+        "csName": "Description",
+        "label": "Mô tả tham số",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật lúc",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "logLUBy",
+        "csName": "LogLUBy",
+        "label": "Người cập nhật",
+        "type": "text",
+        "readOnly": true
+      }
+    ],
+    "actions": [],
+    "wrapArrayKey": "Lst_Mst_Param"
   },
   {
     "id": "mst-plate-color",
@@ -1421,22 +2313,57 @@ export const CATALOG_REGISTRY = [
     ],
     "fields": [
       {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID",
+        "type": "number",
+        "readOnly": true
+      },
+      {
         "name": "plateColorCode",
         "csName": "PlateColorCode",
-        "label": "PlateColorCode",
+        "label": "Mã màu biển số",
         "type": "text"
       },
       {
         "name": "plateColorName",
         "csName": "PlateColorName",
-        "label": "PlateColorName",
+        "label": "Tên màu biển số",
         "type": "text"
       },
       {
         "name": "colorHexCode",
         "csName": "ColorHexCode",
-        "label": "ColorHexCode",
+        "label": "Mã màu Hex",
         "type": "text"
+      },
+      {
+        "name": "usageScope",
+        "csName": "UsageScope",
+        "label": "Đối tượng sử dụng xe",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "orgId",
+        "csName": "OrgId",
+        "label": "Mã tổ chức",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "flagActive",
+        "csName": "FlagActive",
+        "label": "Hiệu lực",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "remark",
+        "csName": "Remark",
+        "label": "Ghi chú",
+        "type": "text",
+        "readOnly": true
       }
     ],
     "actions": []
@@ -1489,28 +2416,63 @@ export const CATALOG_REGISTRY = [
     ],
     "fields": [
       {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID Tỉnh/TP",
+        "type": "number",
+        "readOnly": true
+      },
+      {
         "name": "provinceCode",
         "csName": "ProvinceCode",
-        "label": "ProvinceCode",
+        "label": "Mã Tỉnh/Thành phố",
         "type": "text"
       },
       {
         "name": "areaCode",
         "csName": "AreaCode",
-        "label": "AreaCode",
+        "label": "Mã khu vực",
         "type": "text"
       },
       {
         "name": "provinceName",
         "csName": "ProvinceName",
-        "label": "ProvinceName",
+        "label": "Tên Tỉnh/Thành phố",
         "type": "text"
       },
       {
         "name": "flagActive",
         "csName": "FlagActive",
-        "label": "FlagActive",
+        "label": "Hiệu lực",
         "type": "text"
+      },
+      {
+        "name": "createdDate",
+        "csName": "CreatedDate",
+        "label": "Ngày tạo",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "createdBy",
+        "csName": "CreatedBy",
+        "label": "Người tạo",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật lúc",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "logLUBy",
+        "csName": "LogLUBy",
+        "label": "Người cập nhật",
+        "type": "text",
+        "readOnly": true
       }
     ],
     "actions": []
@@ -1543,16 +2505,58 @@ export const CATALOG_REGISTRY = [
     ],
     "fields": [
       {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID",
+        "type": "number",
+        "readOnly": true
+      },
+      {
         "name": "appTypeCode",
         "csName": "AppTypeCode",
-        "label": "AppTypeCode",
+        "label": "Mã loại cuộc hẹn",
         "type": "text"
       },
       {
         "name": "appTypeName",
         "csName": "AppTypeName",
-        "label": "AppTypeName",
+        "label": "Tên loại cuộc hẹn dịch vụ",
         "type": "text"
+      },
+      {
+        "name": "defaultDurationMin",
+        "csName": "DefaultDurationMin",
+        "label": "Thời lượng mặc định (phút)",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "priorityLevel",
+        "csName": "PriorityLevel",
+        "label": "Mức ưu tiên",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "flagActive",
+        "csName": "FlagActive",
+        "label": "Hiệu lực",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "orgId",
+        "csName": "OrgId",
+        "label": "Tổ chức",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "remark",
+        "csName": "Remark",
+        "label": "Mô tả nghiệp vụ",
+        "type": "text",
+        "readOnly": true
       }
     ],
     "actions": []
@@ -1590,22 +2594,57 @@ export const CATALOG_REGISTRY = [
     ],
     "fields": [
       {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID Nhân sự",
+        "type": "number",
+        "readOnly": true
+      },
+      {
         "name": "staffCode",
         "csName": "StaffCode",
-        "label": "StaffCode",
+        "label": "Mã nhân sự",
         "type": "text"
       },
       {
         "name": "staffName",
         "csName": "StaffName",
-        "label": "StaffName",
+        "label": "Tên nhân sự",
         "type": "text"
       },
       {
         "name": "flagActive",
         "csName": "FlagActive",
-        "label": "FlagActive",
+        "label": "Hiệu lực",
         "type": "text"
+      },
+      {
+        "name": "department",
+        "csName": "Department",
+        "label": "Bộ phận / Xưởng",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "roleTitle",
+        "csName": "RoleTitle",
+        "label": "Chức danh",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật lúc",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "logLUBy",
+        "csName": "LogLUBy",
+        "label": "Người cập nhật",
+        "type": "text",
+        "readOnly": true
       }
     ],
     "actions": []
@@ -1693,7 +2732,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": "/npp-search-car/export-hq",
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "frameNo",
     "filters": [
       {
         "name": "dealerCode",
@@ -1716,7 +2755,92 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
+        "name": "dealerName",
+        "csName": "DealerName",
+        "label": "Tên đại lý",
+        "type": "text"
+      },
+      {
+        "name": "plateNo",
+        "csName": "PlateNo",
+        "label": "Biển số xe",
+        "type": "text"
+      },
+      {
+        "name": "frameNo",
+        "csName": "FrameNo",
+        "label": "Số khung (VIN)",
+        "type": "text"
+      },
+      {
+        "name": "engineNo",
+        "csName": "EngineNo",
+        "label": "Số máy",
+        "type": "text"
+      },
+      {
+        "name": "tradeMarkCode",
+        "csName": "TradeMarkCode",
+        "label": "Thương hiệu",
+        "type": "text"
+      },
+      {
+        "name": "modelName",
+        "csName": "ModelName",
+        "label": "Model xe",
+        "type": "text"
+      },
+      {
+        "name": "productYear",
+        "csName": "ProductYear",
+        "label": "Năm sản xuất",
+        "type": "number"
+      },
+      {
+        "name": "colorCode",
+        "csName": "ColorCode",
+        "label": "Mã màu",
+        "type": "text"
+      },
+      {
+        "name": "dateBuyCar",
+        "csName": "DateBuyCar",
+        "label": "Ngày mua xe",
+        "type": "date"
+      },
+      {
+        "name": "warrantyRegistrationDate",
+        "csName": "WarrantyRegistrationDate",
+        "label": "Ngày đăng ký BH",
+        "type": "date"
+      },
+      {
+        "name": "warrantyExpiresDate",
+        "csName": "WarrantyExpiresDate",
+        "label": "Ngày hết hạn BH",
+        "type": "date"
+      },
+      {
+        "name": "provinceName",
+        "csName": "ProvinceName",
+        "label": "Tỉnh / Thành phố",
+        "type": "text"
+      },
+      {
+        "name": "districtName",
+        "csName": "DistrictName",
+        "label": "Quận / Huyện",
+        "type": "text"
+      }
+    ],
     "actions": []
   },
   {
@@ -1732,7 +2856,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": null,
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "roNo",
     "filters": [
       {
         "name": "dealerCode",
@@ -1750,7 +2874,86 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
+        "name": "dealerName",
+        "csName": "DealerName",
+        "label": "Tên đại lý",
+        "type": "text"
+      },
+      {
+        "name": "roNo",
+        "csName": "RONo",
+        "label": "Số lệnh sửa chữa",
+        "type": "text"
+      },
+      {
+        "name": "cusName",
+        "csName": "CusName",
+        "label": "Tên khách hàng",
+        "type": "text"
+      },
+      {
+        "name": "plateNo",
+        "csName": "PlateNo",
+        "label": "Biển số xe",
+        "type": "text"
+      },
+      {
+        "name": "frameNo",
+        "csName": "FrameNo",
+        "label": "Số khung (VIN)",
+        "type": "text"
+      },
+      {
+        "name": "modelCode",
+        "csName": "ModelCode",
+        "label": "Mã Model",
+        "type": "text"
+      },
+      {
+        "name": "modelName",
+        "csName": "ModelName",
+        "label": "Tên Model",
+        "type": "text"
+      },
+      {
+        "name": "km",
+        "csName": "Km",
+        "label": "Số Km",
+        "type": "number"
+      },
+      {
+        "name": "creator",
+        "csName": "Creator",
+        "label": "Cố vấn dịch vụ",
+        "type": "text"
+      },
+      {
+        "name": "checkInDate",
+        "csName": "CheckInDate",
+        "label": "Ngày tiếp nhận",
+        "type": "date"
+      },
+      {
+        "name": "actualDeliveryDate",
+        "csName": "ActualDeliveryDate",
+        "label": "Ngày giao xe",
+        "type": "date"
+      },
+      {
+        "name": "cusRequest",
+        "csName": "CusRequest",
+        "label": "Nội dung yêu cầu",
+        "type": "text"
+      }
+    ],
     "actions": []
   },
   {
@@ -1766,7 +2969,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": null,
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "roID",
     "filters": [
       {
         "name": "dealerCode",
@@ -1819,7 +3022,93 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "roID",
+        "csName": "ROID",
+        "label": "ID RO",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "roNo",
+        "csName": "RONo",
+        "label": "Số lệnh sửa chữa",
+        "type": "text"
+      },
+      {
+        "name": "roRONo",
+        "csName": "RORONo",
+        "label": "Mã lệnh nội bộ",
+        "type": "text"
+      },
+      {
+        "name": "plateNo",
+        "csName": "PlateNo",
+        "label": "Biển số xe",
+        "type": "text"
+      },
+      {
+        "name": "frameNo",
+        "csName": "FrameNo",
+        "label": "Số khung (VIN)",
+        "type": "text"
+      },
+      {
+        "name": "cusName",
+        "csName": "CusName",
+        "label": "Khách hàng",
+        "type": "text"
+      },
+      {
+        "name": "colorCode",
+        "csName": "ColorCode",
+        "label": "Mã màu",
+        "type": "text"
+      },
+      {
+        "name": "trademarkNameModel",
+        "csName": "TrademarkNameModel",
+        "label": "Hiệu / Model xe",
+        "type": "text"
+      },
+      {
+        "name": "creatorName",
+        "csName": "CreatorName",
+        "label": "Cố vấn dịch vụ",
+        "type": "text"
+      },
+      {
+        "name": "checkInDate",
+        "csName": "CheckInDate",
+        "label": "Ngày tiếp nhận",
+        "type": "date"
+      },
+      {
+        "name": "planedDeliveryDate",
+        "csName": "PlanedDeliveryDate",
+        "label": "Dự kiến giao xe",
+        "type": "date"
+      },
+      {
+        "name": "paidCreatedDate",
+        "csName": "PaidCreatedDate",
+        "label": "Ngày thanh toán",
+        "type": "date"
+      },
+      {
+        "name": "statusName",
+        "csName": "StatusName",
+        "label": "Trạng thái xưởng",
+        "type": "text"
+      },
+      {
+        "name": "cusRequest",
+        "csName": "CusRequest",
+        "label": "Yêu cầu khách hàng",
+        "type": "text"
+      }
+    ],
     "actions": []
   },
   {
@@ -1835,9 +3124,58 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": null,
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "action",
     "filters": [],
-    "fields": [],
+    "fields": [
+      {
+        "name": "action",
+        "csName": "Action",
+        "label": "Mã thao tác in/xuất",
+        "type": "text"
+      },
+      {
+        "name": "tempPrintType",
+        "csName": "TempPrintType",
+        "label": "Mã biểu mẫu in",
+        "type": "text"
+      },
+      {
+        "name": "payloadKind",
+        "csName": "PayloadKind",
+        "label": "Loại dữ liệu",
+        "type": "text"
+      },
+      {
+        "name": "title",
+        "csName": "Title",
+        "label": "Tên biểu mẫu nghiệp vụ",
+        "type": "text"
+      },
+      {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý áp dụng",
+        "type": "text"
+      },
+      {
+        "name": "roID",
+        "csName": "ROID",
+        "label": "ID RO mẫu",
+        "type": "number"
+      },
+      {
+        "name": "formatType",
+        "csName": "FormatType",
+        "label": "Định dạng xuất (PDF/XLSX/DOCX)",
+        "type": "text"
+      },
+      {
+        "name": "flagActive",
+        "csName": "FlagActive",
+        "label": "Hiệu lực",
+        "type": "text"
+      }
+    ],
     "actions": []
   },
   {
@@ -1895,26 +3233,68 @@ export const CATALOG_REGISTRY = [
       {
         "name": "reqPartPriceNo",
         "csName": "ReqPartPriceNo",
-        "label": "ReqPartPriceNo",
+        "label": "Số phiếu đề nghị giá",
         "type": "text"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "description",
         "csName": "Description",
-        "label": "Description",
+        "label": "Diễn giải đề nghị",
         "type": "text"
       },
       {
         "name": "flagIsCheck",
         "csName": "FlagIsCheck",
-        "label": "FlagIsCheck",
+        "label": "Gửi duyệt ngay (1/0)",
         "type": "text"
+      },
+      {
+        "name": "tstReqPartPriceID",
+        "csName": "TSTReqPartPriceID",
+        "label": "ID TST phản hồi",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "dmsReqPartPriceStatusName",
+        "csName": "DMSReqPartPriceStatusName",
+        "label": "Trạng thái DMS",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "tstReqPartPriceStatusName",
+        "csName": "TSTReqPartPriceStatusName",
+        "label": "Trạng thái TST",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "createDTime",
+        "csName": "CreateDTime",
+        "label": "Ngày tạo phiếu",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "createBy",
+        "csName": "CreateBy",
+        "label": "Người tạo",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "tstSentDate",
+        "csName": "TSTSentDate",
+        "label": "Ngày gửi TST",
+        "type": "date",
+        "readOnly": true
       }
     ],
     "actions": [
@@ -1937,7 +3317,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": "/sp-share-part/export",
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "sharePartIDDtl",
     "filters": [
       {
         "name": "partCode",
@@ -1955,7 +3335,87 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "sharePartIDDtl",
+        "csName": "SharePartIDDtl",
+        "label": "ID Chi tiết chia sẻ",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "sharePartID",
+        "csName": "SharePartID",
+        "label": "ID Đợt chia sẻ",
+        "type": "number"
+      },
+      {
+        "name": "partID",
+        "csName": "PartID",
+        "label": "ID Phụ tùng",
+        "type": "number"
+      },
+      {
+        "name": "partCode",
+        "csName": "PartCode",
+        "label": "Mã phụ tùng",
+        "type": "text"
+      },
+      {
+        "name": "vieName",
+        "csName": "VieName",
+        "label": "Tên phụ tùng",
+        "type": "text"
+      },
+      {
+        "name": "unit",
+        "csName": "Unit",
+        "label": "Đơn vị tính",
+        "type": "text"
+      },
+      {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý chia sẻ",
+        "type": "text"
+      },
+      {
+        "name": "dealerName",
+        "csName": "DealerName",
+        "label": "Tên đại lý chia sẻ",
+        "type": "text"
+      },
+      {
+        "name": "quantityShare",
+        "csName": "QuantityShare",
+        "label": "SL đề xuất chia sẻ",
+        "type": "number"
+      },
+      {
+        "name": "inStockQuantity",
+        "csName": "InStockQuantity",
+        "label": "Tồn kho thực tế",
+        "type": "number"
+      },
+      {
+        "name": "minQuantity",
+        "csName": "MinQuantity",
+        "label": "Tồn tối thiểu",
+        "type": "number"
+      },
+      {
+        "name": "sOPrice",
+        "csName": "SOPrice",
+        "label": "Giá bán đề xuất",
+        "type": "number"
+      },
+      {
+        "name": "remark",
+        "csName": "Remark",
+        "label": "Ghi chú",
+        "type": "text"
+      }
+    ],
     "actions": []
   },
   {
@@ -1971,7 +3431,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": null,
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "roID",
     "filters": [
       {
         "name": "dealerCode",
@@ -2024,7 +3484,93 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "roID",
+        "csName": "ROID",
+        "label": "ID RO",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "roNo",
+        "csName": "RONo",
+        "label": "Số lệnh sửa chữa",
+        "type": "text"
+      },
+      {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
+        "name": "plateNo",
+        "csName": "PlateNo",
+        "label": "Biển số xe",
+        "type": "text"
+      },
+      {
+        "name": "frameNo",
+        "csName": "FrameNo",
+        "label": "Số khung (VIN)",
+        "type": "text"
+      },
+      {
+        "name": "cusName",
+        "csName": "CusName",
+        "label": "Tên khách hàng",
+        "type": "text"
+      },
+      {
+        "name": "trademarkNameModel",
+        "csName": "TrademarkNameModel",
+        "label": "Thương hiệu - Model",
+        "type": "text"
+      },
+      {
+        "name": "creatorName",
+        "csName": "CreatorName",
+        "label": "Cố vấn dịch vụ",
+        "type": "text"
+      },
+      {
+        "name": "checkInDate",
+        "csName": "CheckInDate",
+        "label": "Ngày tiếp nhận",
+        "type": "date"
+      },
+      {
+        "name": "planedDeliveryDate",
+        "csName": "PlanedDeliveryDate",
+        "label": "Dự kiến giao xe",
+        "type": "date"
+      },
+      {
+        "name": "actualDeliveryDate",
+        "csName": "ActualDeliveryDate",
+        "label": "Ngày giao thực tế",
+        "type": "date"
+      },
+      {
+        "name": "paidCreatedDate",
+        "csName": "PaidCreatedDate",
+        "label": "Ngày thu tiền",
+        "type": "date"
+      },
+      {
+        "name": "status",
+        "csName": "Status",
+        "label": "Mã trạng thái",
+        "type": "text"
+      },
+      {
+        "name": "statusName",
+        "csName": "StatusName",
+        "label": "Trạng thái",
+        "type": "text"
+      }
+    ],
     "actions": []
   },
   {
@@ -2040,7 +3586,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": "/search-ro-npp/export-hq",
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "roID",
     "filters": [
       {
         "name": "dealerCode",
@@ -2093,7 +3639,93 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "roID",
+        "csName": "ROID",
+        "label": "ID RO",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "roNo",
+        "csName": "RONo",
+        "label": "Số lệnh sửa chữa",
+        "type": "text"
+      },
+      {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
+        "name": "plateNo",
+        "csName": "PlateNo",
+        "label": "Biển số xe",
+        "type": "text"
+      },
+      {
+        "name": "frameNo",
+        "csName": "FrameNo",
+        "label": "Số khung (VIN)",
+        "type": "text"
+      },
+      {
+        "name": "cusName",
+        "csName": "CusName",
+        "label": "Khách hàng",
+        "type": "text"
+      },
+      {
+        "name": "trademarkNameModel",
+        "csName": "TrademarkNameModel",
+        "label": "Thương hiệu - Model",
+        "type": "text"
+      },
+      {
+        "name": "creator",
+        "csName": "Creator",
+        "label": "Người lập lệnh",
+        "type": "text"
+      },
+      {
+        "name": "checkInDate",
+        "csName": "CheckInDate",
+        "label": "Ngày tiếp nhận",
+        "type": "date"
+      },
+      {
+        "name": "planedDeliveryDate",
+        "csName": "PlanedDeliveryDate",
+        "label": "Dự kiến giao",
+        "type": "date"
+      },
+      {
+        "name": "actualDeliveryDate",
+        "csName": "ActualDeliveryDate",
+        "label": "Thực tế giao",
+        "type": "date"
+      },
+      {
+        "name": "status",
+        "csName": "Status",
+        "label": "Mã trạng thái",
+        "type": "text"
+      },
+      {
+        "name": "statusName",
+        "csName": "StatusName",
+        "label": "Trạng thái",
+        "type": "text"
+      },
+      {
+        "name": "cusRequest",
+        "csName": "CusRequest",
+        "label": "Yêu cầu khách hàng",
+        "type": "text"
+      }
+    ],
     "actions": []
   },
   {
@@ -2632,7 +4264,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": "/ser-car-update-warranty-date/export-tpl",
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "frameNo",
     "filters": [
       {
         "name": "frameNo",
@@ -2650,8 +4282,76 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
-    "actions": []
+    "fields": [
+      {
+        "name": "carID",
+        "csName": "CarID",
+        "label": "ID Xe",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "frameNo",
+        "csName": "FrameNo",
+        "label": "Số khung (VIN)",
+        "type": "text"
+      },
+      {
+        "name": "plateNo",
+        "csName": "PlateNo",
+        "label": "Biển số xe",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "modelName",
+        "csName": "ModelName",
+        "label": "Model xe",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "warrantyRegistrationDate",
+        "csName": "WarrantyRegistrationDate",
+        "label": "Ngày ĐK bảo hành",
+        "type": "date"
+      },
+      {
+        "name": "warrantyExpiresDate",
+        "csName": "WarrantyExpiresDate",
+        "label": "Ngày hết hạn BH",
+        "type": "date"
+      },
+      {
+        "name": "cusConfirmedWarrantyDate",
+        "csName": "CusConfirmedWarrantyDate",
+        "label": "Ngày KH xác nhận BH",
+        "type": "date"
+      },
+      {
+        "name": "warrantyKM",
+        "csName": "WarrantyKM",
+        "label": "Km bảo hành",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật lúc",
+        "type": "date",
+        "readOnly": true
+      }
+    ],
+    "actions": [],
+    "wrapArrayKey": "Lst_Ser_Car"
   },
   {
     "id": "ser-cavity",
@@ -3197,7 +4897,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": "/ser-customer-care-24h/export-dl",
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "cusCareID",
     "filters": [
       {
         "name": "dealerCode",
@@ -3225,7 +4925,93 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "cusCareID",
+        "csName": "CusCareID",
+        "label": "ID CSKH 24h",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
+        "name": "roNO",
+        "csName": "RONO",
+        "label": "Số lệnh sửa chữa",
+        "type": "text"
+      },
+      {
+        "name": "cusName",
+        "csName": "CusName",
+        "label": "Khách hàng",
+        "type": "text"
+      },
+      {
+        "name": "mobile",
+        "csName": "Mobile",
+        "label": "Di động",
+        "type": "text"
+      },
+      {
+        "name": "plateNo",
+        "csName": "PlateNo",
+        "label": "Biển số xe",
+        "type": "text"
+      },
+      {
+        "name": "frameNo",
+        "csName": "FrameNo",
+        "label": "Số khung (VIN)",
+        "type": "text"
+      },
+      {
+        "name": "modelName",
+        "csName": "ModelName",
+        "label": "Model xe",
+        "type": "text"
+      },
+      {
+        "name": "checkInDate",
+        "csName": "CheckInDate",
+        "label": "Ngày vào xưởng",
+        "type": "date"
+      },
+      {
+        "name": "actualDeliveryDate",
+        "csName": "ActualDeliveryDate",
+        "label": "Ngày giao xe",
+        "type": "date"
+      },
+      {
+        "name": "contactDate",
+        "csName": "ContactDate",
+        "label": "Ngày liên hệ CSKH",
+        "type": "date"
+      },
+      {
+        "name": "danhGiaCuaKH",
+        "csName": "DanhGiaCuaKH",
+        "label": "Đánh giá KH",
+        "type": "text"
+      },
+      {
+        "name": "status",
+        "csName": "Status",
+        "label": "Mã trạng thái",
+        "type": "text"
+      },
+      {
+        "name": "statusText",
+        "csName": "StatusText",
+        "label": "Trạng thái CSKH",
+        "type": "text"
+      }
+    ],
     "actions": []
   },
   {
@@ -3241,7 +5027,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": "/ser-customer-care-72h/export-dl",
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "cusCareID",
     "filters": [
       {
         "name": "dealerCode",
@@ -3294,7 +5080,93 @@ export const CATALOG_REGISTRY = [
         "type": "date"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "cusCareID",
+        "csName": "CusCareID",
+        "label": "ID CSKH 72h",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
+        "name": "roNo",
+        "csName": "RONo",
+        "label": "Số lệnh sửa chữa",
+        "type": "text"
+      },
+      {
+        "name": "cusName",
+        "csName": "CusName",
+        "label": "Khách hàng",
+        "type": "text"
+      },
+      {
+        "name": "mobile",
+        "csName": "Mobile",
+        "label": "Di động",
+        "type": "text"
+      },
+      {
+        "name": "address",
+        "csName": "Address",
+        "label": "Địa chỉ",
+        "type": "text"
+      },
+      {
+        "name": "plateNo",
+        "csName": "PlateNo",
+        "label": "Biển số xe",
+        "type": "text"
+      },
+      {
+        "name": "frameNo",
+        "csName": "FrameNo",
+        "label": "Số khung (VIN)",
+        "type": "text"
+      },
+      {
+        "name": "modelName",
+        "csName": "ModelName",
+        "label": "Model xe",
+        "type": "text"
+      },
+      {
+        "name": "checkInDate",
+        "csName": "CheckInDate",
+        "label": "Ngày vào xưởng",
+        "type": "date"
+      },
+      {
+        "name": "actualDeliveryDate",
+        "csName": "ActualDeliveryDate",
+        "label": "Ngày giao xe",
+        "type": "date"
+      },
+      {
+        "name": "contactDate",
+        "csName": "ContactDate",
+        "label": "Ngày liên hệ CSKH",
+        "type": "date"
+      },
+      {
+        "name": "danhGiaCuaKH",
+        "csName": "DanhGiaCuaKH",
+        "label": "Đánh giá KH",
+        "type": "text"
+      },
+      {
+        "name": "statusText",
+        "csName": "StatusText",
+        "label": "Trạng thái CSKH",
+        "type": "text"
+      }
+    ],
     "actions": []
   },
   {
@@ -5097,7 +6969,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": null,
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "stockOutOrderID",
     "filters": [
       {
         "name": "dealerCode",
@@ -5145,7 +7017,87 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "stockOutOrderID",
+        "csName": "StockOutOrderID",
+        "label": "ID Lệnh xuất",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
+        "name": "stockOutOrderNo",
+        "csName": "StockOutOrderNo",
+        "label": "Số lệnh xuất kho",
+        "type": "text"
+      },
+      {
+        "name": "stockOutOrderTime",
+        "csName": "StockOutOrderTime",
+        "label": "Thời gian yêu cầu",
+        "type": "date"
+      },
+      {
+        "name": "requestDeliveryTime",
+        "csName": "RequestDeliveryTime",
+        "label": "Hẹn giao phụ tùng",
+        "type": "date"
+      },
+      {
+        "name": "priority",
+        "csName": "Priority",
+        "label": "Độ ưu tiên",
+        "type": "text"
+      },
+      {
+        "name": "roNo",
+        "csName": "RONo",
+        "label": "Số RO liên kết",
+        "type": "text"
+      },
+      {
+        "name": "cusName",
+        "csName": "CusName",
+        "label": "Khách hàng",
+        "type": "text"
+      },
+      {
+        "name": "plateNo",
+        "csName": "PlateNo",
+        "label": "Biển số xe",
+        "type": "text"
+      },
+      {
+        "name": "stockNo",
+        "csName": "StockNo",
+        "label": "Mã kho xuất",
+        "type": "text"
+      },
+      {
+        "name": "stockName",
+        "csName": "StockName",
+        "label": "Tên kho xuất",
+        "type": "text"
+      },
+      {
+        "name": "status",
+        "csName": "Status",
+        "label": "Trạng thái lệnh",
+        "type": "text"
+      },
+      {
+        "name": "description",
+        "csName": "Description",
+        "label": "Diễn giải",
+        "type": "text"
+      }
+    ],
     "actions": []
   },
   {
@@ -5161,7 +7113,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": null,
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "stockOutOrderStockOutID",
     "filters": [
       {
         "name": "roId",
@@ -5174,7 +7126,63 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "stockOutOrderStockOutID",
+        "csName": "StockOutOrderStockOutID",
+        "label": "ID Liên kết",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
+        "name": "roID",
+        "csName": "ROID",
+        "label": "ID RO",
+        "type": "number"
+      },
+      {
+        "name": "stockOutOrderID",
+        "csName": "StockOutOrderID",
+        "label": "ID Lệnh xuất kho",
+        "type": "number"
+      },
+      {
+        "name": "stockOutOrderNo",
+        "csName": "StockOutOrderNo",
+        "label": "Số lệnh xuất kho",
+        "type": "text"
+      },
+      {
+        "name": "stockOutID",
+        "csName": "StockOutID",
+        "label": "ID Phiếu xuất kho",
+        "type": "number"
+      },
+      {
+        "name": "stockOutNo",
+        "csName": "StockOutNo",
+        "label": "Số phiếu xuất kho",
+        "type": "text"
+      },
+      {
+        "name": "createdDate",
+        "csName": "CreatedDate",
+        "label": "Ngày liên kết",
+        "type": "date"
+      },
+      {
+        "name": "createdBy",
+        "csName": "CreatedBy",
+        "label": "Người thực hiện",
+        "type": "text"
+      }
+    ],
     "actions": []
   },
   {
@@ -5429,7 +7437,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": "/ser-mst-ro-complaint-diagnostic-error/export",
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "errorCode",
     "filters": [
       {
         "name": "errorCode",
@@ -5452,8 +7460,74 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
-    "actions": []
+    "fields": [
+      {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID Lỗi",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "errorCode",
+        "csName": "ErrorCode",
+        "label": "Mã lỗi chẩn đoán",
+        "type": "text"
+      },
+      {
+        "name": "errorName",
+        "csName": "ErrorName",
+        "label": "Tên lỗi phàn nàn",
+        "type": "text"
+      },
+      {
+        "name": "errorTypeCode",
+        "csName": "ErrorTypeCode",
+        "label": "Nhóm loại lỗi",
+        "type": "text"
+      },
+      {
+        "name": "errorDesc",
+        "csName": "ErrorDesc",
+        "label": "Mô tả triệu chứng",
+        "type": "text"
+      },
+      {
+        "name": "remark",
+        "csName": "Remark",
+        "label": "Ghi chú xử lý",
+        "type": "text"
+      },
+      {
+        "name": "flagActive",
+        "csName": "FlagActive",
+        "label": "Trạng thái hiệu lực",
+        "type": "text"
+      },
+      {
+        "name": "createdDate",
+        "csName": "CreatedDate",
+        "label": "Ngày tạo",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "createdBy",
+        "csName": "CreatedBy",
+        "label": "Người tạo",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật lúc",
+        "type": "date",
+        "readOnly": true
+      }
+    ],
+    "actions": [],
+    "wrapArrayKey": "Lst_Ser_MST_ROComplaintDiagnosticError"
   },
   {
     "id": "ser-mst-ro-maintance-setting",
@@ -5468,7 +7542,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": "/ser-mst-ro-maintance-setting/export-hq",
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "romsid",
     "filters": [
       {
         "name": "km",
@@ -5476,8 +7550,61 @@ export const CATALOG_REGISTRY = [
         "type": "number"
       }
     ],
-    "fields": [],
-    "actions": []
+    "fields": [
+      {
+        "name": "romsid",
+        "csName": "ROMSID",
+        "label": "ID Mức bảo dưỡng",
+        "type": "number"
+      },
+      {
+        "name": "stt",
+        "csName": "STT",
+        "label": "Số thứ tự",
+        "type": "number"
+      },
+      {
+        "name": "km",
+        "csName": "Km",
+        "label": "Mốc Km bảo dưỡng",
+        "type": "number"
+      },
+      {
+        "name": "maintances",
+        "csName": "Maintances",
+        "label": "Hạng mục bảo dưỡng CSBH",
+        "type": "text"
+      },
+      {
+        "name": "flagActive",
+        "csName": "FlagActive",
+        "label": "Trạng thái hoạt động",
+        "type": "text"
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật lúc",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "logLUBy",
+        "csName": "LogLUBy",
+        "label": "Người cập nhật",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID Bản ghi",
+        "type": "number",
+        "readOnly": true
+      }
+    ],
+    "actions": [],
+    "wrapArrayKey": "Lst_Ser_MST_ROMaintanceSetting"
   },
   {
     "id": "ser-mst-ro-warranty-photo-type",
@@ -5492,7 +7619,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": "/ser-mst-ro-warranty-photo-type/export-excel",
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "rowptCode",
     "filters": [
       {
         "name": "rowptCode",
@@ -5500,7 +7627,61 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "rowptCode",
+        "csName": "ROWPTCode",
+        "label": "Mã loại ảnh bảo hành",
+        "type": "text"
+      },
+      {
+        "name": "rowptName",
+        "csName": "ROWPTName",
+        "label": "Tên loại ảnh bảo hành",
+        "type": "text"
+      },
+      {
+        "name": "flagActive",
+        "csName": "FlagActive",
+        "label": "Hiệu lực",
+        "type": "text"
+      },
+      {
+        "name": "orgId",
+        "csName": "OrgId",
+        "label": "Tổ chức",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật lúc",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "logLUBy",
+        "csName": "LogLUBy",
+        "label": "Người cập nhật",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "remark",
+        "csName": "Remark",
+        "label": "Mô tả yêu cầu chụp ảnh",
+        "type": "text",
+        "readOnly": true
+      }
+    ],
     "actions": []
   },
   {
@@ -5516,7 +7697,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": null,
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "rowtid",
     "filters": [
       {
         "name": "rowtid",
@@ -5539,7 +7720,71 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "rowtid",
+        "csName": "ROWTID",
+        "label": "Mã loại báo cáo BH",
+        "type": "text"
+      },
+      {
+        "name": "rowTypeCode",
+        "csName": "ROWTypeCode",
+        "label": "Mã nhóm bảo hành",
+        "type": "text"
+      },
+      {
+        "name": "rowTypeName",
+        "csName": "ROWTypeName",
+        "label": "Tên nhóm bảo hành",
+        "type": "text"
+      },
+      {
+        "name": "rowTypeDtlCode",
+        "csName": "ROWTypeDtlCode",
+        "label": "Mã chi tiết BH",
+        "type": "text"
+      },
+      {
+        "name": "rowTypeDtlName",
+        "csName": "ROWTypeDtlName",
+        "label": "Tên chi tiết BH",
+        "type": "text"
+      },
+      {
+        "name": "rowPhotoType",
+        "csName": "ROWPhotoType",
+        "label": "Nhóm ảnh yêu cầu",
+        "type": "text"
+      },
+      {
+        "name": "flagActive",
+        "csName": "FlagActive",
+        "label": "Hiệu lực",
+        "type": "text"
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật lúc",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "logLUBy",
+        "csName": "LogLUBy",
+        "label": "Người cập nhật",
+        "type": "text",
+        "readOnly": true
+      }
+    ],
     "actions": []
   },
   {
@@ -5555,7 +7800,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": null,
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "rowtid",
     "filters": [
       {
         "name": "rowtId",
@@ -5573,7 +7818,57 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID Ánh xạ",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "rowtid",
+        "csName": "ROWTID",
+        "label": "Mã loại bảo hành",
+        "type": "text"
+      },
+      {
+        "name": "rowTypeCode",
+        "csName": "ROWTypeCode",
+        "label": "Mã nhóm BH",
+        "type": "text"
+      },
+      {
+        "name": "rowTypeName",
+        "csName": "ROWTypeName",
+        "label": "Tên nhóm BH",
+        "type": "text"
+      },
+      {
+        "name": "rowTypeDtlCode",
+        "csName": "ROWTypeDtlCode",
+        "label": "Mã chi tiết BH",
+        "type": "text"
+      },
+      {
+        "name": "rowTypeDtlName",
+        "csName": "ROWTypeDtlName",
+        "label": "Tên chi tiết BH",
+        "type": "text"
+      },
+      {
+        "name": "rowptCode",
+        "csName": "ROWPTCode",
+        "label": "Mã loại ảnh",
+        "type": "text"
+      },
+      {
+        "name": "rowptName",
+        "csName": "ROWPTName",
+        "label": "Tên loại ảnh yêu cầu",
+        "type": "text"
+      }
+    ],
     "actions": []
   },
   {
@@ -5589,7 +7884,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": "/ser-mst-ro-warranty-work/export",
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "rowWorkCode",
     "filters": [
       {
         "name": "rowWorkCode",
@@ -5612,8 +7907,83 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
-    "actions": []
+    "fields": [
+      {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "stt",
+        "csName": "STT",
+        "label": "STT",
+        "type": "number"
+      },
+      {
+        "name": "rowWorkCode",
+        "csName": "ROWWorkCode",
+        "label": "Mã công việc BH",
+        "type": "text"
+      },
+      {
+        "name": "rowWorkName",
+        "csName": "ROWWorkName",
+        "label": "Tên công việc bảo hành",
+        "type": "text"
+      },
+      {
+        "name": "model",
+        "csName": "Model",
+        "label": "Dòng xe áp dụng",
+        "type": "text"
+      },
+      {
+        "name": "appTypeCode",
+        "csName": "AppTypeCode",
+        "label": "Loại áp dụng",
+        "type": "text"
+      },
+      {
+        "name": "price",
+        "csName": "Price",
+        "label": "Đơn giá chuẩn",
+        "type": "number"
+      },
+      {
+        "name": "ratePrice",
+        "csName": "RatePrice",
+        "label": "Đơn giá giờ công",
+        "type": "number"
+      },
+      {
+        "name": "rateHour",
+        "csName": "RateHour",
+        "label": "Giờ công định mức",
+        "type": "number"
+      },
+      {
+        "name": "vat",
+        "csName": "VAT",
+        "label": "Thuế VAT (%)",
+        "type": "number"
+      },
+      {
+        "name": "remark",
+        "csName": "Remark",
+        "label": "Ghi chú",
+        "type": "text"
+      },
+      {
+        "name": "flagActive",
+        "csName": "FlagActive",
+        "label": "Hiệu lực",
+        "type": "text"
+      }
+    ],
+    "actions": [],
+    "wrapArrayKey": "Lst_Ser_MST_ROWarrantyWork"
   },
   {
     "id": "ser-mst-cus-service-factor",
@@ -5653,19 +8023,78 @@ export const CATALOG_REGISTRY = [
     ],
     "fields": [
       {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
         "name": "serID",
         "csName": "SerID",
-        "label": "SerID",
+        "label": "ID Công việc dịch vụ",
         "type": "number"
       },
       {
-        "name": "dealerCode",
-        "csName": "DealerCode",
-        "label": "DealerCode",
-        "type": "text"
+        "name": "serCode",
+        "csName": "SerCode",
+        "label": "Mã công việc",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "serName",
+        "csName": "SerName",
+        "label": "Tên công việc",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "cusTypeID",
+        "csName": "CusTypeID",
+        "label": "ID Loại khách hàng",
+        "type": "number"
+      },
+      {
+        "name": "cusTypeName",
+        "csName": "CusTypeName",
+        "label": "Tên loại khách hàng",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "basePrice",
+        "csName": "BasePrice",
+        "label": "Đơn giá gốc",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "factor",
+        "csName": "Factor",
+        "label": "Hệ số áp dụng",
+        "type": "number"
+      },
+      {
+        "name": "price",
+        "csName": "Price",
+        "label": "Đơn giá sau hệ số",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật lúc",
+        "type": "date",
+        "readOnly": true
       }
     ],
-    "actions": []
+    "actions": [],
+    "wrapArrayKey": "Lst_Ser_Mst_CusServiceFactor",
+    "wrapParentKeys": [
+      "SerID",
+      "DealerCode"
+    ]
   },
   {
     "id": "ser-mst-file-path-video",
@@ -6182,7 +8611,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": "/ser-mst-part-sp/export-dl",
     "wrapKey": null,
-    "keyParam": "dealerCode",
+    "keyParam": "partCode",
     "filters": [
       {
         "name": "dealerCode",
@@ -6214,11 +8643,89 @@ export const CATALOG_REGISTRY = [
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
+        "name": "partID",
+        "csName": "PartID",
+        "label": "ID Phụ tùng",
+        "type": "number"
+      },
+      {
+        "name": "partCode",
+        "csName": "PartCode",
+        "label": "Mã phụ tùng",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "vieName",
+        "csName": "VieName",
+        "label": "Tên phụ tùng",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "unit",
+        "csName": "Unit",
+        "label": "Đơn vị tính",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "inStockQuantity",
+        "csName": "InStockQuantity",
+        "label": "Số lượng tồn",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "minQuantity",
+        "csName": "MinQuantity",
+        "label": "Tồn tối thiểu",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "kLuanChuyen",
+        "csName": "KLuanChuyen",
+        "label": "Số ngày không luân chuyển",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "sspdQuantityShare",
+        "csName": "SSPDQuantityShare",
+        "label": "Đã chia sẻ",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "quantityShare",
+        "csName": "QuantityShare",
+        "label": "SL đề xuất chia sẻ",
+        "type": "number"
+      },
+      {
+        "name": "maxStockInDate",
+        "csName": "MaxStockInDate",
+        "label": "Ngày nhập gần nhất",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "remark",
+        "csName": "Remark",
+        "label": "Ghi chú chia sẻ",
         "type": "text"
       }
     ],
-    "actions": []
+    "actions": [],
+    "wrapArrayKey": "Lst_SP_SharePart_Detail",
+    "wrapParentKeys": [
+      "DealerCode"
+    ]
   },
   {
     "id": "ser-mst-service",
@@ -6379,7 +8886,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": "/ser-mst-service-type/{typeId}",
     "exportPath": "/ser-mst-service-type/export-hq",
     "wrapKey": null,
-    "keyParam": "typeId",
+    "keyParam": "typeID",
     "filters": [
       {
         "name": "typeId",
@@ -6399,22 +8906,57 @@ export const CATALOG_REGISTRY = [
     ],
     "fields": [
       {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID Bản ghi",
+        "type": "number",
+        "readOnly": true
+      },
+      {
         "name": "typeID",
         "csName": "TypeID",
-        "label": "TypeID",
+        "label": "Mã loại công việc",
         "type": "text"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "typeName",
         "csName": "TypeName",
-        "label": "TypeName",
+        "label": "Tên loại công việc dịch vụ",
         "type": "text"
+      },
+      {
+        "name": "createdDate",
+        "csName": "CreatedDate",
+        "label": "Ngày tạo",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "createdBy",
+        "csName": "CreatedBy",
+        "label": "Người tạo",
+        "type": "text",
+        "readOnly": true
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật lúc",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "logLuBy",
+        "csName": "LogLuBy",
+        "label": "Người cập nhật",
+        "type": "text",
+        "readOnly": true
       }
     ],
     "actions": []
@@ -7041,7 +9583,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": "/ser-payment/export-search-dl",
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "paymentID",
     "filters": [
       {
         "name": "dealerCode",
@@ -7064,7 +9606,87 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "paymentID",
+        "csName": "PaymentID",
+        "label": "ID Phiếu thu",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "paymentNo",
+        "csName": "PaymentNo",
+        "label": "Số phiếu thu nợ",
+        "type": "text"
+      },
+      {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
+        "name": "paymentType",
+        "csName": "PaymentType",
+        "label": "Loại đối tượng",
+        "type": "text"
+      },
+      {
+        "name": "paymentTypeText",
+        "csName": "PaymentTypeText",
+        "label": "Đối tượng thu",
+        "type": "text"
+      },
+      {
+        "name": "payDate",
+        "csName": "PayDate",
+        "label": "Ngày thu tiền",
+        "type": "date"
+      },
+      {
+        "name": "paymentAmount",
+        "csName": "PaymentAmount",
+        "label": "Số tiền thu",
+        "type": "number"
+      },
+      {
+        "name": "payPersonName",
+        "csName": "PayPersonName",
+        "label": "Người nộp tiền",
+        "type": "text"
+      },
+      {
+        "name": "payPersonIDCardNo",
+        "csName": "PayPersonIDCardNo",
+        "label": "CMND/CCCD người nộp",
+        "type": "text"
+      },
+      {
+        "name": "cusname",
+        "csName": "CusName",
+        "label": "Tên khách hàng",
+        "type": "text"
+      },
+      {
+        "name": "cusphone",
+        "csName": "CusPhone",
+        "label": "SĐT khách hàng",
+        "type": "text"
+      },
+      {
+        "name": "insVieName",
+        "csName": "InsVieName",
+        "label": "Công ty bảo hiểm",
+        "type": "text"
+      },
+      {
+        "name": "note",
+        "csName": "Note",
+        "label": "Diễn giải",
+        "type": "text"
+      }
+    ],
     "actions": []
   },
   {
@@ -7504,7 +10126,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": "/ser-ro-warranty-report-htc-rlu/export-hq",
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "rowID",
     "filters": [
       {
         "name": "dealerCode",
@@ -7532,7 +10154,93 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "rowID",
+        "csName": "ROWID",
+        "label": "ID BCBH",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "rowNo",
+        "csName": "ROWNo",
+        "label": "Số BCBH đại lý",
+        "type": "text"
+      },
+      {
+        "name": "htcrowNo",
+        "csName": "HTCROWNo",
+        "label": "Số BCBH HQ",
+        "type": "text"
+      },
+      {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
+        "name": "dealerName",
+        "csName": "DealerName",
+        "label": "Tên đại lý",
+        "type": "text"
+      },
+      {
+        "name": "roNo",
+        "csName": "RONo",
+        "label": "Số RO",
+        "type": "text"
+      },
+      {
+        "name": "frameNo",
+        "csName": "FrameNo",
+        "label": "Số khung (VIN)",
+        "type": "text"
+      },
+      {
+        "name": "plateNo",
+        "csName": "PlateNo",
+        "label": "Biển số",
+        "type": "text"
+      },
+      {
+        "name": "modelName",
+        "csName": "ModelName",
+        "label": "Model xe CKD",
+        "type": "text"
+      },
+      {
+        "name": "km",
+        "csName": "Km",
+        "label": "Số Km",
+        "type": "number"
+      },
+      {
+        "name": "totalAmount",
+        "csName": "TotalAmount",
+        "label": "Tổng tiền BH",
+        "type": "number"
+      },
+      {
+        "name": "warrantyStatusText",
+        "csName": "WarrantyStatusText",
+        "label": "Trạng thái duyệt",
+        "type": "text"
+      },
+      {
+        "name": "hmcApiStatus",
+        "csName": "HMCApiStatus",
+        "label": "Trạng thái đồng bộ HMC",
+        "type": "text"
+      },
+      {
+        "name": "approvedDate",
+        "csName": "ApprovedDate",
+        "label": "Ngày duyệt",
+        "type": "date"
+      }
+    ],
     "actions": []
   },
   {
@@ -7548,9 +10256,95 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": "/ser-ro-warranty-report-htc-rluu/export-search-hq",
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "rowID",
     "filters": [],
-    "fields": [],
+    "fields": [
+      {
+        "name": "rowID",
+        "csName": "ROWID",
+        "label": "ID BCBH",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "rowNo",
+        "csName": "ROWNo",
+        "label": "Số BCBH đại lý",
+        "type": "text"
+      },
+      {
+        "name": "htcrowNo",
+        "csName": "HTCROWNo",
+        "label": "Số BCBH HQ",
+        "type": "text"
+      },
+      {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
+        "name": "dealerName",
+        "csName": "DealerName",
+        "label": "Tên đại lý",
+        "type": "text"
+      },
+      {
+        "name": "roNo",
+        "csName": "RONo",
+        "label": "Số RO",
+        "type": "text"
+      },
+      {
+        "name": "frameNo",
+        "csName": "FrameNo",
+        "label": "Số khung (VIN)",
+        "type": "text"
+      },
+      {
+        "name": "plateNo",
+        "csName": "PlateNo",
+        "label": "Biển số",
+        "type": "text"
+      },
+      {
+        "name": "modelName",
+        "csName": "ModelName",
+        "label": "Model Solati",
+        "type": "text"
+      },
+      {
+        "name": "km",
+        "csName": "Km",
+        "label": "Số Km",
+        "type": "number"
+      },
+      {
+        "name": "totalAmount",
+        "csName": "TotalAmount",
+        "label": "Tổng tiền BH",
+        "type": "number"
+      },
+      {
+        "name": "warrantyStatusText",
+        "csName": "WarrantyStatusText",
+        "label": "Trạng thái duyệt",
+        "type": "text"
+      },
+      {
+        "name": "clmRcptNo",
+        "csName": "ClmRcptNo",
+        "label": "Số hồ sơ HMC",
+        "type": "text"
+      },
+      {
+        "name": "approvedDate",
+        "csName": "ApprovedDate",
+        "label": "Ngày duyệt",
+        "type": "date"
+      }
+    ],
     "actions": []
   },
   {
@@ -7566,7 +10360,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": "/ser-ro-warranty-report-htmv/export-hq",
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "rowID",
     "filters": [
       {
         "name": "dealerCode",
@@ -7594,7 +10388,93 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "rowID",
+        "csName": "ROWID",
+        "label": "ID BCBH",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "rowNo",
+        "csName": "ROWNo",
+        "label": "Số BCBH đại lý",
+        "type": "text"
+      },
+      {
+        "name": "htcrowNo",
+        "csName": "HTCROWNo",
+        "label": "Số BCBH HQ",
+        "type": "text"
+      },
+      {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
+        "name": "dealerName",
+        "csName": "DealerName",
+        "label": "Tên đại lý",
+        "type": "text"
+      },
+      {
+        "name": "roNo",
+        "csName": "RONo",
+        "label": "Số RO",
+        "type": "text"
+      },
+      {
+        "name": "frameNo",
+        "csName": "FrameNo",
+        "label": "Số khung (VIN)",
+        "type": "text"
+      },
+      {
+        "name": "plateNo",
+        "csName": "PlateNo",
+        "label": "Biển số",
+        "type": "text"
+      },
+      {
+        "name": "modelName",
+        "csName": "ModelName",
+        "label": "Model xe HTMV",
+        "type": "text"
+      },
+      {
+        "name": "km",
+        "csName": "Km",
+        "label": "Số Km",
+        "type": "number"
+      },
+      {
+        "name": "totalAmount",
+        "csName": "TotalAmount",
+        "label": "Tổng tiền BH",
+        "type": "number"
+      },
+      {
+        "name": "warrantyStatusText",
+        "csName": "WarrantyStatusText",
+        "label": "Trạng thái duyệt",
+        "type": "text"
+      },
+      {
+        "name": "hmcApiStatus",
+        "csName": "HMCApiStatus",
+        "label": "Trạng thái gửi HMC",
+        "type": "text"
+      },
+      {
+        "name": "approvedDate",
+        "csName": "ApprovedDate",
+        "label": "Ngày duyệt",
+        "type": "date"
+      }
+    ],
     "actions": []
   },
   {
@@ -7610,7 +10490,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": "/ser-ro-warranty-report-npp/export-hq",
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "rowID",
     "filters": [
       {
         "name": "dealerCode",
@@ -7663,7 +10543,93 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "rowID",
+        "csName": "ROWID",
+        "label": "ID BCBH",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "rowNo",
+        "csName": "ROWNo",
+        "label": "Số BCBH đại lý",
+        "type": "text"
+      },
+      {
+        "name": "htcrowNo",
+        "csName": "HTCROWNo",
+        "label": "Số BCBH NPP/HQ",
+        "type": "text"
+      },
+      {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
+        "name": "dealerName",
+        "csName": "DealerName",
+        "label": "Tên đại lý",
+        "type": "text"
+      },
+      {
+        "name": "rowTypeName",
+        "csName": "ROWTypeName",
+        "label": "Loại bảo hành",
+        "type": "text"
+      },
+      {
+        "name": "rowTypeDtlName",
+        "csName": "ROWTypeDtlName",
+        "label": "Chi tiết loại BH",
+        "type": "text"
+      },
+      {
+        "name": "frameNo",
+        "csName": "FrameNo",
+        "label": "Số khung (VIN)",
+        "type": "text"
+      },
+      {
+        "name": "plateNo",
+        "csName": "PlateNo",
+        "label": "Biển số",
+        "type": "text"
+      },
+      {
+        "name": "km",
+        "csName": "Km",
+        "label": "Số Km",
+        "type": "number"
+      },
+      {
+        "name": "totalAmount",
+        "csName": "TotalAmount",
+        "label": "Tổng giá trị BH",
+        "type": "number"
+      },
+      {
+        "name": "warrantyStatus",
+        "csName": "WarrantyStatus",
+        "label": "Trạng thái duyệt",
+        "type": "text"
+      },
+      {
+        "name": "hmcApiStatus",
+        "csName": "HMCApiStatus",
+        "label": "Trạng thái HMC",
+        "type": "text"
+      },
+      {
+        "name": "approvedDate",
+        "csName": "ApprovedDate",
+        "label": "Ngày duyệt",
+        "type": "date"
+      }
+    ],
     "actions": []
   },
   {
@@ -8166,7 +11132,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": "/ser-technical-library/export-dl",
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "technicalLibraryCode",
     "filters": [
       {
         "name": "dealerCode",
@@ -8219,7 +11185,86 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "technicalLibraryCode",
+        "csName": "TechnicalLibraryCode",
+        "label": "Mã hồ sơ kỹ thuật",
+        "type": "text"
+      },
+      {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
+        "name": "dealerName",
+        "csName": "DealerName",
+        "label": "Tên đại lý",
+        "type": "text"
+      },
+      {
+        "name": "plateNo",
+        "csName": "PlateNo",
+        "label": "Biển số xe",
+        "type": "text"
+      },
+      {
+        "name": "model",
+        "csName": "Model",
+        "label": "Dòng xe",
+        "type": "text"
+      },
+      {
+        "name": "engine",
+        "csName": "Engine",
+        "label": "Động cơ",
+        "type": "text"
+      },
+      {
+        "name": "gear",
+        "csName": "Gear",
+        "label": "Hộp số",
+        "type": "text"
+      },
+      {
+        "name": "version",
+        "csName": "Version",
+        "label": "Đời xe / Phiên bản",
+        "type": "text"
+      },
+      {
+        "name": "reRepairType",
+        "csName": "ReRepairType",
+        "label": "Loại ca kỹ thuật",
+        "type": "text"
+      },
+      {
+        "name": "reRepairReason",
+        "csName": "ReRepairReason",
+        "label": "Nguyên nhân hư hỏng",
+        "type": "text"
+      },
+      {
+        "name": "reRepairSolution",
+        "csName": "ReRepairSolution",
+        "label": "Giải pháp khắc phục",
+        "type": "text"
+      },
+      {
+        "name": "type",
+        "csName": "Type",
+        "label": "Phân loại",
+        "type": "text"
+      },
+      {
+        "name": "isActive",
+        "csName": "IsActive",
+        "label": "Đã duyệt hiển thị",
+        "type": "text"
+      }
+    ],
     "actions": []
   },
   {
@@ -8235,7 +11280,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": null,
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "roID",
     "filters": [
       {
         "name": "dealerCode",
@@ -8283,7 +11328,87 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "roID",
+        "csName": "ROID",
+        "label": "ID RO",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "roNo",
+        "csName": "RONo",
+        "label": "Số lệnh sửa chữa",
+        "type": "text"
+      },
+      {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
+        "name": "plateNo",
+        "csName": "PlateNo",
+        "label": "Biển số xe",
+        "type": "text"
+      },
+      {
+        "name": "cusName",
+        "csName": "CusName",
+        "label": "Khách hàng",
+        "type": "text"
+      },
+      {
+        "name": "trademarkNameModel",
+        "csName": "TrademarkNameModel",
+        "label": "Hiệu / Model xe",
+        "type": "text"
+      },
+      {
+        "name": "creatorName",
+        "csName": "CreatorName",
+        "label": "Cố vấn dịch vụ",
+        "type": "text"
+      },
+      {
+        "name": "checkInDate",
+        "csName": "CheckInDate",
+        "label": "Giờ tiếp nhận",
+        "type": "date"
+      },
+      {
+        "name": "planedDeliveryDate",
+        "csName": "PlanedDeliveryDate",
+        "label": "Dự kiến giao xe",
+        "type": "date"
+      },
+      {
+        "name": "checkEndDate",
+        "csName": "CheckEndDate",
+        "label": "Giờ hoàn thành KCS",
+        "type": "date"
+      },
+      {
+        "name": "paidCreatedDate",
+        "csName": "PaidCreatedDate",
+        "label": "Giờ thanh toán",
+        "type": "date"
+      },
+      {
+        "name": "status",
+        "csName": "Status",
+        "label": "Mã trạng thái",
+        "type": "text"
+      },
+      {
+        "name": "statusName",
+        "csName": "StatusName",
+        "label": "Trạng thái tiến độ",
+        "type": "text"
+      }
+    ],
     "actions": []
   },
   {
@@ -8299,7 +11424,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": null,
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "roID",
     "filters": [
       {
         "name": "dealerCode",
@@ -8307,7 +11432,57 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "roID",
+        "csName": "ROID",
+        "label": "ID RO",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "roNo",
+        "csName": "RONo",
+        "label": "Số lệnh sửa chữa",
+        "type": "text"
+      },
+      {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
+        "name": "plateNo",
+        "csName": "PlateNo",
+        "label": "Biển số xe",
+        "type": "text"
+      },
+      {
+        "name": "trademarkNameModel",
+        "csName": "TrademarkNameModel",
+        "label": "Hiệu / Model xe",
+        "type": "text"
+      },
+      {
+        "name": "statusNew",
+        "csName": "StatusNew",
+        "label": "Trạng thái hiển thị KH",
+        "type": "text"
+      },
+      {
+        "name": "planedDeliveryDate",
+        "csName": "PlanedDeliveryDate",
+        "label": "Dự kiến giao xe",
+        "type": "date"
+      },
+      {
+        "name": "flagPause",
+        "csName": "FlagPause",
+        "label": "Cờ tạm dừng (0/1)",
+        "type": "text"
+      }
+    ],
     "actions": []
   },
   {
@@ -8323,9 +11498,83 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": null,
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "roID",
     "filters": [],
-    "fields": [],
+    "fields": [
+      {
+        "name": "roID",
+        "csName": "ROID",
+        "label": "ID RO",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "roNo",
+        "csName": "RONo",
+        "label": "Số lệnh sửa chữa",
+        "type": "text"
+      },
+      {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
+        "name": "plateNo",
+        "csName": "PlateNo",
+        "label": "Biển số xe",
+        "type": "text"
+      },
+      {
+        "name": "frameNo",
+        "csName": "FrameNo",
+        "label": "Số khung (VIN)",
+        "type": "text"
+      },
+      {
+        "name": "cusName",
+        "csName": "CusName",
+        "label": "Khách hàng",
+        "type": "text"
+      },
+      {
+        "name": "modelID",
+        "csName": "ModelID",
+        "label": "Mã ModelID",
+        "type": "text"
+      },
+      {
+        "name": "modelCode",
+        "csName": "ModelCode",
+        "label": "Mã Model",
+        "type": "text"
+      },
+      {
+        "name": "modelName",
+        "csName": "ModelName",
+        "label": "Tên Model xe",
+        "type": "text"
+      },
+      {
+        "name": "warrantyRegistrationDate",
+        "csName": "WarrantyRegistrationDate",
+        "label": "Ngày ĐK BH",
+        "type": "date"
+      },
+      {
+        "name": "warrantyExpiresDate",
+        "csName": "WarrantyExpiresDate",
+        "label": "Ngày hết hạn BH",
+        "type": "date"
+      },
+      {
+        "name": "statusName",
+        "csName": "StatusName",
+        "label": "Trạng thái RO",
+        "type": "text"
+      }
+    ],
     "actions": []
   },
   {
@@ -8341,7 +11590,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": null,
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "roID",
     "filters": [
       {
         "name": "quotationNo",
@@ -8354,7 +11603,81 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "roID",
+        "csName": "ROID",
+        "label": "ID RO",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "roNo",
+        "csName": "RONo",
+        "label": "Số báo giá / RO",
+        "type": "text"
+      },
+      {
+        "name": "dealerCode",
+        "csName": "DealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
+        "name": "cusName",
+        "csName": "CusName",
+        "label": "Khách hàng",
+        "type": "text"
+      },
+      {
+        "name": "plateNo",
+        "csName": "PlateNo",
+        "label": "Biển số xe",
+        "type": "text"
+      },
+      {
+        "name": "frameNo",
+        "csName": "FrameNo",
+        "label": "Số khung (VIN)",
+        "type": "text"
+      },
+      {
+        "name": "modelID",
+        "csName": "ModelID",
+        "label": "ModelID",
+        "type": "text"
+      },
+      {
+        "name": "modelCode",
+        "csName": "ModelCode",
+        "label": "Mã Model",
+        "type": "text"
+      },
+      {
+        "name": "modelName",
+        "csName": "ModelName",
+        "label": "Tên Model",
+        "type": "text"
+      },
+      {
+        "name": "status",
+        "csName": "Status",
+        "label": "Trạng thái RO",
+        "type": "text"
+      },
+      {
+        "name": "warrantyRegistrationDate",
+        "csName": "WarrantyRegistrationDate",
+        "label": "Ngày ĐK BH",
+        "type": "date"
+      },
+      {
+        "name": "warrantyExpiresDate",
+        "csName": "WarrantyExpiresDate",
+        "label": "Ngày hết hạn BH",
+        "type": "date"
+      }
+    ],
     "actions": []
   },
   {
@@ -8430,7 +11753,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": "/tst-mst-part/export-dl",
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "tstPartCode",
     "filters": [
       {
         "name": "tstPartCode",
@@ -8453,8 +11776,95 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
-    "actions": []
+    "fields": [
+      {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "tstPartCode",
+        "csName": "TSTPartCode",
+        "label": "Mã phụ tùng TST",
+        "type": "text"
+      },
+      {
+        "name": "vieName",
+        "csName": "VieName",
+        "label": "Tên phụ tùng (Đại lý)",
+        "type": "text"
+      },
+      {
+        "name": "vieNameHTC",
+        "csName": "VieNameHTC",
+        "label": "Tên chuẩn HQ",
+        "type": "text"
+      },
+      {
+        "name": "unit",
+        "csName": "Unit",
+        "label": "ĐVT Đại lý",
+        "type": "text"
+      },
+      {
+        "name": "tstUnit",
+        "csName": "TSTUnit",
+        "label": "ĐVT TST",
+        "type": "text"
+      },
+      {
+        "name": "tstPrice",
+        "csName": "TSTPrice",
+        "label": "Giá TST hiện hành",
+        "type": "number"
+      },
+      {
+        "name": "tstPriceBefore",
+        "csName": "TSTPriceBefore",
+        "label": "Giá kỳ trước",
+        "type": "number"
+      },
+      {
+        "name": "tstCost",
+        "csName": "TSTCost",
+        "label": "Giá vốn TST",
+        "type": "number"
+      },
+      {
+        "name": "tstWarrantyPrice",
+        "csName": "TSTWarrantyPrice",
+        "label": "Giá bảo hành TST",
+        "type": "number"
+      },
+      {
+        "name": "vat",
+        "csName": "VAT",
+        "label": "Thuế VAT (%)",
+        "type": "number"
+      },
+      {
+        "name": "minOrderQuantity",
+        "csName": "MinOrderQuantity",
+        "label": "SL đặt tối thiểu",
+        "type": "number"
+      },
+      {
+        "name": "groupCode",
+        "csName": "GroupCode",
+        "label": "Mã nhóm VTPT",
+        "type": "text"
+      },
+      {
+        "name": "typeCode",
+        "csName": "TypeCode",
+        "label": "Mã phân loại VTPT",
+        "type": "text"
+      }
+    ],
+    "actions": [],
+    "wrapArrayKey": "Lst_TST_Mst_Part"
   },
   {
     "id": "tst-mst-part-group",
@@ -8489,22 +11899,57 @@ export const CATALOG_REGISTRY = [
     ],
     "fields": [
       {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID Nhóm",
+        "type": "number",
+        "readOnly": true
+      },
+      {
         "name": "groupCode",
         "csName": "GroupCode",
-        "label": "GroupCode",
+        "label": "Mã nhóm vật tư TST",
         "type": "text"
       },
       {
         "name": "groupName",
         "csName": "GroupName",
-        "label": "GroupName",
+        "label": "Tên nhóm vật tư TST",
         "type": "text"
       },
       {
         "name": "flagActive",
         "csName": "FlagActive",
-        "label": "FlagActive",
+        "label": "Hiệu lực",
         "type": "text"
+      },
+      {
+        "name": "partCount",
+        "csName": "PartCount",
+        "label": "Số mã phụ tùng thuộc nhóm",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "orgId",
+        "csName": "OrgId",
+        "label": "Tổ chức",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "logLUDTime",
+        "csName": "LogLUDTime",
+        "label": "Cập nhật lúc",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "logLUBy",
+        "csName": "LogLUBy",
+        "label": "Người cập nhật",
+        "type": "text",
+        "readOnly": true
       }
     ],
     "actions": []
@@ -8542,22 +11987,57 @@ export const CATALOG_REGISTRY = [
     ],
     "fields": [
       {
+        "name": "id",
+        "csName": "Id",
+        "label": "ID Phân nhóm",
+        "type": "number",
+        "readOnly": true
+      },
+      {
         "name": "typeCode",
         "csName": "TypeCode",
-        "label": "TypeCode",
+        "label": "Mã phân nhóm VTPT TST",
         "type": "text"
       },
       {
         "name": "typeName",
         "csName": "TypeName",
-        "label": "TypeName",
+        "label": "Tên phân nhóm VTPT TST",
         "type": "text"
       },
       {
         "name": "flagActive",
         "csName": "FlagActive",
-        "label": "FlagActive",
+        "label": "Hiệu lực",
         "type": "text"
+      },
+      {
+        "name": "partCount",
+        "csName": "PartCount",
+        "label": "Số mã phụ tùng thuộc loại",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "orgId",
+        "csName": "OrgId",
+        "label": "Tổ chức",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "logLUDTime",
+        "csName": "LogLUDTime",
+        "label": "Cập nhật lúc",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "logLUBy",
+        "csName": "LogLUBy",
+        "label": "Người cập nhật",
+        "type": "text",
+        "readOnly": true
       }
     ],
     "actions": []
@@ -8575,7 +12055,7 @@ export const CATALOG_REGISTRY = [
     "deletePath": null,
     "exportPath": null,
     "wrapKey": null,
-    "keyParam": "id",
+    "keyParam": "productCodeUser",
     "filters": [
       {
         "name": "partCode",
@@ -8583,7 +12063,188 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "fields": [],
+    "fields": [
+      {
+        "name": "productCodeUser",
+        "csName": "ProductCodeUser",
+        "label": "Mã phụ tùng TST",
+        "type": "text"
+      },
+      {
+        "name": "productName",
+        "csName": "ProductName",
+        "label": "Tên phụ tùng",
+        "type": "text"
+      },
+      {
+        "name": "unitCode",
+        "csName": "UnitCode",
+        "label": "Mã ĐVT",
+        "type": "text"
+      },
+      {
+        "name": "unitName",
+        "csName": "UnitName",
+        "label": "Tên ĐVT",
+        "type": "text"
+      },
+      {
+        "name": "qtyOrderMin",
+        "csName": "QtyOrderMin",
+        "label": "SL đặt tối thiểu",
+        "type": "number"
+      },
+      {
+        "name": "vatRate",
+        "csName": "VATRate",
+        "label": "Thuế suất VAT (%)",
+        "type": "number"
+      },
+      {
+        "name": "carType",
+        "csName": "CarType",
+        "label": "Dòng xe áp dụng",
+        "type": "text"
+      },
+      {
+        "name": "productCodeUserNew",
+        "csName": "ProductCodeUserNew",
+        "label": "Mã thay thế mới",
+        "type": "text"
+      },
+      {
+        "name": "productCodeUserOld",
+        "csName": "ProductCodeUserOld",
+        "label": "Mã cũ",
+        "type": "text"
+      },
+      {
+        "name": "remark",
+        "csName": "Remark",
+        "label": "Ghi chú",
+        "type": "text"
+      }
+    ],
+    "actions": []
+  },
+  {
+    "id": "ser-inv-stock-balance",
+    "code": "SerInvStockBalance",
+    "title": "Tồn Kho & Khả Dụng Phụ Tùng (Ser_Inv_StockBalance)",
+    "group": "3. Kho phụ tùng & Giá bán",
+    "path": "/ser-inv-stock-balance",
+    "listPath": "/ser-inv-stock-balance/search-dl",
+    "createPath": "/ser-inv-stock-balance/create",
+    "updatePath": "/ser-inv-stock-balance/update",
+    "updateMethod": "PUT",
+    "deletePath": "/ser-inv-stock-balance/{partId}",
+    "exportPath": "/ser-inv-stock-balance/export-xlsx",
+    "wrapKey": null,
+    "keyParam": "partID",
+    "filters": [
+      {
+        "name": "dealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
+        "name": "partCode",
+        "label": "Mã phụ tùng",
+        "type": "text"
+      },
+      {
+        "name": "locationCode",
+        "label": "Vị trí kho",
+        "type": "text"
+      },
+      {
+        "name": "keyword",
+        "label": "Từ khóa",
+        "type": "text"
+      }
+    ],
+    "fields": [
+      {
+        "name": "partID",
+        "csName": "PartID",
+        "label": "ID Phụ tùng",
+        "type": "number"
+      },
+      {
+        "name": "partCode",
+        "csName": "PartCode",
+        "label": "Mã phụ tùng",
+        "type": "text"
+      },
+      {
+        "name": "vieName",
+        "csName": "VieName",
+        "label": "Tên phụ tùng",
+        "type": "text"
+      },
+      {
+        "name": "unit",
+        "csName": "Unit",
+        "label": "Đơn vị tính",
+        "type": "text"
+      },
+      {
+        "name": "locationID",
+        "csName": "LocationID",
+        "label": "ID Vị trí kho",
+        "type": "number"
+      },
+      {
+        "name": "locationCode",
+        "csName": "LocationCode",
+        "label": "Mã vị trí kho",
+        "type": "text"
+      },
+      {
+        "name": "locationName",
+        "csName": "LocationName",
+        "label": "Tên vị trí kho",
+        "type": "text"
+      },
+      {
+        "name": "inStockQuantity",
+        "csName": "InStockQuantity",
+        "label": "Tồn kho vật lý",
+        "type": "number"
+      },
+      {
+        "name": "availableQuantity",
+        "csName": "AvailableQuantity",
+        "label": "Số lượng khả dụng",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "stockOutQuantity",
+        "csName": "StockOutQuantity",
+        "label": "SL đang xuất / giữ",
+        "type": "number"
+      },
+      {
+        "name": "price",
+        "csName": "Price",
+        "label": "Đơn giá",
+        "type": "number"
+      },
+      {
+        "name": "vat",
+        "csName": "VAT",
+        "label": "Thuế VAT (%)",
+        "type": "number"
+      },
+      {
+        "name": "qtyPay",
+        "csName": "QtyPay",
+        "label": "SL thanh toán dự kiến",
+        "type": "number",
+        "readOnly": true
+      }
+    ],
     "actions": []
   }
-]
+];

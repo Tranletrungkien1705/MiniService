@@ -12,6 +12,10 @@ namespace MiniService.Controllers;
 [Produces("application/json")]
 public class SupportDealerApiController(ISupportDealerService svc) : SerWave14ControllerBase
 {
+    [HttpGet]
+    public async Task<IActionResult> ListDL([FromQuery] string? dealerCode, [FromQuery] string? keyword, [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 15)
+        => Ok(await svc.ListDLAsync(ResolveDealerScope(dealerCode), keyword, ft_PageIndex, ft_PageSize));
+
     [HttpPost("update-model-dl")]
     [HttpPut("update-model-dl")]
     public async Task<IActionResult> NPPUpdateModelDL([FromBody] SupportUpdateModelDto? rq)

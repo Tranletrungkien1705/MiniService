@@ -17,6 +17,7 @@ import WarrantyPage from './pages/WarrantyPage'
 import GenericModulePage from './pages/GenericModulePage'
 import ReportsHubPage from './pages/ReportsHubPage'
 import WorkshopBiPage from './pages/WorkshopBiPage'
+import WorkshopTabletStockPage from './pages/WorkshopTabletStockPage'
 
 const TOP_TABS = [
   { key: 'overview', label: 'Tổng quan', icon: 'dashboard', defaultTo: '/' },
@@ -35,7 +36,7 @@ const TOP_TABS = [
 function inferTopTab(pathname, prevTab = 'overview') {
   if (pathname === '/') return 'overview'
   if (['/repair-orders', '/appointments', '/customers-cars'].includes(pathname)) return 'workshop'
-  if (['/inventory-stock', '/warranty'].includes(pathname)) return 'inventory'
+  if (['/inventory-stock', '/warranty', '/workshop-tablet-stock'].includes(pathname)) return 'inventory'
   if (pathname === '/catalog/ser-mst-part' && prevTab === 'inventory') return 'inventory'
   if (pathname.startsWith('/catalog/')) return 'catalog'
   if (pathname.startsWith('/reports') || pathname === '/workshop-bi') return 'reports'
@@ -182,6 +183,7 @@ function Shell({ sess, onLogout }) {
       { label: 'Đặt hẹn dịch vụ', group: 'Xưởng & Lệnh sửa chữa', path: '/appointments' },
       { label: 'Khách hàng & Xe', group: 'Xưởng & Lệnh sửa chữa', path: '/customers-cars' },
       { label: 'Nhập/Xuất kho phụ tùng', group: 'Kho phụ tùng & Bảo hành', path: '/inventory-stock' },
+      { label: 'Workshop Tablet & Tồn kho khả dụng', group: 'Kho phụ tùng & Bảo hành', path: '/workshop-tablet-stock' },
       { label: 'Danh mục phụ tùng', group: 'Kho phụ tùng & Bảo hành', path: '/catalog/ser-mst-part' },
       { label: 'Báo cáo bảo hành NPP', group: 'Kho phụ tùng & Bảo hành', path: '/warranty' },
       { label: 'BI Công suất Xưởng & Hiệu suất KTV', group: 'Báo cáo', path: '/workshop-bi' },
@@ -200,6 +202,7 @@ function Shell({ sess, onLogout }) {
     if (p === '/appointments') return { group: 'Xưởng & Lệnh sửa chữa', title: 'Đặt hẹn dịch vụ' }
     if (p === '/customers-cars') return { group: 'Xưởng & Lệnh sửa chữa', title: 'Khách hàng & Xe' }
     if (p === '/inventory-stock') return { group: 'Kho phụ tùng & Bảo hành', title: 'Nhập/Xuất kho phụ tùng' }
+    if (p === '/workshop-tablet-stock') return { group: 'Kho phụ tùng & Bảo hành', title: 'Workshop Tablet & Tồn kho khả dụng' }
     if (p === '/warranty') return { group: 'Kho phụ tùng & Bảo hành', title: 'Báo cáo bảo hành NPP' }
     if (p === '/workshop-bi') return { group: 'Báo cáo', title: 'BI Công suất Xưởng & Hiệu suất KTV' }
     if (p === '/reports') {
@@ -356,6 +359,10 @@ function Shell({ sess, onLogout }) {
                   <Icon name="chart" size={16} />
                   <span className="msv-sublink-text">BI Công suất Xưởng</span>
                 </NavLink>
+                <NavLink to="/workshop-tablet-stock" className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`} title="Workshop Tablet & Tồn kho khả dụng">
+                  <Icon name="warehouse" size={16} />
+                  <span className="msv-sublink-text">Workshop Tablet &amp; Tồn kho</span>
+                </NavLink>
               </>
             )}
 
@@ -373,6 +380,10 @@ function Shell({ sess, onLogout }) {
                   <Icon name="car" size={16} />
                   <span className="msv-sublink-text">Khách hàng &amp; Xe</span>
                 </NavLink>
+                <NavLink to="/workshop-tablet-stock" className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`} title="Workshop Tablet & Tồn kho khả dụng">
+                  <Icon name="warehouse" size={16} />
+                  <span className="msv-sublink-text">Workshop Tablet &amp; Tồn kho</span>
+                </NavLink>
               </>
             )}
 
@@ -381,6 +392,10 @@ function Shell({ sess, onLogout }) {
                 <NavLink to="/inventory-stock" className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`} title="Nhập/Xuất kho phụ tùng">
                   <Icon name="warehouse" size={16} />
                   <span className="msv-sublink-text">Nhập/Xuất kho phụ tùng</span>
+                </NavLink>
+                <NavLink to="/workshop-tablet-stock" className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`} title="Workshop Tablet & Tồn kho khả dụng">
+                  <Icon name="order" size={16} />
+                  <span className="msv-sublink-text">Workshop Tablet &amp; Tồn kho</span>
                 </NavLink>
                 <NavLink to="/catalog/ser-mst-part" className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`} title="Danh mục phụ tùng">
                   <Icon name="wrench" size={16} />
@@ -528,6 +543,7 @@ export default function App() {
         <Route path="/" element={<DashboardPage />} />
         <Route path="/repair-orders" element={<RepairOrdersPage />} />
         <Route path="/inventory-stock" element={<InventoryStockPage />} />
+        <Route path="/workshop-tablet-stock" element={<WorkshopTabletStockPage />} />
         <Route path="/appointments" element={<AppointmentsPage />} />
         <Route path="/customers-cars" element={<CustomersCarsPage />} />
         <Route path="/warranty" element={<WarrantyPage />} />

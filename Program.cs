@@ -9,13 +9,11 @@ using MiniService.Data;
 using MiniService.Endpoints;
 using MiniService.Models;
 using MiniService.Services;
-using QuestPDF.Infrastructure;
 using Serilog;
 using Serilog.Sinks.OpenSearch;
 
 JwtSecurityTokenHandler.DefaultMapInboundClaims = false;   // giữ claim gốc từ MiniSSO
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
-QuestPDF.Settings.License = LicenseType.Community;
 
 // ---- Logging xuyên suốt: Serilog structured, đẩy Elasticsearch (ELK) khi có ELASTIC_URL, kèm CorrelationId ----
 var elasticUrl = Environment.GetEnvironmentVariable("ELASTIC_URL");
@@ -190,6 +188,8 @@ builder.Services.AddTurboBWave2Reports();
 builder.Services.AddTurboBWave3Reports();
 builder.Services.AddTurboBWave4Reports();
 builder.Services.AddScoped<IWorkshopBiService, WorkshopBiService>();
+builder.Services.AddScoped<ISerInvStockBalanceService, SerInvStockBalanceService>();
+builder.Services.AddScoped<IServiceWsParityService, ServiceWsParityService>();
 // SSO chung: tin token MiniSSO (OIDC RS256).
 var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>

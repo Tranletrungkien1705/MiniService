@@ -11,17 +11,12 @@ using MiniService.Data;
 using MiniService.Endpoints;
 using MiniService.Models;
 using MiniService.Services;
-using QuestPDF.Infrastructure;
 using Xunit;
 
 namespace MiniService.Tests;
 
 public class ExportEndpointsTests
 {
-    static ExportEndpointsTests()
-    {
-        QuestPDF.Settings.License = LicenseType.Community;
-    }
 
     private sealed class TestExportHost : IAsyncDisposable
     {

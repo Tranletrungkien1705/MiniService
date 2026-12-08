@@ -10,17 +10,12 @@ using Microsoft.Extensions.DependencyInjection;
 using MiniService.Data;
 using MiniService.Endpoints;
 using MiniService.Services;
-using QuestPDF.Infrastructure;
 using Xunit;
 
 namespace MiniService.Tests;
 
 public class Phase2EEnterpriseTests
 {
-    static Phase2EEnterpriseTests()
-    {
-        QuestPDF.Settings.License = LicenseType.Community;
-    }
 
     private static string FindRepoRoot()
     {

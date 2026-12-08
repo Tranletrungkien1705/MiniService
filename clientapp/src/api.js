@@ -325,6 +325,18 @@ export const api = {
   // Báo cáo BI Công suất Xưởng & KTV
   workshopBi: (dealerCode = '') => apiFetch('/reports/workshop-bi' + qs({ dealerCode })).then(r => r.data),
 
+  // Workshop Tablet & Tồn kho khả dụng (SerInvStockBalance + ServiceWsParity)
+  stockBalanceSearch: (f) => apiFetch('/ser-inv-stock-balance/search-dl' + qs(f)).then(extractList),
+  stockBalanceByPartId: (partId, dealerCode = '') => apiFetch('/ser-inv-stock-balance/by-part-id' + qs({ partId, dealerCode })).then(r => r.data),
+  stockBalanceCreate: (b) => apiFetch('/ser-inv-stock-balance/create', { method: 'POST', body: b }),
+  stockBalanceUpdate: (b) => apiFetch('/ser-inv-stock-balance/update', { method: 'PUT', body: b }),
+  stockBalanceDelete: (partId, dealerCode = '') => apiFetch(`/ser-inv-stock-balance/${partId}` + qs({ dealerCode }), { method: 'DELETE' }),
+  tabRoQueue: (f) => apiFetch('/service-ws-parity/tab/ro-queue' + qs(f)).then(extractList),
+  tabUpdateFlagPause: (b) => apiFetch('/service-ws-parity/tab/ro-update-flag-pause', { method: 'POST', body: b }),
+  tabUpdateStatus: (b) => apiFetch('/service-ws-parity/tab/ro-update-status', { method: 'POST', body: b }),
+  tabReport: (slug, f) => apiFetch(`/service-ws-parity/tab/${slug}` + qs(f)),
+  tabRequisitionCreate: (b) => apiFetch('/service-ws-parity/ser-ro-stock-requisition-create', { method: 'POST', body: b }),
+
   // Generic & Reports
   listUrl: (listPath, f) => apiFetch(listPath + qs(f)).then(extractList),
   createUrl: (createPath, b) => apiFetch(createPath, { method: 'POST', body: b }),

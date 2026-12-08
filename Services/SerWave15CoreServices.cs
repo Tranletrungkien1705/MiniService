@@ -439,6 +439,7 @@ public class SupportUpdateWarrantyForRoDto
 
 public interface ISupportDealerService
 {
+    Task<SerPagedData<object>> ListDLAsync(string? dealerCode, string? keyword, int pageIndex, int pageSize);
     Task<SerApiResult<object>> UpdateModelDLAsync(SupportUpdateModelDto? rq, string? scopedDealer, string actor);
     Task<SerApiResult<object>> UpdateWarrantyForRoDLAsync(SupportUpdateWarrantyForRoDto? rq, string? scopedDealer, string actor);
 }
@@ -448,6 +449,49 @@ public interface ISupportDealerService
 /// </summary>
 public class SupportDealerService(AppDbContext db) : ISupportDealerService
 {
+    public async Task<SerPagedData<object>> ListDLAsync(string? dealerCode, string? keyword, int pageIndex, int pageSize)
+    {
+        if (pageSize <= 0) pageSize = 15;
+        if (pageIndex < 0) pageIndex = 0;
+
+        var dc = SerDebitPaymentCore.NormalizeDealer(dealerCode);
+        var q = db.ROs.AsNoTracking().Include(r => r.Car).Include(r => r.Customer).AsQueryable();
+        if (!string.IsNullOrWhiteSpace(dc)) q = q.Where(r => r.DealerCode == dc);
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var pat = SerDebitPaymentCore.LikePattern(keyword);
+            q = q.Where(r => EF.Functions.Like(r.Code, pat, "\\")
+                          || (r.PlateNo != null && EF.Functions.Like(r.PlateNo, pat, "\\"))
+                          || (r.FrameNo != null && EF.Functions.Like(r.FrameNo, pat, "\\"))
+                          || (r.CusName != null && EF.Functions.Like(r.CusName, pat, "\\")));
+        }
+
+        var total = await q.CountAsync();
+        var rows = await q.OrderByDescending(r => r.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var items = rows.Select(r => (object)new
+        {
+            roID = r.Id,
+            roNo = r.Code,
+            r.DealerCode,
+            plateNo = !string.IsNullOrWhiteSpace(r.PlateNo) ? r.PlateNo : r.Car?.Plate,
+            frameNo = !string.IsNullOrWhiteSpace(r.FrameNo) ? r.FrameNo : r.Car?.Vin,
+            cusName = !string.IsNullOrWhiteSpace(r.CusName) ? r.CusName : r.Customer?.Name,
+            r.ModelID,
+            r.ModelCode,
+            modelName = !string.IsNullOrWhiteSpace(r.ModelName) ? r.ModelName : r.Car?.Model,
+            warrantyRegistrationDate = r.WarrantyRegistrationDate ?? r.Car?.WarrantyRegistrationDate,
+            warrantyExpiresDate = r.WarrantyExpiresDate ?? r.Car?.WarrantyExpiresDate,
+            warrantyKM = r.WarrantyKM ?? r.Car?.WarrantyKM,
+            status = SerRoStageCode.ToCode(r.Status),
+            statusName = SerRoStageCode.StatusNameVi(r.Status),
+            modifyDate = r.ModifyDate,
+            modifyBy = r.ModifyBy
+        }).ToList();
+
+        var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
+        return new SerPagedData<object>(items, pageIndex, pageSize, total, pageCount);
+    }
+
     public async Task<SerApiResult<object>> UpdateModelDLAsync(SupportUpdateModelDto? rq, string? scopedDealer, string actor)
     {
         if (rq == null)
