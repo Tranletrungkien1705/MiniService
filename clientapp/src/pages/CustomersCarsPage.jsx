@@ -482,7 +482,7 @@ function CustomerFormModal({ mode, initial, onClose, onSaved }) {
           <div><label>Tên khách hàng *</label><input required value={f.cusName || ''} onChange={e => setF({ ...f, cusName: e.target.value })} placeholder="Nguyễn Văn A" /></div>
           <div><label>SĐT di động *</label><input required value={f.mobile || ''} onChange={e => setF({ ...f, mobile: e.target.value })} placeholder="0912345678" /></div>
           <div><label>Địa chỉ *</label><input required value={f.address || ''} onChange={e => setF({ ...f, address: e.target.value })} placeholder="123 Cầu Giấy, Hà Nội" /></div>
-          <PickerField label="Tỉnh / Thành phố *" type="province" required value={f.provinceCode || '01'} onChange={v => setF({ ...f, provinceCode: v })} />
+          <PickerField label="Tỉnh / Thành phố" type="province" required value={f.provinceCode || '01'} onChange={v => setF({ ...f, provinceCode: v })} />
           <div><label>Quận / Huyện *</label><input required value={f.districtCode || '001'} onChange={e => setF({ ...f, districtCode: e.target.value })} /></div>
           <div><label>Email</label><input value={f.email || ''} onChange={e => setF({ ...f, email: e.target.value })} /></div>
           <div><label>CCCD / CMND</label><input value={f.idCardNo || ''} onChange={e => setF({ ...f, idCardNo: e.target.value })} /></div>
