@@ -113,7 +113,7 @@ body {
   display: flex; flex-direction: column; position: sticky; top: 56px; height: calc(100vh - 56px);
   transition: width .18s ease, min-width .18s ease; z-index: 20;
 }
-.msv-sidebar.collapsed { width: 58px; min-width: 58px; }
+.msv-sidebar { transition: width .18s ease, min-width .18s ease, opacity .18s ease; }
 .msv-sidebar-head {
   padding: 12px 14px; border-bottom: 1px solid #f1f5f9;
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -336,13 +336,33 @@ tbody tr.clickable:hover { background: #f0f9ff; }
   border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.14);
   color: #fff; cursor: pointer; flex-shrink: 0; font-size: 18px; line-height: 1;
 }
+.msv-desktop-toggle {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.14);
+  color: #fff; cursor: pointer; flex-shrink: 0; font-size: 17px; line-height: 1;
+}
+.msv-desktop-toggle:hover { background: rgba(255,255,255,0.24); }
+.msv-group-btn {
+  width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 6px;
+  background: transparent; border: 0; cursor: pointer; font-family: inherit; text-align: left;
+  padding: 10px 10px 4px; font-size: 10.5px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted);
+}
+.msv-group-btn:hover { color: var(--brand); }
+@media (min-width: 1025px) {
+  .msv-sidebar.collapsed {
+    width: 0; min-width: 0; padding: 0; border: 0; overflow: hidden;
+    opacity: 0; pointer-events: none;
+  }
+}
 .mobile-nav-backdrop {
   position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); z-index: 1190;
 }
 
 @media (max-width: 1024px) {
   .msv-mobile-toggle { display: inline-flex; }
-  .msv-collapse-btn { display: none; }
+  .msv-collapse-btn, .msv-desktop-toggle { display: none; }
   .msv-sidebar-close { display: inline-flex; }
   .msv-sidebar {
     position: fixed; top: 0; left: 0; bottom: 0; height: 100vh;

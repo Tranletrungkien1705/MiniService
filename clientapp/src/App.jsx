@@ -1,9 +1,8 @@
 /**
  * App.jsx — Khung ứng dụng Hyundai Service Workshop Pro — Single Clean Collapsible Sidebar & MiniSSO OIDC.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { downloadExportFile } from './api'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import { Flash, Modal } from './components/UiKit'
 import { CATALOG_REGISTRY } from './data/catalogRegistry'
@@ -89,6 +88,13 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
   const { exportConfig } = useVinaPageExportContext()
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [openGroups, setOpenGroups] = useState(() => {
+    const init = { [`tier:${OVERVIEW_TIERS[0].tier}`]: true }
+    for (const t of OVERVIEW_TIERS) {
+      if (t.items.some(i => matchLinkActive(loc, i.to))) init[`tier:${t.tier}`] = true
+    }
+    return init
+  })
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [navQuery, setNavQuery] = useState('')
   const [catalogOpen, setCatalogOpen] = useState(() => loc.pathname.startsWith('/catalog/'))
@@ -234,20 +240,32 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
     )
   }, [q])
 
+  useEffect(() => {
+    setOpenGroups(prev => {
+      const next = { ...prev }
+      for (const t of OVERVIEW_TIERS) {
+        if (t.items.some(i => matchLinkActive(loc, i.to))) next[`tier:${t.tier}`] = true
+      }
+      for (const g of catalogGroups) {
+        if (g.items.some(i => i.to === loc.pathname)) next[`cat:${g.title}`] = true
+      }
+      return next
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loc.pathname, loc.search, catalogGroups])
+
+  const toggleGroup = (key) => setOpenGroups(p => ({ ...p, [key]: !p[key] }))
+  const isGroupOpen = (key) => !!q || !!openGroups[key]
+
+  // Chỉ hiển thị xuất tệp khi màn hình hiện tại thật sự đăng ký export (không fallback toàn cục)
+  const hasExport = loc.pathname !== '/' && !!(exportConfig?.onExportExcel || exportConfig?.onExportPdf)
+
   const handleExport = async (kind) => {
-    if (exportBusy) return
+    const fn = kind === 'xlsx' ? exportConfig?.onExportExcel : exportConfig?.onExportPdf
+    if (exportBusy || !fn) return
     setExportBusy(kind)
     try {
-      const fn = kind === 'xlsx' ? exportConfig?.onExportExcel : exportConfig?.onExportPdf
-      if (fn) {
-        await fn()
-      } else {
-        await downloadExportFile(
-          kind === 'xlsx' ? '/export/ro.xlsx' : '/export/service.pdf',
-          {},
-          kind === 'xlsx' ? 'MiniService-LenhSuaChua.xlsx' : 'MiniService-BaoCao-TongHop.pdf'
-        )
-      }
+      await fn()
       flash(true, `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'} cho màn hình: ${exportConfig?.title || breadcrumb.title}.`)
     } catch (e) {
       flash(false, e?.message || 'Xuất tệp thất bại.')
@@ -256,7 +274,6 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
     }
   }
 
-  const ssoRegisterUrl = session?.ssoRegisterUrl || 'https://minisso.onrender.com/register'
   const ssoPortalUrl = session?.ssoPortalUrl || 'https://minisso.onrender.com/portal'
   const showCatalogTree = q ? filteredCatalogGroups.length > 0 : catalogOpen
   const showReportsTree = q ? filteredReports.length > 0 : reportsOpen
@@ -265,6 +282,16 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
     <div className="msv-shell">
       <header className="msv-topbar">
         <div className="row" style={{ gap: 8, flexWrap: 'nowrap', flexShrink: 0 }}>
+          <button
+            type="button"
+            className="msv-desktop-toggle"
+            onClick={() => setSidebarCollapsed(v => !v)}
+            title={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+            aria-label="Thu gọn hoặc mở rộng thanh điều hướng"
+            aria-pressed={sidebarCollapsed}
+          >
+            {sidebarCollapsed ? '☰' : '⇄'}
+          </button>
           <button
             type="button"
             className="msv-mobile-toggle"
@@ -291,26 +318,6 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
         <div className="msv-top-right">
           <button
             type="button"
-            className="msv-top-btn export"
-            disabled={!!exportBusy}
-            onClick={() => handleExport('xlsx')}
-            title={`Xuất Excel (.xlsx) · ${exportConfig?.title || breadcrumb.title}`}
-          >
-            <Icon name="order" size={14} />
-            <span>{exportBusy === 'xlsx' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}</span>
-          </button>
-          <button
-            type="button"
-            className="msv-top-btn export"
-            disabled={!!exportBusy}
-            onClick={() => handleExport('pdf')}
-            title={`In / Tải PDF · ${exportConfig?.title || breadcrumb.title}`}
-          >
-            <Icon name="printer" size={14} />
-            <span>{exportBusy === 'pdf' ? 'Đang tạo...' : 'In / Tải PDF'}</span>
-          </button>
-          <button
-            type="button"
             className="msv-top-btn"
             onClick={() => setCmdOpen(true)}
             title="Tìm nhanh phân hệ & báo cáo (Ctrl+K)"
@@ -331,16 +338,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
               </button>
               <button type="button" className="msv-sso-logout" onClick={onLogout}>Đăng xuất</button>
             </div>
-          ) : (
-            <>
-              <button type="button" className="msv-top-btn sso" onClick={onStartSsoLogin}>
-                Đăng nhập MiniSSO
-              </button>
-              <a className="msv-top-btn" href={ssoRegisterUrl} target="_blank" rel="noreferrer">
-                Đăng ký
-              </a>
-            </>
-          )}
+          ) : null}
         </div>
       </header>
 
@@ -349,15 +347,6 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
         <aside className={`msv-sidebar ${sidebarCollapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`}>
           <div className="msv-sidebar-head">
             <div className="msv-sidebar-title">Điều hướng Xưởng 3S</div>
-            <button
-              type="button"
-              className="msv-collapse-btn"
-              onClick={() => setSidebarCollapsed(v => !v)}
-              title={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-              aria-label="Thu gọn hoặc mở rộng thanh điều hướng"
-            >
-              {sidebarCollapsed ? '»' : '«'}
-            </button>
             <button
               type="button"
               className="msv-sidebar-close"
@@ -381,52 +370,78 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
             aria-label="Menu điều hướng duy nhất"
             onClick={(e) => { if (e.target.closest('a.msv-sublink')) setMobileNavOpen(false) }}
           >
-            {filteredTiers.map(group => (
-              <div key={group.tier}>
-                <div className="msv-subgroup-label">{group.tier}</div>
-                {group.items.map(it => (
-                  <NavLink
-                    key={it.to}
-                    to={it.to}
-                    end={it.end}
-                    className={() => `msv-sublink ${matchLinkActive(loc, it.to) ? 'active' : ''}`}
-                    title={it.label}
+            {filteredTiers.map(group => {
+              const key = `tier:${group.tier}`
+              const isOpen = isGroupOpen(key)
+              return (
+                <div key={group.tier}>
+                  <button
+                    type="button"
+                    className="msv-group-btn"
+                    aria-expanded={isOpen}
+                    onClick={() => toggleGroup(key)}
                   >
-                    <Icon name={it.icon} size={15} />
-                    <span className="msv-sublink-text">{it.label}</span>
-                  </NavLink>
-                ))}
-              </div>
-            ))}
+                    <span>{group.tier}</span>
+                    <span>{isOpen ? '▾' : '▸'}</span>
+                  </button>
+                  {isOpen && group.items.map(it => (
+                    <NavLink
+                      key={it.to}
+                      to={it.to}
+                      end={it.end}
+                      className={() => `msv-sublink ${matchLinkActive(loc, it.to) ? 'active' : ''}`}
+                      title={it.label}
+                    >
+                      <Icon name={it.icon} size={15} />
+                      <span className="msv-sublink-text">{it.label}</span>
+                    </NavLink>
+                  ))}
+                </div>
+              )
+            })}
 
             <button
               type="button"
               className="msv-sidebar-section-toggle"
+              aria-expanded={showCatalogTree}
               onClick={() => setCatalogOpen(v => !v)}
             >
               <span>Danh mục Master &amp; Phân hệ ({CATALOG_REGISTRY.length})</span>
               <span>{showCatalogTree ? '▾' : '▸'}</span>
             </button>
-            {showCatalogTree && filteredCatalogGroups.map(g => (
-              <div key={g.title}>
-                <div className="msv-subgroup-label">{g.title} ({g.items.length})</div>
-                {g.items.map(it => (
-                  <NavLink
-                    key={it.to}
-                    to={it.to}
-                    className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`}
-                    title={`${it.label} (${it.code})`}
+            {showCatalogTree && filteredCatalogGroups.map(g => {
+              const key = `cat:${g.title}`
+              const isOpen = isGroupOpen(key)
+              return (
+                <div key={g.title}>
+                  <button
+                    type="button"
+                    className="msv-group-btn"
+                    aria-expanded={isOpen}
+                    onClick={() => toggleGroup(key)}
                   >
-                    <Icon name={it.icon} size={15} />
-                    <span className="msv-sublink-text">{it.label}</span>
-                  </NavLink>
-                ))}
-              </div>
-            ))}
+                    <span>{g.title} ({g.items.length})</span>
+                    <span>{isOpen ? '▾' : '▸'}</span>
+                  </button>
+                  {isOpen && g.items.map(it => (
+                    <NavLink
+                      key={it.to}
+                      to={it.to}
+                      className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`}
+                      title={`${it.label} (${it.code})`}
+                    >
+                      <Icon name={it.icon} size={15} />
+                      <span className="msv-sublink-text">{it.label}</span>
+                    </NavLink>
+                  ))}
+                </div>
+              )
+            })}
 
             <button
               type="button"
               className="msv-sidebar-section-toggle"
+              aria-expanded={showReportsTree}
               onClick={() => setReportsOpen(v => !v)}
             >
               <span>Trung tâm Báo cáo ({REPORTS_CATALOG.length})</span>
@@ -477,6 +492,28 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
               <strong>{breadcrumb.title}</strong>
             </div>
             <div className="row">
+              {hasExport && exportConfig?.onExportExcel && (
+                <button
+                  type="button"
+                  className="btn ghost xs"
+                  disabled={!!exportBusy}
+                  onClick={() => handleExport('xlsx')}
+                  title={`Xuất Excel (.xlsx) · ${exportConfig?.title || breadcrumb.title}`}
+                >
+                  <Icon name="order" size={13} /> {exportBusy === 'xlsx' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}
+                </button>
+              )}
+              {hasExport && exportConfig?.onExportPdf && (
+                <button
+                  type="button"
+                  className="btn ghost xs"
+                  disabled={!!exportBusy}
+                  onClick={() => handleExport('pdf')}
+                  title={`In / Tải PDF · ${exportConfig?.title || breadcrumb.title}`}
+                >
+                  <Icon name="printer" size={13} /> {exportBusy === 'pdf' ? 'Đang tạo...' : 'In / Tải PDF'}
+                </button>
+              )}
               <NavLink to="/appointments" className="btn ghost xs">
                 <Icon name="calendar" size={13} /> Đặt hẹn
               </NavLink>
@@ -611,8 +648,11 @@ export default function App() {
     roles: [],
     ssoLoginUrl: '/api/auth/sso/login',
     ssoRegisterUrl: 'https://minisso.onrender.com/register',
-    ssoPortalUrl: 'https://minisso.onrender.com/portal'
+    ssoPortalUrl: 'https://minisso.onrender.com/portal',
+    checked: false
   })
+  const [ssoError] = useState(() => new URLSearchParams(window.location.search).get('sso_error') || '')
+  const loggingOut = useRef(false)
   const [flashMsg, setFlashMsg] = useState(null)
 
   const flash = useCallback((ok, text) => {
@@ -632,19 +672,18 @@ export default function App() {
         setSession(prev => ({ ...prev, ...data }))
       }
     } catch {}
+    setSession(prev => ({ ...prev, checked: true }))
   }, [])
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    const ssoErr = params.get('sso_error')
-    if (ssoErr) {
-      flash(false, `Đăng nhập tập trung MiniSSO chưa hoàn tất (${ssoErr}). Vui lòng thử lại.`)
+    if (params.has('sso_error')) {
       params.delete('sso_error')
       const clean = `${window.location.pathname}${params.toString() ? `?${params}` : ''}`
       window.history.replaceState({}, '', clean)
     }
     fetchSession()
-  }, [fetchSession, flash])
+  }, [fetchSession])
 
   const startSsoLogin = useCallback(() => {
     const returnTo = `${window.location.pathname}${window.location.search}`
@@ -654,6 +693,7 @@ export default function App() {
 
   const handleLogout = useCallback(async () => {
     let ssoLogoutUrl = null
+    loggingOut.current = true
     try {
       const res = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })
       const data = await res.json().catch(() => ({}))
@@ -661,7 +701,38 @@ export default function App() {
     } catch {}
     setSession(prev => ({ ...prev, authenticated: false, name: null, email: null, tenant: null, roles: [] }))
     if (ssoLogoutUrl) window.location.assign(ssoLogoutUrl)
+    else loggingOut.current = false
   }, [])
+
+  // Mọi route SPA đều yêu cầu MiniSSO (không có route công khai)
+  useEffect(() => {
+    if (session.checked && !session.authenticated && !ssoError && !loggingOut.current) {
+      startSsoLogin()
+    }
+  }, [session.checked, session.authenticated, ssoError, startSsoLogin])
+
+  if (!session.checked || (!session.authenticated && !ssoError)) {
+    return (
+      <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0f172a', color: '#e2e8f0', padding: 20, textAlign: 'center', fontSize: 15, fontWeight: 600 }}>
+        Đang đồng bộ phiên đăng nhập tập trung MiniSSO...
+      </div>
+    )
+  }
+
+  if (!session.authenticated) {
+    return (
+      <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0f172a', padding: 20 }}>
+        <div style={{ background: '#fff', borderRadius: 16, padding: 28, width: '100%', maxWidth: 440, textAlign: 'center', display: 'grid', gap: 14 }}>
+          <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800 }}>Hyundai Service Pro</h2>
+          <p className="muted" style={{ margin: 0 }}>
+            Đăng nhập tập trung MiniSSO chưa hoàn tất ({ssoError}). Vui lòng thử lại.
+          </p>
+          <button type="button" className="btn" onClick={startSsoLogin}>Đăng nhập tập trung qua MiniSSO</button>
+          <a href="https://minisso.onrender.com/register" target="_blank" rel="noreferrer">Đăng ký tài khoản mới</a>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <VinaPageExportProvider>
