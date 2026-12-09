@@ -3,9 +3,10 @@
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { api, downloadCsv, exportTablePdf, exportTableXlsx } from '../api'
+import { api, exportTablePdf, exportTableXlsx } from '../api'
 import { CATALOG_REGISTRY } from '../data/catalogRegistry'
 import { Flash, Modal, Pager, PickerField, StatusBadge, getPropCI } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui'
 
 function detectPickerType(fieldName = '') {
   const n = fieldName.toLowerCase()
@@ -55,8 +56,6 @@ export default function GenericModulePage() {
 
   useEffect(() => { load(page, filters, pageSize) }, [mod?.id, page, pageSize])
 
-  if (!mod) return <div className="card">Không tìm thấy phân hệ.</div>
-
   const cols = useMemo(() => {
     if (rows.length > 0) {
       return Object.keys(rows[0]).filter(k => {
@@ -65,13 +64,35 @@ export default function GenericModulePage() {
         return !['orgId', 'logLUDateTime', 'logLUBy', 'networkID'].includes(k)
       })
     }
-    return mod.fields.map(f => f.name)
+    return mod ? mod.fields.map(f => f.name) : []
   }, [rows, mod])
 
   const getColLabel = (c) => {
-    const fMeta = mod.fields.find(f => f.name.toLowerCase() === c.toLowerCase() || (f.csName && f.csName.toLowerCase() === c.toLowerCase()))
+    const fMeta = mod?.fields?.find(f => f.name.toLowerCase() === c.toLowerCase() || (f.csName && f.csName.toLowerCase() === c.toLowerCase()))
     return fMeta?.label || c
   }
+
+  const modExport = useMemo(() => ({
+    title: mod ? `${mod.title} (${mod.code})` : 'Danh mục Master',
+    fileNameBase: mod?.code || 'MiniService-DanhMuc',
+    onExportExcel: () => exportTableXlsx({
+      title: mod?.title || 'Danh mục',
+      sheetName: mod?.code || 'DanhMuc',
+      fileName: mod?.code || 'DanhMuc',
+      columns: cols.map(getColLabel),
+      rows: rows.map(r => cols.map(c => r[c]))
+    }),
+    onExportPdf: () => exportTablePdf({
+      title: mod?.title || 'Danh mục',
+      sheetName: mod?.code || 'DanhMuc',
+      fileName: mod?.code || 'DanhMuc',
+      columns: cols.map(getColLabel),
+      rows: rows.map(r => cols.map(c => r[c]))
+    })
+  }), [mod, cols, rows])
+  useVinaPageExport(modExport, [modExport])
+
+  if (!mod) return <div className="card">Không tìm thấy phân hệ.</div>
 
   const getRowKey = (row) => {
     const val = getPropCI(row, mod.keyParam)
@@ -113,33 +134,6 @@ export default function GenericModulePage() {
           <div className="muted">Phân hệ: {mod.group} · Bấm vào dòng bất kỳ để xem chi tiết đầy đủ</div>
         </div>
         <div className="row">
-          <button
-            type="button"
-            className="btn ghost sm"
-            onClick={() => exportTableXlsx({
-              title: mod.title,
-              sheetName: mod.code || 'DanhMuc',
-              fileName: mod.code || 'DanhMuc',
-              columns: cols.map(getColLabel),
-              rows: rows.map(r => cols.map(c => r[c]))
-            }).catch(e => flash(false, e.message))}
-          >
-            Xuất Excel (.xlsx)
-          </button>
-          <button
-            type="button"
-            className="btn ghost sm"
-            onClick={() => exportTablePdf({
-              title: mod.title,
-              sheetName: mod.code || 'DanhMuc',
-              fileName: mod.code || 'DanhMuc',
-              columns: cols.map(getColLabel),
-              rows: rows.map(r => cols.map(c => r[c]))
-            }).catch(e => flash(false, e.message))}
-          >
-            Tải PDF
-          </button>
-          {mod.exportPath && <button className="btn ghost sm" onClick={() => downloadCsv(mod.exportPath, filters)}>Xuất CSV</button>}
           {canCreate && (
             <button className="btn sm" onClick={() => {
               const init = {}

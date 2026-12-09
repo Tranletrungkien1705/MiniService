@@ -69,20 +69,16 @@ body {
 .msv-brand-name { font-size: 14px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; white-space: nowrap; }
 .msv-brand-sub { font-size: 10px; color: rgba(255,255,255,0.8); font-weight: 500; white-space: nowrap; }
 
-.msv-top-tabs { display: flex; align-items: stretch; gap: 2px; height: 100%; overflow-x: auto; flex: 1; min-width: 0; padding: 0 4px; scrollbar-width: none; }
-.msv-top-tabs::-webkit-scrollbar { display: none; }
-.msv-top-tab {
-  border: none; background: transparent; color: rgba(255,255,255,0.86);
-  padding: 0 9px; font-family: inherit; font-size: 12.5px; font-weight: 600;
-  cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
-  position: relative; transition: color .14s, background .14s; flex-shrink: 0;
+.msv-top-context { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 0 10px; overflow: hidden; }
+.msv-top-crumb-group { font-size: 12px; color: rgba(255,255,255,0.75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.msv-top-crumb-page { font-size: 13px; color: #fff; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.msv-sidebar-section-toggle {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  border: none; background: #f8fafc; color: var(--brand); font-family: inherit;
+  font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em;
+  padding: 7px 10px; border-radius: 7px; cursor: pointer; margin: 6px 0 3px; text-align: left;
 }
-.msv-top-tab:hover { color: #fff; background: rgba(255,255,255,0.1); }
-.msv-top-tab.active { color: #fff; font-weight: 700; }
-.msv-top-tab.active::after {
-  content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; height: 3px;
-  background: #ffffff; border-radius: 3px 3px 0 0;
-}
+.msv-sidebar-section-toggle:hover { background: var(--brand-soft); }
 
 .msv-top-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .msv-top-btn {
@@ -92,6 +88,13 @@ body {
   text-decoration: none; transition: background .14s; white-space: nowrap;
 }
 .msv-top-btn:hover { background: rgba(255,255,255,0.22); }
+.msv-top-btn.export { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.36); }
+.msv-top-btn.sso { background: #ffffff; color: var(--brand); border-color: #ffffff; font-weight: 700; }
+.msv-top-btn.sso:hover { background: #f0f9ff; color: var(--brand-hover); }
+.msv-sso-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 6px 3px 9px; border-radius: 999px; background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28); font-size: 12px; font-weight: 600; color: #fff; white-space: nowrap; }
+.msv-sso-tenant { padding: 1px 6px; border-radius: 999px; background: rgba(255,255,255,0.22); font-size: 11px; font-weight: 700; }
+.msv-sso-logout { border: none; background: rgba(15,23,42,0.22); color: #fff; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; cursor: pointer; font-family: inherit; }
+.msv-sso-logout:hover { background: rgba(15,23,42,0.38); }
 .msv-dealer-badge {
   display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px;
   border-radius: 8px; border: 1px solid rgba(255,255,255,0.22); background: rgba(7, 89, 133, 0.55);
@@ -100,7 +103,6 @@ body {
 .msv-kbd { font-family: 'JetBrains Mono', monospace; font-size: 10px; padding: 1px 4px; border-radius: 4px; background: rgba(0,0,0,0.22); color: #fff; }
 @media (max-width: 1200px) {
   .msv-brand-sub, .msv-kbd { display: none; }
-  .msv-top-tab { padding: 0 7px; font-size: 12px; }
 }
 
 .msv-body { display: flex; flex: 1; min-height: calc(100vh - 56px); }
@@ -122,6 +124,7 @@ body {
   border-radius: 7px; display: grid; place-items: center; cursor: pointer; flex-shrink: 0;
 }
 .msv-collapse-btn:hover { background: var(--brand-soft); border-color: var(--brand-border); }
+.msv-sidebar-close { display: none; border: 1px solid var(--border); background: #f1f5f9; color: var(--text); width: 30px; height: 30px; border-radius: 7px; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; font-size: 14px; }
 
 .msv-sidebar-search { padding: 10px 12px 4px; }
 .msv-sidebar-search input {
@@ -251,6 +254,7 @@ tbody tr.clickable { cursor: pointer; }
 .modal-bg { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 60; }
 .modal-bg.top { z-index: 80; }
 .modal { background: #fff; border-radius: var(--radius-lg); width: min(640px, 100%); max-height: 90vh; display: flex; flex-direction: column; box-shadow: var(--shadow-lg); border: 1px solid var(--border); overflow: hidden; }
+.modal.sm { width: min(460px, 100%); }
 .modal.wide { width: min(900px, 100%); }
 .modal.xl { width: min(1160px, 100%); }
 .modal-head { padding: 15px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #fafbfd; }
@@ -338,6 +342,8 @@ tbody tr.clickable:hover { background: #f0f9ff; }
 
 @media (max-width: 1024px) {
   .msv-mobile-toggle { display: inline-flex; }
+  .msv-collapse-btn { display: none; }
+  .msv-sidebar-close { display: inline-flex; }
   .msv-sidebar {
     position: fixed; top: 0; left: 0; bottom: 0; height: 100vh;
     width: min(290px, 84vw); min-width: 0; z-index: 1200;
@@ -355,8 +361,8 @@ tbody tr.clickable:hover { background: #f0f9ff; }
 @media (max-width: 768px) {
   .msv-shell, .msv-body, .msv-main, .content-body, .content { min-width: 0; max-width: 100%; overflow-x: clip; }
   .msv-topbar { height: auto; min-height: 54px; padding: 8px 12px; flex-wrap: wrap; row-gap: 6px; }
-  .msv-top-tabs { order: 3; flex: 1 1 100%; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
-  .msv-top-btn span:not(.msv-kbd), .msv-dealer-badge { display: none; }
+  .msv-top-context, .msv-dealer-badge { display: none; }
+  .msv-top-right { margin-left: auto; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
   .msv-subbar { padding: 10px 12px; }
   .content-body, .content { padding: 12px; }
   .kpi-grid, .kpi-mini-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

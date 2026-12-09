@@ -1,10 +1,11 @@
 /**
  * WarrantyPage.jsx — Quản lý Báo cáo Bảo hành Đại lý & Nhà phân phối (Ser_ROWarrantyReport).
  */
-import React, { useEffect, useState } from 'react'
-import { api, downloadCsv, downloadExportFile, exportTablePdf, fmtDateTime, fmtMoney } from '../api'
+import React, { useEffect, useMemo, useState } from 'react'
+import { api, downloadExportFile, exportTablePdf, fmtDateTime, fmtMoney } from '../api'
 import { WorkflowStepper } from '../components/EnterprisePrimitives'
 import { Flash, Modal, Pager, PickerField, StatusBadge, getPropCI } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui'
 
 const WARRANTY_STEPS = [
   'Khởi tạo (PEND)',
@@ -132,6 +133,33 @@ export default function WarrantyPage() {
     } catch (e) { flash(false, e.message) }
   }
 
+  const warrantyExport = useMemo(() => ({
+    title: 'Báo cáo Bảo hành Đại lý & Nhà phân phối',
+    fileNameBase: 'MiniService-BaoCaoBaoHanh',
+    onExportExcel: () => downloadExportFile('/export/warranty.xlsx', {
+      dealerCode: filter.dealerCode,
+      plateNo: filter.plateNo,
+      frameNo: filter.frameNo
+    }, 'BaoCaoBaoHanh.xlsx'),
+    onExportPdf: () => exportTablePdf({
+      title: 'Danh sách Báo cáo Bảo hành',
+      sheetName: 'BaoCaoBaoHanh',
+      fileName: 'BaoCaoBaoHanh',
+      columns: ['ID', 'Số BCBH', 'Số RO', 'Biển số', 'Số khung (VIN)', 'Loại BH', 'Tổng tiền', 'Trạng thái'],
+      rows: rows.map(r => [
+        r.rowID,
+        r.rowNo || '',
+        r.roNo || '',
+        r.plateNo || '',
+        r.frameNo || '',
+        r.rowTypeName || r.rowTypeCode || '',
+        r.totalAmount ?? 0,
+        r.warrantyStatus || ''
+      ])
+    })
+  }), [filter.dealerCode, filter.plateNo, filter.frameNo, rows])
+  useVinaPageExport(warrantyExport, [warrantyExport])
+
   return (
     <div>
       <div className="card">
@@ -141,40 +169,6 @@ export default function WarrantyPage() {
             <div className="muted">Chọn Lệnh RO &amp; Phụ tùng lỗi · Quy trình Đại lý → Gửi NPP → NPP Xác nhận → Chấp nhận / Hoàn lại</div>
           </div>
           <div className="row">
-            <button
-              type="button"
-              className="btn ghost sm"
-              onClick={() => downloadExportFile('/export/warranty.xlsx', {
-                dealerCode: filter.dealerCode,
-                plateNo: filter.plateNo,
-                frameNo: filter.frameNo
-              }, 'BaoCaoBaoHanh.xlsx').catch(e => flash(false, e.message))}
-            >
-              Xuất Excel Bảo hành (.xlsx)
-            </button>
-            <button
-              type="button"
-              className="btn ghost sm"
-              onClick={() => exportTablePdf({
-                title: 'Danh sách Báo cáo Bảo hành',
-                sheetName: 'BaoCaoBaoHanh',
-                fileName: 'BaoCaoBaoHanh',
-                columns: ['ID', 'Số BCBH', 'Số RO', 'Biển số', 'Số khung (VIN)', 'Loại BH', 'Tổng tiền', 'Trạng thái'],
-                rows: rows.map(r => [
-                  r.rowID,
-                  r.rowNo || '',
-                  r.roNo || '',
-                  r.plateNo || '',
-                  r.frameNo || '',
-                  r.rowTypeName || r.rowTypeCode || '',
-                  r.totalAmount ?? 0,
-                  r.warrantyStatus || ''
-                ])
-              }).catch(e => flash(false, e.message))}
-            >
-              Tải PDF
-            </button>
-            <button className="btn ghost sm" onClick={() => downloadCsv('/ser-ro-warranty-report/export-dl', filter)}>Xuất CSV</button>
             <button className="btn sm" onClick={() => setShowCreate(true)}>+ Lập Báo cáo Bảo hành</button>
           </div>
         </div>

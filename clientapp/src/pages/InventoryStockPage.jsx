@@ -1,10 +1,11 @@
 /**
  * InventoryStockPage.jsx — Quản lý Nhập kho, Xuất kho & Tồn kho Phụ tùng.
  */
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { api, downloadCsv, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, getSession } from '../api'
+import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, getSession } from '../api'
 import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge, getPropCI } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui'
 
 export default function InventoryStockPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -33,28 +34,6 @@ export default function InventoryStockPage() {
     setSearchParams(next, { replace: true })
   }
 
-  const exportPartsStock = async (kind) => {
-    try {
-      const res = await api.partsSearch({ isActive: '1', ft_PageIndex: 0, ft_PageSize: 500 })
-      const list = res.items || []
-      const payload = {
-        title: 'Danh mục & Tồn kho Phụ tùng',
-        sheetName: 'TonKhoPhuTung',
-        fileName: 'TonKhoPhuTung',
-        columns: ['ID', 'Mã PT', 'Tên phụ tùng', 'ĐVT', 'Giá bán', 'VAT %', 'Tồn kho', 'Định mức', 'Trạng thái'],
-        rows: list.map(p => [
-          p.partID, p.partCode || '', p.vieName || '', p.unit || '',
-          p.price ?? 0, p.vat ?? 0, p.quantity ?? p.qty ?? 0, p.minQuantity ?? 0,
-          p.isActive === '1' ? 'Hoạt động' : 'Ngưng'
-        ])
-      }
-      if (kind === 'xlsx') await exportTableXlsx(payload)
-      else await exportTablePdf(payload)
-    } catch (e) {
-      alert(e.message)
-    }
-  }
-
   return (
     <div>
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
@@ -62,10 +41,6 @@ export default function InventoryStockPage() {
           <button className={`tab-btn ${tab === 'stockin' ? 'active' : ''}`} onClick={() => setTab('stockin')}>1. Nhập kho phụ tùng</button>
           <button className={`tab-btn ${tab === 'stockout' ? 'active' : ''}`} onClick={() => setTab('stockout')}>2. Xuất kho phụ tùng</button>
           <button className={`tab-btn ${tab === 'parts' ? 'active' : ''}`} onClick={() => setTab('parts')}>3. Tồn kho &amp; Danh mục Phụ tùng</button>
-        </div>
-        <div className="row" style={{ gap: 6 }}>
-          <button type="button" className="btn ghost sm" onClick={() => exportPartsStock('xlsx')}>Xuất Excel Tồn kho (.xlsx)</button>
-          <button type="button" className="btn ghost sm" onClick={() => exportPartsStock('pdf')}>Tải PDF</button>
         </div>
       </div>
       {tab === 'stockin' && <StockInTab />}
@@ -104,6 +79,26 @@ function StockInTab() {
   }
   useEffect(() => { load(filter) }, [filter.ft_PageIndex, filter.ft_PageSize])
 
+  const stockInExport = useMemo(() => ({
+    title: 'Phiếu Nhập kho Phụ tùng',
+    fileNameBase: 'MiniService-PhieuNhapKho',
+    onExportExcel: () => exportTableXlsx({
+      title: 'Danh sách Phiếu Nhập kho Phụ tùng',
+      sheetName: 'PhieuNhapKho',
+      fileName: 'MiniService-PhieuNhapKho',
+      columns: ['ID', 'Số phiếu', 'NCC', 'Ngày nhập', 'Tổng sau VAT', 'Trạng thái'],
+      rows: rows.map(r => [r.stockInID, r.stockInNo || '', `${r.supplierID || ''}${r.supplierName ? ` · ${r.supplierName}` : ''}`, fmtDate(r.stockInDate), r.totalAfterTax ?? 0, r.statusText || r.status || ''])
+    }),
+    onExportPdf: () => exportTablePdf({
+      title: 'DANH SÁCH PHIẾU NHẬP KHO PHỤ TÙNG',
+      sheetName: 'PhieuNhapKho',
+      fileName: 'MiniService-PhieuNhapKho',
+      columns: ['ID', 'Số phiếu', 'NCC', 'Ngày nhập', 'Tổng sau VAT', 'Trạng thái'],
+      rows: rows.map(r => [r.stockInID, r.stockInNo || '', `${r.supplierID || ''}${r.supplierName ? ` · ${r.supplierName}` : ''}`, fmtDate(r.stockInDate), fmtMoney(r.totalAfterTax), r.statusText || r.status || ''])
+    })
+  }), [rows])
+  useVinaPageExport(stockInExport, [stockInExport])
+
   return (
     <div className="card">
       <div className="card-header">
@@ -112,7 +107,6 @@ function StockInTab() {
           <div className="muted">Chọn Nhà cung cấp &amp; nhiều Phụ tùng · Tính VAT tự động · Duyệt Thực hiện → Hoàn tất để cộng tồn kho</div>
         </div>
         <div className="row">
-          <button className="btn ghost sm" onClick={() => downloadCsv('/ser-inv-stockin/export-dl', filter)}>Xuất CSV</button>
           <button className="btn sm" onClick={() => setShowCreate(true)}>+ Tạo Phiếu Nhập kho</button>
         </div>
       </div>
@@ -384,6 +378,26 @@ function StockOutTab({ initialStockOutOrderId, initialStockOutId, onHandledDeepL
     }
   }, [initialStockOutOrderId, initialStockOutId])
 
+  const stockOutExport = useMemo(() => ({
+    title: 'Phiếu Xuất kho Phụ tùng',
+    fileNameBase: 'MiniService-PhieuXuatKho',
+    onExportExcel: () => exportTableXlsx({
+      title: 'Danh sách Phiếu Xuất kho Phụ tùng',
+      sheetName: 'PhieuXuatKho',
+      fileName: 'MiniService-PhieuXuatKho',
+      columns: ['ID', 'Số phiếu xuất', 'Loại xuất', 'RO / Nguồn', 'Biển số', 'Khách hàng', 'Tổng tiền', 'Trạng thái'],
+      rows: rows.map(r => [r.stockOutID, r.stockOutNo || '', r.stockOutTypeText || '', r.roNo || r.quoteNo || r.stockOutOrderNo || '', r.plateNo || '', r.cusName || '', r.totalAmount ?? 0, r.statusText || r.status || ''])
+    }),
+    onExportPdf: () => exportTablePdf({
+      title: 'DANH SÁCH PHIẾU XUẤT KHO PHỤ TÙNG',
+      sheetName: 'PhieuXuatKho',
+      fileName: 'MiniService-PhieuXuatKho',
+      columns: ['ID', 'Số phiếu xuất', 'Loại / Nguồn', 'Biển số / KH', 'Tổng tiền', 'Trạng thái'],
+      rows: rows.map(r => [r.stockOutID, r.stockOutNo || '', `${r.stockOutTypeText || ''} (${r.roNo || r.quoteNo || r.stockOutOrderNo || '—'})`, `${r.plateNo || '—'} · ${r.cusName || ''}`, fmtMoney(r.totalAmount), r.statusText || r.status || ''])
+    })
+  }), [rows])
+  useVinaPageExport(stockOutExport, [stockOutExport])
+
   return (
     <div className="card">
       <div className="card-header">
@@ -392,7 +406,6 @@ function StockOutTab({ initialStockOutOrderId, initialStockOutId, onHandledDeepL
           <div className="muted">Chọn Lệnh xuất kho (từ RO) hoặc Báo giá · Xuất đa dòng · Hoàn tất để trừ tồn kho thực tế</div>
         </div>
         <div className="row">
-          <button className="btn ghost sm" onClick={() => downloadCsv('/ser-inv-stockout/export-dl', filter)}>Xuất CSV</button>
           <button className="btn sm" onClick={() => setCreateModal({ initialOrderId: '' })}>+ Tạo Phiếu Xuất kho</button>
         </div>
       </div>
@@ -663,6 +676,34 @@ function PartsTab() {
   }
   useEffect(() => { load(filter) }, [filter.ft_PageIndex, filter.ft_PageSize])
 
+  const partsExport = useMemo(() => ({
+    title: 'Danh mục & Tồn kho Phụ tùng',
+    fileNameBase: 'TonKhoPhuTung',
+    onExportExcel: () => exportTableXlsx({
+      title: 'Danh mục & Tồn kho Phụ tùng',
+      sheetName: 'TonKhoPhuTung',
+      fileName: 'TonKhoPhuTung',
+      columns: ['ID', 'Mã PT', 'Tên tiếng Việt', 'ĐVT', 'Giá bán', 'VAT %', 'Tồn kho', 'Định mức', 'Trạng thái'],
+      rows: rows.map(p => [
+        p.partID, p.partCode || '', p.vieName || '', p.unit || '',
+        p.price ?? 0, p.vat ?? 0, p.quantity ?? p.qty ?? 0, p.minQuantity ?? 0,
+        p.isActive === '1' ? 'Hoạt động' : 'Ngưng'
+      ])
+    }),
+    onExportPdf: () => exportTablePdf({
+      title: 'Danh mục & Tồn kho Phụ tùng',
+      sheetName: 'TonKhoPhuTung',
+      fileName: 'TonKhoPhuTung',
+      columns: ['ID', 'Mã PT', 'Tên tiếng Việt', 'ĐVT', 'Giá bán', 'VAT %', 'Tồn kho', 'Định mức', 'Trạng thái'],
+      rows: rows.map(p => [
+        p.partID, p.partCode || '', p.vieName || '', p.unit || '',
+        p.price ?? 0, p.vat ?? 0, p.quantity ?? p.qty ?? 0, p.minQuantity ?? 0,
+        p.isActive === '1' ? 'Hoạt động' : 'Ngưng'
+      ])
+    })
+  }), [rows])
+  useVinaPageExport(partsExport, [partsExport])
+
   return (
     <div className="card">
       <div className="card-header">
@@ -671,40 +712,6 @@ function PartsTab() {
           <div className="muted">Tra cứu mã phụ tùng, đơn giá bán, giá vốn, định mức tồn kho · Bấm dòng để xem &amp; cập nhật chi tiết</div>
         </div>
         <div className="row">
-          <button
-            type="button"
-            className="btn ghost sm"
-            onClick={() => exportTableXlsx({
-              title: 'Danh mục & Tồn kho Phụ tùng',
-              sheetName: 'TonKhoPhuTung',
-              fileName: 'TonKhoPhuTung',
-              columns: ['ID', 'Mã PT', 'Tên tiếng Việt', 'ĐVT', 'Giá bán', 'VAT %', 'Tồn kho', 'Định mức', 'Trạng thái'],
-              rows: rows.map(p => [
-                p.partID, p.partCode || '', p.vieName || '', p.unit || '',
-                p.price ?? 0, p.vat ?? 0, p.quantity ?? p.qty ?? 0, p.minQuantity ?? 0,
-                p.isActive === '1' ? 'Hoạt động' : 'Ngưng'
-              ])
-            }).catch(e => flash(false, e.message))}
-          >
-            Xuất Excel Tồn kho (.xlsx)
-          </button>
-          <button
-            type="button"
-            className="btn ghost sm"
-            onClick={() => exportTablePdf({
-              title: 'Danh mục & Tồn kho Phụ tùng',
-              sheetName: 'TonKhoPhuTung',
-              fileName: 'TonKhoPhuTung',
-              columns: ['ID', 'Mã PT', 'Tên tiếng Việt', 'ĐVT', 'Giá bán', 'VAT %', 'Tồn kho', 'Định mức', 'Trạng thái'],
-              rows: rows.map(p => [
-                p.partID, p.partCode || '', p.vieName || '', p.unit || '',
-                p.price ?? 0, p.vat ?? 0, p.quantity ?? p.qty ?? 0, p.minQuantity ?? 0,
-                p.isActive === '1' ? 'Hoạt động' : 'Ngưng'
-              ])
-            }).catch(e => flash(false, e.message))}
-          >
-            Tải PDF
-          </button>
           <button className="btn sm" onClick={() => setModal({
             mode: 'create',
             data: {

@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, downloadExportFile, fmtMoney, fmtNum, getSession } from '../api'
 import { EnterpriseBarChart, Icon } from '../components/EnterprisePrimitives'
 import { Flash, Pager, PickerField, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui'
 
 export default function WorkshopBiPage() {
   const sess = getSession()
@@ -41,6 +42,14 @@ export default function WorkshopBiPage() {
   const baySlice = bays.slice((bayPage - 1) * bayPageSize, bayPage * bayPageSize)
   const war = data?.warranty || {}
 
+  const biExport = useMemo(() => ({
+    title: 'BI Công suất Xưởng, Hiệu suất KTV & Thu hồi Bảo hành',
+    fileNameBase: 'MiniService-Workshop-BI',
+    onExportExcel: () => downloadExportFile('/export/workshop-bi.xlsx', { dealerCode }, 'MiniService_Workshop_BI.xlsx'),
+    onExportPdf: () => downloadExportFile('/export/workshop-bi.pdf', { dealerCode }, 'MiniService_Workshop_BI.pdf')
+  }), [dealerCode])
+  useVinaPageExport(biExport, [biExport])
+
   return (
     <div>
       <div className="card">
@@ -52,32 +61,6 @@ export default function WorkshopBiPage() {
             </div>
           </div>
           <div className="row" style={{ alignItems: 'flex-end' }}>
-            <button
-              type="button"
-              className="btn ghost sm"
-              disabled={!!exporting}
-              onClick={async () => {
-                setErr(''); setExporting('xlsx')
-                try { await downloadExportFile('/export/workshop-bi.xlsx', { dealerCode }, 'MiniService_Workshop_BI.xlsx') }
-                catch (e) { setErr(e.message) }
-                finally { setExporting('') }
-              }}
-            >
-              <Icon name="order" size={14} /> {exporting === 'xlsx' ? 'Đang xuất...' : 'Xuất Excel BI (.xlsx)'}
-            </button>
-            <button
-              type="button"
-              className="btn ghost sm"
-              disabled={!!exporting}
-              onClick={async () => {
-                setErr(''); setExporting('pdf')
-                try { await downloadExportFile('/export/workshop-bi.pdf', { dealerCode }, 'MiniService_Workshop_BI.pdf') }
-                catch (e) { setErr(e.message) }
-                finally { setExporting('') }
-              }}
-            >
-              <Icon name="printer" size={14} /> {exporting === 'pdf' ? 'Đang tạo...' : 'Tải PDF BI (.pdf)'}
-            </button>
             <div style={{ minWidth: 200 }}>
               <PickerField label="Phạm vi Đại lý" type="dealer" value={dealerCode} onChange={setDealerCode} />
             </div>

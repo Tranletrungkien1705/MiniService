@@ -1,10 +1,11 @@
 /**
  * AppointmentsPage.jsx — Quản lý Lịch hẹn Dịch vụ & Phân bổ Khoang sửa chữa.
  */
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, downloadCsv, fmtDate, getSession, addDaysIso } from '../api'
+import { api, exportTablePdf, exportTableXlsx, fmtDate, getSession, addDaysIso } from '../api'
 import { Flash, Modal, Pager, PickerField, PopupPickerModal, getPropCI } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui'
 
 const APP_STATUS_META = {
   '1': { css: 'warning', label: 'Chờ xác nhận' },
@@ -77,6 +78,26 @@ export default function AppointmentsPage() {
 
   const st = String(detail?.ser_App?.appStatus ?? '')
 
+  const appExport = useMemo(() => ({
+    title: 'Đặt hẹn Dịch vụ & Phân bổ Khoang',
+    fileNameBase: 'MiniService-LichHenDichVu',
+    onExportExcel: () => exportTableXlsx({
+      title: 'Danh sách Lịch hẹn Dịch vụ',
+      sheetName: 'LichHenDichVu',
+      fileName: 'MiniService-LichHenDichVu',
+      columns: ['ID', 'Số hẹn', 'Biển số', 'Khách hàng', 'Ngày hẹn', 'Giờ hẹn', 'Khoang', 'Loại hẹn', 'Trạng thái'],
+      rows: rows.map(r => [r.appId, r.appNo || '', r.plateNo || '', r.cusName || '', fmtDate(r.appDateTimeFrom), r.appTimeFrom || '', r.cavityName || r.cavityID || '', r.appTypeName || r.appTypeCode || '', APP_STATUS_META[String(r.appStatus ?? '')]?.label || r.appStatus || ''])
+    }),
+    onExportPdf: () => exportTablePdf({
+      title: 'Danh sách Đặt hẹn Dịch vụ & Phân bổ Khoang',
+      sheetName: 'LichHenDichVu',
+      fileName: 'MiniService-LichHenDichVu',
+      columns: ['Số hẹn', 'Biển số', 'Khách hàng', 'Thời gian hẹn', 'Khoang', 'Loại', 'Trạng thái'],
+      rows: rows.map(r => [r.appNo || '', r.plateNo || '', r.cusName || '', `${fmtDate(r.appDateTimeFrom)} ${r.appTimeFrom || ''}`, r.cavityName || r.cavityID || '—', r.appTypeName || r.appTypeCode || '—', APP_STATUS_META[String(r.appStatus ?? '')]?.label || r.appStatus || ''])
+    })
+  }), [rows])
+  useVinaPageExport(appExport, [appExport])
+
   return (
     <div>
       <div className="card">
@@ -86,7 +107,6 @@ export default function AppointmentsPage() {
             <div className="muted">Tiếp nhận lịch hẹn · Chọn Khách hàng, Xe, Khoang sửa chữa, Công việc &amp; Phụ tùng dự kiến · Chuyển thẳng sang Lệnh RO</div>
           </div>
           <div className="row">
-            <button className="btn ghost sm" onClick={() => downloadCsv('/ser-app/export-dl', filter)}>Xuất CSV</button>
             <button className="btn sm" onClick={() => setShowCreate(true)}>+ Tạo lịch hẹn mới</button>
           </div>
         </div>

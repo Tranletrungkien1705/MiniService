@@ -1,10 +1,11 @@
 /**
  * CustomersCarsPage.jsx — Quản lý hồ sơ Khách hàng & Xe dịch vụ.
  */
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, downloadCsv, fmtDate, fmtMoney, fmtNum, getSession } from '../api'
+import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, fmtNum, getSession } from '../api'
 import { Flash, Modal, Pager, PickerField, StatusBadge, getPropCI } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui'
 
 export default function CustomersCarsPage() {
   const sess = getSession()
@@ -60,6 +61,26 @@ export default function CustomersCarsPage() {
     navigate('/repair-orders', { state: { fromCustomerCar: row } })
   }
 
+  const cusCarExport = useMemo(() => ({
+    title: 'Hồ sơ Khách hàng & Xe dịch vụ',
+    fileNameBase: 'MiniService-KhachHang-Xe',
+    onExportExcel: () => exportTableXlsx({
+      title: 'Danh bạ Khách hàng & Xe dịch vụ',
+      sheetName: 'KhachHangXe',
+      fileName: 'MiniService-KhachHang-Xe',
+      columns: ['Mã KH', 'Khách hàng', 'SĐT', 'Biển số', 'Số khung (VIN)', 'Model', 'Đại lý', 'Địa chỉ', 'Trạng thái'],
+      rows: rows.map(r => [r.cusID, r.cusName || '', r.mobile || r.tel || '', r.plateNo || '', r.frameNo || '', r.modelName || r.modelID || '', r.dealerCode || '', r.address || '', r.isActive === '1' ? 'Hoạt động' : 'Khóa'])
+    }),
+    onExportPdf: () => exportTablePdf({
+      title: 'Danh bạ Khách hàng & Xe dịch vụ',
+      sheetName: 'KhachHangXe',
+      fileName: 'MiniService-KhachHang-Xe',
+      columns: ['Mã KH', 'Khách hàng', 'SĐT', 'Biển số', 'Số khung (VIN)', 'Model', 'Đại lý'],
+      rows: rows.map(r => [r.cusID, r.cusName || '', r.mobile || r.tel || '—', r.plateNo || '—', r.frameNo || '—', r.modelName || r.modelID || '—', r.dealerCode || ''])
+    })
+  }), [rows])
+  useVinaPageExport(cusCarExport, [cusCarExport])
+
   return (
     <div>
       <div className="card">
@@ -69,7 +90,6 @@ export default function CustomersCarsPage() {
             <div className="muted">Quản lý hồ sơ Khách hàng, Xe, Biển số / VIN, Công nợ &amp; Lịch sử sửa chữa</div>
           </div>
           <div className="row">
-            <button className="btn ghost sm" onClick={() => downloadCsv('/ser-customer/customer-car/export-dl', filter)}>Xuất CSV</button>
             <button className="btn ghost sm" onClick={() => setCarModal({
               mode: 'create',
               data: { cusID: '', dealerCode: sess?.dealerCode || 'VNN054', plateNo: '', frameNo: '', engineNo: '', modelID: 'ACCENT', modelName: 'Hyundai Accent', tradeMarkCode: 'HYUNDAI', tradeMarkName: 'Hyundai', productYear: 2024, currentKm: 10000, colorCode: 'TRANG', flagPlateNo: '1', isActive: '1' }

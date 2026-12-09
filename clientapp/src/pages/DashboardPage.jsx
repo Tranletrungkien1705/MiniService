@@ -8,7 +8,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api, downloadExportFile, fmtMoney, fmtNum, getSession } from '../api'
 import { EnterpriseBarChart, EnterpriseDonutChart, Icon, SkeletonRows } from '../components/EnterprisePrimitives'
 import { Flash, Modal, PickerField, StatusBadge } from '../components/UiKit'
-import { VinaWorkflowMap } from '../vinacore-ui'
+import { VinaWorkflowMap, useVinaPageExport } from '../vinacore-ui'
 
 /**
  * Chuẩn hóa mã trạng thái RO về 6 giai đoạn pipeline chuẩn trên biểu đồ Donut.
@@ -122,6 +122,14 @@ export default function DashboardPage() {
 
   const monthRow = listD.find(x => x.type === 'MONTH')
   const monthRevenue = monthRow?.totalAmount ?? summary?.revenueMonth ?? 0
+
+  const dashExport = useMemo(() => ({
+    title: 'Điều hành Xưởng Dịch vụ 3S',
+    fileNameBase: 'MiniService-BaoCao-TongHop',
+    onExportExcel: () => downloadExportFile('/export/ro.xlsx', { dealerCode }, 'MiniService-LenhSuaChua.xlsx'),
+    onExportPdf: () => downloadExportFile('/export/service.pdf', { dealerCode }, 'MiniService-BaoCao-TongHop.pdf')
+  }), [dealerCode])
+  useVinaPageExport(dashExport, [dashExport])
 
   const workflowSteps = useMemo(() => {
     const pendingApps = apps.filter(a => ['1', '2', '5'].includes(String(a.appStatus || ''))).length
@@ -242,32 +250,6 @@ export default function DashboardPage() {
             <div className="muted">Giám sát công suất khoang sửa chữa, tiến độ lệnh sửa chữa (RO), tồn kho phụ tùng và doanh thu theo thời gian thực.</div>
           </div>
           <div className="row" style={{ alignItems: 'flex-end' }}>
-            <button
-              type="button"
-              className="btn ghost sm"
-              disabled={!!exporting}
-              onClick={async () => {
-                setErr(''); setExporting('xlsx')
-                try { await downloadExportFile('/export/ro.xlsx', { dealerCode }, 'MiniService-LenhSuaChua.xlsx') }
-                catch (e) { setErr(e.message) }
-                finally { setExporting('') }
-              }}
-            >
-              <Icon name="order" size={14} /> {exporting === 'xlsx' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}
-            </button>
-            <button
-              type="button"
-              className="btn ghost sm"
-              disabled={!!exporting}
-              onClick={async () => {
-                setErr(''); setExporting('pdf')
-                try { await downloadExportFile('/export/service.pdf', { dealerCode }, 'MiniService-BaoCao-TongHop.pdf') }
-                catch (e) { setErr(e.message) }
-                finally { setExporting('') }
-              }}
-            >
-              <Icon name="printer" size={14} /> {exporting === 'pdf' ? 'Đang tạo...' : 'In / Tải PDF'}
-            </button>
             <Link to="/workshop-bi" className="btn ghost sm">
               <Icon name="chart" size={14} /> BI Công suất Xưởng
             </Link>

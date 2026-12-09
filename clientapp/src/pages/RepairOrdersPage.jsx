@@ -3,11 +3,12 @@
  * Hỗ trợ tiếp nhận từ Lịch hẹn/Khách hàng, lưới Công việc & Phụ tùng đa dòng tự tính VAT,
  * WorkflowStepper 7 bước theo đúng máy trạng thái, liên kết trực tiếp Xuất kho phụ tùng và In phiếu RO.
  */
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, downloadCsv, downloadExportFile, fmtDateTime, fmtMoney, getSession, localDtInput } from '../api'
+import { api, downloadExportFile, exportTablePdf, fmtDateTime, fmtMoney, getSession, localDtInput } from '../api'
 import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
 import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge, getPropCI } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui'
 
 const RO_WORKFLOW_STEPS = [
   'Tiếp nhận / BG',
@@ -74,6 +75,25 @@ export default function RepairOrdersPage() {
 
   useEffect(() => { load(filter) }, [filter.ft_PageIndex, filter.ft_PageSize])
 
+  const roExport = useMemo(() => ({
+    title: 'Danh sách Lệnh sửa chữa & Báo giá xưởng (RO)',
+    fileNameBase: 'MiniService-LenhSuaChua-RO',
+    onExportExcel: () => downloadExportFile('/export/ro.xlsx', {
+      dealerCode: filter.dealerCode,
+      plateNo: filter.plateNo,
+      roNo: filter.roNo,
+      cusName: filter.cusName
+    }, 'LenhSuaChua_RO.xlsx'),
+    onExportPdf: () => exportTablePdf({
+      title: 'Danh sách Lệnh Sửa Chữa & Báo Giá Xưởng (RO)',
+      sheetName: 'LenhSuaChua_RO',
+      fileName: 'MiniService-LenhSuaChua-RO',
+      columns: ['ID', 'Số RO', 'Biển số', 'Khách hàng', 'Model', 'Đại lý', 'Tổng sau VAT', 'Trạng thái'],
+      rows: rows.map(r => [r.roID, r.roNo || '', r.plateNo || '', r.cusName || '', r.modelName || '—', r.dealerCode || '', fmtMoney(r.totalAfterVat), `${r.status || ''} · ${r.statusName || ''}`])
+    })
+  }), [filter.dealerCode, filter.plateNo, filter.roNo, filter.cusName, rows])
+  useVinaPageExport(roExport, [roExport])
+
   // Nhận chuyển bước 1-click từ Lịch hẹn (fromAppointment), Khách hàng/Xe (fromCustomerCar) hoặc deep-link ?roId=
   useEffect(() => {
     const st = location.state
@@ -125,18 +145,6 @@ export default function RepairOrdersPage() {
             <div className="muted">Tiếp nhận xe · Lưới Công việc &amp; Phụ tùng đa dòng tự tính VAT · Điều phối trạng thái · Tạo YC Xuất kho</div>
           </div>
           <div className="row">
-            <button
-              type="button"
-              className="btn ghost sm"
-              onClick={() => downloadExportFile('/export/ro.xlsx', {
-                dealerCode: filter.dealerCode,
-                plateNo: filter.plateNo,
-                roNo: filter.roNo,
-                cusName: filter.cusName
-              }, 'LenhSuaChua_RO.xlsx').catch(e => flash(false, e.message))}
-            >
-              Xuất Excel RO (.xlsx)
-            </button>
             <button className="btn sm" onClick={() => setEditModal({ mode: 'create', roData: null, prefill: null })}>+ Tiếp nhận &amp; Lập Báo giá / RO</button>
           </div>
         </div>

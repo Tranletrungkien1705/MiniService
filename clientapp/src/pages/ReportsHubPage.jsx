@@ -5,9 +5,10 @@
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { addDaysIso, api, downloadCsv, exportTablePdf, exportTableXlsx, extractList, getSession, monthIso, todayIso } from '../api'
+import { addDaysIso, api, exportTablePdf, exportTableXlsx, extractList, getSession, monthIso, todayIso } from '../api'
 import { REPORTS_CATALOG } from '../data/reportsCatalog'
 import { Flash, Modal, Pager, PickerField } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui'
 
 const REPORT_CATEGORIES = [
   { key: 'ALL', label: 'Tất cả' },
@@ -135,6 +136,26 @@ export default function ReportsHubPage() {
     return Object.keys(rows[0]).filter(k => rows[0][k] === null || typeof rows[0][k] !== 'object').slice(0, 14)
   }, [rows])
 
+  const rptExport = useMemo(() => ({
+    title: active ? `${active.title} (${active.code})` : 'Báo cáo Quản trị Dịch vụ',
+    fileNameBase: active?.code || 'MiniService-BaoCao',
+    onExportExcel: () => exportTableXlsx({
+      title: active?.title || 'Báo cáo Dịch vụ',
+      sheetName: active?.code || 'BaoCao',
+      fileName: active?.code || 'BaoCao',
+      columns: cols.length > 0 ? cols : ['Dữ liệu'],
+      rows: cols.length > 0 ? rows.map(r => cols.map(c => r[c])) : []
+    }),
+    onExportPdf: () => exportTablePdf({
+      title: active?.title || 'Báo cáo Dịch vụ',
+      sheetName: active?.code || 'BaoCao',
+      fileName: active?.code || 'BaoCao',
+      columns: cols.length > 0 ? cols : ['Dữ liệu'],
+      rows: cols.length > 0 ? rows.map(r => cols.map(c => r[c])) : []
+    })
+  }), [active, cols, rows])
+  useVinaPageExport(rptExport, [rptExport])
+
   return (
     <div className="rpt-hub-grid" style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: 16, alignItems: 'start' }}>
       <div className="card" style={{ padding: 12, position: 'sticky', top: 68, maxHeight: 'calc(100vh - 90px)', display: 'flex', flexDirection: 'column' }}>
@@ -187,35 +208,6 @@ export default function ReportsHubPage() {
                   </select>
                 )}
                 <button type="button" className="btn sm" onClick={() => runReport(active, filters, activePath)}>Chạy báo cáo</button>
-                <button
-                  type="button"
-                  className="btn ghost sm"
-                  onClick={() => exportTableXlsx({
-                    title: active.title,
-                    sheetName: active.code || 'BaoCao',
-                    fileName: active.code || 'BaoCao',
-                    columns: cols.length > 0 ? cols : ['Dữ liệu'],
-                    rows: cols.length > 0 ? rows.map(r => cols.map(c => r[c])) : []
-                  }).catch(e => setErr(e.message))}
-                >
-                  Xuất Excel (.xlsx)
-                </button>
-                <button
-                  type="button"
-                  className="btn ghost sm"
-                  onClick={() => exportTablePdf({
-                    title: active.title,
-                    sheetName: active.code || 'BaoCao',
-                    fileName: active.code || 'BaoCao',
-                    columns: cols.length > 0 ? cols : ['Dữ liệu'],
-                    rows: cols.length > 0 ? rows.map(r => cols.map(c => r[c])) : []
-                  }).catch(e => setErr(e.message))}
-                >
-                  Tải PDF
-                </button>
-                {active.exportPath && (
-                  <button type="button" className="btn ghost sm" onClick={() => downloadCsv(active.exportPath, filters)}>Xuất CSV</button>
-                )}
               </div>
             </div>
 

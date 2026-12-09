@@ -1,10 +1,11 @@
 /**
  * WorkshopTabletStockPage.jsx — Điều hành Workshop Tablet & Cân đối Tồn kho Phụ tùng (SerInvStockBalance + WSCarSvTab).
  */
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api, downloadExportFile, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, getSession } from '../api'
 import { Flash, Modal, Pager, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui'
 
 const TAB_REPORTS = [
   { key: 'rpt-ro-revenue-by-report-type', label: 'Doanh thu theo kỳ / Loại' },
@@ -272,6 +273,21 @@ export default function WorkshopTabletStockPage() {
     }
   }
 
+  const wtsExport = useMemo(() => {
+    const labelMap = {
+      stock: 'Tồn Kho Khả Dụng (StockBalance)',
+      tablet: 'Điều hành Workshop Tablet (Ser_RO)',
+      'tab-reports': `Báo cáo Workshop Tablet (${rptSlug})`
+    }
+    return {
+      title: labelMap[section] || 'Workshop Tablet & Tồn kho',
+      fileNameBase: section === 'stock' ? 'TonKhoKhaDung-StockBalance' : section === 'tablet' ? 'WorkshopTablet-RO' : `Tablet-${rptSlug}`,
+      onExportExcel: handleExportActiveXlsx,
+      onExportPdf: handleExportActivePdf
+    }
+  }, [section, sbFilters, roRows, rptSlug, rptRows])
+  useVinaPageExport(wtsExport, [wtsExport])
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div className="card">
@@ -285,12 +301,6 @@ export default function WorkshopTabletStockPage() {
             </div>
           </div>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            <button type="button" className="btn ghost sm" onClick={handleExportActiveXlsx}>
-              Xuất Excel (.xlsx)
-            </button>
-            <button type="button" className="btn ghost sm" onClick={handleExportActivePdf}>
-              In / Tải PDF
-            </button>
             {section === 'stock' && (
               <button
                 type="button"
