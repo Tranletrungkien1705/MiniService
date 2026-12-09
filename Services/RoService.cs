@@ -46,6 +46,52 @@ public class RoService(AppDbContext db, IIntegrationService integ) : IRoService
         _ => []
     };
 
+    /// <summary>
+    /// Phần KH thực trả theo từng dòng (hệ số + VAT từng dòng): bỏ phần bảo hành hãng / nội bộ (LOCAL),
+    /// bảo hiểm chỉ tính phần chênh KH tự trả (after - InsurancePrice).
+    /// </summary>
+    public static (decimal before, decimal vat, decimal after) CustomerPayable(RepairOrder ro)
+    {
+        decimal b = 0, v = 0, a = 0;
+        foreach (var l in ro.Lines)
+        {
+            var lb = l.BeforeVatAmount; var lv = l.VatAmount; var la = lb + lv;
+            if (la <= 0) continue;
+            var exp = (l.ExpenseType ?? "ROREPAIR").ToUpperInvariant();
+            decimal cus = exp switch
+            {
+                "ROWARRANTY" or "LOCAL" => 0m,
+                "ROINSURANCE" => l.InsurancePrice > 0 ? Math.Max(0m, la - l.InsurancePrice) : 0m,
+                _ => la
+            };
+            if (cus <= 0) continue;
+            var ratio = cus / la;
+            b += lb * ratio; v += lv * ratio; a += cus;
+        }
+        return (Math.Round(b, 0, MidpointRounding.AwayFromZero), Math.Round(v, 0, MidpointRounding.AwayFromZero),
+                Math.Round(a, 0, MidpointRounding.AwayFromZero));
+    }
+
+    /// <summary>Sinh số RO: RO-{dealer}-{yyMMdd}-{max+1}; max đọc từ DB (không dùng Count nên không trùng sau khi xóa); trùng thì thêm suffix.</summary>
+    public static async Task<string> NextRoCodeAsync(AppDbContext db, string? dealerCode)
+    {
+        var dealer = string.IsNullOrWhiteSpace(dealerCode) ? "" : dealerCode.Trim().ToUpperInvariant();
+        var prefix = dealer.Length > 0 ? $"RO-{dealer}-{DateTime.Now:yyMMdd}-" : $"RO{DateTime.Now:yyMMdd}-";
+        var existing = await db.ROs.IgnoreQueryFilters().Where(r => r.Code.StartsWith(prefix)).Select(r => r.Code).ToListAsync();
+        int max = 0;
+        foreach (var c in existing)
+        {
+            var tail = c[prefix.Length..];
+            var dash = tail.IndexOf('-');
+            if (dash > 0) tail = tail[..dash];
+            if (int.TryParse(tail, out var n) && n > max) max = n;
+        }
+        var code = $"{prefix}{max + 1:D3}";
+        while (await db.ROs.IgnoreQueryFilters().AnyAsync(r => r.Code == code))
+            code = $"{prefix}{max + 1:D3}-{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}";
+        return code;
+    }
+
     private static string LikePat(string q)
         => "%" + q.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
 
@@ -108,7 +154,7 @@ public class RoService(AppDbContext db, IIntegrationService integ) : IRoService
     {
         var car = await db.Cars.FirstOrDefaultAsync(c => c.Id == ro.CarId) ?? throw new InvalidOperationException("Xe không tồn tại.");
         ro.CustomerId = car.CustomerId;
-        ro.Code = $"RO{DateTime.Now:yyMMdd}-{await db.ROs.CountAsync() + 1:D3}";
+        ro.Code = await NextRoCodeAsync(db, ro.DealerCode);
         ro.Status = ROStatus.Created;
         db.ROs.Add(ro);
         await db.SaveChangesAsync();
@@ -150,7 +196,14 @@ public class RoService(AppDbContext db, IIntegrationService integ) : IRoService
             if (string.IsNullOrEmpty(ro.LoyaltyInfo))
             {
                 var full = await db.ROs.Include(r => r.Customer).Include(r => r.Lines).FirstOrDefaultAsync(r => r.Id == roId);
-                var info = await integ.EarnLoyaltyAsync(full?.Customer?.Phone, full?.Customer?.Name, full?.Total ?? 0, ro.Code);
+                // Điểm thưởng chỉ tính trên phần KH thực trả (không tính bảo hành/bảo hiểm/nội bộ), trừ giảm giá & tiền thẻ.
+                decimal payable = 0;
+                if (full != null)
+                {
+                    payable = ro.AmountEndInv > 0 ? ro.AmountEndInv
+                        : Math.Max(0m, CustomerPayable(full).after - ro.AmountDiscountOther - ro.AmountFromMC);
+                }
+                var info = await integ.EarnLoyaltyAsync(full?.Customer?.Phone, full?.Customer?.Name, payable, ro.Code);
                 if (info != null) { ro.LoyaltyInfo = info; await db.SaveChangesAsync(); }
             }
             if (string.IsNullOrEmpty(ro.EInvoiceCode))
@@ -167,7 +220,7 @@ public class RoService(AppDbContext db, IIntegrationService integ) : IRoService
         var ro = await db.ROs.Include(r => r.Customer).Include(r => r.Car).Include(r => r.Lines).FirstOrDefaultAsync(r => r.Id == roId);
         if (ro == null) return (false, "Không tìm thấy RO.");
         if (!string.IsNullOrEmpty(ro.EInvoiceCode)) return (false, "RO đã có hóa đơn điện tử: " + ro.EInvoiceCode);
-        if (ro.Total <= 0) return (false, "Chưa có dòng chi phí — không thể xuất hóa đơn.");
+        if (CustomerPayable(ro).after <= 0) return (false, "Không có phần khách hàng thanh toán — không thể xuất hóa đơn.");
 
         var r = await integ.PushEInvoiceAsync(ro);
         ro.EInvoiceStatus = r.status; ro.EInvoiceAt = DateTime.Now;
@@ -218,7 +271,9 @@ public class RoService(AppDbContext db, IIntegrationService integ) : IRoService
             ros.Count(r => openStatuses.Contains(r.Status)),
             ros.Count(r => r.Status == ROStatus.InGarage),
             ros.Count(r => r.FinishedAt?.Date == today),
-            ros.Where(r => r.Status is ROStatus.Paid or ROStatus.Finished && r.CreatedAt >= monthStart).Sum(r => r.Total),
+            ros.Where(r => (r.Status == ROStatus.Paid || r.Status == ROStatus.Finished)
+                    && (r.PaidCreatedDate ?? r.FinishedAt ?? r.CreatedAt) >= monthStart)
+               .Sum(r => r.TotalAfterVat),
             await db.Cars.CountAsync(),
             byStatus);
     }

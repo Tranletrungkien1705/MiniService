@@ -5,7 +5,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, downloadExportFile, exportTablePdf, fmtDateTime, fmtMoney, getSession, localDtInput } from '../api'
+import { api, downloadCsv, downloadExportFile, exportTablePdf, fmtDateTime, fmtMoney, getSession, localDtInput, roStatusLabel } from '../api'
 import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
 import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge, getPropCI } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui'
@@ -37,6 +37,8 @@ function roStepIndex(statusCode = '', hasPartsIssued = false) {
   if (s === 'HRO') return 1
   return 0
 }
+
+const EXPENSE_LABELS = { ROREPAIR: 'Khách hàng', ROINSURANCE: 'Bảo hiểm', ROWARRANTY: 'Bảo hành', LOCAL: 'Nội bộ' }
 
 const emptySvcLine = () => ({
   itemID: null, serCode: 'BD20K', serName: 'Bảo dưỡng định kỳ', price: 500000, vat: 10,
@@ -82,16 +84,22 @@ export default function RepairOrdersPage() {
       dealerCode: filter.dealerCode,
       plateNo: filter.plateNo,
       roNo: filter.roNo,
-      cusName: filter.cusName
+      cusName: filter.cusName,
+      checkInDateFrom: filter.checkInDateFrom,
+      checkInDateTo: filter.checkInDateTo
     }, 'LenhSuaChua_RO.xlsx'),
-    onExportPdf: () => exportTablePdf({
-      title: 'Danh sách Lệnh Sửa Chữa & Báo Giá Xưởng (RO)',
-      sheetName: 'LenhSuaChua_RO',
-      fileName: 'MiniService-LenhSuaChua-RO',
-      columns: ['ID', 'Số RO', 'Biển số', 'Khách hàng', 'Model', 'Đại lý', 'Tổng sau VAT', 'Trạng thái'],
-      rows: rows.map(r => [r.roID, r.roNo || '', r.plateNo || '', r.cusName || '', r.modelName || '—', r.dealerCode || '', fmtMoney(r.totalAfterVat), `${r.status || ''} · ${r.statusName || ''}`])
-    })
-  }), [filter.dealerCode, filter.plateNo, filter.roNo, filter.cusName, rows])
+    // Xuất PDF theo đúng bộ lọc như Excel: tải toàn bộ kết quả khớp (không chỉ trang hiện tại)
+    onExportPdf: async () => {
+      const all = await api.roSearch({ ...filter, ft_PageIndex: 0, ft_PageSize: 5000 })
+      return exportTablePdf({
+        title: 'Danh sách Lệnh Sửa Chữa & Báo Giá Xưởng (RO)',
+        sheetName: 'LenhSuaChua_RO',
+        fileName: 'MiniService-LenhSuaChua-RO',
+        columns: ['ID', 'Số RO', 'Biển số', 'Khách hàng', 'Model', 'Đại lý', 'Tổng sau VAT', 'Trạng thái'],
+        rows: (all.items || []).map(r => [r.roID, r.roNo || '', r.plateNo || '', r.cusName || '', r.modelName || '—', r.dealerCode || '', fmtMoney(r.totalAfterVat), roStatusLabel(r.status, r.statusName)])
+      })
+    }
+  }), [filter.dealerCode, filter.plateNo, filter.roNo, filter.cusName, filter.checkInDateFrom, filter.checkInDateTo])
   useVinaPageExport(roExport, [roExport])
 
   // Nhận chuyển bước 1-click từ Lịch hẹn (fromAppointment), Khách hàng/Xe (fromCustomerCar) hoặc deep-link ?roId=
@@ -182,7 +190,7 @@ export default function RepairOrdersPage() {
                   <td>{r.modelName || '—'}</td>
                   <td className="mono">{r.dealerCode}</td>
                   <td className="right mono"><b>{fmtMoney(r.totalAfterVat)}</b></td>
-                  <td><StatusBadge value={r.status} text={`${r.status} · ${r.statusName}`} /></td>
+                  <td><StatusBadge value={r.status} text={roStatusLabel(r.status, r.statusName)} /></td>
                   <td>
                     <div className="row" style={{ gap: 4, flexWrap: 'nowrap' }} onClick={e => e.stopPropagation()}>
                       <button className="btn ghost xs" onClick={() => setDetailId(r.roID)}>Chi tiết / Xử lý</button>
@@ -713,6 +721,12 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
   const [amtFromMc, setAmtFromMc] = useState('0')
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [remDate, setRemDate] = useState('')
+  const [remKm, setRemKm] = useState('')
+  const [remNote, setRemNote] = useState('')
+  const [cancelDlg, setCancelDlg] = useState(false)
+  const [cancelReason, setCancelReason] = useState('')
+  const [qcChecked, setQcChecked] = useState({})
 
   const load = async () => {
     try {
@@ -722,6 +736,10 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
       ])
       setRo(d)
       setTimeline(tl)
+      const hh = d?.ser_RO
+      if (hh?.reminderMaintanceDate) setRemDate(String(hh.reminderMaintanceDate).slice(0, 10))
+      if (hh?.reminderMaintanceKm) setRemKm(String(hh.reminderMaintanceKm))
+      if (hh?.workDoneSoon) setRemNote(hh.workDoneSoon)
       const dc = d?.ser_RO?.dealerCode || ''
       const [cavRes, engRes] = await Promise.all([
         api.cavitiesAssignment(dc).catch(() => ({ items: [] })),
@@ -789,6 +807,34 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
   const hasPartsIssued = Boolean(h?.stockOutOrderID) || !hasParts
   const hasReminder = Boolean(h?.reminderMaintanceDate && h?.reminderMaintanceKm && h?.workDoneSoon)
 
+  const confirmItem = (l) => runAct(
+    () => api.roServiceItemsOk(roId, [{ itemID: l.itemID, status: '1', result: 'OK' }]),
+    `Đã xác nhận hoàn thành công việc "${l.serName}"`
+  )
+
+  const saveReminder = () => {
+    if (!remDate) { setMsg({ ok: false, text: 'Vui lòng nhập ngày nhắc bảo dưỡng tiếp theo.' }); return }
+    const km = Number(remKm)
+    if (!(km > 0)) { setMsg({ ok: false, text: 'Vui lòng nhập số km nhắc bảo dưỡng tiếp theo.' }); return }
+    if (!remNote.trim()) { setMsg({ ok: false, text: 'Vui lòng nhập nội dung nhắc bảo dưỡng.' }); return }
+    return runAct(() => api.roUpdateMaintance({
+      roID: roId,
+      reminderMaintanceDate: new Date(remDate).toISOString(),
+      reminderMaintanceKm: km,
+      workDoneSoon: remNote.trim()
+    }), 'Đã cập nhật thông tin nhắc bảo dưỡng')
+  }
+
+  const submitCancel = async () => {
+    const reason = cancelReason.trim()
+    if (!reason) return
+    await runAct(() => api.roReject(roId, { rejectDate: new Date().toISOString(), rejectNote: reason }), 'Đã hủy phiếu sửa chữa')
+    setCancelDlg(false); setCancelReason('')
+  }
+
+  const canConfirmItems = ['HRO', 'INGA', 'RPR'].includes(st)
+  const allQcChecked = (ro?.lst_Ser_ROServiceItems || []).every(l => qcChecked[l.itemID])
+
   const openStockOut = () => {
     if (!h?.stockOutOrderID) return
     onClose()
@@ -824,7 +870,7 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
           </div>
 
           <div className="dl">
-            <div className="dl-item"><span className="k">Số RO / Trạng thái</span><span className="v"><span className="mono">{h.roNo}</span> <StatusBadge value={h.status} text={`${h.status} · ${h.statusName}`} /></span></div>
+            <div className="dl-item"><span className="k">Số RO / Trạng thái</span><span className="v"><span className="mono">{h.roNo}</span> <StatusBadge value={h.status} text={roStatusLabel(h.status, h.statusName)} /></span></div>
             <div className="dl-item"><span className="k">Biển số / Model / VIN</span><span className="v mono">{h.plateNo} · {h.modelName || h.modelID} · {h.frameNo}</span></div>
             <div className="dl-item"><span className="k">Khách hàng / KM</span><span className="v">{h.cusName} · {h.km} km</span></div>
             <div className="dl-item"><span className="k">Tổng sau VAT</span><span className="v" style={{ color: 'var(--primary)' }}>{fmtMoney(s?.totalAfterVat)}</span></div>
@@ -898,8 +944,20 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
                 <input type="number" min="0" value={discOther} onChange={e => setDiscOther(e.target.value)} />
               </div>
               <div className="f-item">
-                <label>Thanh toán thẻ hội viên / MC (đ)</label>
+                <label>Thanh toán thẻ hội viên (đ)</label>
                 <input type="number" min="0" value={amtFromMc} onChange={e => setAmtFromMc(e.target.value)} />
+              </div>
+              <div className="f-item">
+                <label>Ngày nhắc bảo dưỡng tiếp theo *</label>
+                <input type="date" value={remDate} onChange={e => setRemDate(e.target.value)} />
+              </div>
+              <div className="f-item">
+                <label>Số km nhắc bảo dưỡng *</label>
+                <input type="number" min="0" value={remKm} onChange={e => setRemKm(e.target.value)} placeholder={`Hiện tại: ${h.km || 0} km`} />
+              </div>
+              <div className="f-item" style={{ minWidth: 240 }}>
+                <label>Nội dung nhắc bảo dưỡng *</label>
+                <input value={remNote} onChange={e => setRemNote(e.target.value)} placeholder="VD: Bảo dưỡng định kỳ 40.000 km" />
               </div>
             </div>
           )}
@@ -934,13 +992,6 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
                   >
                     🔧 Phân công &amp; Bắt đầu sửa
                   </button>
-                  <button
-                    className="btn ghost sm"
-                    disabled={busy}
-                    onClick={() => runAct(() => api.roServiceItemsOk(roId, (ro.lst_Ser_ROServiceItems || []).map(x => ({ itemID: x.itemID, status: '1', result: 'OK' }))), 'Đã hoàn thành công việc')}
-                  >
-                    ✓ Hoàn thành công việc
-                  </button>
                   <button className="btn gray sm" disabled={busy} onClick={() => runAct(() => api.roToWait4Part(roId), 'Đã chuyển trạng thái Chờ phụ tùng')}>
                     ⏳ Chờ phụ tùng
                   </button>
@@ -949,13 +1000,7 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
 
               {(st === 'INGA' || st === 'RPR') && (
                 <>
-                  <button
-                    className="btn sm"
-                    disabled={busy}
-                    onClick={() => runAct(() => api.roServiceItemsOk(roId, (ro.lst_Ser_ROServiceItems || []).map(x => ({ itemID: x.itemID, status: '1', result: 'OK' }))), 'Đã hoàn thành toàn bộ công việc')}
-                  >
-                    ✓ Hoàn thành công việc
-                  </button>
+                  <span className="muted">Xác nhận từng công việc ở bảng "Công việc sửa chữa" bên dưới.</span>
                   <button className="btn gray sm" disabled={busy} onClick={() => runAct(() => api.roToWait4Part(roId), 'Đã chuyển trạng thái Chờ phụ tùng')}>
                     ⏳ Chờ phụ tùng
                   </button>
@@ -963,8 +1008,13 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
               )}
 
               {st === 'RPRD' && (
-                <button className="btn sm" disabled={busy} onClick={() => runAct(() => api.roCheckEnd(roId), 'Đã hoàn tất Kiểm tra cuối')}>
-                  ✓ Kiểm tra chất lượng cuối (QC)
+                <button
+                  className="btn sm"
+                  disabled={busy || !allQcChecked}
+                  title={allQcChecked ? 'Hoàn tất kiểm tra chất lượng' : 'Cần tích kiểm tra chất lượng cho từng công việc trước'}
+                  onClick={() => runAct(() => api.roCheckEnd(roId), 'Đã hoàn tất kiểm tra chất lượng cuối')}
+                >
+                  ✓ Hoàn tất kiểm tra chất lượng
                 </button>
               )}
 
@@ -973,19 +1023,14 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
                   <button
                     className={`btn ${hasReminder ? 'ghost' : ''} sm`}
                     disabled={busy}
-                    onClick={() => runAct(() => api.roUpdateMaintance({
-                      roID: roId,
-                      reminderMaintanceDate: new Date(Date.now() + 90 * 86400000).toISOString(),
-                      reminderMaintanceKm: (h.km || 0) + 5000,
-                      workDoneSoon: 'Bảo dưỡng định kỳ cấp tiếp theo'
-                    }), 'Đã cập nhật thông tin Nhắc bảo dưỡng')}
+                    onClick={saveReminder}
                   >
-                    📅 {hasReminder ? 'Cập nhật Nhắc bảo dưỡng' : 'Lưu Nhắc bảo dưỡng (bước trước khi thu tiền)'}
+                    📅 {hasReminder ? 'Cập nhật nhắc bảo dưỡng' : 'Lưu nhắc bảo dưỡng (bước trước khi thu tiền)'}
                   </button>
                   <button
                     className="btn success sm"
                     disabled={busy || !hasReminder}
-                    title={hasReminder ? 'Quyết toán và thu tiền' : 'Vui lòng lưu Nhắc bảo dưỡng trước khi thanh toán'}
+                    title={hasReminder ? 'Quyết toán và thu tiền' : 'Vui lòng lưu nhắc bảo dưỡng trước khi thanh toán'}
                     onClick={() => runAct(() => api.roPaid({
                       roID: roId,
                       amountDiscountOther: Number(discOther) || 0,
@@ -1033,8 +1078,8 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
               <button type="button" className="btn gray sm" disabled={busy} onClick={() => runAct(() => api.roCopy(roId), 'Đã sao chép sang RO mới')}>⎘ Sao chép RO</button>
               <button type="button" className="btn gray sm" onClick={() => downloadCsv(`/ser-ro/${roId}/export`)}>Xuất CSV</button>
               {canCancel && (
-                <button type="button" className="btn danger sm" disabled={busy} onClick={() => runAct(() => api.roReject(roId, { rejectDate: new Date().toISOString(), rejectNote: 'Hủy qua giao diện quản lý xưởng' }), 'Đã hủy Lệnh sửa chữa')}>
-                  × Hủy RO
+                <button type="button" className="btn danger sm" disabled={busy} onClick={() => { setCancelReason(''); setCancelDlg(true) }}>
+                  × Hủy phiếu sửa chữa
                 </button>
               )}
             </div>
@@ -1043,10 +1088,20 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
           <div className="section-h">Công việc sửa chữa ({ro.lst_Ser_ROServiceItems?.length || 0})</div>
           <div className="table-wrap" style={{ marginBottom: 12 }}>
             <table>
-              <thead><tr><th>Mã CV</th><th>Tên công việc</th><th>Loại</th><th>Đối tượng</th><th>TT</th><th className="right">Đơn giá</th><th className="right">VAT%</th><th className="right">Sau VAT</th></tr></thead>
+              <thead><tr><th>Mã CV</th><th>Tên công việc</th><th>Loại</th><th>Đối tượng</th><th>Trạng thái</th><th className="right">Đơn giá</th><th className="right">VAT%</th><th className="right">Sau VAT</th></tr></thead>
               <tbody>
                 {(ro.lst_Ser_ROServiceItems || []).map(l => (
-                  <tr key={l.itemID}><td className="mono">{l.serCode}</td><td>{l.serName}</td><td>{l.roType}</td><td>{l.expenseType}</td><td>{l.status === '1' ? 'OK' : 'Chưa'}</td><td className="right">{fmtMoney(l.price)}</td><td className="right">{l.vat}%</td><td className="right mono"><b>{fmtMoney(l.afterVat)}</b></td></tr>
+                  <tr key={l.itemID}><td className="mono">{l.serCode}</td><td>{l.serName}</td><td>{l.roType}</td><td>{EXPENSE_LABELS[l.expenseType] || l.expenseType}</td>
+                    <td>
+                      {l.status === '1' ? 'Đã xong' : (canConfirmItems
+                        ? <button type="button" className="btn ghost xs" disabled={busy} onClick={() => confirmItem(l)}>✓ Xác nhận xong</button>
+                        : 'Chưa xong')}
+                      {st === 'RPRD' && (
+                        <label style={{ display: 'inline-flex', gap: 4, alignItems: 'center', marginLeft: 6 }}>
+                          <input type="checkbox" checked={Boolean(qcChecked[l.itemID])} onChange={e => setQcChecked(p => ({ ...p, [l.itemID]: e.target.checked }))} /> Đạt chất lượng
+                        </label>
+                      )}
+                    </td><td className="right">{fmtMoney(l.price)}</td><td className="right">{l.vat}%</td><td className="right mono"><b>{fmtMoney(l.afterVat)}</b></td></tr>
                 ))}
               </tbody>
             </table>
@@ -1059,7 +1114,7 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
               <tbody>
                 {(ro.lst_Ser_ROPartItems || []).length === 0 && <tr><td colSpan={7} className="center muted">Không có phụ tùng.</td></tr>}
                 {(ro.lst_Ser_ROPartItems || []).map(p => (
-                  <tr key={p.itemID}><td className="mono">{p.partCode}</td><td>{p.vieName}</td><td>{p.expenseType}</td><td className="right">{p.quantity}</td><td className="right">{fmtMoney(p.price)}</td><td className="right">{p.vat}%</td><td className="right mono"><b>{fmtMoney(p.afterVat)}</b></td></tr>
+                  <tr key={p.itemID}><td className="mono">{p.partCode}</td><td>{p.vieName}</td><td>{EXPENSE_LABELS[p.expenseType] || p.expenseType}</td><td className="right">{p.quantity}</td><td className="right">{fmtMoney(p.price)}</td><td className="right">{p.vat}%</td><td className="right mono"><b>{fmtMoney(p.afterVat)}</b></td></tr>
                 ))}
               </tbody>
             </table>
@@ -1086,6 +1141,25 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
             </>
           )}
         </>
+      )}
+
+      {cancelDlg && (
+        <Modal
+          title="Hủy phiếu sửa chữa"
+          onClose={() => setCancelDlg(false)}
+          footer={
+            <>
+              <button type="button" className="btn gray" onClick={() => setCancelDlg(false)}>Không hủy</button>
+              <button type="button" className="btn danger" disabled={busy || !cancelReason.trim()} onClick={submitCancel}>
+                {busy ? 'Đang xử lý...' : 'Xác nhận hủy phiếu'}
+              </button>
+            </>
+          }
+        >
+          <p>Bạn có chắc chắn muốn hủy phiếu sửa chữa <b>{h?.roNo}</b>? Thao tác này không thể hoàn tác.</p>
+          <label>Lý do hủy (bắt buộc) *</label>
+          <textarea rows={3} style={{ width: '100%' }} value={cancelReason} onChange={e => setCancelReason(e.target.value)} placeholder="Nhập lý do hủy phiếu..." />
+        </Modal>
       )}
     </Modal>
   )

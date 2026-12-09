@@ -35,19 +35,36 @@ public class IntegrationService(IHttpClientFactory http, IConfiguration cfg) : I
     public async Task<EInvoiceResult> PushEInvoiceAsync(RepairOrder ro)
     {
         var url = Env(cfg, "TVAN_URL", "https://minitvan.onrender.com").TrimEnd('/');
-        var apiKey = Env(cfg, "TVAN_APIKEY", "demo-tvan");
-        var sellerMst = Env(cfg, "SELLER_MST", "0101243150");
-        var sellerName = Env(cfg, "SELLER_NAME", "Trung tâm dịch vụ ô tô (Demo)");
+        var apiKey = Env(cfg, "TVAN_APIKEY", "");
+        var sellerMst = Env(cfg, "SELLER_MST", "");
+        var sellerName = Env(cfg, "SELLER_NAME", "");
+        if (string.IsNullOrWhiteSpace(apiKey) || string.IsNullOrWhiteSpace(sellerMst))
+            return new(false, "Error", null, "Thiếu cấu hình TVAN_APIKEY / SELLER_MST (config hoặc biến môi trường).");
+
+        // Chỉ xuất phần KH thực trả; VAT tính theo từng dòng (không hardcode thuế suất).
+        var (before, vat, after) = RoService.CustomerPayable(ro);
+        if (after <= 0)
+            return new(false, "Error", null, "Không có phần khách hàng thanh toán để xuất hóa đơn.");
+        var effectiveRate = before > 0 ? Math.Round(vat / before * 100m, 2) : 0m;
+        var invLines = ro.Lines.Where(l => l.AfterVatAmount > 0).Select(l => new
+        {
+            name = l.Name, quantity = l.Type == LineType.Part ? l.Quantity : 1m,
+            unitPrice = l.UnitPrice, factor = l.Factor, vatRate = l.VAT,
+            expenseType = l.ExpenseType ?? "ROREPAIR"
+        }).ToList();
 
         var payload = new
         {
             sellerMst,
             sellerName,
-            buyerName = ro.Customer?.Name ?? "Khách lẻ",
-            buyerMst = (string?)null,
-            buyerAddress = ro.Customer?.Phone,
-            amount = ro.Total,
-            vatRate = 10m,
+            buyerName = ro.CusName ?? ro.Customer?.Name ?? "Khách lẻ",
+            buyerMst = string.IsNullOrWhiteSpace(ro.CusTaxCode) ? ro.Customer?.TaxCode : ro.CusTaxCode,
+            buyerAddress = ro.CusAddress ?? ro.Customer?.Address,
+            amount = before,
+            vatAmount = vat,
+            totalAmount = after,
+            vatRate = effectiveRate,
+            lines = invLines,
             docRef = ro.Code
         };
         try
@@ -179,7 +196,7 @@ public class IntegrationService(IHttpClientFactory http, IConfiguration cfg) : I
             channel = "Email",
             to,
             subject = $"Hóa đơn dịch vụ {ro.Code}",
-            body = $"Kính gửi {ro.Customer?.Name},\nXe {ro.Car?.Plate} đã hoàn tất dịch vụ. Tổng thanh toán {ro.Total:N0}đ."
+            body = $"Kính gửi {ro.Customer?.Name},\nXe {ro.Car?.Plate} đã hoàn tất dịch vụ. Tổng thanh toán {RoService.CustomerPayable(ro).after:N0}đ."
                  + (ro.EInvoiceCode != null ? $"\nMã tra cứu HĐĐT: {ro.EInvoiceCode}" : "")
         };
         try

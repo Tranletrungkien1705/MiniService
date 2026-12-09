@@ -222,6 +222,8 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
             roQuery = roQuery.Where(r => r.DealerCode != null && r.DealerCode.ToUpper() == dc);
         }
 
+        // Chỉ tổng hợp RO đã thanh toán/quyết toán (PAID/FNS) — loại báo giá (CRE) và RO đã hủy (REJ) khỏi doanh thu.
+        roQuery = roQuery.Where(r => r.Status == ROStatus.Paid || r.Status == ROStatus.Finished);
         var ros = await roQuery.OrderByDescending(r => r.Id).Take(100).ToListAsync(ct);
         var totalAfterVat = ros.Sum(r => r.TotalAfterVat);
         var dealerTitle = string.IsNullOrWhiteSpace(dealerCode) ? "Tất cả đại lý" : dealerCode.Trim().ToUpperInvariant();

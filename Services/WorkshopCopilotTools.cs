@@ -92,7 +92,8 @@ public static partial class WorkshopCopilotPlatformExtensions
                         UserId: payload.UserName,
                         Email: payload.Email,
                         FullName: payload.UserName,
-                        Roles: MapAppRole(payload.Role),
+                        // Cookie phiên tự khai KHÔNG BAO GIỜ được cấp Admin (chống tự phong quyền / cookie cũ).
+                        Roles: MapAppRole(payload.Role).Where(r => !r.Equals("Admin", StringComparison.OrdinalIgnoreCase)).ToList(),
                         TenantId: TenantContext.DefaultOrgId.ToString(),
                         IpAddress: http.Connection.RemoteIpAddress?.ToString());
                 }
@@ -172,7 +173,7 @@ public sealed class SearchRoByPlateVinTool(IServiceScopeFactory scopeFactory) : 
     public string DisplayName => "Tra cứu Lệnh sửa chữa (RO)";
     public string Description => "Tra cứu danh sách lệnh sửa chữa (Repair Order) theo biển số xe, số khung VIN, mã RO hoặc tên khách hàng.";
     public CopilotAccessMode AccessMode => CopilotAccessMode.ReadOnly;
-    public IReadOnlyList<string> AllowedRoles => ["Admin", "Cố vấn dịch vụ", "Quản đốc", "KTV", "Guest"];
+    public IReadOnlyList<string> AllowedRoles => ["Admin", "Cố vấn dịch vụ", "Quản đốc", "KTV"];
     public IReadOnlyList<VinaCopilotParameter> Parameters =>
     [
         new("query", "string", "Biển số xe, số VIN, mã RO hoặc tên khách hàng", true)
@@ -187,6 +188,13 @@ public sealed class SearchRoByPlateVinTool(IServiceScopeFactory scopeFactory) : 
         CopilotActorContext actor,
         CancellationToken ct = default)
     {
+        // P0-2: khách vãng lai (Guest) không được tra cứu RO theo biển số/VIN.
+        if (actor.UserId == "guest" || actor.Roles is null || actor.Roles.Count == 0
+            || actor.Roles.All(r => r.Equals("Guest", StringComparison.OrdinalIgnoreCase)))
+        {
+            return new CopilotToolResult("Vui lòng đăng nhập để tra cứu lệnh sửa chữa (RO) theo biển số/VIN.");
+        }
+
         var rawQuery = WorkshopCopilotPlatformExtensions.Arg(arguments, "plate", "vin", "code", "query");
         var plateHint = WorkshopCopilotPlatformExtensions.ExtractPlate(rawQuery);
         var roHint = WorkshopCopilotPlatformExtensions.ExtractRoCode(rawQuery);

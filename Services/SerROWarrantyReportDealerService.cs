@@ -1091,6 +1091,8 @@ public class SerROWarrantyReportDealerService(AppDbContext db) : ISerROWarrantyR
             return Fail(404, "ErrCarSv.Ser_WarrantyReport_NotFound", "Không tìm thấy báo cáo bảo hành.");
         if (report.WarrantyStatus != SerWarrantyStatusCode.Sent)
             return Fail(400, "ErrCarSv.Ser_ROWarrantyReport_StatusNotMatch", "BCBH phải ở trạng thái SENT mới chuyển sang CONF.");
+        if (IsSelfApproval(report, actor))
+            return Fail(403, "ErrCarSv.Ser_ROWarrantyReport_SelfApprovalDenied", SelfApprovalMsg);
 
         var now = DateTime.Now;
         report.WarrantyStatus = SerWarrantyStatusCode.Confirmed;
@@ -1142,8 +1144,12 @@ public class SerROWarrantyReportDealerService(AppDbContext db) : ISerROWarrantyR
             return Fail(400, "ErrCarSv.Ser_ROWarrantyReport_HTCApproved_InvalidWarrantyStatus", "Trạng thái đích phải là ACCE hoặc REVERT.");
         }
 
+        if (IsSelfApproval(report, actor))
+            return Fail(403, "ErrCarSv.Ser_ROWarrantyReport_SelfApprovalDenied", SelfApprovalMsg);
+        if (!string.IsNullOrWhiteSpace(h.DealerCode) && !string.Equals(report.DealerCode, h.DealerCode.Trim(), StringComparison.OrdinalIgnoreCase))
+            return Fail(400, "ErrCarSv.Ser_ROWarrantyReport_DealerCodeNotMatch", $"DealerCode không khớp với hồ sơ {report.ROWNo}; không được phép ghi đè DealerCode.");
+
         var now = DateTime.Now;
-        if (h.DealerCode != null) report.DealerCode = h.DealerCode.Trim();
         if (h.CusRequest != null) report.CusRequest = h.CusRequest.Trim();
         if (h.CarStatus != null) report.CarStatus = h.CarStatus.Trim();
         if (h.NaturalCode != null) report.NaturalCode = h.NaturalCode.Trim();
@@ -1243,6 +1249,8 @@ public class SerROWarrantyReportDealerService(AppDbContext db) : ISerROWarrantyR
 
         if (report.WarrantyStatus != SerWarrantyStatusCode.Sent && report.WarrantyStatus != SerWarrantyStatusCode.Confirmed)
             return Fail(400, "ErrCarSv.Ser_ROWarrantyReport_HTCReject_InvalidWarrantyStatus", "Chỉ được từ chối BCBH từ trạng thái SENT hoặc CONF.");
+        if (IsSelfApproval(report, actor))
+            return Fail(403, "ErrCarSv.Ser_ROWarrantyReport_SelfApprovalDenied", SelfApprovalMsg);
 
         var now = DateTime.Now;
         report.WarrantyStatus = SerWarrantyStatusCode.Rejected;
@@ -1270,15 +1278,86 @@ public class SerROWarrantyReportDealerService(AppDbContext db) : ISerROWarrantyR
         if (report == null)
             return Fail(404, "ErrCarSv.Ser_WarrantyReport_NotFound", "Không tìm thấy báo cáo bảo hành.");
 
+        if (report.WarrantyStatus != SerWarrantyStatusCode.Accepted)
+            return Fail(400, "ErrCarSv.Ser_ROWarrantyReport_SendHMC_InvalidStatus", "Chỉ được gửi HMC khi BCBH đã được chấp thuận (ACCE).");
+        if (report.HMCApiStatus == "1")
+            return Fail(400, "ErrCarSv.Ser_ROWarrantyReport_SendHMC_AlreadySent", "BCBH đã được gửi HMC thành công trước đó.");
+
         var now = DateTime.Now;
-        report.HMCApiStatus = "A";
-        report.SyncHMCDateTime = now;
-        report.ClmRcptNo ??= $"HMC-{report.ROWNo}";
+        var hmcUrl = Environment.GetEnvironmentVariable("HMC_API_URL");
+        if (string.IsNullOrWhiteSpace(hmcUrl) || !Uri.TryCreate(hmcUrl.Trim(), UriKind.Absolute, out var hmcUri))
+        {
+            // Chưa cấu hình HMC: KHÔNG giả lập thành công, chỉ đánh dấu chờ gửi.
+            report.HMCApiStatus = "PENDING_HMC";
+            report.LogLUDateTime = now;
+            report.LogLUBy = actor;
+            await db.SaveChangesAsync();
+            return Ok(ProjectReport(report, true), "Chưa cấu hình HMC_API_URL nên BCBH được ghi trạng thái PENDING_HMC, chưa gửi sang HMC.");
+        }
+
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+            var payload = System.Text.Json.JsonSerializer.Serialize(ProjectReport(report, true));
+            using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+            using var resp = await http.PostAsync(hmcUri, content);
+            var body = await resp.Content.ReadAsStringAsync();
+            if (!resp.IsSuccessStatusCode)
+            {
+                report.HMCApiStatus = "2";
+                report.LogLUDateTime = now;
+                report.LogLUBy = actor;
+                await db.SaveChangesAsync();
+                return Fail((int)resp.StatusCode, "ErrCarSv.Ser_ROWarrantyReport_SendHMC_Failed",
+                    $"HMC trả lỗi HTTP {(int)resp.StatusCode}. BCBH được ghi nhận trạng thái gửi không thành công.");
+            }
+
+            string? clm = null;
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(body);
+                foreach (var prop in doc.RootElement.EnumerateObject())
+                    if (string.Equals(prop.Name, "clmRcptNo", StringComparison.OrdinalIgnoreCase) && prop.Value.ValueKind == System.Text.Json.JsonValueKind.String)
+                        clm = prop.Value.GetString();
+            }
+            catch { /* phản hồi không phải JSON: bỏ qua */ }
+
+            report.HMCApiStatus = "1";
+            report.SyncHMCDateTime = now;
+            if (!string.IsNullOrWhiteSpace(clm)) report.ClmRcptNo = clm;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            report.HMCApiStatus = "2";
+            report.LogLUDateTime = now;
+            report.LogLUBy = actor;
+            await db.SaveChangesAsync();
+            return Fail(502, "ErrCarSv.Ser_ROWarrantyReport_SendHMC_Unreachable", "Không kết nối được tới HMC. Vui lòng thử lại sau.");
+        }
+
         report.LogLUDateTime = now;
         report.LogLUBy = actor;
         await db.SaveChangesAsync();
-        return Ok(ProjectReport(report, true), "Đã đồng bộ BCBH sang HMC.");
+        return Ok(ProjectReport(report, true), "Đã gửi BCBH sang HMC thành công.");
     }
+
+    private static bool IsSelfApproval(SerROWarrantyReport report, string actor)
+        => !string.IsNullOrWhiteSpace(actor) &&
+           (string.Equals(report.CreatedBy, actor, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(report.UserCode, actor, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(report.Creator, actor, StringComparison.OrdinalIgnoreCase));
+
+    private const string SelfApprovalMsg = "Đại lý không được tự duyệt/xử lý BCBH do chính mình tạo; chỉ NPP/HTC mới có quyền này.";
+
+    private static bool IsValidNppTransition(string from, string to) => from switch
+    {
+        SerWarrantyStatusCode.Sent => to is SerWarrantyStatusCode.Confirmed or SerWarrantyStatusCode.Accepted
+            or SerWarrantyStatusCode.Rejected or SerWarrantyStatusCode.HTCRevert,
+        SerWarrantyStatusCode.Confirmed => to is SerWarrantyStatusCode.Sent or SerWarrantyStatusCode.Accepted
+            or SerWarrantyStatusCode.Rejected or SerWarrantyStatusCode.HTCRevert,
+        SerWarrantyStatusCode.Accepted => to == SerWarrantyStatusCode.Sent,
+        _ => false
+    };
 
     public async Task<SerApiResult<object>> NppUpdStatusSentAsync(int rowId, string? dealerCode, string? newStatus, string? creator, string? note, string actor)
     {
@@ -1290,7 +1369,15 @@ public class SerROWarrantyReportDealerService(AppDbContext db) : ISerROWarrantyR
 
         var st = string.IsNullOrWhiteSpace(newStatus) ? SerWarrantyStatusCode.Sent : newStatus.Trim().ToUpperInvariant();
         var now = DateTime.Now;
-        if (!string.IsNullOrWhiteSpace(dealerCode)) report.DealerCode = dealerCode.Trim();
+        if (!string.IsNullOrWhiteSpace(dealerCode) && !string.Equals(report.DealerCode, dealerCode.Trim(), StringComparison.OrdinalIgnoreCase))
+            return Fail(400, "ErrCarSv.Ser_ROWarrantyReport_DealerCodeNotMatch", $"DealerCode không khớp với hồ sơ {report.ROWNo}; không được phép ghi đè DealerCode.");
+        if (IsSelfApproval(report, actor))
+            return Fail(403, "ErrCarSv.Ser_ROWarrantyReport_SelfApprovalDenied", SelfApprovalMsg);
+        if (!IsValidNppTransition(report.WarrantyStatus, st))
+            return Fail(400, "ErrCarSv.Ser_ROWarrantyReport_InvalidTransition",
+                $"Không được chuyển BCBH từ trạng thái {report.WarrantyStatus} sang {st}.");
+        if (report.WarrantyStatus == SerWarrantyStatusCode.Accepted && report.HMCApiStatus == "1")
+            return Fail(400, "ErrCarSv.Ser_ROWarrantyReport_InvalidTransition", "BCBH đã gửi HMC thành công, không thể rollback về SENT.");
         report.WarrantyStatus = st;
         foreach (var s in report.ServiceItems) s.WarrantyStatus = st;
         foreach (var p in report.PartItems) p.WarrantyStatus = st;

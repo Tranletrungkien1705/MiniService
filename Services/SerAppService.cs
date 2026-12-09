@@ -97,6 +97,33 @@ public class SerAppService(AppDbContext db) : ISerAppService
         return $"{prefix}{(maxIdx + 1):D3}";
     }
 
+    /// <summary>Chặn trùng lịch khoang (Bay) theo khung giờ [from, to) với các cuộc hẹn chưa hủy.</summary>
+    private async Task<SerApiResult<object>?> CheckCavityConflictAsync(
+        string cavityId, string? cavityLabel, DateTime from, DateTime to, int excludeAppId, string errPrefix)
+    {
+        var fromDate = from.Date;
+        var toDate = to.Date;
+        var candidates = await db.SerApps.AsNoTracking()
+            .Where(x => x.CavityID == cavityId
+                        && x.AppStatus != SerAppStatusCode.Cancel
+                        && x.Id != excludeAppId
+                        && x.AppDateTimeFrom <= toDate
+                        && x.AppDateTime >= fromDate)
+            .ToListAsync();
+
+        foreach (var o in candidates)
+        {
+            if (!TimeSpan.TryParse(o.AppTimeFrom, CultureInfo.InvariantCulture, out var oFromTs)) continue;
+            if (!TimeSpan.TryParse(o.AppTime, CultureInfo.InvariantCulture, out var oToTs)) continue;
+            var oFrom = o.AppDateTimeFrom.Date.Add(oFromTs);
+            var oTo = o.AppDateTime.Date.Add(oToTs);
+            if (from < oTo && to > oFrom)
+                return Fail(400, $"ErrCarSv.{errPrefix}_CavityBusy",
+                    $"Khoang '{cavityLabel ?? cavityId}' đã có lịch hẹn {o.AppNo} từ {oFrom:dd/MM/yyyy HH:mm} đến {oTo:dd/MM/yyyy HH:mm}, trùng khung giờ yêu cầu.");
+        }
+        return null;
+    }
+
     public async Task<object> GetMetaAsync()
     {
         var appTypes = await db.MstSerAppTypes.AsNoTracking().OrderBy(x => x.AppTypeCode).ToListAsync();
@@ -242,6 +269,12 @@ public class SerAppService(AppDbContext db) : ISerAppService
         var car = await db.Cars.AsNoTracking().FirstOrDefaultAsync(c => c.Id == dto.CarID.Value);
         if (car == null) return Fail(400, "ErrCarSv.SerAppCreateDL_CarIDNotEmpty", "Không tìm thấy xe.");
         var cav = await db.SerCavities.AsNoTracking().FirstOrDefaultAsync(c => c.Id.ToString() == dto.CavityID.Trim() || c.CavityNo == dto.CavityID.Trim());
+        if (cav == null)
+            return Fail(400, "ErrCarSv.SerAppCreateDL_CavityNotFound", $"Khoang sửa chữa '{dto.CavityID.Trim()}' không tồn tại.");
+        if (cav.IsActive != "1")
+            return Fail(400, "ErrCarSv.SerAppCreateDL_CavityInactive", $"Khoang sửa chữa '{cav.CavityNo}' đã ngưng hoạt động.");
+        var conflictCreate = await CheckCavityConflictAsync(cav.Id.ToString(), cav.CavityNo, dtFrom, dtTo, 0, "SerAppCreateDL");
+        if (conflictCreate != null) return conflictCreate;
 
         var dlr = string.IsNullOrWhiteSpace(dto.DealerCode) ? (cus.DealerCode ?? "VNN054") : dto.DealerCode.Trim();
         var appNo = string.IsNullOrWhiteSpace(dto.AppNo) ? await GenAppNoAsync(dlr) : dto.AppNo.Trim().ToUpperInvariant();
@@ -330,8 +363,12 @@ public class SerAppService(AppDbContext db) : ISerAppService
         if (!string.IsNullOrWhiteSpace(dto.CavityID))
         {
             var cav = await db.SerCavities.AsNoTracking().FirstOrDefaultAsync(c => c.Id.ToString() == dto.CavityID.Trim() || c.CavityNo == dto.CavityID.Trim());
-            entity.CavityID = cav?.Id.ToString() ?? dto.CavityID.Trim();
-            if (cav != null) { entity.CavityName = cav.CavityName; entity.sc_CavityNo = cav.CavityNo; entity.sc_CavityName = cav.CavityName; }
+            if (cav == null)
+                return Fail(400, "ErrCarSv.SerAppUpdateDL_CavityNotFound", $"Khoang sửa chữa '{dto.CavityID.Trim()}' không tồn tại.");
+            if (cav.IsActive != "1")
+                return Fail(400, "ErrCarSv.SerAppUpdateDL_CavityInactive", $"Khoang sửa chữa '{cav.CavityNo}' đã ngưng hoạt động.");
+            entity.CavityID = cav.Id.ToString();
+            entity.CavityName = cav.CavityName; entity.sc_CavityNo = cav.CavityNo; entity.sc_CavityName = cav.CavityName;
         }
         if (!string.IsNullOrWhiteSpace(dto.AppTypeCode)) entity.AppTypeCode = dto.AppTypeCode.Trim();
         if (dto.AppDateTimeFrom.HasValue) entity.AppDateTimeFrom = dto.AppDateTimeFrom.Value.Date;
@@ -345,6 +382,13 @@ public class SerAppService(AppDbContext db) : ISerAppService
         {
             if (entity.AppDateTimeFrom.Date.Add(fTs) > entity.AppDateTime.Date.Add(tTs))
                 return Fail(400, "ErrCarSv.SerAppUpdateDL_InvaliddtDateTimeTo", "Thời gian hẹn bắt đầu không được lớn hơn thời gian dự kiến giao xe.");
+
+            if (!string.IsNullOrWhiteSpace(entity.CavityID))
+            {
+                var conflictUpd = await CheckCavityConflictAsync(entity.CavityID, entity.sc_CavityNo ?? entity.CavityName,
+                    entity.AppDateTimeFrom.Date.Add(fTs), entity.AppDateTime.Date.Add(tTs), entity.Id, "SerAppUpdateDL");
+                if (conflictUpd != null) return conflictUpd;
+            }
         }
 
         if (dto.CusRequest != null) entity.CusRequest = dto.CusRequest;

@@ -199,7 +199,7 @@ public class Wave5CanonicalTests
 
         var sendHmc = await env.NppSvc.SendHMCHQAsync(new SerROWarrantyNppActionDto { ROWID = wr.Id, ClmRcptNo = "CLM-W5-01" }, "htc");
         Assert.True(sendHmc.Ok);
-        Assert.Equal("1", Prop<string>(sendHmc.Data!, "hmcApiStatus"));
+        Assert.Equal("PENDING_HMC", Prop<string>(sendHmc.Data!, "hmcApiStatus"));
 
         var print = await env.NppSvc.BuildPrintHQAsync(wr.Id, "Ser_ROWarrantyReport_HQ");
         Assert.True(print.Ok);

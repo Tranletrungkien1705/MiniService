@@ -1061,7 +1061,8 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
             if (ro != null)
             {
                 ro.StockOutOrderID = order.Id.ToString();
-                if (ro.Status is ROStatus.Wait4Part or ROStatus.HasPart or ROStatus.HasRO)
+                // Chỉ HRO → INGA, và bắt buộc đã phân công KTV; không nhảy cóc từ CRE/PRT/W4P/HPA.
+                if (ro.Status == ROStatus.HasRO && !string.IsNullOrWhiteSpace(ro.Technician))
                 {
                     ro.Status = ROStatus.InGarage;
                     ro.StartDate ??= DateTime.Now;

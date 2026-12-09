@@ -144,6 +144,14 @@ public sealed class CopilotAndConsentTests
         Assert.Equal("WorkshopCopilot", guestMeta.GetProperty("persona").GetProperty("botName").GetString());
         Assert.Contains("Guest", guestMeta.GetProperty("actorRoles").EnumerateArray().Select(x => x.GetString()));
 
+        // P0-2: Guest bị chặn tra cứu RO theo biển số (403)
+        var guestRoSearch = await host.Client.PostAsJsonAsync("/api/v1/copilot/chat", new { message = "Tra cứu RO biển số 30A-123.45" });
+        Assert.Equal(HttpStatusCode.Forbidden, guestRoSearch.StatusCode);
+        var guestMutate = await host.Client.PostAsJsonAsync("/api/v1/copilot/chat", new { message = "Lập nháp RO mới cho xe 51G-678.90" });
+        Assert.Equal(HttpStatusCode.Forbidden, guestMutate.StatusCode);
+
+        // Đăng nhập role hợp lệ (Cố vấn dịch vụ) cho bước đọc RO
+        await host.Client.PostAsJsonAsync("/api/v1/auth/test-session", new TestSessionReq("cvdv-nam", "dealer"));
         var roSearch = await host.Client.PostAsJsonAsync("/api/v1/copilot/chat", new { message = "Tra cứu RO biển số 30A-123.45" });
         Assert.Equal(HttpStatusCode.OK, roSearch.StatusCode);
         var roJson = await roSearch.Content.ReadFromJsonAsync<JsonElement>();
@@ -155,9 +163,7 @@ public sealed class CopilotAndConsentTests
         var stockJson = await stockSearch.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("check_parts_stock_balance", stockJson.GetProperty("toolExecuted").GetString());
 
-        // 2. RBAC: Guest blocked from mutating RO tools (403 BlockedByRbac)
-        var guestMutate = await host.Client.PostAsJsonAsync("/api/v1/copilot/chat", new { message = "Lập nháp RO mới cho xe 51G-678.90" });
-        Assert.Equal(HttpStatusCode.Forbidden, guestMutate.StatusCode);
+        // 2. RBAC: Guest blocked from mutating RO tools — đã kiểm tra ở bước 1 (trước khi đăng nhập)
 
         // 3. RBAC: KTV blocked from create_ro_draft (403)
         await host.Client.PostAsJsonAsync("/api/v1/auth/test-session", new TestSessionReq("ktv-hung", "ktv"));

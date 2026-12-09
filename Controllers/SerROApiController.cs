@@ -246,13 +246,13 @@ public class SerROApiController(ISerRoCanonicalService svc) : ControllerBase
 
     // 47-49. Excel/CSV Exports
     [HttpGet("{roId:int}/export")]
-    public async Task<IActionResult> ExportDL(int roId) => await CsvFileResult(roId, "RO_QUOTATION", $"RO_{roId}.csv");
+    public async Task<IActionResult> ExportDL(int roId) => await XlsxFileResult(roId, "RO_QUOTATION", $"RO_{roId}.xlsx");
 
     [HttpGet("{roId:int}/export-invoice")]
-    public async Task<IActionResult> ExportInvoiceDL(int roId) => await CsvFileResult(roId, "RO_INVOICE", $"RO_Invoice_{roId}.csv");
+    public async Task<IActionResult> ExportInvoiceDL(int roId) => await XlsxFileResult(roId, "RO_INVOICE", $"RO_Invoice_{roId}.xlsx");
 
     [HttpGet("{roId:int}/export-bbnt")]
-    public async Task<IActionResult> ExportExcelROBBNTDL(int roId) => await CsvFileResult(roId, "RO_BBNT", $"RO_BBNT_{roId}.csv");
+    public async Task<IActionResult> ExportExcelROBBNTDL(int roId) => await XlsxFileResult(roId, "RO_BBNT", $"RO_BBNT_{roId}.xlsx");
 
     // 50-62 (+ 63-68 data builders). Print & Word Export endpoints
     [HttpGet("{roId:int}/print/invoice")]
@@ -303,12 +303,62 @@ public class SerROApiController(ISerRoCanonicalService svc) : ControllerBase
     public Task<IActionResult> ExportWordInvoiceDL(int roId, [FromQuery] string? printType, [FromQuery] string? accountNo)
         => PrintInvoiceDL(roId, printType, accountNo);
 
-    private async Task<IActionResult> CsvFileResult(int roId, string reportType, string fileName)
+    // Trả file .xlsx thật (ClosedXML — đã có sẵn trong dự án; EPPlus không được tham chiếu và cần license thương mại).
+    private async Task<IActionResult> XlsxFileResult(int roId, string reportType, string fileName)
     {
         var r = await svc.BuildExportCsvAsync(roId, reportType);
         if (!r.Ok) return ToActionResult(r);
-        var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(r.Data ?? "")).ToArray();
-        return File(bytes, "text/csv; charset=utf-8", fileName);
+
+        using var wb = new ClosedXML.Excel.XLWorkbook();
+        var ws = wb.Worksheets.Add(reportType.Length > 31 ? reportType[..31] : reportType);
+        var rowNo = 1;
+        foreach (var cells in ParseCsv(r.Data ?? ""))
+        {
+            for (var c = 0; c < cells.Count; c++)
+            {
+                var text = cells[c];
+                // Chống CSV/Excel formula injection: ô bắt đầu bằng = + - @ luôn là text (số thuần vẫn giữ số).
+                if (decimal.TryParse(text, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var num))
+                    ws.Cell(rowNo, c + 1).Value = num;
+                else
+                    ws.Cell(rowNo, c + 1).SetValue(text);
+            }
+            rowNo++;
+        }
+        if (rowNo > 1) ws.Row(1).Style.Font.Bold = true;
+        ws.Columns().AdjustToContents();
+
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+    }
+
+    private static List<List<string>> ParseCsv(string csv)
+    {
+        var rows = new List<List<string>>();
+        var row = new List<string>();
+        var sb = new StringBuilder();
+        var inQuotes = false;
+        for (var i = 0; i < csv.Length; i++)
+        {
+            var ch = csv[i];
+            if (inQuotes)
+            {
+                if (ch == '"') { if (i + 1 < csv.Length && csv[i + 1] == '"') { sb.Append('"'); i++; } else inQuotes = false; }
+                else sb.Append(ch);
+            }
+            else if (ch == '"') inQuotes = true;
+            else if (ch == ',') { row.Add(sb.ToString()); sb.Clear(); }
+            else if (ch == '\n' || ch == '\r')
+            {
+                if (ch == '\r' && i + 1 < csv.Length && csv[i + 1] == '\n') i++;
+                row.Add(sb.ToString()); sb.Clear();
+                rows.Add(row); row = new List<string>();
+            }
+            else sb.Append(ch);
+        }
+        if (sb.Length > 0 || row.Count > 0) { row.Add(sb.ToString()); rows.Add(row); }
+        return rows;
     }
 }
 

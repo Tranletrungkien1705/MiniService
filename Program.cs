@@ -197,7 +197,13 @@ builder.Services.AddScoped<IServiceWsParityService, ServiceWsParityService>();
 builder.Services.AddMiniServiceVinaPlatform(conn);
 // SSO chung: tin token MiniSSO (OIDC RS256).
 var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
-var ssoClientSecret = Environment.GetEnvironmentVariable("SSO_CLIENT_SECRET") ?? "service-secret-demo";
+var ssoClientSecret = Environment.GetEnvironmentVariable("SSO_CLIENT_SECRET");
+if (string.IsNullOrWhiteSpace(ssoClientSecret))
+{
+    // Không còn secret cứng: thiếu SSO_CLIENT_SECRET thì dùng secret ngẫu nhiên theo tiến trình (luồng password-legacy sẽ không khớp).
+    ssoClientSecret = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+    Log.Warning("SSO_CLIENT_SECRET chưa được cấu hình — dùng secret ngẫu nhiên tạm thời.");
+}
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
     o.Authority = ssoAuthority;
@@ -217,8 +223,30 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         }
     };
 });
-builder.Services.AddAuthorization();
-builder.Services.AddControllers();
+// P0-1: mặc định KHÓA mọi endpoint (controller + minimal API + platform). Chỉ mở: health, /api/v1/auth/*, /api/auth/*,
+// và mọi đường dẫn ngoài /api (static files / SPA fallback). Endpoint có [AllowAnonymous] vẫn được tôn trọng.
+static bool IsPublicPath(PathString p) =>
+    !p.StartsWithSegments("/api")
+    || p.StartsWithSegments("/api/v1/auth") || p.StartsWithSegments("/api/auth")
+    || p.StartsWithSegments("/health") || p.StartsWithSegments("/healthz");
+var lockedPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
+    .RequireAssertion(ctx =>
+    {
+        var http = ctx.Resource switch
+        {
+            HttpContext h => h,
+            Microsoft.AspNetCore.Mvc.Filters.AuthorizationFilterContext f => f.HttpContext,
+            _ => null
+        };
+        if (http != null && IsPublicPath(http.Request.Path)) return true;
+        return ctx.User.Identity?.IsAuthenticated == true;
+    })
+    .Build();
+builder.Services.AddAuthorization(o =>
+{
+    o.FallbackPolicy = lockedPolicy;
+});
+builder.Services.AddControllers(o => o.Filters.Add(new Microsoft.AspNetCore.Mvc.Authorization.AuthorizeFilter(lockedPolicy)));
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -326,7 +354,8 @@ app.Use(async (ctx, next) =>
     await next();
 });
 
-app.MapGet("/healthz", () => "ok");
+app.MapGet("/healthz", () => "ok").AllowAnonymous();
+app.MapGet("/health", () => "ok").AllowAnonymous();
 
 // API tra cứu trạng thái RO (KH/đại lý tra qua biển số)
 app.MapGet("/api/ro", async (string? plate, IRoService svc) =>
@@ -337,7 +366,7 @@ app.MapGet("/api/ro", async (string? plate, IRoService svc) =>
         r.Code, plate = r.Car.Plate, model = r.Car.Model, status = Ui.Status(r.Status).text,
         statusCode = Ui.Status(r.Status).code, total = r.Total, technician = r.Technician, createdAt = r.CreatedAt
     }));
-});
+}).RequireAuthorization();
 
 // Nhập KH thật từ DB dự án chính (CarService.Ser_Customer). Cần X-Api-Key (tenant).
 app.MapPost("/api/import/customers", async (List<ImportCustomerDto> items, AppDbContext db) =>
@@ -360,7 +389,7 @@ app.MapPost("/api/import/customers", async (List<ImportCustomerDto> items, AppDb
     }
     await db.SaveChangesAsync();
     return Results.Ok(new { added, skipped, total = items.Count });
-});
+}).RequireAuthorization();
 
 // Nhập xe + chủ xe thật từ CarService.Ser_Car (kèm tạo/khớp khách theo SĐT).
 app.MapPost("/api/import/cars", async (List<ImportCarDto> items, AppDbContext db) =>
@@ -368,7 +397,7 @@ app.MapPost("/api/import/cars", async (List<ImportCarDto> items, AppDbContext db
     if (items == null || items.Count == 0) return Results.BadRequest(new { error = "Danh sách rỗng." });
     var res = await BulkImportService.ImportCarsAsync(items, db);
     return Results.Ok(new { cars = res.Cars, customersAdded = res.CustomersAdded, skipped = res.Skipped, total = res.Total });
-});
+}).RequireAuthorization();
 
 // Nhập RO thật từ Ser_RO (khớp/ tạo xe+khách theo biển số; 1 dòng tổng chi phí; trạng thái = Đã giao).
 app.MapPost("/api/import/ros", async (List<ImportRoDto> items, AppDbContext db) =>
@@ -399,7 +428,7 @@ app.MapPost("/api/import/ros", async (List<ImportRoDto> items, AppDbContext db) 
     }
     await db.SaveChangesAsync();
     return Results.Ok(new { ros, skipped, total = items.Count });
-});
+}).RequireAuthorization();
 
 app.MapPost("/api/orgs/register", async (RegisterOrgDto dto, AppDbContext db) =>
 {
@@ -407,7 +436,7 @@ app.MapPost("/api/orgs/register", async (RegisterOrgDto dto, AppDbContext db) =>
     var org = new Org { Name = dto.Name.Trim(), ApiKey = "svc_" + Guid.NewGuid().ToString("N") };
     db.Orgs.Add(org); await db.SaveChangesAsync();
     return Results.Ok(new { orgId = org.Id, apiKey = org.ApiKey });
-});
+}).RequireAuthorization();
 
 app.MapPost("/api/v1/auth/session", async (
     WorkshopSessionReq req,
@@ -422,12 +451,20 @@ app.MapPost("/api/v1/auth/session", async (
         return Results.BadRequest(new { error = check.ErrorCode, message = check.Message });
     }
 
-    var user = string.IsNullOrWhiteSpace(req.UserName) ? "kien" : req.UserName.Trim();
-    var dealer = string.IsNullOrWhiteSpace(req.DealerCode) ? "VNN054" : req.DealerCode.Trim();
-    var role = string.IsNullOrWhiteSpace(req.Role) ? "dealer" : req.Role.Trim();
-    var email = string.IsNullOrWhiteSpace(req.Email)
-        ? $"{user.ToLowerInvariant().Replace(" ", "")}@miniservice.vn"
-        : req.Email.Trim();
+    // P0-2: KHÔNG tin req.Role / req.DealerCode từ client. Role & dealer chỉ lấy từ claims đã xác thực; mặc định Advisor (dealer).
+    var principal = http.User;
+    var authed = principal.Identity?.IsAuthenticated == true;
+    var user = authed
+        ? (principal.FindFirst("name")?.Value ?? principal.Identity?.Name ?? principal.FindFirst("sub")?.Value ?? "user")
+        : (string.IsNullOrWhiteSpace(req.UserName) ? "user" : req.UserName.Trim());
+    var dealer = (authed ? (principal.FindFirst("DealerCode")?.Value ?? principal.FindFirst("dealer_code")?.Value) : null) is { Length: > 0 } dc
+        ? dc.Trim() : "VNN054";
+    var role = "dealer";   // quyền thực (Admin/HQ...) do JWT/MiniSSO cấp, không bao giờ do cookie phiên tự khai
+    var email = authed && !string.IsNullOrWhiteSpace(principal.FindFirst("email")?.Value)
+        ? principal.FindFirst("email")!.Value
+        : string.IsNullOrWhiteSpace(req.Email)
+            ? $"{user.ToLowerInvariant().Replace(" ", "")}@miniservice.vn"
+            : req.Email.Trim();
 
     var ip = http.Request.Headers["X-Forwarded-For"].FirstOrDefault()?.Split(',')[0].Trim()
         ?? http.Connection.RemoteIpAddress?.ToString();
@@ -460,18 +497,18 @@ app.MapPost("/api/v1/auth/session", async (
         role,
         roles = WorkshopCopilotPlatformExtensions.MapAppRole(role)
     });
-});
+}).AllowAnonymous();
 
 app.MapPost("/api/v1/auth/logout", (HttpContext http) =>
 {
     http.Response.Cookies.Delete(WorkshopCopilotPlatformExtensions.SessionCookieName, new CookieOptions { Path = "/" });
     return Results.Ok(new { ok = true });
-});
+}).AllowAnonymous();
 
-app.MapControllers();   // API v1 ([ApiController]) cho SPA
+app.MapControllers();   // API v1 ([ApiController]) cho SPA — khóa bởi FallbackPolicy + AuthorizeFilter
 app.MapExportEndpoints();
 app.UseVinaCorePlatform();
-app.MapFallbackToFile("index.html");
+app.MapFallbackToFile("index.html").AllowAnonymous();   // SPA shell công khai
 
 // Bản quyền: tự báo cáo về MiniSSO khi khởi động (công khai, fire-and-forget, không chặn app nếu MiniSSO offline).
 async Task ReportLicenseAsync(string ssoAuthority, string appSlug)

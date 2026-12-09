@@ -5,7 +5,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { api, downloadExportFile, fmtMoney, fmtNum, getSession } from '../api'
+import { api, exportTablePdf, exportTableXlsx, fmtMoney, fmtNum, getSession, roStatusLabel } from '../api'
 import { EnterpriseBarChart, EnterpriseDonutChart, Icon, SkeletonRows } from '../components/EnterprisePrimitives'
 import { Flash, Modal, PickerField, StatusBadge } from '../components/UiKit'
 import { VinaWorkflowMap, useVinaPageExport } from '../vinacore-ui'
@@ -111,24 +111,49 @@ export default function DashboardPage() {
       }
     }
     return [
-      { label: 'Chờ tiếp nhận / PT (WAIT)', value: counts.WAIT, color: '#f59e0b' },
-      { label: 'Đang sửa chữa (RPR)', value: counts.RPR, color: '#0369a1' },
-      { label: 'Đã xong việc (RPRD)', value: counts.RPRD, color: '#0ea5e9' },
-      { label: 'Kiểm tra cuối (CEND)', value: counts.CEND, color: '#6366f1' },
-      { label: 'Đã thanh toán (PAID)', value: counts.PAID, color: '#10b981' },
-      { label: 'Hoàn tất giao xe (FNS)', value: counts.FNS, color: '#059669' },
+      { label: 'Chờ tiếp nhận / phụ tùng', value: counts.WAIT, color: '#f59e0b' },
+      { label: 'Đang sửa chữa', value: counts.RPR, color: '#0369a1' },
+      { label: 'Hoàn tất sửa chữa', value: counts.RPRD, color: '#0ea5e9' },
+      { label: 'Đã kiểm tra chất lượng', value: counts.CEND, color: '#6366f1' },
+      { label: 'Đã thanh toán', value: counts.PAID, color: '#10b981' },
+      { label: 'Hoàn tất giao xe', value: counts.FNS, color: '#059669' },
     ]
   }, [roQueue, summary])
 
   const monthRow = listD.find(x => x.type === 'MONTH')
   const monthRevenue = monthRow?.totalAmount ?? summary?.revenueMonth ?? 0
 
-  const dashExport = useMemo(() => ({
-    title: 'Điều hành Xưởng Dịch vụ 3S',
-    fileNameBase: 'MiniService-BaoCao-TongHop',
-    onExportExcel: () => downloadExportFile('/export/ro.xlsx', { dealerCode }, 'MiniService-LenhSuaChua.xlsx'),
-    onExportPdf: () => downloadExportFile('/export/service.pdf', { dealerCode }, 'MiniService-BaoCao-TongHop.pdf')
-  }), [dealerCode])
+  // Xuất đúng số liệu tổng hợp Bảng điều hành đang hiển thị (KPI + tổng hợp theo kỳ + 12 tháng), không phải danh sách RO
+  const dashExport = useMemo(() => {
+    const buildPayload = (ext) => {
+      const columns = ['Nhóm', 'Chỉ tiêu / Kỳ', 'Đại lý', 'Lượt tạo RO', 'Lượt giao xe', 'DT Công (VAT)', 'DT Phụ tùng (VAT)', 'Tổng doanh thu', 'Mục tiêu LDV', '% Đạt']
+      const dc = dealerCode || 'Tất cả'
+      const kpiRows = [
+        ['Chỉ số điều hành', 'Lệnh sửa chữa đang mở', dc, summary?.openRO ?? 0, '', '', '', '', '', ''],
+        ['Chỉ số điều hành', 'Xe đang sửa trong xưởng', dc, '', summary?.inGarage ?? 0, '', '', '', '', ''],
+        ['Chỉ số điều hành', 'Hoàn thành & giao hôm nay', dc, '', summary?.doneToday ?? 0, '', '', '', '', ''],
+        ['Chỉ số điều hành', 'Doanh thu dịch vụ tháng', dc, '', '', '', '', monthRevenue ?? 0, '', ''],
+        ['Chỉ số điều hành', 'Phụ tùng / Cảnh báo tồn thấp', dc, inv?.parts ?? 0, inv?.lowStock ?? 0, '', '', inv?.stockValue ?? 0, '', '']
+      ]
+      const stageRows = donutSlices.map(s => ['Phân bổ trạng thái RO', s.label, dc, s.value, '', '', '', '', '', ''])
+      const periodRows = listD.map(x => ['Tổng hợp theo kỳ', x.type || '', x.dealerCode || dc, x.qtyROCreated ?? 0, x.qtyROFinished ?? 0, x.totalAmountServiceVAT ?? 0, x.totalAmountPartVAT ?? 0, x.totalAmount ?? 0, x.targetLDV ?? 0, x.targetPercentLDV ?? 0])
+      const monthRows = listM.map(x => ['Doanh thu 12 tháng', x.monthCode || x.dateMonth || '', x.dealerCode || dc, '', x.qtyROFinished ?? 0, '', x.totalAmountPartQuoteVAT ?? 0, x.totalAmount ?? 0, x.targetLDV ?? 0, ''])
+      return {
+        title: `Báo cáo tổng hợp Bảng điều hành Xưởng Dịch vụ — Đại lý: ${dc}`,
+        sheetName: 'TongHopDieuHanh',
+        fileName: 'MiniService-BaoCao-TongHop',
+        columns,
+        rows: [...kpiRows, ...stageRows, ...periodRows, ...monthRows],
+        ext
+      }
+    }
+    return {
+      title: 'Điều hành Xưởng Dịch vụ 3S',
+      fileNameBase: 'MiniService-BaoCao-TongHop',
+      onExportExcel: () => exportTableXlsx(buildPayload('xlsx')),
+      onExportPdf: () => exportTablePdf(buildPayload('pdf'))
+    }
+  }, [dealerCode, summary, inv, monthRevenue, donutSlices, listD, listM])
   useVinaPageExport(dashExport, [dashExport])
 
   const workflowSteps = useMemo(() => {
@@ -280,7 +305,7 @@ export default function DashboardPage() {
               <span className="kpi-icon"><Icon name="wrench" size={16} /></span>
             </div>
             <div className="kpi-val">{fmtNum(summary?.inGarage ?? 0)}</div>
-            <div className="kpi-sub"><span>Theo dõi tiến độ khoang</span><span className="pill">RPR</span></div>
+            <div className="kpi-sub"><span>Theo dõi tiến độ khoang</span><span className="pill">Đang sửa</span></div>
           </Link>
 
           <Link to="/repair-orders" className="kpi" style={{ textDecoration: 'none' }}>
@@ -344,8 +369,8 @@ export default function DashboardPage() {
         <div className="card" style={{ marginBottom: 0 }}>
           <div className="card-header">
             <div>
-              <h3 className="card-title">Pipeline Trạng thái Lệnh SC</h3>
-              <div className="muted">Phân bổ WAIT · RPR · RPRD · CEND · PAID · FNS</div>
+              <h3 className="card-title">Tiến trình Trạng thái Lệnh sửa chữa</h3>
+              <div className="muted">Phân bổ theo 6 giai đoạn từ tiếp nhận đến giao xe</div>
             </div>
             <span className="pill">{dealerCode || 'Tất cả'}</span>
           </div>
@@ -382,7 +407,7 @@ export default function DashboardPage() {
                   <td>{r.modelName || '—'}</td>
                   <td style={{ maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.cusRequest || '—'}</td>
                   <td className="right mono"><b>{fmtMoney(r.totalAfterVat)}</b></td>
-                  <td><StatusBadge value={r.status} text={`${r.status} · ${r.statusName}`} /></td>
+                  <td><StatusBadge value={r.status} text={roStatusLabel(r.status, r.statusName)} /></td>
                 </tr>
               ))}
             </tbody>
@@ -471,7 +496,7 @@ export default function DashboardPage() {
           }
         >
           <div className="dl">
-            <div className="dl-item"><span className="k">Số RO / Trạng thái</span><span className="v"><span className="mono">{roPreview.row.roNo}</span> <StatusBadge value={roPreview.row.status} text={`${roPreview.row.status} · ${roPreview.row.statusName}`} /></span></div>
+            <div className="dl-item"><span className="k">Số RO / Trạng thái</span><span className="v"><span className="mono">{roPreview.row.roNo}</span> <StatusBadge value={roPreview.row.status} text={roStatusLabel(roPreview.row.status, roPreview.row.statusName)} /></span></div>
             <div className="dl-item"><span className="k">Biển số / Khách hàng</span><span className="v">{roPreview.row.plateNo} · {roPreview.row.cusName}</span></div>
             <div className="dl-item"><span className="k">Model / VIN</span><span className="v mono">{roPreview.row.modelName || '—'} · {roPreview.detail?.ser_RO?.frameNo || roPreview.row.frameNo || '—'}</span></div>
             <div className="dl-item"><span className="k">Tổng sau VAT</span><span className="v" style={{ color: 'var(--brand)' }}>{fmtMoney(roPreview.row.totalAfterVat)}</span></div>

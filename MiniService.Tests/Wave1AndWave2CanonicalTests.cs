@@ -490,6 +490,12 @@ public class Wave1AndWave2CanonicalTests
         var so = await db.SerInvStockOuts.OrderByDescending(x => x.Id).FirstAsync();
         Assert.Equal(initialOnHand, (await db.Parts.FirstAsync(p => p.Id == oil.Id)).OnHand);
 
+        // P0-7: chỉ RO đã lập lệnh (HRO) và đã phân công KTV mới được đẩy sang InGarage khi xuất kho.
+        var roTracked = await db.ROs.FirstAsync(r => r.Id == ro.Id);
+        roTracked.Status = ROStatus.HasRO;
+        roTracked.Technician = "ktv-01";
+        await db.SaveChangesAsync();
+
         // 4. Tiến hành DV (ExecutingServiceDL): trừ tồn 40 -> 37 & RO chuyển sang InGarage!
         var execRes = await soSvc.ExecutingServiceAsync(new SerInvStockOutRequestDto
         {

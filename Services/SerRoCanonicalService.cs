@@ -499,6 +499,10 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         var ro = await db.ROs.Include(r => r.Car).Include(r => r.Customer).Include(r => r.Lines)
             .FirstOrDefaultAsync(r => r.Id == roId);
         if (ro == null) return Fail(404, "SerRO_ROIDNotFound", "Không tìm thấy RO.");
+        // Chặn đọc chéo đại lý: caller có DealerCode khác RO → coi như không tồn tại (không lộ dữ liệu).
+        if (!string.IsNullOrWhiteSpace(callerDealerCode)
+            && !string.Equals(ro.DealerCode?.Trim(), callerDealerCode.Trim(), StringComparison.OrdinalIgnoreCase))
+            return Fail(403, "SerRO_GetByROIDDL_DealerForbidden", "Không có quyền truy cập RO của đại lý khác.");
         return Ok(ProjectRO(ro, callerDealerCode));
     }
 
@@ -536,7 +540,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
 
         var copy = new RepairOrder
         {
-            Code = $"RO{DateTime.Now:yyMMdd}-{await db.ROs.CountAsync() + 1:D3}",
+            Code = await RoService.NextRoCodeAsync(db, src.DealerCode),
             DealerCode = src.DealerCode, CarId = src.CarId, CustomerId = src.CustomerId,
             Status = ROStatus.Created, Odometer = src.Odometer,
             IntakeNote = src.IntakeNote, CustomerRequest = src.CustomerRequest,
@@ -589,7 +593,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
 
         var ro = new RepairOrder
         {
-            Code = string.IsNullOrWhiteSpace(h.RONo) ? $"RO{DateTime.Now:yyMMdd}-{await db.ROs.CountAsync() + 1:D3}" : h.RONo.Trim(),
+            Code = string.IsNullOrWhiteSpace(h.RONo) ? await RoService.NextRoCodeAsync(db, h.DealerCode) : h.RONo.Trim(),
             Status = ROStatus.Created,
             CreatedAt = DateTime.Now,
             CreatedBy = string.IsNullOrWhiteSpace(h.Creator) ? actor : h.Creator.Trim()
@@ -920,12 +924,30 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         if (dto.PointRankTotalInv.HasValue) ro.PointRankTotalInv = dto.PointRankTotalInv.Value;
         ro.InvoiceBy = actor;
         ro.PaidCreatedDate = DateTime.Now;
+        ro.AmountEndInv = amountFinal;
         ro.ModifyDate = DateTime.Now; ro.ModifyBy = actor;
-        await db.SaveChangesAsync();
 
-        // Gọi luồng quyết toán sẵn có để đồng bộ HĐĐT (MiniTVAN) & Tích điểm (MiniLoyalty)
-        var (ok, msg) = await legacyRoSvc.TransitionAsync(ro.Id, ROStatus.Paid);
-        if (!ok) return Fail(400, "SerRO_UpdateStatusToPaidDL_TransitionFailed", msg);
+        // Giao dịch quyết toán trọn gói: lưu tiền + chuyển PAID (+ HĐĐT/tích điểm) cùng commit, lỗi thì rollback.
+        await using var tx = await db.Database.BeginTransactionAsync();
+        string msg;
+        try
+        {
+            await db.SaveChangesAsync();
+            // Gọi luồng quyết toán sẵn có để đồng bộ HĐĐT (MiniTVAN) & Tích điểm (MiniLoyalty)
+            var (ok, tmsg) = await legacyRoSvc.TransitionAsync(ro.Id, ROStatus.Paid);
+            if (!ok)
+            {
+                await tx.RollbackAsync();
+                return Fail(400, "SerRO_UpdateStatusToPaidDL_TransitionFailed", tmsg);
+            }
+            msg = tmsg;
+            await tx.CommitAsync();
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            throw;
+        }
 
         return Ok(new
         {
@@ -1343,7 +1365,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
             db.SerStockOutOrders.Add(existing);
             await db.SaveChangesAsync();
             ro.StockOutOrderID = existing.Id.ToString();
-            if (ro.Status is ROStatus.Created or ROStatus.Printed) ro.Status = ROStatus.HasRO;
+            // Không tự nhảy CRE/PRT → HRO: phải qua bước khách đồng ý báo giá (CreateROAsync).
             await db.SaveChangesAsync();
         }
         return Ok(new

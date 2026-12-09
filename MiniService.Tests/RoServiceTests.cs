@@ -87,7 +87,7 @@ public class RoServiceTests
         var roId = await SeedRoAsync(svc, db, withLine: false);   // total = 0
         var (ok, msg) = await svc.IssueEInvoiceAsync(roId);
         Assert.False(ok);
-        Assert.Contains("chi phí", msg);
+        Assert.True(msg.Contains("thanh toán") || msg.Contains("HĐĐT"), msg);
     }
 
     [Fact]

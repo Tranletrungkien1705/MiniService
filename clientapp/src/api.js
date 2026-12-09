@@ -166,6 +166,28 @@ export function exportTablePdf(payload) {
   return postTableExport('/export/table.pdf', payload, 'pdf')
 }
 
+/** Nhãn tiếng Việt cho mã trạng thái Lệnh sửa chữa (RO). */
+export const RO_STATUS_LABELS = {
+  CRE: 'Báo giá', PRT: 'Đã in báo giá', HRO: 'Đã lập lệnh', W4P: 'Chờ phụ tùng',
+  INGA: 'Đang sửa chữa', RPR: 'Đang sửa chữa', RPRD: 'Hoàn tất sửa chữa', CEND: 'Đã kiểm tra chất lượng',
+  PAID: 'Đã thanh toán', FNS: 'Hoàn tất', REJ: 'Đã hủy', RJCT: 'Đã hủy',
+  HPA: 'Chờ duyệt phụ tùng', NORE: 'Chờ khách phản hồi'
+}
+export function roStatusLabel(code, fallback = '') {
+  const k = String(code || '').toUpperCase()
+  return RO_STATUS_LABELS[k] || fallback || String(code || '—')
+}
+
+/** Nhãn tiếng Việt cho trạng thái Báo cáo bảo hành. */
+export const WAR_STATUS_LABELS = {
+  PEND: 'Khởi tạo', SENT: 'Đã gửi nhà phân phối', CONF: 'Nhà phân phối đã xác nhận',
+  ACCE: 'Đã chấp nhận', REVERT: 'Yêu cầu bổ sung', REJ: 'Đã từ chối'
+}
+export function warStatusLabel(code) {
+  const k = String(code || '').toUpperCase()
+  return WAR_STATUS_LABELS[k] || String(code || '—')
+}
+
 export function fmtMoney(n) {
   if (n === null || n === undefined || n === '') return '—'
   const v = Number(n)
