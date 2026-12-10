@@ -196,7 +196,8 @@ builder.Services.AddScoped<ISerInvStockBalanceService, SerInvStockBalanceService
 builder.Services.AddScoped<IServiceWsParityService, ServiceWsParityService>();
 builder.Services.AddMiniServiceVinaPlatform(conn);
 // SSO chung: tin token MiniSSO (OIDC RS256).
-var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
+var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY")
+    ?? throw new InvalidOperationException("Missing required environment variable SSO_AUTHORITY (MiniSSO base URL).");
 var ssoClientSecret = Environment.GetEnvironmentVariable("SSO_CLIENT_SECRET");
 if (string.IsNullOrWhiteSpace(ssoClientSecret))
 {

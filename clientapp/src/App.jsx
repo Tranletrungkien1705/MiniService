@@ -1,9 +1,10 @@
 /**
- * App.jsx — Khung ứng dụng Hyundai Service Workshop Pro — Single Clean Collapsible Sidebar & MiniSSO OIDC.
+ * App.jsx — Khung ứng dụng Hyundai Service Workshop Pro — Single Clean Collapsible Sidebar & Đăng nhập một lần MiniSSO.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
+import { setSsoOrigin, ssoUrl } from './vinacore-ui/config/ssoOrigin'
 import { Flash, Modal } from './components/UiKit'
 import { CATALOG_REGISTRY } from './data/catalogRegistry'
 import { REPORTS_CATALOG } from './data/reportsCatalog'
@@ -20,6 +21,7 @@ import WorkshopTabletStockPage from './pages/WorkshopTabletStockPage'
 import './vinacore-ui/styles/vinacore-responsive.css'
 import {
   VinaAppRail,
+  VinaLanguageSwitcher,
   VinaCopilotDrawer,
   VinaConsentCheckbox,
   VinaPageExportProvider,
@@ -273,7 +275,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
     }
   }
 
-  const ssoPortalUrl = session?.ssoPortalUrl || 'https://minisso.onrender.com/portal'
+  const ssoPortalUrl = session?.ssoPortalUrl || '#'
   const showCatalogTree = q ? filteredCatalogGroups.length > 0 : catalogOpen
   const showReportsTree = q ? filteredReports.length > 0 : reportsOpen
 
@@ -326,6 +328,8 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
             <Icon name="search" size={14} />
             <span className="msv-kbd">Ctrl+K</span>
           </button>
+
+          <VinaLanguageSwitcher />
 
           {session?.authenticated ? (
             <div className="msv-sso-pill">
@@ -551,7 +555,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
           <div className="dl" style={{ gridTemplateColumns: 'minmax(0,1fr)' }}>
             <div className="dl-item"><span className="k">Họ tên</span><span className="v">{session?.name || '—'}</span></div>
             <div className="dl-item"><span className="k">Email</span><span className="v mono">{session?.email || '—'}</span></div>
-            <div className="dl-item"><span className="k">Tenant / Đại lý</span><span className="v mono">{session?.tenant || '—'}</span></div>
+            {session?.tenant && <div className="dl-item"><span className="k">Đại lý / Đơn vị</span><span className="v mono">{session.tenant}</span></div>}
             <div className="dl-item"><span className="k">Vai trò</span><span className="v mono">{(session?.roles || []).join(', ') || 'Cố vấn dịch vụ'}</span></div>
           </div>
           <div className="row" style={{ marginTop: 10 }}>
@@ -655,8 +659,8 @@ export default function App() {
     tenant: null,
     roles: [],
     ssoLoginUrl: '/api/auth/sso/login',
-    ssoRegisterUrl: 'https://minisso.onrender.com/register',
-    ssoPortalUrl: 'https://minisso.onrender.com/portal',
+    ssoRegisterUrl: ssoUrl('/register'),
+    ssoPortalUrl: ssoUrl('/portal'),
     checked: false
   })
   const [ssoError] = useState(() => new URLSearchParams(window.location.search).get('sso_error') || '')
@@ -677,6 +681,7 @@ export default function App() {
       const r = await fetch('/api/auth/session', { credentials: 'same-origin' })
       if (r.ok) {
         const data = await r.json()
+        if (data?.ssoAuthority) setSsoOrigin(data.ssoAuthority)
         setSession(prev => ({ ...prev, ...data }))
       }
     } catch {}
@@ -736,7 +741,7 @@ export default function App() {
             Đăng nhập tập trung MiniSSO chưa hoàn tất ({ssoError}). Vui lòng thử lại.
           </p>
           <button type="button" className="btn" onClick={startSsoLogin}>Đăng nhập tập trung qua MiniSSO</button>
-          <a href="https://minisso.onrender.com/register" target="_blank" rel="noreferrer">Đăng ký tài khoản mới</a>
+          <a href={session.ssoRegisterUrl || '#'} target="_blank" rel="noreferrer">Đăng ký tài khoản mới</a>
         </div>
       </div>
     )

@@ -32,9 +32,14 @@ public class IntegrationService(IHttpClientFactory http, IConfiguration cfg) : I
     private static string Env(IConfiguration c, string key, string def) =>
         Environment.GetEnvironmentVariable(key) ?? c[key] ?? def;
 
+    // Service URL bắt buộc cấu hình (env/config); KHÔNG có default onrender. Thiếu → "" để caller báo lỗi cấu hình rõ ràng.
+    private static string Url(IConfiguration c, string key) => Env(c, key, "").Trim().TrimEnd('/');
+    private static string MissingCfg(string key) => $"Thiếu cấu hình {key} (config hoặc biến môi trường).";
+
     public async Task<EInvoiceResult> PushEInvoiceAsync(RepairOrder ro)
     {
-        var url = Env(cfg, "TVAN_URL", "https://minitvan.onrender.com").TrimEnd('/');
+        var url = Url(cfg, "TVAN_URL");
+        if (url.Length == 0) return new(false, "Error", null, MissingCfg("TVAN_URL"));
         var apiKey = Env(cfg, "TVAN_APIKEY", "");
         var sellerMst = Env(cfg, "SELLER_MST", "");
         var sellerName = Env(cfg, "SELLER_NAME", "");
@@ -93,8 +98,8 @@ public class IntegrationService(IHttpClientFactory http, IConfiguration cfg) : I
 
     public async Task<VehicleStatus> LookupVehicleAsync(string? plate, string? vin)
     {
-        var insUrl = Env(cfg, "INSURANCE_URL", "https://miniinsurance.onrender.com").TrimEnd('/');
-        var stpUrl = Env(cfg, "STAMP_URL", "https://ministamp.onrender.com").TrimEnd('/');
+        var insUrl = Url(cfg, "INSURANCE_URL");
+        var stpUrl = Url(cfg, "STAMP_URL");
         bool insFound = false, insured = false, wFound = false, wActive = false;
         string? policy = null, insurer = null, insEnd = null, wEnd = null, product = null; int? wDays = null;
 
@@ -102,7 +107,7 @@ public class IntegrationService(IHttpClientFactory http, IConfiguration cfg) : I
         c.Timeout = TimeSpan.FromSeconds(10);
 
         // Bảo hiểm theo biển số
-        if (!string.IsNullOrWhiteSpace(plate))
+        if (!string.IsNullOrWhiteSpace(plate) && insUrl.Length > 0)
             try
             {
                 var res = await c.GetAsync($"{insUrl}/api/policy?plate={Uri.EscapeDataString(plate)}");
@@ -119,7 +124,7 @@ public class IntegrationService(IHttpClientFactory http, IConfiguration cfg) : I
             catch { /* best-effort */ }
 
         // Bảo hành theo VIN
-        if (!string.IsNullOrWhiteSpace(vin))
+        if (!string.IsNullOrWhiteSpace(vin) && stpUrl.Length > 0)
             try
             {
                 var res = await c.GetAsync($"{stpUrl}/api/warranty?vin={Uri.EscapeDataString(vin)}");
@@ -141,7 +146,8 @@ public class IntegrationService(IHttpClientFactory http, IConfiguration cfg) : I
     public async Task<ClaimResult> FileInsuranceClaimAsync(string? plate, decimal amount, string? description)
     {
         if (string.IsNullOrWhiteSpace(plate)) return new(false, null, null, "Xe chưa có biển số.");
-        var insUrl = Env(cfg, "INSURANCE_URL", "https://miniinsurance.onrender.com").TrimEnd('/');
+        var insUrl = Url(cfg, "INSURANCE_URL");
+        if (insUrl.Length == 0) return new(false, null, null, MissingCfg("INSURANCE_URL"));
         var payload = new { plate, amount, description = description ?? "Sửa chữa sau va chạm" };
         try
         {
@@ -161,7 +167,8 @@ public class IntegrationService(IHttpClientFactory http, IConfiguration cfg) : I
     public async Task<string?> EarnLoyaltyAsync(string? phone, string? name, decimal amount, string? refNo)
     {
         if (string.IsNullOrWhiteSpace(phone) || amount <= 0) return null;
-        var url = Env(cfg, "LOYALTY_URL", "https://miniloyalty-pj9w.onrender.com").TrimEnd('/');
+        var url = Url(cfg, "LOYALTY_URL");
+        if (url.Length == 0) return null; // chưa cấu hình LOYALTY_URL → bỏ qua tích điểm (không gọi nhầm service)
         var payload = new { phone, name, amount, refNo };
         try
         {
@@ -187,8 +194,9 @@ public class IntegrationService(IHttpClientFactory http, IConfiguration cfg) : I
 
     public async Task NotifyCustomerAsync(RepairOrder ro)
     {
-        var url = Env(cfg, "NOTIFY_URL", "https://mininotify.onrender.com").TrimEnd('/');
-        var apiKey = Env(cfg, "NOTIFY_APIKEY", "demo-notify");
+        var url = Url(cfg, "NOTIFY_URL");
+        var apiKey = Env(cfg, "NOTIFY_APIKEY", "");
+        if (url.Length == 0 || string.IsNullOrWhiteSpace(apiKey)) return; // thiếu NOTIFY_URL / NOTIFY_APIKEY → không gửi
         var to = ro.Customer?.Email;
         if (string.IsNullOrWhiteSpace(to)) return;
         var payload = new
