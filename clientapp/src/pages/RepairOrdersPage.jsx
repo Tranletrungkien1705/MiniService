@@ -182,7 +182,7 @@ export default function RepairOrdersPage() {
               {loading && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Đang tải...</td></tr>}
               {!loading && rows.length === 0 && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Chưa có Lệnh sửa chữa nào.</td></tr>}
               {!loading && rows.map(r => (
-                <tr key={r.roID} className="clickable" onClick={() => setDetailId(r.roID)}>
+                <tr key={r.roID} className="clickable" onDoubleClick={() => setDetailId(r.roID)} title="Nhấp đúp để xem chi tiết">
                   <td className="mono">{r.roID}</td>
                   <td className="mono"><b>{r.roNo}</b></td>
                   <td className="mono"><b>{r.plateNo}</b></td>

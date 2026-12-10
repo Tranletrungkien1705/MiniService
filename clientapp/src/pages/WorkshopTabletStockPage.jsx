@@ -48,6 +48,8 @@ export default function WorkshopTabletStockPage() {
   const [roFilters, setRoFilters] = useState({ keyword: '', status: '' })
   const [roLoading, setRoLoading] = useState(false)
   const [pauseModal, setPauseModal] = useState(null)
+  const [roDetail, setRoDetail] = useState(null)
+  const [rptDetail, setRptDetail] = useState(null)
 
   // === 3. Tablet Reports & Checklist State ===
   const [rptSlug, setRptSlug] = useState(TAB_REPORTS[0].key)
@@ -419,7 +421,7 @@ export default function WorkshopTabletStockPage() {
                   {sbLoading && <tr><td colSpan={12} className="center muted" style={{ padding: 20 }}>Đang tải dữ liệu tồn kho...</td></tr>}
                   {!sbLoading && sbRows.length === 0 && <tr><td colSpan={12} className="center muted" style={{ padding: 20 }}>Chưa có bản ghi tồn kho phù hợp.</td></tr>}
                   {!sbLoading && sbRows.map(r => (
-                    <tr key={r.partID}>
+                    <tr key={r.partID} className="clickable" onDoubleClick={() => setSbModal({ mode: 'edit', row: r })} title="Nhấp đúp để xem chi tiết">
                       <td className="mono">{r.partID}</td>
                       <td className="mono"><b>{r.partCode}</b></td>
                       <td>{r.vieName}</td>
@@ -513,7 +515,7 @@ export default function WorkshopTabletStockPage() {
                     const isPaused = r.flagPause === '1'
                     const locked = r.status === 'FNS' || r.status === 'REJ'
                     return (
-                      <tr key={r.roID}>
+                      <tr key={r.roID} className="clickable" onDoubleClick={() => setRoDetail(r)} title="Nhấp đúp để xem chi tiết">
                         <td className="mono"><b>{r.roNo}</b><div className="muted" style={{ fontSize: 11 }}>{r.dealerCode}</div></td>
                         <td><b>{r.plateNo || '—'}</b><div className="muted" style={{ fontSize: 11 }}>{r.modelName || r.frameNo || ''}</div></td>
                         <td>{r.cusName || '—'}</td>
@@ -611,7 +613,7 @@ export default function WorkshopTabletStockPage() {
                   {rptLoading && <tr><td colSpan={6} className="center muted" style={{ padding: 16 }}>Đang tổng hợp báo cáo Tablet...</td></tr>}
                   {!rptLoading && rptRows.length === 0 && <tr><td colSpan={6} className="center muted" style={{ padding: 16 }}>Chưa có dữ liệu phát sinh trong kỳ báo cáo.</td></tr>}
                   {!rptLoading && rptRows.map((row, idx) => (
-                    <tr key={idx}>
+                    <tr key={idx} className="clickable" onDoubleClick={() => setRptDetail(row)} title="Nhấp đúp để xem chi tiết">
                       {Object.entries(row).map(([k, v]) => (
                         <td key={k} className={typeof v === 'number' ? 'right' : ''}>
                           {typeof v === 'number' ? v.toLocaleString('vi-VN') : String(v ?? '—')}
@@ -675,6 +677,19 @@ export default function WorkshopTabletStockPage() {
         </Modal>
       )}
 
+      {roDetail && (
+        <Modal title={`Chi tiết RO — ${roDetail.roNo}`} onClose={() => setRoDetail(null)}
+          footer={<button type="button" className="btn gray" onClick={() => setRoDetail(null)}>Đóng</button>}>
+          <KvList data={roDetail} />
+        </Modal>
+      )}
+      {rptDetail && (
+        <Modal title="Chi tiết dòng báo cáo" onClose={() => setRptDetail(null)}
+          footer={<button type="button" className="btn gray" onClick={() => setRptDetail(null)}>Đóng</button>}>
+          <KvList data={rptDetail} />
+        </Modal>
+      )}
+
       {sbModal && (
         <StockBalanceEditModal
           mode={sbModal.mode}
@@ -687,6 +702,16 @@ export default function WorkshopTabletStockPage() {
           }}
         />
       )}
+    </div>
+  )
+}
+
+function KvList({ data }) {
+  return (
+    <div className="form-grid">
+      {Object.entries(data).filter(([, v]) => v == null || typeof v !== 'object').map(([k, v]) => (
+        <div key={k}><label>{k}</label><div><b>{String(v ?? '—')}</b></div></div>
+      ))}
     </div>
   )
 }

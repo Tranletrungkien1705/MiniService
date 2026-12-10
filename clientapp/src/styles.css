@@ -137,11 +137,11 @@ body {
 .msv-subnav::-webkit-scrollbar { width: 5px; }
 .msv-subnav::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.35); border-radius: 99px; }
 .msv-subgroup-label {
-  padding: 10px 10px 4px; font-size: 10.5px; font-weight: 700;
+  min-height: 36px; padding: 8px 10px; margin-top: 6px; border-radius: 8px; font-size: 11.5px; font-weight: 700;
   text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted);
 }
 .msv-sublink {
-  display: flex; align-items: center; gap: 9px; padding: 8.5px 11px; margin: 2px 0;
+  display: flex; align-items: center; gap: 11px; padding: 9px 12px; margin: 3px 0;
   border-radius: 8px; color: #334155; text-decoration: none; font-size: 13px; font-weight: 500;
   transition: background .12s, color .12s;
 }
@@ -369,10 +369,11 @@ tbody tr.clickable:hover { background: #f0f9ff; }
 .msv-group-btn {
   width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 6px;
   background: transparent; border: 0; cursor: pointer; font-family: inherit; text-align: left;
-  padding: 10px 10px 4px; font-size: 10.5px; font-weight: 700;
+  min-height: 36px; padding: 8px 10px; margin-top: 6px; border-radius: 8px; font-size: 11.5px; font-weight: 700;
   text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted);
 }
-.msv-group-btn:hover { color: var(--brand); }
+.msv-group-btn:hover { color: var(--brand); background: var(--brand-soft); }
+.msv-group-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 @media (min-width: 1025px) {
   .msv-sidebar.collapsed {
     width: 0; min-width: 0; padding: 0; border: 0; overflow: hidden;

@@ -140,7 +140,7 @@ export default function AppointmentsPage() {
               {loading && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Đang tải...</td></tr>}
               {!loading && rows.length === 0 && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Chưa có lịch hẹn nào.</td></tr>}
               {!loading && rows.map(r => (
-                <tr key={r.appId} className="clickable" onClick={() => openDetail(r.appId)}>
+                <tr key={r.appId} className="clickable" onDoubleClick={() => openDetail(r.appId)} title="Nhấp đúp để xem chi tiết">
                   <td className="mono">{r.appId}</td>
                   <td className="mono"><b>{r.appNo}</b></td>
                   <td className="mono">{r.plateNo}</td>

@@ -127,7 +127,7 @@ function StockInTab() {
             {loading && <tr><td colSpan={7} className="center muted" style={{ padding: 18 }}>Đang tải...</td></tr>}
             {!loading && rows.length === 0 && <tr><td colSpan={7} className="center muted" style={{ padding: 18 }}>Chưa có phiếu nhập kho.</td></tr>}
             {!loading && rows.map(r => (
-              <tr key={r.stockInID} className="clickable" onClick={() => setDetailId(r.stockInID)}>
+              <tr key={r.stockInID} className="clickable" onDoubleClick={() => setDetailId(r.stockInID)} title="Nhấp đúp để xem chi tiết">
                 <td className="mono">{r.stockInID}</td>
                 <td className="mono"><b>{r.stockInNo}</b></td>
                 <td>{r.supplierID} {r.supplierName ? `· ${r.supplierName}` : ''}</td>
@@ -431,7 +431,7 @@ function StockOutTab({ initialStockOutOrderId, initialStockOutId, onHandledDeepL
             {loading && <tr><td colSpan={7} className="center muted" style={{ padding: 18 }}>Đang tải...</td></tr>}
             {!loading && rows.length === 0 && <tr><td colSpan={7} className="center muted" style={{ padding: 18 }}>Chưa có phiếu xuất kho.</td></tr>}
             {!loading && rows.map(r => (
-              <tr key={r.stockOutID} className="clickable" onClick={() => setDetailId(r.stockOutID)}>
+              <tr key={r.stockOutID} className="clickable" onDoubleClick={() => setDetailId(r.stockOutID)} title="Nhấp đúp để xem chi tiết">
                 <td className="mono">{r.stockOutID}</td>
                 <td className="mono"><b>{r.stockOutNo}</b></td>
                 <td>{r.stockOutTypeText}<div className="muted" style={{ fontSize: 11.5 }}>{r.roNo || r.quoteNo || r.stockOutOrderNo || '—'}</div></td>
@@ -734,7 +734,7 @@ function PartsTab() {
             {loading && <tr><td colSpan={10} className="center muted" style={{ padding: 18 }}>Đang tải...</td></tr>}
             {!loading && rows.length === 0 && <tr><td colSpan={10} className="center muted" style={{ padding: 18 }}>Chưa có phụ tùng nào.</td></tr>}
             {!loading && rows.map(p => (
-              <tr key={p.partID} className="clickable" onClick={() => setModal({ mode: 'edit', data: { ...p, quantity: p.quantity ?? p.qty ?? 0 } })}>
+              <tr key={p.partID} className="clickable" onDoubleClick={() => setModal({ mode: 'edit', data: { ...p, quantity: p.quantity ?? p.qty ?? 0 } })} title="Nhấp đúp để xem chi tiết">
                 <td className="mono">{p.partID}</td><td className="mono"><b>{p.partCode}</b></td><td>{p.vieName}</td><td>{p.unit}</td>
                 <td className="right">{fmtMoney(p.price)}</td><td className="right">{p.vat}%</td>
                 <td className="right"><b>{p.quantity ?? p.qty ?? 0}</b></td><td className="right">{p.minQuantity ?? 0}</td>

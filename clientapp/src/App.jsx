@@ -385,7 +385,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
                     onClick={() => toggleGroup(key)}
                   >
                     <span>{group.tier}</span>
-                    <span>{isOpen ? '▾' : '▸'}</span>
+                    <Chev open={isOpen} />
                   </button>
                   {isOpen && group.items.map(it => (
                     <NavLink
@@ -410,7 +410,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
               onClick={() => setCatalogOpen(v => !v)}
             >
               <span>Danh mục Master &amp; Phân hệ ({CATALOG_REGISTRY.length})</span>
-              <span>{showCatalogTree ? '▾' : '▸'}</span>
+              <Chev open={showCatalogTree} />
             </button>
             {showCatalogTree && filteredCatalogGroups.map(g => {
               const key = `cat:${g.title}`
@@ -424,7 +424,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
                     onClick={() => toggleGroup(key)}
                   >
                     <span>{g.title} ({g.items.length})</span>
-                    <span>{isOpen ? '▾' : '▸'}</span>
+                    <Chev open={isOpen} />
                   </button>
                   {isOpen && g.items.map(it => (
                     <NavLink
@@ -448,7 +448,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
               onClick={() => setReportsOpen(v => !v)}
             >
               <span>Trung tâm Báo cáo ({REPORTS_CATALOG.length})</span>
-              <span>{showReportsTree ? '▾' : '▸'}</span>
+              <Chev open={showReportsTree} />
             </button>
             {showReportsTree && (
               <div>
@@ -460,14 +460,14 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
                   <Icon name="chart" size={15} />
                   <span className="msv-sublink-text">Tất cả {REPORTS_CATALOG.length} báo cáo</span>
                 </NavLink>
-                {filteredReports.map(r => (
+                {filteredReports.map((r, i) => (
                   <NavLink
                     key={r.id}
                     to={`/reports?rpt=${r.id}`}
                     className={() => `msv-sublink ${loc.pathname === '/reports' && currentRptId === r.id ? 'active' : ''}`}
                     title={`${r.title} (${r.code})`}
                   >
-                    <Icon name="order" size={15} />
+                    <Icon name={RPT_ICONS[i % RPT_ICONS.length]} size={15} />
                     <span className="msv-sublink-text">{r.title}</span>
                   </NavLink>
                 ))}
@@ -642,6 +642,12 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
     </div>
   )
 }
+
+const RPT_ICONS = ['order', 'chart', 'finance', 'layers', 'wrench', 'car', 'warehouse', 'users']
+// Chevron 16px, xoay khi mở nhóm
+const Chev = ({ open }) => (
+  <svg className="msv-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .15s', flex: '0 0 16px' }}><path d="m9 6 6 6-6 6" /></svg>
+)
 
 export default function App() {
   const [session, setSession] = useState({
