@@ -28,11 +28,17 @@ export default function GenericModulePage() {
   const { moduleId } = useParams()
   const mod = useMemo(() => CATALOG_REGISTRY.find(x => x.id === moduleId) || CATALOG_REGISTRY[0], [moduleId])
 
+  const defaultFiltersFor = (m) => {
+    const out = {}
+    if (m?.id === 'ser-payment') out.paymentDate = new Date().toISOString().slice(0, 10)
+    return out
+  }
+
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(15)
-  const [filters, setFilters] = useState({})
+  const [filters, setFilters] = useState(() => defaultFiltersFor(mod))
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)
   const [editModal, setEditModal] = useState(null)
@@ -41,14 +47,16 @@ export default function GenericModulePage() {
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
 
   useEffect(() => {
-    setPage(1); setFilters({}); setMsg(null); setEditModal(null); setDetailRow(null)
+    const initF = defaultFiltersFor(mod)
+    setPage(1); setFilters(initF); setMsg(null); setEditModal(null); setDetailRow(null)
   }, [mod?.id])
 
   const load = async (p = page, f = filters, ps = pageSize) => {
     if (!mod || !mod.listPath) return
     setLoading(true)
     try {
-      const r = await api.listUrl(mod.listPath, { ...f, ft_PageIndex: p - 1, ft_PageSize: ps })
+      const merged = { ...defaultFiltersFor(mod), ...f }
+      const r = await api.listUrl(mod.listPath, { ...merged, ft_PageIndex: p - 1, ft_PageSize: ps })
       setRows(r.items); setTotal(r.total)
     } catch (e) { flash(false, e.message); setRows([]); setTotal(0) }
     finally { setLoading(false) }
