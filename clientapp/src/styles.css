@@ -344,6 +344,28 @@ tbody tr.clickable:hover { background: #f0f9ff; }
   color: #fff; cursor: pointer; flex-shrink: 0; font-size: 17px; line-height: 1;
 }
 .msv-desktop-toggle:hover { background: rgba(255,255,255,0.24); }
+
+/* ── Topbar chuẩn SkyCS: nền trắng, chữ #0e223d, viền dưới #e2e8f0, nhấn xanh #00703c ── */
+.msv-app-row { display: flex; flex-direction: row; width: 100%; min-height: 100vh; }
+.msv-app-row > .msv-shell { flex: 1; min-width: 0; }
+.msv-topbar { background: #ffffff; color: #0e223d; border-bottom: 1px solid #e2e8f0; box-shadow: none; }
+.msv-topbar .msv-brand { color: #0e223d; }
+.msv-topbar .msv-brand-mark { background: #00703c; border-color: #00703c; color: #fff; }
+.msv-topbar .msv-brand-sub, .msv-topbar .msv-top-crumb-group { color: #64748b; }
+.msv-topbar .msv-top-crumb-page { color: #0e223d; }
+.msv-topbar .msv-top-context span[style] { color: #94a3b8 !important; }
+.msv-topbar .msv-top-btn, .msv-topbar .msv-top-btn.export,
+.msv-topbar .msv-mobile-toggle, .msv-topbar .msv-desktop-toggle {
+  background: #ffffff; color: #0e223d; border-color: #e2e8f0;
+}
+.msv-topbar .msv-top-btn:hover, .msv-topbar .msv-desktop-toggle:hover, .msv-topbar .msv-mobile-toggle:hover {
+  background: #e6f2ec; color: #00703c; border-color: #00703c;
+}
+.msv-topbar .msv-sso-pill { background: #e6f2ec; border-color: #b7d9c6; color: #00703c; }
+.msv-topbar .msv-sso-pill button:not(.msv-sso-logout) { color: #00703c !important; }
+.msv-topbar .msv-sso-tenant { background: #00703c; color: #fff; }
+.msv-topbar .msv-sso-logout { background: #00703c; color: #fff; }
+.msv-topbar .msv-sso-logout:hover { background: #005a30; }
 .msv-group-btn {
   width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 6px;
   background: transparent; border: 0; cursor: pointer; font-family: inherit; text-align: left;

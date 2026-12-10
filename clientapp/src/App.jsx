@@ -19,6 +19,7 @@ import WorkshopBiPage from './pages/WorkshopBiPage'
 import WorkshopTabletStockPage from './pages/WorkshopTabletStockPage'
 import './vinacore-ui/styles/vinacore-responsive.css'
 import {
+  VinaAppRail,
   VinaCopilotDrawer,
   VinaConsentCheckbox,
   VinaPageExportProvider,
@@ -279,6 +280,8 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
   const showReportsTree = q ? filteredReports.length > 0 : reportsOpen
 
   return (
+    <div className="msv-app-row">
+    <VinaAppRail activeKey="SERVICE" />
     <div className="msv-shell">
       <header className="msv-topbar">
         <div className="row" style={{ gap: 8, flexWrap: 'nowrap', flexShrink: 0 }}>
@@ -635,6 +638,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
         items={paletteItems}
         onNavigate={(path) => navigate(path)}
       />
+    </div>
     </div>
   )
 }
