@@ -5,6 +5,26 @@ import { EnterpriseBarChart, Icon } from '../components/EnterprisePrimitives'
 import { Flash, Modal, Pager, PickerField, StatusBadge } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui'
 
+const WORKSHOP_BI_FIELD_LABELS = {
+  engineerKey: 'Mã kỹ thuật viên',
+  engineerName: 'Họ tên kỹ thuật viên',
+  jobTitle: 'Chức danh',
+  dealerCode: 'Mã đại lý',
+  roCount: 'Số lệnh sửa chữa',
+  completedTasks: 'Công việc hoàn thành',
+  stdManHours: 'Giờ công tiêu chuẩn',
+  actManHours: 'Giờ công thực tế',
+  efficiencyPct: 'Hiệu suất (%)',
+  laborRevenue: 'Doanh thu công lao động',
+  cavityId: 'ID khoang sửa chữa',
+  cavityNo: 'Mã khoang sửa chữa',
+  cavityName: 'Tên khoang sửa chữa',
+  cavityType: 'Loại khoang',
+  status: 'Trạng thái',
+  assignedJobs: 'Số lệnh điều phối',
+  inUseNow: 'Đang sử dụng'
+}
+
 export default function WorkshopBiPage() {
   const sess = getSession()
   const [dealerCode, setDealerCode] = useState(sess?.dealerCode || '')
@@ -44,7 +64,7 @@ export default function WorkshopBiPage() {
   const war = data?.warranty || {}
 
   const biExport = useMemo(() => ({
-    title: 'BI Công suất Xưởng, Hiệu suất KTV & Thu hồi Bảo hành',
+    title: 'Báo cáo Công suất Xưởng, Hiệu suất Kỹ thuật viên & Thu hồi Bảo hành',
     fileNameBase: 'MiniService-Workshop-BI',
     onExportExcel: () => downloadExportFile('/export/workshop-bi.xlsx', { dealerCode }, 'MiniService_Workshop_BI.xlsx'),
     onExportPdf: () => downloadExportFile('/export/workshop-bi.pdf', { dealerCode }, 'MiniService_Workshop_BI.pdf')
@@ -56,9 +76,9 @@ export default function WorkshopBiPage() {
       <div className="card">
         <div className="card-header">
           <div>
-            <h2 className="card-title"><Icon name="chart" size={18} /> BI Công suất Xưởng, Hiệu suất KTV &amp; Thu hồi Bảo hành</h2>
+            <h2 className="card-title"><Icon name="chart" size={18} /> Báo cáo Công suất Xưởng, Hiệu suất Kỹ thuật viên &amp; Thu hồi Bảo hành</h2>
             <div className="muted">
-              Phân tích 8 công đoạn Lệnh SC · Công suất khoang (`SerCavity`) · Hiệu suất giờ công KTV (`StdManHour / ActManHour`) · Thu hồi bồi thường HMC/OEM
+              Phân tích 8 công đoạn Lệnh sửa chữa · Công suất khoang sửa chữa · Hiệu suất giờ công Kỹ thuật viên · Thu hồi bồi thường Bảo hành
             </div>
           </div>
           <div className="row" style={{ alignItems: 'flex-end' }}>
@@ -75,19 +95,19 @@ export default function WorkshopBiPage() {
 
         <div className="kpi-grid">
           <div className="kpi">
-            <div className="kpi-top"><span className="kpi-label">Tổng RO / Đang trong xưởng</span><span className="kpi-icon"><Icon name="order" size={15} /></span></div>
+            <div className="kpi-top"><span className="kpi-label">Tổng Lệnh sửa chữa / Đang trong xưởng</span><span className="kpi-icon"><Icon name="order" size={15} /></span></div>
             <div className="kpi-val">{fmtNum(data?.totalROs ?? 0)} <span style={{ fontSize: 13, color: 'var(--brand)' }}>({fmtNum(data?.activeWorkshopROs ?? 0)} đang xử lý)</span></div>
-            <div className="kpi-sub"><span>Hoàn tất (FNS): {fmtNum(data?.finishedROs ?? 0)}</span><span>Hủy: {fmtNum(data?.rejectedROs ?? 0)}</span></div>
+            <div className="kpi-sub"><span>Hoàn tất: {fmtNum(data?.finishedROs ?? 0)}</span><span>Hủy: {fmtNum(data?.rejectedROs ?? 0)}</span></div>
           </div>
 
           <div className="kpi">
-            <div className="kpi-top"><span className="kpi-label">First-Time Fix Rate (FTFR)</span><span className="kpi-icon"><Icon name="wrench" size={15} /></span></div>
+            <div className="kpi-top"><span className="kpi-label">Tỷ lệ sửa đạt ngay lần đầu</span><span className="kpi-icon"><Icon name="wrench" size={15} /></span></div>
             <div className="kpi-val" style={{ color: 'var(--ok)' }}>{data?.firstTimeFixRatePct ?? 0}%</div>
-            <div className="kpi-sub"><span>Sửa đạt ngay lần đầu</span><span>Cycle TB: {data?.avgCycleHours ?? 0}h</span></div>
+            <div className="kpi-sub"><span>Sửa đạt ngay lần đầu</span><span>Thời gian TB: {data?.avgCycleHours ?? 0} giờ</span></div>
           </div>
 
           <div className="kpi">
-            <div className="kpi-top"><span className="kpi-label">Giao xe đúng hẹn (OTD)</span><span className="kpi-icon"><Icon name="car" size={15} /></span></div>
+            <div className="kpi-top"><span className="kpi-label">Giao xe đúng hẹn</span><span className="kpi-icon"><Icon name="car" size={15} /></span></div>
             <div className="kpi-val" style={{ color: 'var(--brand)' }}>{data?.onTimeDeliveryPct ?? 0}%</div>
             <div className="kpi-sub"><span>Tổng doanh thu đã QToán</span><b>{fmtMoney(data?.totalRevenueVnd ?? 0)}</b></div>
           </div>
@@ -109,7 +129,7 @@ export default function WorkshopBiPage() {
             </div>
             <span className="pill">{data?.dealerScope || 'TẤT CẢ'}</span>
           </div>
-          <EnterpriseBarChart data={funnelData} height={225} valueFmt={v => `${v} RO`} />
+          <EnterpriseBarChart data={funnelData} height={225} valueFmt={v => `${v} lệnh`} />
         </div>
 
         <div className="card" style={{ marginBottom: 0 }}>
@@ -133,7 +153,7 @@ export default function WorkshopBiPage() {
       <div className="card" style={{ marginTop: 18 }}>
         <div className="card-header">
           <div>
-            <h3 className="card-title">Hiệu suất Kỹ thuật viên (`SerEngineer` · `StdManHour / ActManHour`)</h3>
+            <h3 className="card-title">Hiệu suất Kỹ thuật viên (Giờ tiêu chuẩn / Giờ thực tế)</h3>
             <div className="muted">Đo lường số lệnh tham gia, công việc hoàn thành, giờ tiêu chuẩn / thực tế và hiệu suất (%)</div>
           </div>
         </div>
@@ -142,8 +162,8 @@ export default function WorkshopBiPage() {
             <thead>
               <tr>
                 <th>Mã kỹ thuật viên</th><th>Họ tên Kỹ thuật viên</th><th>Chức danh</th><th>Đại lý</th>
-                <th className="right">Số lệnh SC</th><th className="right">CV Hoàn thành</th>
-                <th className="right">Giờ TC</th><th className="right">Giờ Thực tế</th>
+                <th className="right">Số lệnh sửa chữa</th><th className="right">CV Hoàn thành</th>
+                <th className="right">Giờ tiêu chuẩn</th><th className="right">Giờ Thực tế</th>
                 <th className="right">Hiệu suất %</th><th className="right">Doanh thu Công</th>
               </tr>
             </thead>
@@ -154,7 +174,7 @@ export default function WorkshopBiPage() {
                 <tr key={t.engineerKey + '_' + i} className="clickable" onDoubleClick={() => setDetail({ title: 'Chi tiết kỹ thuật viên', row: t })} title="Nhấp đúp để xem chi tiết">
                   <td className="mono">{t.engineerKey}</td>
                   <td><b>{t.engineerName}</b></td>
-                  <td>{t.jobTitle || 'KTV Xưởng'}</td>
+                  <td>{t.jobTitle || 'Kỹ thuật viên xưởng'}</td>
                   <td className="mono">{t.dealerCode}</td>
                   <td className="right tnum">{fmtNum(t.roCount)}</td>
                   <td className="right tnum">{fmtNum(t.completedTasks)}</td>
@@ -207,7 +227,10 @@ export default function WorkshopBiPage() {
         <Modal title={detail.title} size="wide" onClose={() => setDetail(null)}>
           <div className="dl">
             {Object.entries(detail.row).filter(([, v]) => v === null || typeof v !== 'object').map(([k, v]) => (
-              <div className="dl-item" key={k}><span className="k">{k}</span><span className="v">{String(v ?? '—')}</span></div>
+              <div className="dl-item" key={k}>
+                <span className="k">{WORKSHOP_BI_FIELD_LABELS[k] || k}</span>
+                <span className="v">{typeof v === 'boolean' ? (v ? 'Có' : 'Không') : k === 'laborRevenue' ? fmtMoney(v) : String(v ?? '—')}</span>
+              </div>
             ))}
           </div>
         </Modal>

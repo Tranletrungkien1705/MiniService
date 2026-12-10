@@ -214,7 +214,7 @@ export default function WorkshopTabletStockPage() {
       }
       if (section === 'tablet') {
         await exportTableXlsx({
-          title: 'Bảng Điều Hành Workshop Tablet (Ser_RO)',
+          title: 'Bảng Điều Hành Xưởng trên Tablet',
           sheetName: 'WorkshopTabletRO',
           fileName: 'WorkshopTablet-RO',
           columns: ['ID RO', 'Số RO', 'Đại lý', 'Biển số', 'Số khung', 'Khách hàng', 'CVDV', 'Trạng thái', 'Tạm dừng', 'Tổng tiền sau VAT'],
@@ -250,7 +250,7 @@ export default function WorkshopTabletStockPage() {
       }
       if (section === 'tablet') {
         await exportTablePdf({
-          title: 'Bảng Điều Hành Workshop Tablet (Ser_RO)',
+          title: 'Bảng Điều Hành Xưởng trên Tablet',
           sheetName: 'WorkshopTabletRO',
           fileName: 'WorkshopTablet-RO',
           columns: ['ID RO', 'Số RO', 'Đại lý', 'Biển số', 'Khách hàng', 'CVDV', 'Trạng thái', 'Tạm dừng', 'Tổng tiền'],
@@ -277,8 +277,8 @@ export default function WorkshopTabletStockPage() {
 
   const wtsExport = useMemo(() => {
     const labelMap = {
-      stock: 'Tồn Kho Khả Dụng (StockBalance)',
-      tablet: 'Điều hành Workshop Tablet (Ser_RO)',
+      stock: 'Tồn Kho Khả Dụng',
+      tablet: 'Điều hành Xưởng trên Tablet',
       'tab-reports': `Báo cáo Workshop Tablet (${rptSlug})`
     }
     return {
@@ -296,10 +296,10 @@ export default function WorkshopTabletStockPage() {
         <div className="card-header">
           <div>
             <h2 className="card-title">
-              Workshop Tablet &amp; Tồn Kho Khả Dụng <span className="pill">SerInvStockBalance · WSCarSvTab</span>
+              Điều hành Xưởng &amp; Tồn Kho Khả Dụng
             </h2>
             <div className="muted">
-              Điều hành tạm dừng/tiếp tục RO trên Tablet, báo cáo doanh thu chi nhánh/CVDV/Shell và cân đối tồn kho phụ tùng khả dụng.
+              Điều hành tạm dừng/tiếp tục Lệnh sửa chữa trên Tablet, báo cáo doanh thu chi nhánh/cố vấn dịch vụ và cân đối tồn kho phụ tùng khả dụng.
             </div>
           </div>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
@@ -320,13 +320,13 @@ export default function WorkshopTabletStockPage() {
 
         <div className="tabs" style={{ marginBottom: 8 }}>
           <button type="button" className={`tab-btn ${section === 'stock' ? 'active' : ''}`} onClick={() => setSection('stock')}>
-            1. Tồn kho &amp; Khả dụng (StockBalance)
+            1. Tồn kho &amp; Khả dụng
           </button>
           <button type="button" className={`tab-btn ${section === 'tablet' ? 'active' : ''}`} onClick={() => setSection('tablet')}>
-            2. Điều hành Workshop Tablet (Tạm dừng / Chuyển bước RO)
+            2. Điều hành Xưởng (Tạm dừng / Chuyển bước Lệnh sửa chữa)
           </button>
           <button type="button" className={`tab-btn ${section === 'tab-reports' ? 'active' : ''}`} onClick={() => setSection('tab-reports')}>
-            3. Báo cáo &amp; Dữ liệu Tablet (6 Reports + 3 Master Tab)
+            3. Báo cáo &amp; Dữ liệu Xưởng
           </button>
         </div>
 

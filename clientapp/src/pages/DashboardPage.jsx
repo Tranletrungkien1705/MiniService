@@ -184,11 +184,11 @@ export default function DashboardPage() {
         id: 'msv-b2',
         stepNo: 2,
         phase: 'input',
-        title: 'Mở Lệnh sửa chữa (RO) & Báo giá',
-        subtitle: 'Lập Lệnh SC (RO), kê công việc, phụ tùng & chốt báo giá dịch vụ.',
+        title: 'Mở Lệnh sửa chữa & Báo giá',
+        subtitle: 'Lập Lệnh sửa chữa, kê công việc, phụ tùng & chốt báo giá dịch vụ.',
         role: 'Cố vấn DV',
         count: openRoTotal,
-        countLabel: 'RO đang mở',
+        countLabel: 'lệnh đang mở',
         status: waitRos > 0 ? 'warn' : 'ok',
         route: '/repair-orders',
       },
@@ -196,8 +196,8 @@ export default function DashboardPage() {
         id: 'msv-b3',
         stepNo: 3,
         phase: 'process',
-        title: 'Phân công Khoang & KTV',
-        subtitle: 'Điều phối khoang sửa chữa, gán KTV & theo dõi tiến độ Workshop Tablet.',
+        title: 'Phân công Khoang & Kỹ thuật viên',
+        subtitle: 'Điều phối khoang sửa chữa, phân công Kỹ thuật viên & theo dõi tiến độ Xưởng.',
         role: 'Điều phối',
         count: inRepair,
         countLabel: 'xe tại khoang',
@@ -209,7 +209,7 @@ export default function DashboardPage() {
         stepNo: 4,
         phase: 'process',
         title: 'Xuất Phụ tùng & Vật tư Xưởng',
-        subtitle: 'Lĩnh vật tư theo phiếu RO, kiểm soát tồn khả dụng & cảnh báo thiếu kho.',
+        subtitle: 'Lĩnh vật tư theo lệnh sửa chữa, kiểm soát tồn khả dụng & cảnh báo thiếu kho.',
         role: 'Kho PT',
         count: stockOuts.length || Number(inv?.parts || 0),
         countLabel: lowStock > 0 ? `(${lowStock} thiếu)` : 'phiếu xuất PT',
@@ -233,10 +233,10 @@ export default function DashboardPage() {
         stepNo: 6,
         phase: 'finance',
         title: 'Quyết toán, Thu ngân & HĐĐT',
-        subtitle: 'Xác nhận thanh toán RO (PAID), thu ngân & xuất chứng từ quyết toán.',
+        subtitle: 'Xác nhận thanh toán lệnh sửa chữa, thu ngân & xuất chứng từ quyết toán.',
         role: 'Kế toán',
         count: billingQueue,
-        countLabel: 'RO quyết toán',
+        countLabel: 'lệnh quyết toán',
         status: billingQueue > 0 ? 'warn' : 'ok',
         route: '/catalog/ser-payment',
       },
@@ -272,7 +272,7 @@ export default function DashboardPage() {
               <Icon name="dashboard" size={18} />
               Bảng điều hành Xưởng Dịch vụ 3S
             </h2>
-            <div className="muted">Giám sát công suất khoang sửa chữa, tiến độ lệnh sửa chữa (RO), tồn kho phụ tùng và doanh thu theo thời gian thực.</div>
+            <div className="muted">Giám sát công suất khoang sửa chữa, tiến độ lệnh sửa chữa, tồn kho phụ tùng và doanh thu theo thời gian thực.</div>
           </div>
           <div className="row" style={{ alignItems: 'flex-end' }}>
             <Link to="/workshop-bi" className="btn ghost sm">
@@ -346,7 +346,7 @@ export default function DashboardPage() {
             <div>
               <h3 className="card-title">Hiệu suất Dịch vụ 12 Tháng</h3>
               <div className="muted">
-                {barMode === 'revenue' ? 'Doanh thu dịch vụ & phụ tùng theo tháng (đơn vị: triệu đồng)' : 'Sản lượng lượt xe hoàn thành (RO) theo tháng'}
+                {barMode === 'revenue' ? 'Doanh thu dịch vụ & phụ tùng theo tháng (đơn vị: triệu đồng)' : 'Sản lượng lượt xe hoàn thành theo tháng'}
               </div>
             </div>
             <div className="tabs" style={{ marginBottom: 0 }}>
@@ -354,14 +354,14 @@ export default function DashboardPage() {
                 Doanh thu (Tr đ)
               </button>
               <button type="button" className={`tab-btn ${barMode === 'count' ? 'active' : ''}`} onClick={() => setBarMode('count')}>
-                Lượt xe (RO)
+                Lượt xe hoàn thành
               </button>
             </div>
           </div>
           <EnterpriseBarChart
             data={barData}
             height={225}
-            valueFmt={v => barMode === 'revenue' ? `${v.toLocaleString('vi-VN')} triệu đ` : `${v} RO`}
+            valueFmt={v => barMode === 'revenue' ? `${v.toLocaleString('vi-VN')} triệu đ` : `${v} lượt xe`}
             topLabelFmt={v => barMode === 'revenue' ? `${v}M` : `${v}`}
           />
         </div>

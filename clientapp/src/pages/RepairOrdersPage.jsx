@@ -78,7 +78,7 @@ export default function RepairOrdersPage() {
   useEffect(() => { load(filter) }, [filter.ft_PageIndex, filter.ft_PageSize])
 
   const roExport = useMemo(() => ({
-    title: 'Danh sách Lệnh sửa chữa & Báo giá xưởng (RO)',
+    title: 'Danh sách Lệnh sửa chữa & Báo giá xưởng',
     fileNameBase: 'MiniService-LenhSuaChua-RO',
     onExportExcel: () => downloadExportFile('/export/ro.xlsx', {
       dealerCode: filter.dealerCode,
@@ -92,7 +92,7 @@ export default function RepairOrdersPage() {
     onExportPdf: async () => {
       const all = await api.roSearch({ ...filter, ft_PageIndex: 0, ft_PageSize: 5000 })
       return exportTablePdf({
-        title: 'Danh sách Lệnh Sửa Chữa & Báo Giá Xưởng (RO)',
+        title: 'Danh sách Lệnh Sửa Chữa & Báo Giá Xưởng',
         sheetName: 'LenhSuaChua_RO',
         fileName: 'MiniService-LenhSuaChua-RO',
         columns: ['ID', 'Số RO', 'Biển số', 'Khách hàng', 'Model', 'Đại lý', 'Tổng sau VAT', 'Trạng thái'],
