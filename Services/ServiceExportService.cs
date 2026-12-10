@@ -210,11 +210,9 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
     {
         EnsureFontResolver();
 
+        // Chỉ tổng hợp RO đã thanh toán/quyết toán (PAID/FNS) — loại báo giá (CRE) và RO đã hủy (REJ) khỏi doanh thu.
         var roQuery = db.ROs.AsNoTracking()
-            .Include(r => r.Car)
-            .Include(r => r.Customer)
-            .Include(r => r.Lines)
-            .AsQueryable();
+            .Where(r => r.Status == ROStatus.Paid || r.Status == ROStatus.Finished);
 
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
@@ -222,9 +220,23 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
             roQuery = roQuery.Where(r => r.DealerCode != null && r.DealerCode.ToUpper() == dc);
         }
 
-        // Chỉ tổng hợp RO đã thanh toán/quyết toán (PAID/FNS) — loại báo giá (CRE) và RO đã hủy (REJ) khỏi doanh thu.
-        roQuery = roQuery.Where(r => r.Status == ROStatus.Paid || r.Status == ROStatus.Finished);
-        var ros = await roQuery.OrderByDescending(r => r.Id).Take(100).ToListAsync(ct);
+        var ros = await roQuery
+            .OrderByDescending(r => r.Id)
+            .Take(100)
+            .Select(r => new
+            {
+                r.Code,
+                r.DealerCode,
+                Plate = r.PlateNo ?? (r.Car != null ? r.Car.Plate : null),
+                Model = r.ModelName ?? (r.Car != null ? r.Car.Model : null),
+                CustomerName = r.CusName ?? (r.Customer != null ? r.Customer.Name : null),
+                IntakeTime = r.IntakeAt ?? r.CreatedAt,
+                r.LaborTotal,
+                r.PartTotal,
+                r.TotalAfterVat,
+                r.Status
+            })
+            .ToListAsync(ct);
         var totalAfterVat = ros.Sum(r => r.TotalAfterVat);
         var dealerTitle = string.IsNullOrWhiteSpace(dealerCode) ? "Tất cả đại lý" : dealerCode.Trim().ToUpperInvariant();
 
@@ -257,10 +269,10 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
             {
                 r.Code,
                 r.DealerCode ?? "—",
-                r.PlateNo ?? r.Car?.Plate ?? "—",
-                r.ModelName ?? r.Car?.Model ?? "—",
-                r.CusName ?? r.Customer?.Name ?? "—",
-                (r.IntakeAt ?? r.CreatedAt).ToString("dd/MM/yyyy HH:mm"),
+                r.Plate ?? "—",
+                r.Model ?? "—",
+                r.CustomerName ?? "—",
+                r.IntakeTime.ToString("dd/MM/yyyy HH:mm"),
                 FormatMoney(r.LaborTotal),
                 FormatMoney(r.PartTotal),
                 FormatMoney(r.TotalAfterVat),
@@ -793,29 +805,64 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
 
     private sealed class PdfBuilder : IDisposable
     {
+        public const int MaxPdfRows = 2000;
+        private const string TruncatedFooterNote = "Hiển thị 2.000 dòng đầu; xuất Excel để lấy toàn bộ dữ liệu";
+
+        private static readonly XSolidBrush BrushBrandSubInk = new(BrandSubInk);
+        private static readonly XSolidBrush BrushDarkInk = new(DarkInk);
+        private static readonly XSolidBrush BrushMutedInk = new(MutedInk);
+        private static readonly XSolidBrush BrushZebraBg = new(PdfZebraBg);
+        private static readonly XSolidBrush BrushSoftTealBg = new(PdfSoftTealBg);
+        private static readonly XPen PenBorder075 = new(PdfBorderClr, 0.75);
+        private static readonly XPen PenBorder05 = new(PdfBorderClr, 0.5);
+        private static readonly XPen PenRowLine075 = new(PdfRowLineClr, 0.75);
+        private static readonly XPen PenRowLine05 = new(PdfRowLineClr, 0.5);
+
+        private sealed class FontSet
+        {
+            public XFont Title { get; } = new(PdfFontFamily, 12.5, XFontStyle.Bold);
+            public XFont Sub { get; } = new(PdfFontFamily, 8.5, XFontStyle.Regular);
+            public XFont Brand { get; } = new(PdfFontFamily, 8.5, XFontStyle.Bold);
+            public XFont Sec { get; } = new(PdfFontFamily, 9.5, XFontStyle.Bold);
+            public XFont Head { get; } = new(PdfFontFamily, 8, XFontStyle.Bold);
+            public XFont Body { get; } = new(PdfFontFamily, 8, XFontStyle.Regular);
+            public XFont Bold { get; } = new(PdfFontFamily, 8.5, XFontStyle.Bold);
+            public XFont Italic { get; } = new(PdfFontFamily, 7.5, XFontStyle.Italic);
+            public XFont Small { get; } = new(PdfFontFamily, 7.5, XFontStyle.Regular);
+        }
+
+        private static readonly Lazy<FontSet> CachedFonts = new(() =>
+        {
+            EnsureFontResolver();
+            return new FontSet();
+        });
+
         private readonly PdfDocument _doc = new();
         private readonly bool _landscape;
         private readonly string _title;
         private readonly string _subtitle;
-        private readonly XColor _brandAccent;
+        private readonly XSolidBrush _bAccent;
+        private readonly XPen _pAccent08;
+        private readonly XPen _pAccent075;
         private readonly string _brandLabel;
         private readonly string _footerLabel;
         private readonly double _margin = 24;
         private readonly double _headerHeight = 48;
         private readonly double _footerHeight = 24;
-        private readonly List<(PdfPage Page, XGraphics Gfx)> _pages = [];
+        private readonly List<PdfPage> _pages = [];
+        private bool _rowsTruncated;
 
-        private readonly XFont _fTitle = new(PdfFontFamily, 12.5, XFontStyle.Bold);
-        private readonly XFont _fSub = new(PdfFontFamily, 8.5, XFontStyle.Regular);
-        private readonly XFont _fBrand = new(PdfFontFamily, 8.5, XFontStyle.Bold);
-        private readonly XFont _fSec = new(PdfFontFamily, 9.5, XFontStyle.Bold);
-        private readonly XFont _fHead = new(PdfFontFamily, 8, XFontStyle.Bold);
-        private readonly XFont _fBody = new(PdfFontFamily, 8, XFontStyle.Regular);
-        private readonly XFont _fBold = new(PdfFontFamily, 8.5, XFontStyle.Bold);
-        private readonly XFont _fItalic = new(PdfFontFamily, 7.5, XFontStyle.Italic);
-        private readonly XFont _fSmall = new(PdfFontFamily, 7.5, XFontStyle.Regular);
+        private readonly XFont _fTitle;
+        private readonly XFont _fSub;
+        private readonly XFont _fBrand;
+        private readonly XFont _fSec;
+        private readonly XFont _fHead;
+        private readonly XFont _fBody;
+        private readonly XFont _fBold;
+        private readonly XFont _fItalic;
+        private readonly XFont _fSmall;
 
-        private XGraphics _g = null!;
+        private XGraphics? _g;
         private double _pageW;
         private double _pageH;
         private double _contentW;
@@ -826,9 +873,23 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
             _landscape = landscape;
             _title = title;
             _subtitle = subtitle;
-            _brandAccent = brandAccent;
+            _bAccent = new XSolidBrush(brandAccent);
+            _pAccent08 = new XPen(brandAccent, 0.8);
+            _pAccent075 = new XPen(brandAccent, 0.75);
             _brandLabel = brandLabel;
             _footerLabel = footerLabel;
+
+            var fonts = CachedFonts.Value;
+            _fTitle = fonts.Title;
+            _fSub = fonts.Sub;
+            _fBrand = fonts.Brand;
+            _fSec = fonts.Sec;
+            _fHead = fonts.Head;
+            _fBody = fonts.Body;
+            _fBold = fonts.Bold;
+            _fItalic = fonts.Italic;
+            _fSmall = fonts.Small;
+
             NewPage();
         }
 
@@ -841,6 +902,7 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
 
         private void NewPage()
         {
+            _g?.Dispose();
             var page = _doc.AddPage();
             page.Size = PageSize.A4;
             page.Orientation = _landscape ? PageOrientation.Landscape : PageOrientation.Portrait;
@@ -849,18 +911,18 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
             _contentW = _pageW - (_margin * 2);
 
             var g = XGraphics.FromPdfPage(page);
-            _pages.Add((page, g));
+            _pages.Add(page);
             _g = g;
 
-            g.DrawRectangle(new XSolidBrush(_brandAccent), _margin, _margin, _contentW, _headerHeight);
+            g.DrawRectangle(_bAccent, _margin, _margin, _contentW, _headerHeight);
             g.DrawString(Truncate(_title, 85), _fTitle, XBrushes.White,
                 new XRect(_margin + 10, _margin + 7, _contentW - 190, 18), XStringFormats.TopLeft);
-            g.DrawString(Truncate(_subtitle, 115), _fSub, new XSolidBrush(BrandSubInk),
+            g.DrawString(Truncate(_subtitle, 115), _fSub, BrushBrandSubInk,
                 new XRect(_margin + 10, _margin + 27, _contentW - 190, 14), XStringFormats.TopLeft);
 
             g.DrawString(Truncate(_brandLabel, 38), _fBrand, XBrushes.White,
                 new XRect(_pageW - _margin - 185, _margin + 9, 175, 14), XStringFormats.TopRight);
-            g.DrawString($"Xuất lúc: {DateTime.Now:dd/MM/yyyy HH:mm}", _fSmall, new XSolidBrush(BrandSubInk),
+            g.DrawString($"Xuất lúc: {DateTime.Now:dd/MM/yyyy HH:mm}", _fSmall, BrushBrandSubInk,
                 new XRect(_pageW - _margin - 185, _margin + 26, 175, 12), XStringFormats.TopRight);
 
             _y = _margin + _headerHeight + 12;
@@ -876,12 +938,12 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
 
             void DrawBox(double x, string title, string[] lines)
             {
-                _g.DrawRectangle(new XPen(PdfBorderClr, 0.75), new XSolidBrush(PdfZebraBg), x, _y, boxW, h);
-                _g.DrawString(title, _fBold, new XSolidBrush(_brandAccent), new XRect(x + 8, _y + 6, boxW - 16, 14), XStringFormats.TopLeft);
+                _g!.DrawRectangle(PenBorder075, BrushZebraBg, x, _y, boxW, h);
+                _g.DrawString(title, _fBold, _bAccent, new XRect(x + 8, _y + 6, boxW - 16, 14), XStringFormats.TopLeft);
                 var ly = _y + 22;
                 foreach (var ln in lines)
                 {
-                    _g.DrawString(FitText(ln, boxW - 16, _fBody), _fBody, new XSolidBrush(DarkInk), new XRect(x + 8, ly, boxW - 16, 13), XStringFormats.TopLeft);
+                    _g.DrawString(FitText(ln, boxW - 16, _fBody), _fBody, BrushDarkInk, new XRect(x + 8, ly, boxW - 16, 13), XStringFormats.TopLeft);
                     ly += 14;
                 }
             }
@@ -896,11 +958,11 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
             if (lines.Count == 0) return;
             var h = lines.Count * 14 + 10;
             EnsureSpace(h + 6);
-            _g.DrawRectangle(new XPen(PdfRowLineClr, 0.75), XBrushes.White, _margin, _y, _contentW, h);
+            _g!.DrawRectangle(PenRowLine075, XBrushes.White, _margin, _y, _contentW, h);
             var ly = _y + 6;
             foreach (var ln in lines)
             {
-                _g.DrawString(FitText(ln, _contentW - 16, _fBody), _fBody, new XSolidBrush(DarkInk),
+                _g.DrawString(FitText(ln, _contentW - 16, _fBody), _fBody, BrushDarkInk,
                     new XRect(_margin + 8, ly, _contentW - 16, 13), XStringFormats.TopLeft);
                 ly += 14;
             }
@@ -910,7 +972,7 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
         public void DrawSectionTitle(string title)
         {
             EnsureSpace(24);
-            _g.DrawString(title, _fSec, new XSolidBrush(_brandAccent),
+            _g!.DrawString(title, _fSec, _bAccent,
                 new XRect(_margin, _y, _contentW, 15), XStringFormats.TopLeft);
             _y += 18;
         }
@@ -927,7 +989,7 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
                 var x = _margin;
                 for (var i = 0; i < cols.Length; i++)
                 {
-                    _g.DrawRectangle(new XSolidBrush(_brandAccent), x, _y, colWidths[i], 20);
+                    _g!.DrawRectangle(_bAccent, x, _y, colWidths[i], 20);
                     var fmt = cols[i].Right ? XStringFormats.CenterRight : XStringFormats.CenterLeft;
                     _g.DrawString(FitText(cols[i].Header, colWidths[i] - 8, _fHead), _fHead, XBrushes.White,
                         new XRect(x + 4, _y, colWidths[i] - 8, 20), fmt);
@@ -941,14 +1003,17 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
             if (rows.Count == 0)
             {
                 EnsureSpace(24);
-                _g.DrawRectangle(new XPen(PdfBorderClr, 0.5), XBrushes.White, _margin, _y, _contentW, 22);
-                _g.DrawString(emptyMessage, _fBody, new XSolidBrush(MutedInk),
+                _g!.DrawRectangle(PenBorder05, XBrushes.White, _margin, _y, _contentW, 22);
+                _g.DrawString(emptyMessage, _fBody, BrushMutedInk,
                     new XRect(_margin, _y, _contentW, 22), XStringFormats.Center);
                 _y += 28;
                 return;
             }
 
-            for (var r = 0; r < rows.Count; r++)
+            var rowLimit = Math.Min(rows.Count, MaxPdfRows);
+            if (rows.Count > MaxPdfRows) _rowsTruncated = true;
+
+            for (var r = 0; r < rowLimit; r++)
             {
                 if (_y + 18 > BottomLimit)
                 {
@@ -956,9 +1021,9 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
                     DrawTableHeader();
                 }
 
-                var rowBrush = r % 2 == 1 ? new XSolidBrush(PdfZebraBg) : XBrushes.White;
-                _g.DrawRectangle(rowBrush, _margin, _y, _contentW, 18);
-                _g.DrawLine(new XPen(PdfRowLineClr, 0.5), _margin, _y + 18, _margin + _contentW, _y + 18);
+                var rowBrush = r % 2 == 1 ? BrushZebraBg : XBrushes.White;
+                _g!.DrawRectangle(rowBrush, _margin, _y, _contentW, 18);
+                _g.DrawLine(PenRowLine05, _margin, _y + 18, _margin + _contentW, _y + 18);
 
                 var x = _margin;
                 var row = rows[r];
@@ -966,7 +1031,7 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
                 {
                     var val = c < row.Length ? row[c] : "";
                     var fmt = cols[c].Right ? XStringFormats.CenterRight : XStringFormats.CenterLeft;
-                    _g.DrawString(FitText(val, colWidths[c] - 8, _fBody), _fBody, new XSolidBrush(DarkInk),
+                    _g.DrawString(FitText(val, colWidths[c] - 8, _fBody), _fBody, BrushDarkInk,
                         new XRect(x + 4, _y, colWidths[c] - 8, 18), fmt);
                     x += colWidths[c];
                 }
@@ -981,19 +1046,19 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
             var boxW = Math.Min(280.0, _contentW * 0.55);
             EnsureSpace(h + 10);
             var bx = _pageW - _margin - boxW;
-            _g.DrawRectangle(new XPen(_brandAccent, 0.8), new XSolidBrush(PdfSoftTealBg), bx, _y, boxW, h);
+            _g!.DrawRectangle(_pAccent08, BrushSoftTealBg, bx, _y, boxW, h);
 
             var ly = _y + 8;
             foreach (var (lbl, val) in items)
             {
-                _g.DrawString(lbl, _fBody, new XSolidBrush(DarkInk), new XRect(bx + 10, ly, boxW - 105, 13), XStringFormats.TopLeft);
-                _g.DrawString(val, _fBold, new XSolidBrush(DarkInk), new XRect(bx + boxW - 105, ly, 95, 13), XStringFormats.TopRight);
+                _g.DrawString(lbl, _fBody, BrushDarkInk, new XRect(bx + 10, ly, boxW - 105, 13), XStringFormats.TopLeft);
+                _g.DrawString(val, _fBold, BrushDarkInk, new XRect(bx + boxW - 105, ly, 95, 13), XStringFormats.TopRight);
                 ly += 15;
             }
-            _g.DrawLine(new XPen(_brandAccent, 0.75), bx + 10, ly + 2, bx + boxW - 10, ly + 2);
+            _g.DrawLine(_pAccent075, bx + 10, ly + 2, bx + boxW - 10, ly + 2);
             ly += 6;
-            _g.DrawString(grandLabel, _fBold, new XSolidBrush(_brandAccent), new XRect(bx + 10, ly, boxW - 115, 15), XStringFormats.TopLeft);
-            _g.DrawString(grandValue, _fSec, new XSolidBrush(_brandAccent), new XRect(bx + boxW - 115, ly, 105, 15), XStringFormats.TopRight);
+            _g.DrawString(grandLabel, _fBold, _bAccent, new XRect(bx + 10, ly, boxW - 115, 15), XStringFormats.TopLeft);
+            _g.DrawString(grandValue, _fSec, _bAccent, new XRect(bx + boxW - 115, ly, 105, 15), XStringFormats.TopRight);
             _y += h + 14;
         }
 
@@ -1005,10 +1070,10 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
             for (var i = 0; i < signers.Length; i++)
             {
                 var x = _margin + i * colW;
-                _g.DrawString(signers[i].RoleTitle, _fBold, new XSolidBrush(DarkInk), new XRect(x, _y, colW, 13), XStringFormats.TopCenter);
-                _g.DrawString("(Ký, ghi rõ họ tên)", _fItalic, new XSolidBrush(MutedInk), new XRect(x, _y + 14, colW, 12), XStringFormats.TopCenter);
+                _g!.DrawString(signers[i].RoleTitle, _fBold, BrushDarkInk, new XRect(x, _y, colW, 13), XStringFormats.TopCenter);
+                _g.DrawString("(Ký, ghi rõ họ tên)", _fItalic, BrushMutedInk, new XRect(x, _y + 14, colW, 12), XStringFormats.TopCenter);
                 var name = string.IsNullOrWhiteSpace(signers[i].SignerName) ? "________________________" : signers[i].SignerName;
-                _g.DrawString(FitText(name, colW - 12, _fBold), _fBold, new XSolidBrush(DarkInk), new XRect(x, _y + 52, colW, 14), XStringFormats.TopCenter);
+                _g.DrawString(FitText(name, colW - 12, _fBold), _fBold, BrushDarkInk, new XRect(x, _y + 52, colW, 14), XStringFormats.TopCenter);
             }
             _y += 72;
         }
@@ -1017,27 +1082,49 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
         {
             if (string.IsNullOrEmpty(raw)) return "";
             if (maxWidth <= 8) return "";
-            if (_g.MeasureString(raw, font).Width <= maxWidth) return raw;
-            var s = raw;
-            while (s.Length > 1 && _g.MeasureString(s + "…", font).Width > maxWidth)
-                s = s[..^1];
-            return s.Length > 0 ? s + "…" : "";
+            if (raw.Length * font.Size * 0.85 <= maxWidth) return raw;
+            if (_g!.MeasureString(raw, font).Width <= maxWidth) return raw;
+            var lo = 1;
+            var hi = raw.Length - 1;
+            var best = 0;
+            while (lo <= hi)
+            {
+                var mid = (lo + hi) >> 1;
+                if (_g.MeasureString(string.Concat(raw.AsSpan(0, mid), "…"), font).Width <= maxWidth)
+                {
+                    best = mid;
+                    lo = mid + 1;
+                }
+                else
+                {
+                    hi = mid - 1;
+                }
+            }
+            return best > 0 ? string.Concat(raw.AsSpan(0, best), "…") : "…";
         }
 
         public byte[] SaveBytes()
         {
+            _g?.Dispose();
+            _g = null;
+
             var totalPages = _pages.Count;
             var nowStr = DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture);
+            var leftFooter = _rowsTruncated
+                ? $"{_footerLabel} ({nowStr}) · {TruncatedFooterNote}"
+                : $"{_footerLabel} ({nowStr})";
+
             for (var i = 0; i < totalPages; i++)
             {
-                var (page, g) = _pages[i];
+                var page = _pages[i];
+                using var g = XGraphics.FromPdfPage(page, XGraphicsPdfPageOptions.Append);
                 var pw = page.Width.Point;
                 var ph = page.Height.Point;
                 var fy = ph - _margin - 16;
-                g.DrawLine(new XPen(PdfBorderClr, 0.5), _margin, fy - 4, pw - _margin, fy - 4);
-                g.DrawString($"{_footerLabel} ({nowStr})", _fSmall, new XSolidBrush(MutedInk),
+                g.DrawLine(PenBorder05, _margin, fy - 4, pw - _margin, fy - 4);
+                g.DrawString(leftFooter, _fSmall, BrushMutedInk,
                     new XRect(_margin, fy, pw - (_margin * 2) - 90, 14), XStringFormats.TopLeft);
-                g.DrawString($"Trang {i + 1} / {totalPages}", _fSmall, new XSolidBrush(MutedInk),
+                g.DrawString($"Trang {i + 1} / {totalPages}", _fSmall, BrushMutedInk,
                     new XRect(pw - _margin - 90, fy, 90, 14), XStringFormats.TopRight);
             }
 
@@ -1048,7 +1135,7 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
 
         public void Dispose()
         {
-            foreach (var (_, g) in _pages) g.Dispose();
+            _g?.Dispose();
             _doc.Dispose();
         }
     }
