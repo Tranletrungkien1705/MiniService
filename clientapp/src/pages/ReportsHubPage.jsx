@@ -257,7 +257,7 @@ export default function ReportsHubPage() {
                     </td></tr>
                   )}
                   {rows.slice((page - 1) * pageSize, page * pageSize).map((r, i) => (
-                    <tr key={i} className="clickable" onClick={() => setDetailRow(r)}>
+                    <tr key={i} className="clickable" onDoubleClick={() => setDetailRow(r)} title="Nhấp đúp để xem chi tiết">
                       {cols.map(c => <td key={c}>{r[c] === null || r[c] === undefined ? '—' : String(r[c])}</td>)}
                     </tr>
                   ))}

@@ -193,7 +193,7 @@ export default function GenericModulePage() {
             {loading && <tr><td colSpan={cols.length + 1} className="center muted" style={{ padding: 20 }}>Đang tải...</td></tr>}
             {!loading && rows.length === 0 && <tr><td colSpan={cols.length + 1} className="center muted" style={{ padding: 20 }}>Chưa có dữ liệu.</td></tr>}
             {!loading && rows.map((row, idx) => (
-              <tr key={getRowKey(row) + '_' + idx} className="clickable" onClick={() => setDetailRow(row)}>
+              <tr key={getRowKey(row) + '_' + idx} className="clickable" onDoubleClick={() => setDetailRow(row)} title="Nhấp đúp để xem chi tiết">
                 {cols.map(c => {
                   const val = row[c]
                   if (c.toLowerCase().includes('status') || c.toLowerCase() === 'flagactive' || c.toLowerCase() === 'isactive') {

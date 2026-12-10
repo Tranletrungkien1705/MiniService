@@ -2,13 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, downloadExportFile, fmtMoney, fmtNum, getSession } from '../api'
 import { EnterpriseBarChart, Icon } from '../components/EnterprisePrimitives'
-import { Flash, Pager, PickerField, StatusBadge } from '../components/UiKit'
+import { Flash, Modal, Pager, PickerField, StatusBadge } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui'
 
 export default function WorkshopBiPage() {
   const sess = getSession()
   const [dealerCode, setDealerCode] = useState(sess?.dealerCode || '')
   const [data, setData] = useState(null)
+  const [detail, setDetail] = useState(null)
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
   const [exporting, setExporting] = useState('')
@@ -140,17 +141,17 @@ export default function WorkshopBiPage() {
           <table>
             <thead>
               <tr>
-                <th>Mã KTV</th><th>Họ tên Kỹ thuật viên</th><th>Chức danh</th><th>Đại lý</th>
-                <th className="right">Số RO</th><th className="right">CV Hoàn thành</th>
+                <th>Mã kỹ thuật viên</th><th>Họ tên Kỹ thuật viên</th><th>Chức danh</th><th>Đại lý</th>
+                <th className="right">Số lệnh SC</th><th className="right">CV Hoàn thành</th>
                 <th className="right">Giờ TC</th><th className="right">Giờ Thực tế</th>
                 <th className="right">Hiệu suất %</th><th className="right">Doanh thu Công</th>
               </tr>
             </thead>
             <tbody>
               {loading && <tr><td colSpan={10} className="center muted" style={{ padding: 18 }}>Đang tải...</td></tr>}
-              {!loading && techSlice.length === 0 && <tr><td colSpan={10} className="center muted" style={{ padding: 18 }}>Chưa có dữ liệu KTV.</td></tr>}
+              {!loading && techSlice.length === 0 && <tr><td colSpan={10} className="center muted" style={{ padding: 18 }}>Chưa có dữ liệu kỹ thuật viên.</td></tr>}
               {!loading && techSlice.map((t, i) => (
-                <tr key={t.engineerKey + '_' + i}>
+                <tr key={t.engineerKey + '_' + i} className="clickable" onDoubleClick={() => setDetail({ title: 'Chi tiết kỹ thuật viên', row: t })} title="Nhấp đúp để xem chi tiết">
                   <td className="mono">{t.engineerKey}</td>
                   <td><b>{t.engineerName}</b></td>
                   <td>{t.jobTitle || 'KTV Xưởng'}</td>
@@ -172,7 +173,7 @@ export default function WorkshopBiPage() {
       <div className="card">
         <div className="card-header">
           <div>
-            <h3 className="card-title">Công suất Khoang sửa chữa (`SerCavity`)</h3>
+            <h3 className="card-title">Công suất khoang sửa chữa</h3>
             <div className="muted">Tình trạng sử dụng khoang bảo dưỡng, sửa chữa chung và đồng sơn</div>
           </div>
         </div>
@@ -187,7 +188,7 @@ export default function WorkshopBiPage() {
             <tbody>
               {!loading && baySlice.length === 0 && <tr><td colSpan={7} className="center muted" style={{ padding: 18 }}>Chưa có khoang sửa chữa.</td></tr>}
               {!loading && baySlice.map(b => (
-                <tr key={b.cavityId}>
+                <tr key={b.cavityId} className="clickable" onDoubleClick={() => setDetail({ title: 'Chi tiết khoang sửa chữa', row: b })} title="Nhấp đúp để xem chi tiết">
                   <td className="mono"><b>{b.cavityNo}</b></td>
                   <td>{b.cavityName}</td>
                   <td>{b.cavityType}</td>
@@ -202,6 +203,15 @@ export default function WorkshopBiPage() {
         </div>
         <Pager page={bayPage} pageSize={bayPageSize} total={bays.length} onPage={setBayPage} onPageSize={s => { setBayPageSize(s); setBayPage(1) }} />
       </div>
+      {detail && (
+        <Modal title={detail.title} size="wide" onClose={() => setDetail(null)}>
+          <div className="dl">
+            {Object.entries(detail.row).filter(([, v]) => v === null || typeof v !== 'object').map(([k, v]) => (
+              <div className="dl-item" key={k}><span className="k">{k}</span><span className="v">{String(v ?? '—')}</span></div>
+            ))}
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }

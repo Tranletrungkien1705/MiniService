@@ -400,7 +400,7 @@ export default function DashboardPage() {
                 <tr><td colSpan={7} className="center muted" style={{ padding: 18 }}>Chưa có Lệnh sửa chữa nào trong đại lý đã chọn.</td></tr>
               )}
               {!loading && roQueue.slice(0, 8).map(r => (
-                <tr key={r.roID} className="clickable" onClick={() => openRoQuickModal(r)}>
+                <tr key={r.roID} className="clickable" onDoubleClick={() => openRoQuickModal(r)} title="Nhấp đúp để xem chi tiết">
                   <td className="mono"><b>{r.roNo}</b></td>
                   <td className="mono"><b>{r.plateNo}</b></td>
                   <td>{r.cusName}</td>
@@ -432,7 +432,7 @@ export default function DashboardPage() {
             <tbody>
               {listD.length === 0 && <tr><td colSpan={9} className="center muted" style={{ padding: 16 }}>Chưa có dữ liệu kỳ.</td></tr>}
               {listD.map((x, i) => (
-                <tr key={i} className="clickable" onClick={() => setPeriodPreview({ title: `Chi tiết Tổng hợp Kỳ: ${x.type}`, kind: 'period', item: x })}>
+                <tr key={i} className="clickable" onDoubleClick={() => setPeriodPreview({ title: `Chi tiết Tổng hợp Kỳ: ${x.type}`, kind: 'period', item: x })} title="Nhấp đúp để xem chi tiết">
                   <td className="mono"><b>{x.type}</b></td>
                   <td className="mono">{x.dealerCode}</td>
                   <td className="right tnum">{fmtNum(x.qtyROCreated)}</td>
@@ -465,7 +465,7 @@ export default function DashboardPage() {
             <tbody>
               {listM.length === 0 && <tr><td colSpan={8} className="center muted" style={{ padding: 16 }}>Chưa có dữ liệu 12 tháng.</td></tr>}
               {listM.map((x, i) => (
-                <tr key={i} className="clickable" onClick={() => setPeriodPreview({ title: `Chi tiết Sản lượng & Doanh thu Tháng ${x.monthCode}`, kind: 'month', item: x })}>
+                <tr key={i} className="clickable" onDoubleClick={() => setPeriodPreview({ title: `Chi tiết Sản lượng & Doanh thu Tháng ${x.monthCode}`, kind: 'month', item: x })} title="Nhấp đúp để xem chi tiết">
                   <td className="mono">{x.monthCode}</td>
                   <td className="mono">{x.dateMonth}</td>
                   <td className="mono">{x.dealerCode}</td>

@@ -138,7 +138,7 @@ export default function CustomersCarsPage() {
               {loading && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Đang tải...</td></tr>}
               {!loading && rows.length === 0 && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Chưa có dữ liệu khách hàng / xe.</td></tr>}
               {!loading && rows.map((r, idx) => (
-                <tr key={`${r.cusID}_${r.carID || 'noc'}_${idx}`} className="clickable" onClick={() => setDetailRow(r)}>
+                <tr key={`${r.cusID}_${r.carID || 'noc'}_${idx}`} className="clickable" onDoubleClick={() => setDetailRow(r)} title="Nhấp đúp để xem chi tiết">
                   <td className="mono">{r.cusID}</td>
                   <td><b>{r.cusName}</b><div className="muted" style={{ fontSize: 11.5 }}>{r.address || ''}</div></td>
                   <td className="mono">{r.mobile || r.tel || '—'}</td>

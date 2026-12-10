@@ -30,38 +30,38 @@ import {
 
 const OVERVIEW_TIERS = [
   {
-    tier: 'Tầng 1 · Tiếp nhận & Báo giá (B1–B2)',
+    tier: 'Tiếp nhận & Báo giá',
     items: [
-      { to: '/', label: 'Tổng quan Xưởng 3S', icon: 'dashboard', end: true },
-      { to: '/appointments', label: 'B1. Đặt hẹn Dịch vụ', icon: 'calendar' },
-      { to: '/customers-cars', label: 'B1. Hồ sơ Khách & Xe', icon: 'users' },
-      { to: '/repair-orders', label: 'B2. Mở Lệnh SC (RO) & Báo giá', icon: 'order' },
+      { to: '/', label: 'Tổng quan xưởng', icon: 'dashboard', end: true },
+      { to: '/appointments', label: 'Đặt hẹn dịch vụ', icon: 'calendar' },
+      { to: '/customers-cars', label: 'Hồ sơ khách hàng & xe', icon: 'users' },
+      { to: '/repair-orders', label: 'Lệnh sửa chữa & Báo giá', icon: 'order' },
     ],
   },
   {
-    tier: 'Tầng 2 · Điều phối & Kho PT (B3–B4)',
+    tier: 'Điều phối & Kho phụ tùng',
     items: [
-      { to: '/workshop-tablet-stock?section=tablet', label: 'B3. Phân công Khoang & Tablet', icon: 'wrench' },
-      { to: '/catalog/ser-assignment-work', label: 'B3. Lệnh Giao việc KTV', icon: 'users' },
-      { to: '/inventory-stock', label: 'B4. Nhập / Xuất & Tồn Kho PT', icon: 'warehouse' },
-      { to: '/workshop-tablet-stock?section=stock', label: 'B4. Cân đối Tồn khả dụng', icon: 'warehouse' },
-      { to: '/catalog/ser-mst-part', label: 'B4. Danh mục Phụ tùng', icon: 'layers' },
+      { to: '/workshop-tablet-stock?section=tablet', label: 'Phân công khoang sửa chữa', icon: 'wrench' },
+      { to: '/catalog/ser-assignment-work', label: 'Giao việc cho kỹ thuật viên', icon: 'users' },
+      { to: '/inventory-stock', label: 'Nhập / xuất / tồn kho phụ tùng', icon: 'warehouse' },
+      { to: '/workshop-tablet-stock?section=stock', label: 'Tồn kho khả dụng', icon: 'warehouse' },
+      { to: '/catalog/ser-mst-part', label: 'Danh mục phụ tùng', icon: 'layers' },
     ],
   },
   {
-    tier: 'Tầng 3 · KCS QC & Quyết toán (B5–B6)',
+    tier: 'Kiểm tra chất lượng & Thanh toán',
     items: [
-      { to: '/warranty', label: 'B5. QC & Bảo hành NPP/HMC', icon: 'shield' },
-      { to: '/catalog/ser-payment', label: 'B6. Quyết toán & Thu ngân RO', icon: 'finance' },
-      { to: '/catalog/ser-cus-debit-payment', label: 'B6. Công nợ & Thanh toán KH', icon: 'finance' },
+      { to: '/warranty', label: 'Kiểm tra chất lượng & Bảo hành', icon: 'shield' },
+      { to: '/catalog/ser-payment', label: 'Quyết toán & Thu ngân', icon: 'finance' },
+      { to: '/catalog/ser-cus-debit-payment', label: 'Công nợ & Thanh toán khách hàng', icon: 'finance' },
     ],
   },
   {
-    tier: 'Tầng 4 · Giao xe, CSKH & BI (B7)',
+    tier: 'Giao xe, Chăm sóc & Thống kê',
     items: [
-      { to: '/catalog/ser-customer-care-72h', label: 'B7. Chăm sóc Khách hàng 72h', icon: 'users' },
-      { to: '/workshop-bi', label: 'B7. BI Công suất Xưởng & KTV', icon: 'chart' },
-      { to: '/reports', label: `B7. Trung tâm Báo cáo (${REPORTS_CATALOG.length})`, icon: 'chart' },
+      { to: '/catalog/ser-customer-care-72h', label: 'Chăm sóc khách hàng sau 72 giờ', icon: 'users' },
+      { to: '/workshop-bi', label: 'Thống kê công suất xưởng', icon: 'chart' },
+      { to: '/reports', label: `Trung tâm báo cáo (${REPORTS_CATALOG.length})`, icon: 'chart' },
     ],
   },
 ]
@@ -90,16 +90,12 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [openGroups, setOpenGroups] = useState(() => {
-    const init = { [`tier:${OVERVIEW_TIERS[0].tier}`]: true }
-    for (const t of OVERVIEW_TIERS) {
-      if (t.items.some(i => matchLinkActive(loc, i.to))) init[`tier:${t.tier}`] = true
-    }
-    return init
+    return {} // mặc định đóng tất cả nhóm khi mới vào
   })
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [navQuery, setNavQuery] = useState('')
-  const [catalogOpen, setCatalogOpen] = useState(() => loc.pathname.startsWith('/catalog/'))
-  const [reportsOpen, setReportsOpen] = useState(() => loc.pathname === '/reports')
+  const [catalogOpen, setCatalogOpen] = useState(false)
+  const [reportsOpen, setReportsOpen] = useState(false)
   const [cmdOpen, setCmdOpen] = useState(false)
   const [exportBusy, setExportBusy] = useState('')
   const [sessionModalOpen, setSessionModalOpen] = useState(false)
@@ -158,7 +154,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
         }))
       }))
     return [
-      { title: 'Danh mục Master (Mst_*)', icon: 'settings', items: masterItems },
+      { title: 'Danh mục dùng chung', icon: 'settings', items: masterItems },
       ...grouped
     ]
   }, [])
@@ -166,14 +162,14 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
   const paletteItems = useMemo(() => {
     const core = [
       { label: 'Tổng quan Xưởng & Khoang sửa chữa', group: 'Tổng quan', path: '/' },
-      { label: 'Lệnh sửa chữa (RO)', group: 'Xưởng & Lệnh sửa chữa', path: '/repair-orders' },
+      { label: 'Lệnh sửa chữa', group: 'Xưởng & Lệnh sửa chữa', path: '/repair-orders' },
       { label: 'Đặt hẹn dịch vụ', group: 'Xưởng & Lệnh sửa chữa', path: '/appointments' },
       { label: 'Khách hàng & Xe', group: 'Xưởng & Lệnh sửa chữa', path: '/customers-cars' },
       { label: 'Nhập/Xuất kho phụ tùng', group: 'Kho phụ tùng & Bảo hành', path: '/inventory-stock' },
-      { label: 'Workshop Tablet & Tồn kho khả dụng', group: 'Kho phụ tùng & Bảo hành', path: '/workshop-tablet-stock' },
+      { label: 'Phân công khoang & Tồn kho khả dụng', group: 'Kho phụ tùng & Bảo hành', path: '/workshop-tablet-stock' },
       { label: 'Danh mục phụ tùng', group: 'Kho phụ tùng & Bảo hành', path: '/catalog/ser-mst-part' },
-      { label: 'Báo cáo bảo hành NPP', group: 'Kho phụ tùng & Bảo hành', path: '/warranty' },
-      { label: 'BI Công suất Xưởng & Hiệu suất KTV', group: 'Báo cáo', path: '/workshop-bi' },
+      { label: 'Báo cáo bảo hành', group: 'Kho phụ tùng & Bảo hành', path: '/warranty' },
+      { label: 'Thống kê công suất xưởng & hiệu suất kỹ thuật viên', group: 'Báo cáo', path: '/workshop-bi' },
       { label: `Trung tâm Báo cáo (${REPORTS_CATALOG.length})`, group: 'Báo cáo', path: '/reports' },
     ]
     const mods = CATALOG_REGISTRY.map(m => ({ label: m.title, group: m.group, path: `/catalog/${m.id}` }))
@@ -183,14 +179,14 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
 
   const breadcrumb = useMemo(() => {
     const p = loc.pathname
-    if (p === '/') return { group: 'Tổng quan', title: 'Dashboard Xưởng & Khoang sửa chữa' }
+    if (p === '/') return { group: 'Tổng quan', title: 'Tổng quan xưởng & khoang sửa chữa' }
     if (p === '/repair-orders') return { group: 'Xưởng & Lệnh sửa chữa', title: 'Lệnh sửa chữa & Báo giá xưởng' }
     if (p === '/appointments') return { group: 'Xưởng & Lệnh sửa chữa', title: 'Đặt hẹn dịch vụ' }
     if (p === '/customers-cars') return { group: 'Xưởng & Lệnh sửa chữa', title: 'Khách hàng & Xe' }
     if (p === '/inventory-stock') return { group: 'Kho phụ tùng & Bảo hành', title: 'Nhập/Xuất kho phụ tùng' }
-    if (p === '/workshop-tablet-stock') return { group: 'Kho phụ tùng & Bảo hành', title: 'Workshop Tablet & Tồn kho khả dụng' }
-    if (p === '/warranty') return { group: 'Kho phụ tùng & Bảo hành', title: 'Báo cáo bảo hành NPP' }
-    if (p === '/workshop-bi') return { group: 'Báo cáo', title: 'BI Công suất Xưởng & Hiệu suất KTV' }
+    if (p === '/workshop-tablet-stock') return { group: 'Kho phụ tùng & Bảo hành', title: 'Phân công khoang & Tồn kho khả dụng' }
+    if (p === '/warranty') return { group: 'Kho phụ tùng & Bảo hành', title: 'Báo cáo bảo hành' }
+    if (p === '/workshop-bi') return { group: 'Báo cáo', title: 'Thống kê công suất xưởng & hiệu suất kỹ thuật viên' }
     if (p === '/reports') {
       const sp = new URLSearchParams(loc.search)
       const rptId = sp.get('rpt')
@@ -241,7 +237,9 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
     )
   }, [q])
 
+  const firstNav = useRef(true)
   useEffect(() => {
+    if (firstNav.current) { firstNav.current = false; return } // lần vào đầu: giữ đóng hết
     setOpenGroups(prev => {
       const next = { ...prev }
       for (const t of OVERVIEW_TIERS) {
@@ -409,7 +407,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
               aria-expanded={showCatalogTree}
               onClick={() => setCatalogOpen(v => !v)}
             >
-              <span>Danh mục Master &amp; Phân hệ ({CATALOG_REGISTRY.length})</span>
+              <span>Danh mục & Phân hệ ({CATALOG_REGISTRY.length})</span>
               <Chev open={showCatalogTree} />
             </button>
             {showCatalogTree && filteredCatalogGroups.map(g => {
@@ -625,9 +623,9 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
         ssoLoginUrl="/api/auth/sso/login"
         welcomeMessage="Xin chào! Tôi là WorkshopCopilot (Gemini 3.5 Flash AI) — hỗ trợ tra cứu RO theo biển số/VIN, kiểm tra tồn kho phụ tùng, lập nháp RO mới hoặc tạm dừng/tiếp tục RO."
         suggestedPrompts={[
-          'Tra cứu RO biển số 30A-123.45',
+          'Tra cứu lệnh sửa chữa biển số 30A-123.45',
           'Kiểm tra tồn kho phụ tùng lọc dầu',
-          'Lập nháp RO mới cho xe 51G-678.90 bảo dưỡng 40.000km',
+          'Lập nháp lệnh sửa chữa mới cho xe 51G-678.90 bảo dưỡng 40.000km',
           'Tạm dừng lệnh sửa chữa ROSEED-001'
         ]}
       />

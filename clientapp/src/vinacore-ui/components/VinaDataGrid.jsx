@@ -100,7 +100,7 @@ export function VinaDataGrid({
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
                   onDoubleClick={onRowDoubleClick ? () => onRowDoubleClick(row) : undefined}
                   style={onRowDoubleClick || onRowClick ? { cursor: 'pointer' } : undefined}
-                  title={onRowDoubleClick ? 'Nhấp đúp để mở chi tiết' : undefined}
+                  title={onRowDoubleClick ? 'Nhấp đúp để xem chi tiết' : undefined}
                 >
                   {columns.map((col) => {
                     const raw = typeof col.accessor === 'function' ? col.accessor(row) : row?.[col.key];

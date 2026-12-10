@@ -208,7 +208,7 @@ export default function WarrantyPage() {
               {loading && <tr><td colSpan={7} className="center muted" style={{ padding: 18 }}>Đang tải...</td></tr>}
               {!loading && rows.length === 0 && <tr><td colSpan={7} className="center muted" style={{ padding: 18 }}>Chưa có báo cáo bảo hành.</td></tr>}
               {!loading && rows.map(r => (
-                <tr key={r.rowID} className="clickable" onClick={() => openDetail(r.rowID)}>
+                <tr key={r.rowID} className="clickable" onDoubleClick={() => openDetail(r.rowID)} title="Nhấp đúp để xem chi tiết">
                   <td className="mono">{r.rowID}</td>
                   <td className="mono"><b>{r.rowNo}</b></td>
                   <td>{r.roNo} · <span className="mono">{r.plateNo}</span></td>
