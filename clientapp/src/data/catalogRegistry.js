@@ -17,32 +17,32 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "bulletinNo",
-        "label": "bulletinNo",
+        "label": "Số bản tin kỹ thuật",
         "type": "text"
       },
       {
         "name": "bulletinNoHMC",
-        "label": "bulletinNoHMC",
+        "label": "Số bản tin HMC",
         "type": "text"
       },
       {
         "name": "vinNo",
-        "label": "vinNo",
+        "label": "Số khung (VIN)",
         "type": "text"
       },
       {
         "name": "serCode",
-        "label": "serCode",
+        "label": "Mã công việc DV",
         "type": "text"
       },
       {
         "name": "partCode",
-        "label": "partCode",
+        "label": "Mã phụ tùng",
         "type": "text"
       },
       {
         "name": "isActive",
-        "label": "isActive",
+        "label": "Hoạt động",
         "type": "text"
       }
     ],
@@ -50,49 +50,49 @@ export const CATALOG_REGISTRY = [
       {
         "name": "bulletinID",
         "csName": "BulletinID",
-        "label": "BulletinID",
+        "label": "ID bản tin",
         "type": "number"
       },
       {
         "name": "bulletinNo",
         "csName": "BulletinNo",
-        "label": "BulletinNo",
+        "label": "Số bản tin kỹ thuật",
         "type": "text"
       },
       {
         "name": "bulletinNoHMC",
         "csName": "BulletinNoHMC",
-        "label": "BulletinNoHMC",
+        "label": "Số bản tin HMC",
         "type": "text"
       },
       {
         "name": "dateExpired",
         "csName": "DateExpired",
-        "label": "DateExpired",
+        "label": "Ngày hết hạn",
         "type": "date"
       },
       {
         "name": "fileNameAttachment",
         "csName": "FileNameAttachment",
-        "label": "FileNameAttachment",
+        "label": "Tên tệp đính kèm",
         "type": "text"
       },
       {
         "name": "fileAttachmentBase64",
         "csName": "FileAttachmentBase64",
-        "label": "FileAttachmentBase64",
+        "label": "Dữ liệu tệp đính kèm",
         "type": "text"
       },
       {
         "name": "isActive",
         "csName": "IsActive",
-        "label": "IsActive",
+        "label": "Hoạt động",
         "type": "text"
       },
       {
         "name": "remark",
         "csName": "Remark",
-        "label": "Remark",
+        "label": "Ghi chú",
         "type": "text"
       }
     ],
@@ -115,12 +115,12 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "vin",
-        "label": "vin",
+        "label": "Số khung (VIN)",
         "type": "text"
       }
     ],
@@ -218,17 +218,17 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "plateNo",
-        "label": "plateNo",
+        "label": "Biển số xe",
         "type": "text"
       },
       {
         "name": "vin",
-        "label": "vin",
+        "label": "Số khung (VIN)",
         "type": "text"
       }
     ],
@@ -337,12 +337,12 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "plateNo",
-        "label": "plateNo",
+        "label": "Biển số xe",
         "type": "text"
       },
       {
         "name": "frameNo",
-        "label": "frameNo",
+        "label": "Số khung (VIN)",
         "type": "text"
       }
     ],
@@ -446,17 +446,17 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "tempPrintType",
-        "label": "tempPrintType",
+        "label": "Loại mẫu in",
         "type": "text"
       },
       {
         "name": "flagActive",
-        "label": "flagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       }
     ],
@@ -464,49 +464,49 @@ export const CATALOG_REGISTRY = [
       {
         "name": "tempPrint",
         "csName": "TempPrint",
-        "label": "TempPrint",
+        "label": "Mã mẫu in",
         "type": "text"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "tempPrintType",
         "csName": "TempPrintType",
-        "label": "TempPrintType",
+        "label": "Loại mẫu in",
         "type": "text"
       },
       {
         "name": "tempPrintName",
         "csName": "TempPrintName",
-        "label": "TempPrintName",
+        "label": "Tên mẫu in",
         "type": "text"
       },
       {
         "name": "tempPrintBody",
         "csName": "TempPrintBody",
-        "label": "TempPrintBody",
+        "label": "Nội dung mẫu in",
         "type": "text"
       },
       {
         "name": "remark",
         "csName": "Remark",
-        "label": "Remark",
+        "label": "Ghi chú",
         "type": "text"
       },
       {
         "name": "flagActive",
         "csName": "FlagActive",
-        "label": "FlagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       },
       {
         "name": "fileName",
         "csName": "FileName",
-        "label": "FileName",
+        "label": "Tên tệp",
         "type": "text"
       }
     ],
@@ -529,37 +529,37 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "dlrPDIReqNo",
-        "label": "dlrPDIReqNo",
+        "label": "Số phiếu yêu cầu PDI",
         "type": "text"
       },
       {
         "name": "createdDateFrom",
-        "label": "createdDateFrom",
+        "label": "Từ ngày tạo",
         "type": "date"
       },
       {
         "name": "createdDateTo",
-        "label": "createdDateTo",
+        "label": "Đến ngày tạo",
         "type": "date"
       },
       {
         "name": "vin",
-        "label": "vin",
+        "label": "Số khung (VIN)",
         "type": "text"
       },
       {
         "name": "dlrContractNo",
-        "label": "dlrContractNo",
+        "label": "Số hợp đồng đại lý",
         "type": "text"
       },
       {
         "name": "dlrPDIReqStatus",
-        "label": "dlrPDIReqStatus",
+        "label": "Trạng thái PDI",
         "type": "text"
       }
     ],
@@ -645,27 +645,27 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "fileId",
-        "label": "fileId",
+        "label": "ID tệp",
         "type": "text"
       },
       {
         "name": "refNo",
-        "label": "refNo",
+        "label": "Số chứng từ tham chiếu",
         "type": "text"
       },
       {
         "name": "refType",
-        "label": "refType",
+        "label": "Loại tham chiếu",
         "type": "text"
       },
       {
         "name": "fileFullName",
-        "label": "fileFullName",
+        "label": "Tên đầy đủ tệp",
         "type": "text"
       },
       {
         "name": "flagIsDeleted",
-        "label": "flagIsDeleted",
+        "label": "Đã xóa",
         "type": "text"
       }
     ],
@@ -768,12 +768,12 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "jdpTermCode",
-        "label": "jdpTermCode",
+        "label": "Mã kỳ khảo sát JDPower",
         "type": "text"
       },
       {
         "name": "flagActive",
-        "label": "flagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       }
     ],
@@ -781,32 +781,45 @@ export const CATALOG_REGISTRY = [
       {
         "name": "jDPTermCode",
         "csName": "JDPTermCode",
-        "label": "JDPTermCode",
+        "label": "Mã kỳ khảo sát JDPower",
         "type": "text"
       },
       {
         "name": "jDPTermName",
         "csName": "JDPTermName",
-        "label": "JDPTermName",
+        "label": "Tên kỳ khảo sát JDPower",
         "type": "text"
       },
       {
         "name": "jDPStartDate",
         "csName": "JDPStartDate",
-        "label": "JDPStartDate",
+        "label": "Ngày bắt đầu khảo sát",
         "type": "date"
       },
       {
         "name": "jPDEndDate",
         "csName": "JPDEndDate",
-        "label": "JPDEndDate",
+        "label": "Ngày kết thúc khảo sát",
         "type": "date"
       },
       {
         "name": "flagActive",
         "csName": "FlagActive",
-        "label": "FlagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
+      },
+      {
+        "name": "remark",
+        "csName": "Remark",
+        "label": "Ghi chú",
+        "type": "text"
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật cuối",
+        "type": "date",
+        "readOnly": true
       }
     ],
     "actions": []
@@ -828,22 +841,22 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "keyWord",
-        "label": "keyWord",
+        "label": "Từ khóa tìm kiếm",
         "type": "text"
       },
       {
         "name": "groupCode",
-        "label": "groupCode",
+        "label": "Mã nhóm quyền",
         "type": "text"
       },
       {
         "name": "objectCode",
-        "label": "objectCode",
+        "label": "Mã chức năng",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       }
     ],
@@ -939,22 +952,22 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "keyWord",
-        "label": "keyWord",
+        "label": "Từ khóa tìm kiếm",
         "type": "text"
       },
       {
         "name": "groupCode",
-        "label": "groupCode",
+        "label": "Mã nhóm quyền",
         "type": "text"
       },
       {
         "name": "userCode",
-        "label": "userCode",
+        "label": "Mã tài khoản",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       }
     ],
@@ -1015,7 +1028,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "userEmail",
         "csName": "UserEmail",
-        "label": "Email",
+        "label": "Người dùng email",
         "type": "text",
         "readOnly": true
       },
@@ -1051,17 +1064,17 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "bomCode",
-        "label": "bomCode",
+        "label": "Mã định mức BOM",
         "type": "text"
       },
       {
         "name": "bomDesc",
-        "label": "bomDesc",
+        "label": "Mô tả định mức BOM",
         "type": "text"
       },
       {
         "name": "flagActive",
-        "label": "flagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       }
     ],
@@ -1138,12 +1151,12 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "year",
-        "label": "year",
+        "label": "Năm áp dụng",
         "type": "text"
       },
       {
         "name": "calendarType",
-        "label": "calendarType",
+        "label": "Lịch loại",
         "type": "text"
       }
     ],
@@ -1221,17 +1234,17 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "modelCode",
-        "label": "modelCode",
+        "label": "Mã dòng xe",
         "type": "text"
       },
       {
         "name": "modelName",
-        "label": "modelName",
+        "label": "Tên dòng xe",
         "type": "text"
       },
       {
         "name": "flagActive",
-        "label": "flagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       }
     ],
@@ -1308,12 +1321,12 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "keyWord",
-        "label": "keyWord",
+        "label": "Từ khóa tìm kiếm",
         "type": "text"
       },
       {
         "name": "flagActive",
-        "label": "flagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       }
     ],
@@ -1390,17 +1403,17 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "dealerName",
-        "label": "dealerName",
+        "label": "Tên đại lý",
         "type": "text"
       },
       {
         "name": "flagActive",
-        "label": "flagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       }
     ],
@@ -1408,109 +1421,109 @@ export const CATALOG_REGISTRY = [
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "areaCode",
         "csName": "AreaCode",
-        "label": "AreaCode",
+        "label": "Khu vực mã",
         "type": "text"
       },
       {
         "name": "bUCode",
         "csName": "BUCode",
-        "label": "BUCode",
+        "label": "B U mã",
         "type": "text"
       },
       {
         "name": "bUPattern",
         "csName": "BUPattern",
-        "label": "BUPattern",
+        "label": "B U Pattern",
         "type": "text"
       },
       {
         "name": "dealerName",
         "csName": "DealerName",
-        "label": "DealerName",
+        "label": "Tên đại lý",
         "type": "text"
       },
       {
         "name": "dealerStatus",
         "csName": "DealerStatus",
-        "label": "DealerStatus",
+        "label": "Đại lý trạng thái",
         "type": "text"
       },
       {
         "name": "dealerScale",
         "csName": "DealerScale",
-        "label": "DealerScale",
+        "label": "Đại lý Scale",
         "type": "text"
       },
       {
         "name": "companyName",
         "csName": "CompanyName",
-        "label": "CompanyName",
+        "label": "Company tên",
         "type": "text"
       },
       {
         "name": "companyAddress",
         "csName": "CompanyAddress",
-        "label": "CompanyAddress",
+        "label": "Company địa chỉ",
         "type": "text"
       },
       {
         "name": "showroomAddress",
         "csName": "ShowroomAddress",
-        "label": "ShowroomAddress",
+        "label": "Showroom địa chỉ",
         "type": "text"
       },
       {
         "name": "phoneNo",
         "csName": "PhoneNo",
-        "label": "PhoneNo",
+        "label": "SĐT số",
         "type": "text"
       },
       {
         "name": "faxNo",
         "csName": "FaxNo",
-        "label": "FaxNo",
+        "label": "Fax số",
         "type": "text"
       },
       {
         "name": "garageAddress",
         "csName": "GarageAddress",
-        "label": "GarageAddress",
+        "label": "Garage địa chỉ",
         "type": "text"
       },
       {
         "name": "garagePhoneNo",
         "csName": "GaragePhoneNo",
-        "label": "GaragePhoneNo",
+        "label": "Garage SĐT số",
         "type": "text"
       },
       {
         "name": "garageFaxNo",
         "csName": "GarageFaxNo",
-        "label": "GarageFaxNo",
+        "label": "Garage Fax số",
         "type": "text"
       },
       {
         "name": "directorName",
         "csName": "DirectorName",
-        "label": "DirectorName",
+        "label": "Director tên",
         "type": "text"
       },
       {
         "name": "directorPhoneNo",
         "csName": "DirectorPhoneNo",
-        "label": "DirectorPhoneNo",
+        "label": "Director SĐT số",
         "type": "text"
       },
       {
         "name": "directorEmail",
         "csName": "DirectorEmail",
-        "label": "DirectorEmail",
+        "label": "Director email",
         "type": "text"
       }
     ],
@@ -1533,22 +1546,22 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "accountNo",
-        "label": "accountNo",
+        "label": "Số tài khoản",
         "type": "text"
       },
       {
         "name": "bankName",
-        "label": "bankName",
+        "label": "Tên ngân hàng",
         "type": "text"
       },
       {
         "name": "flagActive",
-        "label": "flagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       }
     ],
@@ -1556,49 +1569,49 @@ export const CATALOG_REGISTRY = [
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "accountNo",
         "csName": "AccountNo",
-        "label": "AccountNo",
+        "label": "Số tài khoản",
         "type": "text"
       },
       {
         "name": "idx",
         "csName": "Idx",
-        "label": "Idx",
+        "label": "Thứ tự hiển thị",
         "type": "number"
       },
       {
         "name": "accountName",
         "csName": "AccountName",
-        "label": "AccountName",
+        "label": "Tài khoản tên",
         "type": "text"
       },
       {
         "name": "accountBankName",
         "csName": "AccountBankName",
-        "label": "AccountBankName",
+        "label": "Tài khoản ngân hàng tên",
         "type": "text"
       },
       {
         "name": "accountBankBin",
         "csName": "AccountBankBin",
-        "label": "AccountBankBin",
+        "label": "Tài khoản ngân hàng Bin",
         "type": "text"
       },
       {
         "name": "flagActive",
         "csName": "FlagActive",
-        "label": "FlagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       },
       {
         "name": "remark",
         "csName": "Remark",
-        "label": "Remark",
+        "label": "Ghi chú",
         "type": "text"
       }
     ],
@@ -1621,7 +1634,7 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "targetYear",
-        "label": "targetYear",
+        "label": "Chỉ tiêu năm",
         "type": "text"
       }
     ],
@@ -1701,17 +1714,17 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "targetTypeCode",
-        "label": "targetTypeCode",
+        "label": "Mã loại chỉ tiêu",
         "type": "text"
       },
       {
         "name": "targetTypeName",
-        "label": "targetTypeName",
+        "label": "Tên loại chỉ tiêu",
         "type": "text"
       },
       {
         "name": "flagActive",
-        "label": "flagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       }
     ],
@@ -1719,32 +1732,46 @@ export const CATALOG_REGISTRY = [
       {
         "name": "targetTypeCode",
         "csName": "TargetTypeCode",
-        "label": "TargetTypeCode",
+        "label": "Mã loại chỉ tiêu",
         "type": "text"
       },
       {
         "name": "idx",
         "csName": "Idx",
-        "label": "Idx",
+        "label": "Thứ tự hiển thị",
         "type": "number"
       },
       {
         "name": "targetTypeName",
         "csName": "TargetTypeName",
-        "label": "TargetTypeName",
+        "label": "Tên loại chỉ tiêu",
         "type": "text"
       },
       {
         "name": "flagActive",
         "csName": "FlagActive",
-        "label": "FlagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       },
       {
         "name": "remark",
         "csName": "Remark",
-        "label": "Remark",
+        "label": "Ghi chú",
         "type": "text"
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật cuối",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "logLUBy",
+        "csName": "LogLUBy",
+        "label": "Người cập nhật",
+        "type": "text",
+        "readOnly": true
       }
     ],
     "actions": []
@@ -1766,17 +1793,17 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "deliveryFormCode",
-        "label": "deliveryFormCode",
+        "label": "Mã hình thức giao nhận",
         "type": "text"
       },
       {
         "name": "deliveryFormName",
-        "label": "deliveryFormName",
+        "label": "Tên hình thức giao nhận",
         "type": "text"
       },
       {
         "name": "flagActive",
-        "label": "flagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       }
     ],
@@ -1854,22 +1881,22 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "deliveryLocationCode",
-        "label": "deliveryLocationCode",
+        "label": "Mã địa điểm giao nhận",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "deliveryLocationName",
-        "label": "deliveryLocationName",
+        "label": "Tên địa điểm giao nhận",
         "type": "text"
       },
       {
         "name": "flagActive",
-        "label": "flagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       }
     ],
@@ -1877,32 +1904,45 @@ export const CATALOG_REGISTRY = [
       {
         "name": "deliveryLocationCode",
         "csName": "DeliveryLocationCode",
-        "label": "DeliveryLocationCode",
+        "label": "Mã địa điểm giao nhận",
         "type": "text"
       },
       {
         "name": "deliveryLocationName",
         "csName": "DeliveryLocationName",
-        "label": "DeliveryLocationName",
+        "label": "Tên địa điểm giao nhận",
         "type": "text"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "dealerName",
         "csName": "DealerName",
-        "label": "DealerName",
+        "label": "Tên đại lý",
         "type": "text"
       },
       {
         "name": "flagActive",
         "csName": "FlagActive",
-        "label": "FlagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
+      },
+      {
+        "name": "remark",
+        "csName": "Remark",
+        "label": "Ghi chú",
+        "type": "text"
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật cuối",
+        "type": "date",
+        "readOnly": true
       }
     ],
     "actions": []
@@ -1924,32 +1964,32 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "provinceCode",
-        "label": "provinceCode",
+        "label": "Mã tỉnh/TP",
         "type": "text"
       },
       {
         "name": "districtCode",
-        "label": "districtCode",
+        "label": "Mã quận/huyện",
         "type": "text"
       },
       {
         "name": "districtName",
-        "label": "districtName",
+        "label": "Tên quận/huyện",
         "type": "text"
       },
       {
         "name": "flagActive",
-        "label": "flagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       },
       {
         "name": "createdDate",
-        "label": "createdDate",
+        "label": "Ngày tạo",
         "type": "date"
       },
       {
         "name": "createdBy",
-        "label": "createdBy",
+        "label": "Người tạo",
         "type": "text"
       }
     ],
@@ -2033,17 +2073,17 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "orderComplainTypeCode",
-        "label": "orderComplainTypeCode",
+        "label": "Đơn hàng khiếu nại loại mã",
         "type": "text"
       },
       {
         "name": "orderComplainTypeName",
-        "label": "orderComplainTypeName",
+        "label": "Đơn hàng khiếu nại loại tên",
         "type": "text"
       },
       {
         "name": "flagActive",
-        "label": "flagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       }
     ],
@@ -2121,17 +2161,17 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "orderComplainType",
-        "label": "orderComplainType",
+        "label": "Đơn hàng khiếu nại loại",
         "type": "text"
       },
       {
         "name": "orderComplainTypeName",
-        "label": "orderComplainTypeName",
+        "label": "Đơn hàng khiếu nại loại tên",
         "type": "text"
       },
       {
         "name": "flagActive",
-        "label": "flagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       }
     ],
@@ -2209,22 +2249,22 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "paramCode",
-        "label": "paramCode",
+        "label": "Mã tham số",
         "type": "text"
       },
       {
         "name": "paramType",
-        "label": "paramType",
+        "label": "Tham số loại",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "paramValue",
-        "label": "paramValue",
+        "label": "Giá trị tham số",
         "type": "text"
       }
     ],
@@ -2302,12 +2342,12 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "plateColorCode",
-        "label": "plateColorCode",
+        "label": "Mã màu biển số",
         "type": "text"
       },
       {
         "name": "plateColorName",
-        "label": "plateColorName",
+        "label": "Tên màu biển số",
         "type": "text"
       }
     ],
@@ -2385,32 +2425,32 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "provinceCode",
-        "label": "provinceCode",
+        "label": "Mã tỉnh/TP",
         "type": "text"
       },
       {
         "name": "provinceName",
-        "label": "provinceName",
+        "label": "Tên tỉnh/TP",
         "type": "text"
       },
       {
         "name": "flagActive",
-        "label": "flagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       },
       {
         "name": "createdDate",
-        "label": "createdDate",
+        "label": "Ngày tạo",
         "type": "date"
       },
       {
         "name": "createdBy",
-        "label": "createdBy",
+        "label": "Người tạo",
         "type": "text"
       },
       {
         "name": "areaCode",
-        "label": "areaCode",
+        "label": "Khu vực mã",
         "type": "text"
       }
     ],
@@ -2494,12 +2534,12 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "appTypeCode",
-        "label": "appTypeCode",
+        "label": "Lịch hẹn loại mã",
         "type": "text"
       },
       {
         "name": "appTypeName",
-        "label": "appTypeName",
+        "label": "Lịch hẹn loại tên",
         "type": "text"
       }
     ],
@@ -2578,17 +2618,17 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "staffCode",
-        "label": "staffCode",
+        "label": "Mã nhân viên",
         "type": "text"
       },
       {
         "name": "staffName",
-        "label": "staffName",
+        "label": "Tên nhân viên",
         "type": "text"
       },
       {
         "name": "flagActive",
-        "label": "flagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       }
     ],
@@ -2666,22 +2706,22 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "modelCode",
-        "label": "modelCode",
+        "label": "Mã dòng xe",
         "type": "text"
       },
       {
         "name": "keyWork",
-        "label": "keyWork",
+        "label": "Key công việc",
         "type": "text"
       },
       {
         "name": "isActive",
-        "label": "isActive",
+        "label": "Hoạt động",
         "type": "text"
       },
       {
         "name": "orginalCode",
-        "label": "orginalCode",
+        "label": "Mã xuất xứ gốc",
         "type": "text"
       }
     ],
@@ -2689,32 +2729,46 @@ export const CATALOG_REGISTRY = [
       {
         "name": "vINCode",
         "csName": "VINCode",
-        "label": "VINCode",
+        "label": "Số khung (VIN)",
         "type": "text"
       },
       {
         "name": "modelCode",
         "csName": "ModelCode",
-        "label": "ModelCode",
+        "label": "Mã dòng xe",
         "type": "text"
       },
       {
         "name": "orginalCode",
         "csName": "OrginalCode",
-        "label": "OrginalCode",
+        "label": "Mã xuất xứ gốc",
         "type": "text"
       },
       {
         "name": "flagActive",
         "csName": "FlagActive",
-        "label": "FlagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       },
       {
         "name": "remark",
         "csName": "Remark",
-        "label": "Remark",
+        "label": "Ghi chú",
         "type": "text"
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật cuối",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "logLUBy",
+        "csName": "LogLUBy",
+        "label": "Người cập nhật",
+        "type": "text",
+        "readOnly": true
       }
     ],
     "actions": []
@@ -2736,22 +2790,22 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "plateNo",
-        "label": "plateNo",
+        "label": "Biển số xe",
         "type": "text"
       },
       {
         "name": "frameNo",
-        "label": "frameNo",
+        "label": "Số khung (VIN)",
         "type": "text"
       },
       {
         "name": "isHyundai",
-        "label": "isHyundai",
+        "label": "Là Hyundai",
         "type": "text"
       }
     ],
@@ -2860,17 +2914,17 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "frameNo",
-        "label": "frameNo",
+        "label": "Số khung (VIN)",
         "type": "text"
       },
       {
         "name": "plateNo",
-        "label": "plateNo",
+        "label": "Biển số xe",
         "type": "text"
       }
     ],
@@ -2973,52 +3027,52 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "checkInDateFrom",
-        "label": "checkInDateFrom",
+        "label": "Kiểm tra nhập ngày từ",
         "type": "date"
       },
       {
         "name": "checkInDateTo",
-        "label": "checkInDateTo",
+        "label": "Kiểm tra nhập ngày đến",
         "type": "date"
       },
       {
         "name": "plateNo",
-        "label": "plateNo",
+        "label": "Biển số xe",
         "type": "text"
       },
       {
         "name": "frameNo",
-        "label": "frameNo",
+        "label": "Số khung (VIN)",
         "type": "text"
       },
       {
         "name": "cusName",
-        "label": "cusName",
+        "label": "Tên khách hàng",
         "type": "text"
       },
       {
         "name": "flagChoSua",
-        "label": "flagChoSua",
+        "label": "Cờ Cho Sua",
         "type": "text"
       },
       {
         "name": "flagDangSua",
-        "label": "flagDangSua",
+        "label": "Cờ Dang Sua",
         "type": "text"
       },
       {
         "name": "flagRepaired",
-        "label": "flagRepaired",
+        "label": "Cờ Repaired",
         "type": "text"
       },
       {
         "name": "flagCheckEnd",
-        "label": "flagCheckEnd",
+        "label": "Cờ kiểm tra kết thúc",
         "type": "text"
       }
     ],
@@ -3195,37 +3249,37 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "reqPartPriceNo",
-        "label": "reqPartPriceNo",
+        "label": "Số phiếu đề nghị giá PT",
         "type": "text"
       },
       {
         "name": "createDTimeFrom",
-        "label": "createDTimeFrom",
+        "label": "Tạo D giờ từ",
         "type": "date"
       },
       {
         "name": "createDTimeTo",
-        "label": "createDTimeTo",
+        "label": "Tạo D giờ đến",
         "type": "date"
       },
       {
         "name": "dmsReqPartPriceStatus",
-        "label": "dmsReqPartPriceStatus",
+        "label": "DMS yêu cầu phụ tùng đơn giá trạng thái",
         "type": "text"
       },
       {
         "name": "tstReqPartPriceStatus",
-        "label": "tstReqPartPriceStatus",
+        "label": "TST yêu cầu phụ tùng đơn giá trạng thái",
         "type": "text"
       },
       {
         "name": "dmsPartCode",
-        "label": "dmsPartCode",
+        "label": "DMS phụ tùng mã",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       }
     ],
@@ -3321,17 +3375,17 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "partCode",
-        "label": "partCode",
+        "label": "Mã phụ tùng",
         "type": "text"
       },
       {
         "name": "partName",
-        "label": "partName",
+        "label": "Phụ tùng tên",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       }
     ],
@@ -3435,52 +3489,52 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "checkInDateFrom",
-        "label": "checkInDateFrom",
+        "label": "Kiểm tra nhập ngày từ",
         "type": "date"
       },
       {
         "name": "checkInDateTo",
-        "label": "checkInDateTo",
+        "label": "Kiểm tra nhập ngày đến",
         "type": "date"
       },
       {
         "name": "plateNo",
-        "label": "plateNo",
+        "label": "Biển số xe",
         "type": "text"
       },
       {
         "name": "frameNo",
-        "label": "frameNo",
+        "label": "Số khung (VIN)",
         "type": "text"
       },
       {
         "name": "cusName",
-        "label": "cusName",
+        "label": "Tên khách hàng",
         "type": "text"
       },
       {
         "name": "userName",
-        "label": "userName",
+        "label": "Tên người dùng",
         "type": "text"
       },
       {
         "name": "flagChoSua",
-        "label": "flagChoSua",
+        "label": "Cờ Cho Sua",
         "type": "text"
       },
       {
         "name": "flagDangSua",
-        "label": "flagDangSua",
+        "label": "Cờ Dang Sua",
         "type": "text"
       },
       {
         "name": "flagRepaired",
-        "label": "flagRepaired",
+        "label": "Cờ Repaired",
         "type": "text"
       }
     ],
@@ -3590,52 +3644,52 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "checkInDateFrom",
-        "label": "checkInDateFrom",
+        "label": "Kiểm tra nhập ngày từ",
         "type": "date"
       },
       {
         "name": "checkInDateTo",
-        "label": "checkInDateTo",
+        "label": "Kiểm tra nhập ngày đến",
         "type": "date"
       },
       {
         "name": "actualDeliveryDateFrom",
-        "label": "actualDeliveryDateFrom",
+        "label": "Thực tế giao nhận ngày từ",
         "type": "date"
       },
       {
         "name": "actualDeliveryDateTo",
-        "label": "actualDeliveryDateTo",
+        "label": "Thực tế giao nhận ngày đến",
         "type": "date"
       },
       {
         "name": "plateNo",
-        "label": "plateNo",
+        "label": "Biển số xe",
         "type": "text"
       },
       {
         "name": "frameNo",
-        "label": "frameNo",
+        "label": "Số khung (VIN)",
         "type": "text"
       },
       {
         "name": "flagChoSua",
-        "label": "flagChoSua",
+        "label": "Cờ Cho Sua",
         "type": "text"
       },
       {
         "name": "flagDangSua",
-        "label": "flagDangSua",
+        "label": "Cờ Dang Sua",
         "type": "text"
       },
       {
         "name": "flagRepaired",
-        "label": "flagRepaired",
+        "label": "Cờ Repaired",
         "type": "text"
       }
     ],
@@ -3745,47 +3799,47 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "appNo",
-        "label": "appNo",
+        "label": "Số lịch hẹn",
         "type": "text"
       },
       {
         "name": "plateNo",
-        "label": "plateNo",
+        "label": "Biển số xe",
         "type": "text"
       },
       {
         "name": "cusName",
-        "label": "cusName",
+        "label": "Tên khách hàng",
         "type": "text"
       },
       {
         "name": "appTypeCode",
-        "label": "appTypeCode",
+        "label": "Lịch hẹn loại mã",
         "type": "text"
       },
       {
         "name": "appStatus",
-        "label": "appStatus",
+        "label": "Trạng thái hẹn",
         "type": "text"
       },
       {
         "name": "cavityId",
-        "label": "cavityId",
+        "label": "ID khoang sửa chữa",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "dateFrom",
-        "label": "dateFrom",
+        "label": "Ngày từ",
         "type": "date"
       },
       {
         "name": "dateTo",
-        "label": "dateTo",
+        "label": "Ngày đến",
         "type": "date"
       }
     ],
@@ -3793,109 +3847,109 @@ export const CATALOG_REGISTRY = [
       {
         "name": "appId",
         "csName": "AppId",
-        "label": "AppId",
+        "label": "ID lịch hẹn",
         "type": "number"
       },
       {
         "name": "appNo",
         "csName": "AppNo",
-        "label": "AppNo",
+        "label": "Số lịch hẹn",
         "type": "text"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "rOID",
         "csName": "ROID",
-        "label": "ROID",
+        "label": "R OID",
         "type": "number"
       },
       {
         "name": "cusID",
         "csName": "CusID",
-        "label": "CusID",
+        "label": "ID khách hàng",
         "type": "number"
       },
       {
         "name": "carID",
         "csName": "CarID",
-        "label": "CarID",
+        "label": "ID xe",
         "type": "number"
       },
       {
         "name": "cavityID",
         "csName": "CavityID",
-        "label": "CavityID",
+        "label": "Khoang ID",
         "type": "text"
       },
       {
         "name": "appTypeCode",
         "csName": "AppTypeCode",
-        "label": "AppTypeCode",
+        "label": "Lịch hẹn loại mã",
         "type": "text"
       },
       {
         "name": "appDateTime",
         "csName": "AppDateTime",
-        "label": "AppDateTime",
+        "label": "Ngày giờ hẹn",
         "type": "date"
       },
       {
         "name": "appTime",
         "csName": "AppTime",
-        "label": "AppTime",
+        "label": "Lịch hẹn giờ",
         "type": "text"
       },
       {
         "name": "appDateTimeFrom",
         "csName": "AppDateTimeFrom",
-        "label": "AppDateTimeFrom",
+        "label": "Lịch hẹn ngày giờ từ",
         "type": "date"
       },
       {
         "name": "appTimeFrom",
         "csName": "AppTimeFrom",
-        "label": "AppTimeFrom",
+        "label": "Lịch hẹn giờ từ",
         "type": "text"
       },
       {
         "name": "cusRequest",
         "csName": "CusRequest",
-        "label": "CusRequest",
+        "label": "Khách hàng yêu cầu",
         "type": "text"
       },
       {
         "name": "cVDVCode",
         "csName": "CVDVCode",
-        "label": "CVDVCode",
+        "label": "C VDV mã",
         "type": "text"
       },
       {
         "name": "engineerName",
         "csName": "EngineerName",
-        "label": "EngineerName",
+        "label": "Tên kỹ thuật viên",
         "type": "text"
       },
       {
         "name": "insNo",
         "csName": "InsNo",
-        "label": "InsNo",
+        "label": "Mã hãng bảo hiểm",
         "type": "text"
       },
       {
         "name": "note",
         "csName": "Note",
-        "label": "Note",
+        "label": "Ghi chú",
         "type": "text"
       },
       {
         "name": "source",
         "csName": "Source",
-        "label": "Source",
+        "label": "Nguồn",
         "type": "text"
       }
     ],
@@ -3927,22 +3981,22 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "roNo",
-        "label": "roNo",
+        "label": "Số lệnh sửa chữa",
         "type": "text"
       },
       {
         "name": "plateNo",
-        "label": "plateNo",
+        "label": "Biển số xe",
         "type": "text"
       },
       {
         "name": "frameNo",
-        "label": "frameNo",
+        "label": "Số khung (VIN)",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       }
     ],
@@ -3950,109 +4004,109 @@ export const CATALOG_REGISTRY = [
       {
         "name": "rOID",
         "csName": "ROID",
-        "label": "ROID",
+        "label": "R OID",
         "type": "number"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "sCCPlanStartDTime",
         "csName": "SCCPlanStartDTime",
-        "label": "SCCPlanStartDTime",
+        "label": "S CC dự kiến bắt đầu D giờ",
         "type": "date"
       },
       {
         "name": "sCCActualStartDTime",
         "csName": "SCCActualStartDTime",
-        "label": "SCCActualStartDTime",
+        "label": "S CC thực tế bắt đầu D giờ",
         "type": "date"
       },
       {
         "name": "sCCPlanFinishDTime",
         "csName": "SCCPlanFinishDTime",
-        "label": "SCCPlanFinishDTime",
+        "label": "S CC dự kiến hoàn tất D giờ",
         "type": "date"
       },
       {
         "name": "sCCActualFinishDTime",
         "csName": "SCCActualFinishDTime",
-        "label": "SCCActualFinishDTime",
+        "label": "S CC thực tế hoàn tất D giờ",
         "type": "date"
       },
       {
         "name": "sCCCavityID",
         "csName": "SCCCavityID",
-        "label": "SCCCavityID",
+        "label": "S CC khoang ID",
         "type": "number"
       },
       {
         "name": "sCDPlanStartDTime",
         "csName": "SCDPlanStartDTime",
-        "label": "SCDPlanStartDTime",
+        "label": "S CD dự kiến bắt đầu D giờ",
         "type": "date"
       },
       {
         "name": "sCDActualStartDTime",
         "csName": "SCDActualStartDTime",
-        "label": "SCDActualStartDTime",
+        "label": "S CD thực tế bắt đầu D giờ",
         "type": "date"
       },
       {
         "name": "sCDPlanFinishDTime",
         "csName": "SCDPlanFinishDTime",
-        "label": "SCDPlanFinishDTime",
+        "label": "S CD dự kiến hoàn tất D giờ",
         "type": "date"
       },
       {
         "name": "sCDActualFinishDTime",
         "csName": "SCDActualFinishDTime",
-        "label": "SCDActualFinishDTime",
+        "label": "S CD thực tế hoàn tất D giờ",
         "type": "date"
       },
       {
         "name": "sCDCavityID",
         "csName": "SCDCavityID",
-        "label": "SCDCavityID",
+        "label": "S CD khoang ID",
         "type": "number"
       },
       {
         "name": "sCNPlanStartDTime",
         "csName": "SCNPlanStartDTime",
-        "label": "SCNPlanStartDTime",
+        "label": "S CN dự kiến bắt đầu D giờ",
         "type": "date"
       },
       {
         "name": "sCNActualStartDTime",
         "csName": "SCNActualStartDTime",
-        "label": "SCNActualStartDTime",
+        "label": "S CN thực tế bắt đầu D giờ",
         "type": "date"
       },
       {
         "name": "sCNPlanFinishDTime",
         "csName": "SCNPlanFinishDTime",
-        "label": "SCNPlanFinishDTime",
+        "label": "S CN dự kiến hoàn tất D giờ",
         "type": "date"
       },
       {
         "name": "sCNActualFinishDTime",
         "csName": "SCNActualFinishDTime",
-        "label": "SCNActualFinishDTime",
+        "label": "S CN thực tế hoàn tất D giờ",
         "type": "date"
       },
       {
         "name": "sCNCavityID",
         "csName": "SCNCavityID",
-        "label": "SCNCavityID",
+        "label": "S CN khoang ID",
         "type": "number"
       },
       {
         "name": "sCSPlanStartDTime",
         "csName": "SCSPlanStartDTime",
-        "label": "SCSPlanStartDTime",
+        "label": "S CS dự kiến bắt đầu D giờ",
         "type": "date"
       }
     ],
@@ -4075,17 +4129,17 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "camNo",
-        "label": "camNo",
+        "label": "Cam số",
         "type": "text"
       },
       {
         "name": "camName",
-        "label": "camName",
+        "label": "Cam tên",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       }
     ],
@@ -4093,49 +4147,49 @@ export const CATALOG_REGISTRY = [
       {
         "name": "camID",
         "csName": "CamID",
-        "label": "CamID",
+        "label": "Cam ID",
         "type": "number"
       },
       {
         "name": "camNo",
         "csName": "CamNo",
-        "label": "CamNo",
+        "label": "Cam số",
         "type": "text"
       },
       {
         "name": "camName",
         "csName": "CamName",
-        "label": "CamName",
+        "label": "Cam tên",
         "type": "text"
       },
       {
         "name": "startDate",
         "csName": "StartDate",
-        "label": "StartDate",
+        "label": "Ngày bắt đầu",
         "type": "date"
       },
       {
         "name": "finishedDate",
         "csName": "FinishedDate",
-        "label": "FinishedDate",
+        "label": "Hoàn tất ngày",
         "type": "date"
       },
       {
         "name": "note",
         "csName": "Note",
-        "label": "Note",
+        "label": "Ghi chú",
         "type": "text"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "isActive",
         "csName": "IsActive",
-        "label": "IsActive",
+        "label": "Hoạt động",
         "type": "text"
       }
     ],
@@ -4158,27 +4212,27 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "camMarketingNo",
-        "label": "camMarketingNo",
+        "label": "Cam marketing số",
         "type": "text"
       },
       {
         "name": "camMarketingName",
-        "label": "camMarketingName",
+        "label": "Cam marketing tên",
         "type": "text"
       },
       {
         "name": "conditionDealer",
-        "label": "conditionDealer",
+        "label": "Condition đại lý",
         "type": "text"
       },
       {
         "name": "effFrom",
-        "label": "effFrom",
+        "label": "Eff từ",
         "type": "date"
       },
       {
         "name": "effTo",
-        "label": "effTo",
+        "label": "Eff đến",
         "type": "date"
       }
     ],
@@ -4186,61 +4240,61 @@ export const CATALOG_REGISTRY = [
       {
         "name": "camMarketingNo",
         "csName": "CamMarketingNo",
-        "label": "CamMarketingNo",
+        "label": "Cam marketing số",
         "type": "text"
       },
       {
         "name": "camMarketingName",
         "csName": "CamMarketingName",
-        "label": "CamMarketingName",
+        "label": "Cam marketing tên",
         "type": "text"
       },
       {
         "name": "camMarketingDesc",
         "csName": "CamMarketingDesc",
-        "label": "CamMarketingDesc",
+        "label": "Cam marketing mô tả",
         "type": "text"
       },
       {
         "name": "effDateStart",
         "csName": "EffDateStart",
-        "label": "EffDateStart",
+        "label": "Eff ngày bắt đầu",
         "type": "date"
       },
       {
         "name": "effDateEnd",
         "csName": "EffDateEnd",
-        "label": "EffDateEnd",
+        "label": "Eff ngày kết thúc",
         "type": "date"
       },
       {
         "name": "warrantyDateStart",
         "csName": "WarrantyDateStart",
-        "label": "WarrantyDateStart",
+        "label": "Bảo hành ngày bắt đầu",
         "type": "date"
       },
       {
         "name": "warrantyDateEnd",
         "csName": "WarrantyDateEnd",
-        "label": "WarrantyDateEnd",
+        "label": "Bảo hành ngày kết thúc",
         "type": "date"
       },
       {
         "name": "conditionPlateNo",
         "csName": "ConditionPlateNo",
-        "label": "ConditionPlateNo",
+        "label": "Condition biển số số",
         "type": "text"
       },
       {
         "name": "conditionVIN",
         "csName": "ConditionVIN",
-        "label": "ConditionVIN",
+        "label": "Condition VIN",
         "type": "text"
       },
       {
         "name": "conditionDealer",
         "csName": "ConditionDealer",
-        "label": "ConditionDealer",
+        "label": "Condition đại lý",
         "type": "text"
       }
     ],
@@ -4268,17 +4322,17 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "frameNo",
-        "label": "frameNo",
+        "label": "Số khung (VIN)",
         "type": "text"
       },
       {
         "name": "plateNo",
-        "label": "plateNo",
+        "label": "Biển số xe",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       }
     ],
@@ -4370,32 +4424,32 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "cavityNo",
-        "label": "cavityNo",
+        "label": "Mã khoang",
         "type": "text"
       },
       {
         "name": "cavityName",
-        "label": "cavityName",
+        "label": "Tên khoang sửa chữa",
         "type": "text"
       },
       {
         "name": "cavityType",
-        "label": "cavityType",
+        "label": "Loại khoang",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "isActive",
-        "label": "isActive",
+        "label": "Hoạt động",
         "type": "text"
       },
       {
         "name": "statusUse",
-        "label": "statusUse",
+        "label": "Trạng thái Use",
         "type": "text"
       }
     ],
@@ -4403,67 +4457,67 @@ export const CATALOG_REGISTRY = [
       {
         "name": "cavityID",
         "csName": "CavityID",
-        "label": "CavityID",
+        "label": "Khoang ID",
         "type": "number"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "cavityNo",
         "csName": "CavityNo",
-        "label": "CavityNo",
+        "label": "Mã khoang",
         "type": "text"
       },
       {
         "name": "cavityName",
         "csName": "CavityName",
-        "label": "CavityName",
+        "label": "Tên khoang sửa chữa",
         "type": "text"
       },
       {
         "name": "cavityType",
         "csName": "CavityType",
-        "label": "CavityType",
+        "label": "Loại khoang",
         "type": "text"
       },
       {
         "name": "newCavityType",
         "csName": "NewCavityType",
-        "label": "NewCavityType",
+        "label": "New khoang loại",
         "type": "text"
       },
       {
         "name": "status",
         "csName": "Status",
-        "label": "Status",
+        "label": "Trạng thái",
         "type": "text"
       },
       {
         "name": "isActive",
         "csName": "IsActive",
-        "label": "IsActive",
+        "label": "Hoạt động",
         "type": "text"
       },
       {
         "name": "note",
         "csName": "Note",
-        "label": "Note",
+        "label": "Ghi chú",
         "type": "text"
       },
       {
         "name": "startUseDate",
         "csName": "StartUseDate",
-        "label": "StartUseDate",
+        "label": "Bắt đầu Use ngày",
         "type": "date"
       },
       {
         "name": "finishUseDate",
         "csName": "FinishUseDate",
-        "label": "FinishUseDate",
+        "label": "Hoàn tất Use ngày",
         "type": "date"
       }
     ],
@@ -4486,22 +4540,22 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "cusName",
-        "label": "cusName",
+        "label": "Tên khách hàng",
         "type": "text"
       },
       {
         "name": "groupName",
-        "label": "groupName",
+        "label": "Tên nhóm quyền",
         "type": "text"
       },
       {
         "name": "isDebit",
-        "label": "isDebit",
+        "label": "Là công nợ",
         "type": "text"
       }
     ],
@@ -4509,61 +4563,61 @@ export const CATALOG_REGISTRY = [
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "paymentID",
         "csName": "PaymentID",
-        "label": "PaymentID",
+        "label": "Thanh toán ID",
         "type": "number"
       },
       {
         "name": "cusID",
         "csName": "CusID",
-        "label": "CusID",
+        "label": "ID khách hàng",
         "type": "number"
       },
       {
         "name": "insNo",
         "csName": "InsNo",
-        "label": "InsNo",
+        "label": "Mã hãng bảo hiểm",
         "type": "text"
       },
       {
         "name": "supplierID",
         "csName": "SupplierID",
-        "label": "SupplierID",
+        "label": "ID nhà cung cấp",
         "type": "number"
       },
       {
         "name": "paymentAmount",
         "csName": "PaymentAmount",
-        "label": "PaymentAmount",
+        "label": "Thanh toán số tiền",
         "type": "number"
       },
       {
         "name": "payPersonName",
         "csName": "PayPersonName",
-        "label": "PayPersonName",
+        "label": "Thanh toán Person tên",
         "type": "text"
       },
       {
         "name": "payPersonIDCardNo",
         "csName": "PayPersonIDCardNo",
-        "label": "PayPersonIDCardNo",
+        "label": "Thanh toán Person ID Card số",
         "type": "text"
       },
       {
         "name": "payDate",
         "csName": "PayDate",
-        "label": "PayDate",
+        "label": "Thanh toán ngày",
         "type": "date"
       },
       {
         "name": "note",
         "csName": "Note",
-        "label": "Note",
+        "label": "Ghi chú",
         "type": "text"
       }
     ],
@@ -4586,27 +4640,27 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "cusID",
-        "label": "cusID",
+        "label": "ID khách hàng",
         "type": "text"
       },
       {
         "name": "cusName",
-        "label": "cusName",
+        "label": "Tên khách hàng",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "address",
-        "label": "address",
+        "label": "Địa chỉ",
         "type": "text"
       },
       {
         "name": "phone",
-        "label": "phone",
+        "label": "Số điện thoại",
         "type": "text"
       }
     ],
@@ -4614,43 +4668,43 @@ export const CATALOG_REGISTRY = [
       {
         "name": "cusID",
         "csName": "CusID",
-        "label": "CusID",
+        "label": "ID khách hàng",
         "type": "number"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "cusName",
         "csName": "CusName",
-        "label": "CusName",
+        "label": "Tên khách hàng",
         "type": "text"
       },
       {
         "name": "sex",
         "csName": "Sex",
-        "label": "Sex",
+        "label": "Giới tính",
         "type": "text"
       },
       {
         "name": "address",
         "csName": "Address",
-        "label": "Address",
+        "label": "Địa chỉ",
         "type": "text"
       },
       {
         "name": "tel",
         "csName": "Tel",
-        "label": "Tel",
+        "label": "Điện thoại",
         "type": "text"
       },
       {
         "name": "mobile",
         "csName": "Mobile",
-        "label": "Mobile",
+        "label": "Di động",
         "type": "text"
       },
       {
@@ -4674,49 +4728,49 @@ export const CATALOG_REGISTRY = [
       {
         "name": "bank",
         "csName": "Bank",
-        "label": "Bank",
+        "label": "Ngân hàng",
         "type": "text"
       },
       {
         "name": "bankAccountNo",
         "csName": "BankAccountNo",
-        "label": "BankAccountNo",
+        "label": "Ngân hàng tài khoản số",
         "type": "text"
       },
       {
         "name": "taxCode",
         "csName": "TaxCode",
-        "label": "TaxCode",
+        "label": "Mã số thuế",
         "type": "text"
       },
       {
         "name": "isContact",
         "csName": "IsContact",
-        "label": "IsContact",
+        "label": "Là liên hệ",
         "type": "text"
       },
       {
         "name": "note",
         "csName": "Note",
-        "label": "Note",
+        "label": "Ghi chú",
         "type": "text"
       },
       {
         "name": "contName",
         "csName": "ContName",
-        "label": "ContName",
+        "label": "Cont tên",
         "type": "text"
       },
       {
         "name": "contSex",
         "csName": "ContSex",
-        "label": "ContSex",
+        "label": "Cont giới tính",
         "type": "text"
       },
       {
         "name": "contAddress",
         "csName": "ContAddress",
-        "label": "ContAddress",
+        "label": "Cont địa chỉ",
         "type": "text"
       }
     ],
@@ -4748,27 +4802,27 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "cusName",
-        "label": "cusName",
+        "label": "Tên khách hàng",
         "type": "text"
       },
       {
         "name": "plateNo",
-        "label": "plateNo",
+        "label": "Biển số xe",
         "type": "text"
       },
       {
         "name": "frameNo",
-        "label": "frameNo",
+        "label": "Số khung (VIN)",
         "type": "text"
       },
       {
         "name": "phone",
-        "label": "phone",
+        "label": "Số điện thoại",
         "type": "text"
       }
     ],
@@ -4776,43 +4830,43 @@ export const CATALOG_REGISTRY = [
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "cusID",
         "csName": "CusID",
-        "label": "CusID",
+        "label": "ID khách hàng",
         "type": "number"
       },
       {
         "name": "cusName",
         "csName": "CusName",
-        "label": "CusName",
+        "label": "Tên khách hàng",
         "type": "text"
       },
       {
         "name": "sex",
         "csName": "Sex",
-        "label": "Sex",
+        "label": "Giới tính",
         "type": "text"
       },
       {
         "name": "address",
         "csName": "Address",
-        "label": "Address",
+        "label": "Địa chỉ",
         "type": "text"
       },
       {
         "name": "tel",
         "csName": "Tel",
-        "label": "Tel",
+        "label": "Điện thoại",
         "type": "text"
       },
       {
         "name": "mobile",
         "csName": "Mobile",
-        "label": "Mobile",
+        "label": "Di động",
         "type": "text"
       },
       {
@@ -4824,61 +4878,61 @@ export const CATALOG_REGISTRY = [
       {
         "name": "taxCode",
         "csName": "TaxCode",
-        "label": "TaxCode",
+        "label": "Mã số thuế",
         "type": "text"
       },
       {
         "name": "iDCardNo",
         "csName": "IDCardNo",
-        "label": "IDCardNo",
+        "label": "I D Card số",
         "type": "text"
       },
       {
         "name": "contName",
         "csName": "ContName",
-        "label": "ContName",
+        "label": "Cont tên",
         "type": "text"
       },
       {
         "name": "contTel",
         "csName": "ContTel",
-        "label": "ContTel",
+        "label": "Cont điện thoại",
         "type": "text"
       },
       {
         "name": "contMobile",
         "csName": "ContMobile",
-        "label": "ContMobile",
+        "label": "Cont di động",
         "type": "text"
       },
       {
         "name": "contAddress",
         "csName": "ContAddress",
-        "label": "ContAddress",
+        "label": "Cont địa chỉ",
         "type": "text"
       },
       {
         "name": "contEmail",
         "csName": "ContEmail",
-        "label": "ContEmail",
+        "label": "Cont email",
         "type": "text"
       },
       {
         "name": "cusTypeID",
         "csName": "CusTypeID",
-        "label": "CusTypeID",
+        "label": "Khách hàng loại ID",
         "type": "text"
       },
       {
         "name": "provinceCode",
         "csName": "ProvinceCode",
-        "label": "ProvinceCode",
+        "label": "Mã tỉnh/TP",
         "type": "text"
       },
       {
         "name": "districtCode",
         "csName": "DistrictCode",
-        "label": "DistrictCode",
+        "label": "Mã quận/huyện",
         "type": "text"
       }
     ],
@@ -4901,27 +4955,27 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "cusName",
-        "label": "cusName",
+        "label": "Tên khách hàng",
         "type": "text"
       },
       {
         "name": "plateNo",
-        "label": "plateNo",
+        "label": "Biển số xe",
         "type": "text"
       },
       {
         "name": "frameNo",
-        "label": "frameNo",
+        "label": "Số khung (VIN)",
         "type": "text"
       },
       {
         "name": "status",
-        "label": "status",
+        "label": "Trạng thái",
         "type": "text"
       }
     ],
@@ -5031,52 +5085,52 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "cusName",
-        "label": "cusName",
+        "label": "Tên khách hàng",
         "type": "text"
       },
       {
         "name": "plateNo",
-        "label": "plateNo",
+        "label": "Biển số xe",
         "type": "text"
       },
       {
         "name": "frameNo",
-        "label": "frameNo",
+        "label": "Số khung (VIN)",
         "type": "text"
       },
       {
         "name": "status",
-        "label": "status",
+        "label": "Trạng thái",
         "type": "text"
       },
       {
         "name": "address",
-        "label": "address",
+        "label": "Địa chỉ",
         "type": "text"
       },
       {
         "name": "checkInDateFrom",
-        "label": "checkInDateFrom",
+        "label": "Kiểm tra nhập ngày từ",
         "type": "date"
       },
       {
         "name": "checkInDateTo",
-        "label": "checkInDateTo",
+        "label": "Kiểm tra nhập ngày đến",
         "type": "date"
       },
       {
         "name": "actualDeliveryDateFrom",
-        "label": "actualDeliveryDateFrom",
+        "label": "Thực tế giao nhận ngày từ",
         "type": "date"
       },
       {
         "name": "actualDeliveryDateTo",
-        "label": "actualDeliveryDateTo",
+        "label": "Thực tế giao nhận ngày đến",
         "type": "date"
       }
     ],
@@ -5186,37 +5240,37 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "cusName",
-        "label": "cusName",
+        "label": "Tên khách hàng",
         "type": "text"
       },
       {
         "name": "plateNo",
-        "label": "plateNo",
+        "label": "Biển số xe",
         "type": "text"
       },
       {
         "name": "status",
-        "label": "status",
+        "label": "Trạng thái",
         "type": "text"
       },
       {
         "name": "dobFrom",
-        "label": "dobFrom",
+        "label": "Dob từ",
         "type": "date"
       },
       {
         "name": "dobTo",
-        "label": "dobTo",
+        "label": "Dob đến",
         "type": "date"
       },
       {
         "name": "frameNo",
-        "label": "frameNo",
+        "label": "Số khung (VIN)",
         "type": "text"
       }
     ],
@@ -5224,32 +5278,46 @@ export const CATALOG_REGISTRY = [
       {
         "name": "careBthId",
         "csName": "CareBthId",
-        "label": "CareBthId",
+        "label": "ID chăm sóc sinh nhật",
         "type": "number"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "status",
         "csName": "Status",
-        "label": "Status",
+        "label": "Trạng thái",
         "type": "text"
       },
       {
         "name": "contactDate",
         "csName": "ContactDate",
-        "label": "ContactDate",
+        "label": "Ngày liên hệ",
         "type": "date"
       },
       {
         "name": "remark",
         "csName": "Remark",
-        "label": "Remark",
+        "label": "Ghi chú",
         "type": "text"
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật cuối",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "logLUBy",
+        "csName": "LogLUBy",
+        "label": "Người cập nhật",
+        "type": "text",
+        "readOnly": true
       }
     ],
     "actions": []
@@ -5271,37 +5339,37 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "cusName",
-        "label": "cusName",
+        "label": "Tên khách hàng",
         "type": "text"
       },
       {
         "name": "plateNo",
-        "label": "plateNo",
+        "label": "Biển số xe",
         "type": "text"
       },
       {
         "name": "frameNo",
-        "label": "frameNo",
+        "label": "Số khung (VIN)",
         "type": "text"
       },
       {
         "name": "status",
-        "label": "status",
+        "label": "Trạng thái",
         "type": "text"
       },
       {
         "name": "maceRecomentDateFrom",
-        "label": "maceRecomentDateFrom",
+        "label": "MACE Recoment ngày từ",
         "type": "date"
       },
       {
         "name": "maceRecomentDateTo",
-        "label": "maceRecomentDateTo",
+        "label": "MACE Recoment ngày đến",
         "type": "date"
       }
     ],
@@ -5309,37 +5377,37 @@ export const CATALOG_REGISTRY = [
       {
         "name": "maceId",
         "csName": "MaceId",
-        "label": "MaceId",
+        "label": "ID khảo sát MACE",
         "type": "number"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "status",
         "csName": "Status",
-        "label": "Status",
+        "label": "Trạng thái",
         "type": "text"
       },
       {
         "name": "apointDate",
         "csName": "ApointDate",
-        "label": "ApointDate",
+        "label": "Ngày hẹn chăm sóc",
         "type": "date"
       },
       {
         "name": "contactDate",
         "csName": "ContactDate",
-        "label": "ContactDate",
+        "label": "Ngày liên hệ",
         "type": "date"
       },
       {
         "name": "remark",
         "csName": "Remark",
-        "label": "Remark",
+        "label": "Ghi chú",
         "type": "text"
       }
     ],
@@ -5362,22 +5430,22 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "groupNo",
-        "label": "groupNo",
+        "label": "Nhóm số",
         "type": "text"
       },
       {
         "name": "groupName",
-        "label": "groupName",
+        "label": "Tên nhóm quyền",
         "type": "text"
       },
       {
         "name": "address",
-        "label": "address",
+        "label": "Địa chỉ",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       }
     ],
@@ -5385,31 +5453,31 @@ export const CATALOG_REGISTRY = [
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "groupNo",
         "csName": "GroupNo",
-        "label": "GroupNo",
+        "label": "Nhóm số",
         "type": "text"
       },
       {
         "name": "groupName",
         "csName": "GroupName",
-        "label": "GroupName",
+        "label": "Tên nhóm quyền",
         "type": "text"
       },
       {
         "name": "address",
         "csName": "Address",
-        "label": "Address",
+        "label": "Địa chỉ",
         "type": "text"
       },
       {
         "name": "telePhone",
         "csName": "TelePhone",
-        "label": "TelePhone",
+        "label": "Tele SĐT",
         "type": "text"
       },
       {
@@ -5427,19 +5495,19 @@ export const CATALOG_REGISTRY = [
       {
         "name": "taxCode",
         "csName": "TaxCode",
-        "label": "TaxCode",
+        "label": "Mã số thuế",
         "type": "text"
       },
       {
         "name": "description",
         "csName": "Description",
-        "label": "Description",
+        "label": "Mô tả chi tiết",
         "type": "text"
       },
       {
         "name": "isActive",
         "csName": "IsActive",
-        "label": "IsActive",
+        "label": "Hoạt động",
         "type": "text"
       }
     ],
@@ -5462,37 +5530,37 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "engineerId",
-        "label": "engineerId",
+        "label": "ID kỹ thuật viên",
         "type": "number"
       },
       {
         "name": "groupRId",
-        "label": "groupRId",
+        "label": "ID tổ sửa chữa",
         "type": "number"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "engineerNo",
-        "label": "engineerNo",
+        "label": "Mã kỹ thuật viên",
         "type": "text"
       },
       {
         "name": "engineerName",
-        "label": "engineerName",
+        "label": "Tên kỹ thuật viên",
         "type": "text"
       },
       {
         "name": "isActive",
-        "label": "isActive",
+        "label": "Hoạt động",
         "type": "text"
       },
       {
         "name": "isEngineer",
-        "label": "isEngineer",
+        "label": "Là KTV",
         "type": "text"
       }
     ],
@@ -5500,79 +5568,79 @@ export const CATALOG_REGISTRY = [
       {
         "name": "engineerID",
         "csName": "EngineerID",
-        "label": "EngineerID",
+        "label": "KTV ID",
         "type": "number"
       },
       {
         "name": "groupRID",
         "csName": "GroupRID",
-        "label": "GroupRID",
+        "label": "Nhóm RID",
         "type": "number"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "engineerNo",
         "csName": "EngineerNo",
-        "label": "EngineerNo",
+        "label": "Mã kỹ thuật viên",
         "type": "text"
       },
       {
         "name": "engineerName",
         "csName": "EngineerName",
-        "label": "EngineerName",
+        "label": "Tên kỹ thuật viên",
         "type": "text"
       },
       {
         "name": "note",
         "csName": "Note",
-        "label": "Note",
+        "label": "Ghi chú",
         "type": "text"
       },
       {
         "name": "isActive",
         "csName": "IsActive",
-        "label": "IsActive",
+        "label": "Hoạt động",
         "type": "text"
       },
       {
         "name": "isEngineer",
         "csName": "IsEngineer",
-        "label": "IsEngineer",
+        "label": "Là KTV",
         "type": "text"
       },
       {
         "name": "paidCreatedDate",
         "csName": "PaidCreatedDate",
-        "label": "PaidCreatedDate",
+        "label": "Paid tạo ngày",
         "type": "date"
       },
       {
         "name": "startWorkDate",
         "csName": "StartWorkDate",
-        "label": "StartWorkDate",
+        "label": "Bắt đầu công việc ngày",
         "type": "date"
       },
       {
         "name": "finishWorkDate",
         "csName": "FinishWorkDate",
-        "label": "FinishWorkDate",
+        "label": "Hoàn tất công việc ngày",
         "type": "date"
       },
       {
         "name": "groupRName",
         "csName": "GroupRName",
-        "label": "GroupRName",
+        "label": "Tên tổ sửa chữa",
         "type": "text"
       },
       {
         "name": "typeEngineer",
         "csName": "TypeEngineer",
-        "label": "TypeEngineer",
+        "label": "Loại KTV",
         "type": "text"
       }
     ],
@@ -5595,27 +5663,27 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "groupRId",
-        "label": "groupRId",
+        "label": "ID tổ sửa chữa",
         "type": "number"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "groupRNo",
-        "label": "groupRNo",
+        "label": "Mã tổ sửa chữa",
         "type": "text"
       },
       {
         "name": "groupRName",
-        "label": "groupRName",
+        "label": "Tên tổ sửa chữa",
         "type": "text"
       },
       {
         "name": "isActive",
-        "label": "isActive",
+        "label": "Hoạt động",
         "type": "text"
       }
     ],
@@ -5623,37 +5691,37 @@ export const CATALOG_REGISTRY = [
       {
         "name": "groupRID",
         "csName": "GroupRID",
-        "label": "GroupRID",
+        "label": "Nhóm RID",
         "type": "number"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "groupRNo",
         "csName": "GroupRNo",
-        "label": "GroupRNo",
+        "label": "Mã tổ sửa chữa",
         "type": "text"
       },
       {
         "name": "groupRName",
         "csName": "GroupRName",
-        "label": "GroupRName",
+        "label": "Tên tổ sửa chữa",
         "type": "text"
       },
       {
         "name": "note",
         "csName": "Note",
-        "label": "Note",
+        "label": "Ghi chú",
         "type": "text"
       },
       {
         "name": "isActive",
         "csName": "IsActive",
-        "label": "IsActive",
+        "label": "Hoạt động",
         "type": "text"
       }
     ],
@@ -5676,22 +5744,22 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "insNo",
-        "label": "insNo",
+        "label": "Mã hãng bảo hiểm",
         "type": "text"
       },
       {
         "name": "insVieName",
-        "label": "insVieName",
+        "label": "Tên công ty bảo hiểm",
         "type": "text"
       },
       {
         "name": "address",
-        "label": "address",
+        "label": "Địa chỉ",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       }
     ],
@@ -5699,37 +5767,37 @@ export const CATALOG_REGISTRY = [
       {
         "name": "insNo",
         "csName": "InsNo",
-        "label": "InsNo",
+        "label": "Mã hãng bảo hiểm",
         "type": "text"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "insVieName",
         "csName": "InsVieName",
-        "label": "InsVieName",
+        "label": "Tên công ty bảo hiểm",
         "type": "text"
       },
       {
         "name": "insEngName",
         "csName": "InsEngName",
-        "label": "InsEngName",
+        "label": "Bảo hiểm tiếng Anh tên",
         "type": "text"
       },
       {
         "name": "address",
         "csName": "Address",
-        "label": "Address",
+        "label": "Địa chỉ",
         "type": "text"
       },
       {
         "name": "telePhone",
         "csName": "TelePhone",
-        "label": "TelePhone",
+        "label": "Tele SĐT",
         "type": "text"
       },
       {
@@ -5753,19 +5821,19 @@ export const CATALOG_REGISTRY = [
       {
         "name": "taxCode",
         "csName": "TaxCode",
-        "label": "TaxCode",
+        "label": "Mã số thuế",
         "type": "text"
       },
       {
         "name": "isActive",
         "csName": "IsActive",
-        "label": "IsActive",
+        "label": "Hoạt động",
         "type": "text"
       },
       {
         "name": "description",
         "csName": "Description",
-        "label": "Description",
+        "label": "Mô tả chi tiết",
         "type": "text"
       }
     ],
@@ -5788,27 +5856,27 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "inContractNo",
-        "label": "inContractNo",
+        "label": "Nhập hợp đồng số",
         "type": "text"
       },
       {
         "name": "insNo",
-        "label": "insNo",
+        "label": "Mã hãng bảo hiểm",
         "type": "text"
       },
       {
         "name": "insVieName",
-        "label": "insVieName",
+        "label": "Tên công ty bảo hiểm",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "isActive",
-        "label": "isActive",
+        "label": "Hoạt động",
         "type": "text"
       }
     ],
@@ -5816,67 +5884,67 @@ export const CATALOG_REGISTRY = [
       {
         "name": "inContractID",
         "csName": "InContractID",
-        "label": "InContractID",
+        "label": "Nhập hợp đồng ID",
         "type": "number"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "inContractNo",
         "csName": "InContractNo",
-        "label": "InContractNo",
+        "label": "Nhập hợp đồng số",
         "type": "text"
       },
       {
         "name": "inContractCode",
         "csName": "InContractCode",
-        "label": "InContractCode",
+        "label": "Nhập hợp đồng mã",
         "type": "text"
       },
       {
         "name": "startDate",
         "csName": "StartDate",
-        "label": "StartDate",
+        "label": "Ngày bắt đầu",
         "type": "date"
       },
       {
         "name": "finishDate",
         "csName": "FinishDate",
-        "label": "FinishDate",
+        "label": "Hoàn tất ngày",
         "type": "date"
       },
       {
         "name": "typePayment",
         "csName": "TypePayment",
-        "label": "TypePayment",
+        "label": "Loại thanh toán",
         "type": "text"
       },
       {
         "name": "insNo",
         "csName": "InsNo",
-        "label": "InsNo",
+        "label": "Mã hãng bảo hiểm",
         "type": "text"
       },
       {
         "name": "insVieName",
         "csName": "InsVieName",
-        "label": "InsVieName",
+        "label": "Tên công ty bảo hiểm",
         "type": "text"
       },
       {
         "name": "paymentLimit",
         "csName": "PaymentLimit",
-        "label": "PaymentLimit",
+        "label": "Thanh toán Limit",
         "type": "number"
       },
       {
         "name": "isActive",
         "csName": "IsActive",
-        "label": "IsActive",
+        "label": "Hoạt động",
         "type": "text"
       }
     ],
@@ -5899,17 +5967,17 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "insName",
-        "label": "insName",
+        "label": "Bảo hiểm tên",
         "type": "text"
       },
       {
         "name": "isDebit",
-        "label": "isDebit",
+        "label": "Là công nợ",
         "type": "text"
       }
     ],
@@ -5917,61 +5985,61 @@ export const CATALOG_REGISTRY = [
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "paymentID",
         "csName": "PaymentID",
-        "label": "PaymentID",
+        "label": "Thanh toán ID",
         "type": "number"
       },
       {
         "name": "cusID",
         "csName": "CusID",
-        "label": "CusID",
+        "label": "ID khách hàng",
         "type": "number"
       },
       {
         "name": "insNo",
         "csName": "InsNo",
-        "label": "InsNo",
+        "label": "Mã hãng bảo hiểm",
         "type": "text"
       },
       {
         "name": "supplierID",
         "csName": "SupplierID",
-        "label": "SupplierID",
+        "label": "ID nhà cung cấp",
         "type": "number"
       },
       {
         "name": "paymentAmount",
         "csName": "PaymentAmount",
-        "label": "PaymentAmount",
+        "label": "Thanh toán số tiền",
         "type": "number"
       },
       {
         "name": "payPersonName",
         "csName": "PayPersonName",
-        "label": "PayPersonName",
+        "label": "Thanh toán Person tên",
         "type": "text"
       },
       {
         "name": "payPersonIDCardNo",
         "csName": "PayPersonIDCardNo",
-        "label": "PayPersonIDCardNo",
+        "label": "Thanh toán Person ID Card số",
         "type": "text"
       },
       {
         "name": "payDate",
         "csName": "PayDate",
-        "label": "PayDate",
+        "label": "Thanh toán ngày",
         "type": "date"
       },
       {
         "name": "note",
         "csName": "Note",
-        "label": "Note",
+        "label": "Ghi chú",
         "type": "text"
       }
     ],
@@ -5994,52 +6062,52 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "partCode",
-        "label": "partCode",
+        "label": "Mã phụ tùng",
         "type": "text"
       },
       {
         "name": "vieName",
-        "label": "vieName",
+        "label": "Tên phụ tùng (VN)",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "dateEffectFrom",
-        "label": "dateEffectFrom",
+        "label": "Ngày Effect từ",
         "type": "date"
       },
       {
         "name": "dateEffectTo",
-        "label": "dateEffectTo",
+        "label": "Ngày Effect đến",
         "type": "date"
       },
       {
         "name": "isActive",
-        "label": "isActive",
+        "label": "Hoạt động",
         "type": "text"
       },
       {
         "name": "partPriceId",
-        "label": "partPriceId",
+        "label": "Phụ tùng đơn giá ID",
         "type": "number"
       },
       {
         "name": "partIdList",
-        "label": "partIdList",
+        "label": "Phụ tùng ID List",
         "type": "text"
       },
       {
         "name": "engName",
-        "label": "engName",
+        "label": "Tên phụ tùng (EN)",
         "type": "text"
       },
       {
         "name": "remark",
-        "label": "remark",
+        "label": "Ghi chú",
         "type": "text"
       }
     ],
@@ -6047,55 +6115,55 @@ export const CATALOG_REGISTRY = [
       {
         "name": "partPriceID",
         "csName": "PartPriceID",
-        "label": "PartPriceID",
+        "label": "Phụ tùng đơn giá ID",
         "type": "number"
       },
       {
         "name": "partID",
         "csName": "PartID",
-        "label": "PartID",
+        "label": "ID phụ tùng",
         "type": "number"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "partCode",
         "csName": "PartCode",
-        "label": "PartCode",
+        "label": "Mã phụ tùng",
         "type": "text"
       },
       {
         "name": "vieName",
         "csName": "VieName",
-        "label": "VieName",
+        "label": "Tên phụ tùng (VN)",
         "type": "text"
       },
       {
         "name": "price",
         "csName": "Price",
-        "label": "Price",
+        "label": "Đơn giá",
         "type": "number"
       },
       {
         "name": "dateEffect",
         "csName": "DateEffect",
-        "label": "DateEffect",
+        "label": "Ngày Effect",
         "type": "date"
       },
       {
         "name": "remark",
         "csName": "Remark",
-        "label": "Remark",
+        "label": "Ghi chú",
         "type": "text"
       },
       {
         "name": "isActive",
         "csName": "IsActive",
-        "label": "IsActive",
+        "label": "Hoạt động",
         "type": "text"
       }
     ],
@@ -6118,52 +6186,52 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "quoteNo",
-        "label": "quoteNo",
+        "label": "Số báo giá phụ tùng",
         "type": "text"
       },
       {
         "name": "cusName",
-        "label": "cusName",
+        "label": "Tên khách hàng",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "createdDateFrom",
-        "label": "createdDateFrom",
+        "label": "Từ ngày tạo",
         "type": "date"
       },
       {
         "name": "createdDateTo",
-        "label": "createdDateTo",
+        "label": "Đến ngày tạo",
         "type": "date"
       },
       {
         "name": "flagCreated",
-        "label": "flagCreated",
+        "label": "Cờ tạo",
         "type": "text"
       },
       {
         "name": "flagSOO",
-        "label": "flagSOO",
+        "label": "Cờ SOO",
         "type": "text"
       },
       {
         "name": "flagSO",
-        "label": "flagSO",
+        "label": "Cờ SO",
         "type": "text"
       },
       {
         "name": "flagSOAdjusted",
-        "label": "flagSOAdjusted",
+        "label": "Cờ SO Adjusted",
         "type": "text"
       },
       {
         "name": "flagSORejected",
-        "label": "flagSORejected",
+        "label": "Cờ SO Rejected",
         "type": "text"
       }
     ],
@@ -6171,49 +6239,49 @@ export const CATALOG_REGISTRY = [
       {
         "name": "quoteID",
         "csName": "QuoteID",
-        "label": "QuoteID",
+        "label": "Báo giá ID",
         "type": "number"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "cusID",
         "csName": "CusID",
-        "label": "CusID",
+        "label": "ID khách hàng",
         "type": "number"
       },
       {
         "name": "receiveName",
         "csName": "ReceiveName",
-        "label": "ReceiveName",
+        "label": "Receive tên",
         "type": "text"
       },
       {
         "name": "paymentMethod",
         "csName": "PaymentMethod",
-        "label": "PaymentMethod",
+        "label": "Thanh toán Method",
         "type": "text"
       },
       {
         "name": "remark",
         "csName": "Remark",
-        "label": "Remark",
+        "label": "Ghi chú",
         "type": "text"
       },
       {
         "name": "note",
         "csName": "Note",
-        "label": "Note",
+        "label": "Ghi chú",
         "type": "text"
       },
       {
         "name": "creator",
         "csName": "Creator",
-        "label": "Creator",
+        "label": "Người lập",
         "type": "text"
       }
     ],
@@ -6249,27 +6317,27 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "stockAdjNo",
-        "label": "stockAdjNo",
+        "label": "Số phiếu điều chỉnh kho",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "status",
-        "label": "status",
+        "label": "Trạng thái",
         "type": "text"
       },
       {
         "name": "fromDate",
-        "label": "fromDate",
+        "label": "Từ ngày",
         "type": "date"
       },
       {
         "name": "toDate",
-        "label": "toDate",
+        "label": "Đến ngày",
         "type": "date"
       }
     ],
@@ -6277,43 +6345,43 @@ export const CATALOG_REGISTRY = [
       {
         "name": "stockAdjId",
         "csName": "StockAdjId",
-        "label": "StockAdjId",
+        "label": "Kho điều chỉnh ID",
         "type": "number"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "stockAdjNo",
         "csName": "StockAdjNo",
-        "label": "StockAdjNo",
+        "label": "Số phiếu điều chỉnh kho",
         "type": "text"
       },
       {
         "name": "stockAdjDate",
         "csName": "StockAdjDate",
-        "label": "StockAdjDate",
+        "label": "Kho điều chỉnh ngày",
         "type": "date"
       },
       {
         "name": "userCreate",
         "csName": "UserCreate",
-        "label": "UserCreate",
+        "label": "Người dùng tạo",
         "type": "text"
       },
       {
         "name": "userName",
         "csName": "UserName",
-        "label": "UserName",
+        "label": "Tên người dùng",
         "type": "text"
       },
       {
         "name": "remark",
         "csName": "Remark",
-        "label": "Remark",
+        "label": "Ghi chú",
         "type": "text"
       }
     ],
@@ -6336,27 +6404,27 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "stockNo",
-        "label": "stockNo",
+        "label": "Kho số",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "stockName",
-        "label": "stockName",
+        "label": "Kho tên",
         "type": "text"
       },
       {
         "name": "address",
-        "label": "address",
+        "label": "Địa chỉ",
         "type": "text"
       },
       {
         "name": "isActive",
-        "label": "isActive",
+        "label": "Hoạt động",
         "type": "text"
       }
     ],
@@ -6364,31 +6432,31 @@ export const CATALOG_REGISTRY = [
       {
         "name": "stockNo",
         "csName": "StockNo",
-        "label": "StockNo",
+        "label": "Kho số",
         "type": "text"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "stockName",
         "csName": "StockName",
-        "label": "StockName",
+        "label": "Kho tên",
         "type": "text"
       },
       {
         "name": "contact",
         "csName": "Contact",
-        "label": "Contact",
+        "label": "Liên hệ",
         "type": "text"
       },
       {
         "name": "address",
         "csName": "Address",
-        "label": "Address",
+        "label": "Địa chỉ",
         "type": "text"
       },
       {
@@ -6424,13 +6492,13 @@ export const CATALOG_REGISTRY = [
       {
         "name": "description",
         "csName": "Description",
-        "label": "Description",
+        "label": "Mô tả chi tiết",
         "type": "text"
       },
       {
         "name": "isActive",
         "csName": "IsActive",
-        "label": "IsActive",
+        "label": "Hoạt động",
         "type": "text"
       }
     ],
@@ -6453,52 +6521,52 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "stockInNo",
-        "label": "stockInNo",
+        "label": "Số phiếu nhập kho",
         "type": "text"
       },
       {
         "name": "supplierID",
-        "label": "supplierID",
+        "label": "ID nhà cung cấp",
         "type": "text"
       },
       {
         "name": "truckNo",
-        "label": "truckNo",
+        "label": "Xe tải số",
         "type": "text"
       },
       {
         "name": "stockDateFrom",
-        "label": "stockDateFrom",
+        "label": "Kho ngày từ",
         "type": "date"
       },
       {
         "name": "stockDateTo",
-        "label": "stockDateTo",
+        "label": "Kho ngày đến",
         "type": "date"
       },
       {
         "name": "orderNo",
-        "label": "orderNo",
+        "label": "Đơn hàng số",
         "type": "text"
       },
       {
         "name": "isPending",
-        "label": "isPending",
+        "label": "Là chờ xử lý",
         "type": "text"
       },
       {
         "name": "isExecuting",
-        "label": "isExecuting",
+        "label": "Là Executing",
         "type": "text"
       },
       {
         "name": "isFinished",
-        "label": "isFinished",
+        "label": "Là hoàn tất",
         "type": "text"
       }
     ],
@@ -6506,109 +6574,109 @@ export const CATALOG_REGISTRY = [
       {
         "name": "stockInID",
         "csName": "StockInID",
-        "label": "StockInID",
+        "label": "Kho nhập ID",
         "type": "number"
       },
       {
         "name": "stockInNo",
         "csName": "StockInNo",
-        "label": "StockInNo",
+        "label": "Số phiếu nhập kho",
         "type": "text"
       },
       {
         "name": "stockInType",
         "csName": "StockInType",
-        "label": "StockInType",
+        "label": "Kho nhập loại",
         "type": "text"
       },
       {
         "name": "stockInDate",
         "csName": "StockInDate",
-        "label": "StockInDate",
+        "label": "Ngày nhập kho",
         "type": "date"
       },
       {
         "name": "description",
         "csName": "Description",
-        "label": "Description",
+        "label": "Mô tả chi tiết",
         "type": "text"
       },
       {
         "name": "driverName",
         "csName": "DriverName",
-        "label": "DriverName",
+        "label": "Tài xế tên",
         "type": "text"
       },
       {
         "name": "drivingLicense",
         "csName": "DrivingLicense",
-        "label": "DrivingLicense",
+        "label": "Driving GPLX",
         "type": "text"
       },
       {
         "name": "driverID",
         "csName": "DriverID",
-        "label": "DriverID",
+        "label": "Tài xế ID",
         "type": "text"
       },
       {
         "name": "truckNo",
         "csName": "TruckNo",
-        "label": "TruckNo",
+        "label": "Xe tải số",
         "type": "text"
       },
       {
         "name": "stockOutNo",
         "csName": "StockOutNo",
-        "label": "StockOutNo",
+        "label": "Số phiếu xuất kho",
         "type": "text"
       },
       {
         "name": "supplierID",
         "csName": "SupplierID",
-        "label": "SupplierID",
+        "label": "ID nhà cung cấp",
         "type": "text"
       },
       {
         "name": "supplierName",
         "csName": "SupplierName",
-        "label": "SupplierName",
+        "label": "Tên nhà cung cấp",
         "type": "text"
       },
       {
         "name": "userCode",
         "csName": "UserCode",
-        "label": "UserCode",
+        "label": "Mã tài khoản",
         "type": "text"
       },
       {
         "name": "userName",
         "csName": "UserName",
-        "label": "UserName",
+        "label": "Tên người dùng",
         "type": "text"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "billNo",
         "csName": "BillNo",
-        "label": "BillNo",
+        "label": "Hóa đơn số",
         "type": "text"
       },
       {
         "name": "isAdjustment",
         "csName": "IsAdjustment",
-        "label": "IsAdjustment",
+        "label": "Là Adjustment",
         "type": "text"
       },
       {
         "name": "adjustmentNote",
         "csName": "AdjustmentNote",
-        "label": "AdjustmentNote",
+        "label": "Adjustment ghi chú",
         "type": "text"
       }
     ],
@@ -6648,52 +6716,52 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "stockOutNo",
-        "label": "stockOutNo",
+        "label": "Số phiếu xuất kho",
         "type": "text"
       },
       {
         "name": "stockOutOrderNo",
-        "label": "stockOutOrderNo",
+        "label": "Số lệnh xuất kho",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "stockOutDateFrom",
-        "label": "stockOutDateFrom",
+        "label": "Kho xuất ngày từ",
         "type": "date"
       },
       {
         "name": "stockOutDateTo",
-        "label": "stockOutDateTo",
+        "label": "Kho xuất ngày đến",
         "type": "date"
       },
       {
         "name": "stockOutType",
-        "label": "stockOutType",
+        "label": "Kho xuất loại",
         "type": "text"
       },
       {
         "name": "flagPending",
-        "label": "flagPending",
+        "label": "Cờ chờ xử lý",
         "type": "text"
       },
       {
         "name": "flagExcuting",
-        "label": "flagExcuting",
+        "label": "Cờ Excuting",
         "type": "text"
       },
       {
         "name": "flagFinished",
-        "label": "flagFinished",
+        "label": "Cờ hoàn tất",
         "type": "text"
       },
       {
         "name": "flagAdjustment",
-        "label": "flagAdjustment",
+        "label": "Cờ Adjustment",
         "type": "text"
       }
     ],
@@ -6701,85 +6769,85 @@ export const CATALOG_REGISTRY = [
       {
         "name": "stockOutID",
         "csName": "StockOutID",
-        "label": "StockOutID",
+        "label": "Kho xuất ID",
         "type": "number"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "stockOutNo",
         "csName": "StockOutNo",
-        "label": "StockOutNo",
+        "label": "Số phiếu xuất kho",
         "type": "text"
       },
       {
         "name": "stockOutOrderID",
         "csName": "StockOutOrderID",
-        "label": "StockOutOrderID",
+        "label": "Kho xuất đơn hàng ID",
         "type": "number"
       },
       {
         "name": "quoteID",
         "csName": "QuoteID",
-        "label": "QuoteID",
+        "label": "Báo giá ID",
         "type": "number"
       },
       {
         "name": "rOID",
         "csName": "ROID",
-        "label": "ROID",
+        "label": "R OID",
         "type": "number"
       },
       {
         "name": "cusID",
         "csName": "CusID",
-        "label": "CusID",
+        "label": "ID khách hàng",
         "type": "number"
       },
       {
         "name": "stockOutType",
         "csName": "StockOutType",
-        "label": "StockOutType",
+        "label": "Kho xuất loại",
         "type": "text"
       },
       {
         "name": "description",
         "csName": "Description",
-        "label": "Description",
+        "label": "Mô tả chi tiết",
         "type": "text"
       },
       {
         "name": "stockName",
         "csName": "StockName",
-        "label": "StockName",
+        "label": "Kho tên",
         "type": "text"
       },
       {
         "name": "driverName",
         "csName": "DriverName",
-        "label": "DriverName",
+        "label": "Tài xế tên",
         "type": "text"
       },
       {
         "name": "drivingLicense",
         "csName": "DrivingLicense",
-        "label": "DrivingLicense",
+        "label": "Driving GPLX",
         "type": "text"
       },
       {
         "name": "driverID",
         "csName": "DriverID",
-        "label": "DriverID",
+        "label": "Tài xế ID",
         "type": "text"
       },
       {
         "name": "truckNo",
         "csName": "TruckNo",
-        "label": "TruckNo",
+        "label": "Xe tải số",
         "type": "text"
       }
     ],
@@ -6807,47 +6875,47 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "stockOutOrderNo",
-        "label": "stockOutOrderNo",
+        "label": "Số lệnh xuất kho",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "roNo",
-        "label": "roNo",
+        "label": "Số lệnh sửa chữa",
         "type": "text"
       },
       {
         "name": "plateNo",
-        "label": "plateNo",
+        "label": "Biển số xe",
         "type": "text"
       },
       {
         "name": "cusName",
-        "label": "cusName",
+        "label": "Tên khách hàng",
         "type": "text"
       },
       {
         "name": "stockOutOrderTimeFrom",
-        "label": "stockOutOrderTimeFrom",
+        "label": "Kho xuất đơn hàng giờ từ",
         "type": "date"
       },
       {
         "name": "stockOutOrderTimeTo",
-        "label": "stockOutOrderTimeTo",
+        "label": "Kho xuất đơn hàng giờ đến",
         "type": "date"
       },
       {
         "name": "status",
-        "label": "status",
+        "label": "Trạng thái",
         "type": "text"
       },
       {
         "name": "stockOutType",
-        "label": "stockOutType",
+        "label": "Kho xuất loại",
         "type": "text"
       }
     ],
@@ -6855,31 +6923,31 @@ export const CATALOG_REGISTRY = [
       {
         "name": "stockOutOrderID",
         "csName": "StockOutOrderID",
-        "label": "StockOutOrderID",
+        "label": "Kho xuất đơn hàng ID",
         "type": "number"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "stockOutOrderNo",
         "csName": "StockOutOrderNo",
-        "label": "StockOutOrderNo",
+        "label": "Số lệnh xuất kho",
         "type": "text"
       },
       {
         "name": "stockOutOrderTime",
         "csName": "StockOutOrderTime",
-        "label": "StockOutOrderTime",
+        "label": "Kho xuất đơn hàng giờ",
         "type": "date"
       },
       {
         "name": "requestDeliveryTime",
         "csName": "RequestDeliveryTime",
-        "label": "RequestDeliveryTime",
+        "label": "Yêu cầu giao nhận giờ",
         "type": "date"
       },
       {
@@ -6891,61 +6959,61 @@ export const CATALOG_REGISTRY = [
       {
         "name": "description",
         "csName": "Description",
-        "label": "Description",
+        "label": "Mô tả chi tiết",
         "type": "text"
       },
       {
         "name": "status",
         "csName": "Status",
-        "label": "Status",
+        "label": "Trạng thái",
         "type": "text"
       },
       {
         "name": "stockOutType",
         "csName": "StockOutType",
-        "label": "StockOutType",
+        "label": "Kho xuất loại",
         "type": "text"
       },
       {
         "name": "cusID",
         "csName": "CusID",
-        "label": "CusID",
+        "label": "ID khách hàng",
         "type": "number"
       },
       {
         "name": "cusName",
         "csName": "CusName",
-        "label": "CusName",
+        "label": "Tên khách hàng",
         "type": "text"
       },
       {
         "name": "rOID",
         "csName": "ROID",
-        "label": "ROID",
+        "label": "R OID",
         "type": "number"
       },
       {
         "name": "rONo",
         "csName": "RONo",
-        "label": "RONo",
+        "label": "R O số",
         "type": "text"
       },
       {
         "name": "quoteID",
         "csName": "QuoteID",
-        "label": "QuoteID",
+        "label": "Báo giá ID",
         "type": "number"
       },
       {
         "name": "stockNo",
         "csName": "StockNo",
-        "label": "StockNo",
+        "label": "Kho số",
         "type": "text"
       },
       {
         "name": "plateNo",
         "csName": "PlateNo",
-        "label": "PlateNo",
+        "label": "Biển số xe",
         "type": "text"
       }
     ],
@@ -6973,47 +7041,47 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "stockOutOrderNo",
-        "label": "stockOutOrderNo",
+        "label": "Số lệnh xuất kho",
         "type": "text"
       },
       {
         "name": "cusName",
-        "label": "cusName",
+        "label": "Tên khách hàng",
         "type": "text"
       },
       {
         "name": "stockOutOrderTimeFrom",
-        "label": "stockOutOrderTimeFrom",
+        "label": "Kho xuất đơn hàng giờ từ",
         "type": "date"
       },
       {
         "name": "stockOutOrderTimeTo",
-        "label": "stockOutOrderTimeTo",
+        "label": "Kho xuất đơn hàng giờ đến",
         "type": "date"
       },
       {
         "name": "flagPending",
-        "label": "flagPending",
+        "label": "Cờ chờ xử lý",
         "type": "text"
       },
       {
         "name": "flagAccept",
-        "label": "flagAccept",
+        "label": "Cờ Accept",
         "type": "text"
       },
       {
         "name": "flagRejected",
-        "label": "flagRejected",
+        "label": "Cờ Rejected",
         "type": "text"
       },
       {
         "name": "flagFinish",
-        "label": "flagFinish",
+        "label": "Cờ hoàn tất",
         "type": "text"
       }
     ],
@@ -7117,12 +7185,12 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "roId",
-        "label": "roId",
+        "label": "ID lệnh sửa chữa",
         "type": "number"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       }
     ],
@@ -7202,22 +7270,22 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "cusTypeId",
-        "label": "cusTypeId",
+        "label": "Khách hàng loại ID",
         "type": "number"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "cusTypeName",
-        "label": "cusTypeName",
+        "label": "Khách hàng loại tên",
         "type": "text"
       },
       {
         "name": "isActive",
-        "label": "isActive",
+        "label": "Hoạt động",
         "type": "text"
       }
     ],
@@ -7225,37 +7293,37 @@ export const CATALOG_REGISTRY = [
       {
         "name": "cusTypeID",
         "csName": "CusTypeID",
-        "label": "CusTypeID",
+        "label": "Khách hàng loại ID",
         "type": "number"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "cusTypeName",
         "csName": "CusTypeName",
-        "label": "CusTypeName",
+        "label": "Khách hàng loại tên",
         "type": "text"
       },
       {
         "name": "cusFactor",
         "csName": "CusFactor",
-        "label": "CusFactor",
+        "label": "Khách hàng hệ số",
         "type": "number"
       },
       {
         "name": "cusPersonType",
         "csName": "CusPersonType",
-        "label": "CusPersonType",
+        "label": "Khách hàng Person loại",
         "type": "text"
       },
       {
         "name": "isActive",
         "csName": "IsActive",
-        "label": "IsActive",
+        "label": "Hoạt động",
         "type": "text"
       }
     ],
@@ -7278,27 +7346,27 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "partGroupId",
-        "label": "partGroupId",
+        "label": "ID nhóm phụ tùng",
         "type": "text"
       },
       {
         "name": "groupCode",
-        "label": "groupCode",
+        "label": "Mã nhóm quyền",
         "type": "text"
       },
       {
         "name": "groupName",
-        "label": "groupName",
+        "label": "Tên nhóm quyền",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "isActive",
-        "label": "isActive",
+        "label": "Hoạt động",
         "type": "text"
       }
     ],
@@ -7306,49 +7374,49 @@ export const CATALOG_REGISTRY = [
       {
         "name": "partGroupID",
         "csName": "PartGroupID",
-        "label": "PartGroupID",
+        "label": "ID nhóm phụ tùng",
         "type": "text"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "parentID",
         "csName": "ParentID",
-        "label": "ParentID",
+        "label": "Cha ID",
         "type": "number"
       },
       {
         "name": "familyID",
         "csName": "FamilyID",
-        "label": "FamilyID",
+        "label": "Family ID",
         "type": "text"
       },
       {
         "name": "orderID",
         "csName": "OrderID",
-        "label": "OrderID",
+        "label": "Đơn hàng ID",
         "type": "number"
       },
       {
         "name": "groupCode",
         "csName": "GroupCode",
-        "label": "GroupCode",
+        "label": "Mã nhóm quyền",
         "type": "text"
       },
       {
         "name": "groupName",
         "csName": "GroupName",
-        "label": "GroupName",
+        "label": "Tên nhóm quyền",
         "type": "text"
       },
       {
         "name": "isActive",
         "csName": "IsActive",
-        "label": "IsActive",
+        "label": "Hoạt động",
         "type": "text"
       }
     ],
@@ -7371,22 +7439,22 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "partTypeId",
-        "label": "partTypeId",
+        "label": "Phụ tùng loại ID",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "typeName",
-        "label": "typeName",
+        "label": "Tên loại",
         "type": "text"
       },
       {
         "name": "isActive",
-        "label": "isActive",
+        "label": "Hoạt động",
         "type": "text"
       }
     ],
@@ -7394,32 +7462,45 @@ export const CATALOG_REGISTRY = [
       {
         "name": "partTypeID",
         "csName": "PartTypeID",
-        "label": "PartTypeID",
+        "label": "ID loại phụ tùng",
         "type": "text"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "typeName",
         "csName": "TypeName",
-        "label": "TypeName",
+        "label": "Tên loại",
         "type": "text"
       },
       {
         "name": "isActive",
         "csName": "IsActive",
-        "label": "IsActive",
+        "label": "Hoạt động",
         "type": "text"
       },
       {
         "name": "typeCodeTST",
         "csName": "TypeCodeTST",
-        "label": "TypeCodeTST",
+        "label": "Mã loại TST",
         "type": "text"
+      },
+      {
+        "name": "remark",
+        "csName": "Remark",
+        "label": "Ghi chú",
+        "type": "text"
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật cuối",
+        "type": "date",
+        "readOnly": true
       }
     ],
     "actions": []
@@ -7441,22 +7522,22 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "errorCode",
-        "label": "errorCode",
+        "label": "Mã lỗi chẩn đoán",
         "type": "text"
       },
       {
         "name": "errorName",
-        "label": "errorName",
+        "label": "Tên lỗi chẩn đoán",
         "type": "text"
       },
       {
         "name": "errorType",
-        "label": "errorType",
+        "label": "Nhóm lỗi",
         "type": "text"
       },
       {
         "name": "flagActive",
-        "label": "flagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       }
     ],
@@ -7546,7 +7627,7 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "km",
-        "label": "km",
+        "label": "Số Km",
         "type": "number"
       }
     ],
@@ -7623,7 +7704,7 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "rowptCode",
-        "label": "rowptCode",
+        "label": "Rowpt mã",
         "type": "text"
       }
     ],
@@ -7701,22 +7782,22 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "rowtid",
-        "label": "rowtid",
+        "label": "Rowtid",
         "type": "text"
       },
       {
         "name": "rowTypeCode",
-        "label": "rowTypeCode",
+        "label": "Bảo hành loại mã",
         "type": "text"
       },
       {
         "name": "rowTypeDtlCode",
-        "label": "rowTypeDtlCode",
+        "label": "Bảo hành loại Dtl mã",
         "type": "text"
       },
       {
         "name": "flagActive",
-        "label": "flagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       }
     ],
@@ -7804,17 +7885,17 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "rowtId",
-        "label": "rowtId",
+        "label": "Rowt ID",
         "type": "text"
       },
       {
         "name": "rowTypeCode",
-        "label": "rowTypeCode",
+        "label": "Bảo hành loại mã",
         "type": "text"
       },
       {
         "name": "rowTypeDtlCode",
-        "label": "rowTypeDtlCode",
+        "label": "Bảo hành loại Dtl mã",
         "type": "text"
       }
     ],
@@ -7888,22 +7969,22 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "rowWorkCode",
-        "label": "rowWorkCode",
+        "label": "Bảo hành công việc mã",
         "type": "text"
       },
       {
         "name": "rowWorkName",
-        "label": "rowWorkName",
+        "label": "Bảo hành công việc tên",
         "type": "text"
       },
       {
         "name": "modelCode",
-        "label": "modelCode",
+        "label": "Mã dòng xe",
         "type": "text"
       },
       {
         "name": "flagActive",
-        "label": "flagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       }
     ],
@@ -7918,7 +7999,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "stt",
         "csName": "STT",
-        "label": "STT",
+        "label": "Stt",
         "type": "number"
       },
       {
@@ -8002,22 +8083,22 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "serId",
-        "label": "serId",
+        "label": "Dịch vụ ID",
         "type": "number"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "cusTypeId",
-        "label": "cusTypeId",
+        "label": "Khách hàng loại ID",
         "type": "number"
       },
       {
         "name": "isActive",
-        "label": "isActive",
+        "label": "Hoạt động",
         "type": "text"
       }
     ],
@@ -8113,17 +8194,17 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "filePathVideoCode",
-        "label": "filePathVideoCode",
+        "label": "Tệp đường dẫn video mã",
         "type": "text"
       },
       {
         "name": "filePathVideoName",
-        "label": "filePathVideoName",
+        "label": "Tệp đường dẫn video tên",
         "type": "text"
       },
       {
         "name": "flagActive",
-        "label": "flagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       }
     ],
@@ -8131,49 +8212,49 @@ export const CATALOG_REGISTRY = [
       {
         "name": "filePathVideoCode",
         "csName": "FilePathVideoCode",
-        "label": "FilePathVideoCode",
+        "label": "Tệp đường dẫn video mã",
         "type": "text"
       },
       {
         "name": "filePathVideoName",
         "csName": "FilePathVideoName",
-        "label": "FilePathVideoName",
+        "label": "Tệp đường dẫn video tên",
         "type": "text"
       },
       {
         "name": "remark",
         "csName": "Remark",
-        "label": "Remark",
+        "label": "Ghi chú",
         "type": "text"
       },
       {
         "name": "flagActive",
         "csName": "FlagActive",
-        "label": "FlagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       },
       {
         "name": "filePathVideo",
         "csName": "FilePathVideo",
-        "label": "FilePathVideo",
+        "label": "Tệp đường dẫn video",
         "type": "text"
       },
       {
         "name": "filePathAvatar",
         "csName": "FilePathAvatar",
-        "label": "FilePathAvatar",
+        "label": "Tệp đường dẫn Avatar",
         "type": "text"
       },
       {
         "name": "fileFullPathAvatar",
         "csName": "FileFullPathAvatar",
-        "label": "FileFullPathAvatar",
+        "label": "Tệp Full đường dẫn Avatar",
         "type": "text"
       },
       {
         "name": "idxView",
         "csName": "IdxView",
-        "label": "IdxView",
+        "label": "Thứ tự View",
         "type": "number"
       }
     ],
@@ -8196,32 +8277,32 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "locationId",
-        "label": "locationId",
+        "label": "ID vị trí kho",
         "type": "number"
       },
       {
         "name": "locationCode",
-        "label": "locationCode",
+        "label": "Mã vị trí kho",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "locationName",
-        "label": "locationName",
+        "label": "Tên vị trí kho",
         "type": "text"
       },
       {
         "name": "locationType",
-        "label": "locationType",
+        "label": "Vị trí loại",
         "type": "text"
       },
       {
         "name": "isActive",
-        "label": "isActive",
+        "label": "Hoạt động",
         "type": "text"
       }
     ],
@@ -8229,55 +8310,55 @@ export const CATALOG_REGISTRY = [
       {
         "name": "locationID",
         "csName": "LocationID",
-        "label": "LocationID",
+        "label": "ID vị trí kho",
         "type": "number"
       },
       {
         "name": "locationCode",
         "csName": "LocationCode",
-        "label": "LocationCode",
+        "label": "Mã vị trí kho",
         "type": "text"
       },
       {
         "name": "locationName",
         "csName": "LocationName",
-        "label": "LocationName",
+        "label": "Tên vị trí kho",
         "type": "text"
       },
       {
         "name": "locationType",
         "csName": "LocationType",
-        "label": "LocationType",
+        "label": "Vị trí loại",
         "type": "number"
       },
       {
         "name": "locationSurface",
         "csName": "LocationSurface",
-        "label": "LocationSurface",
+        "label": "Vị trí Surface",
         "type": "number"
       },
       {
         "name": "locationHight",
         "csName": "LocationHight",
-        "label": "LocationHight",
+        "label": "Vị trí Hight",
         "type": "number"
       },
       {
         "name": "stockNo",
         "csName": "StockNo",
-        "label": "StockNo",
+        "label": "Kho số",
         "type": "text"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "isActive",
         "csName": "IsActive",
-        "label": "IsActive",
+        "label": "Hoạt động",
         "type": "text"
       }
     ],
@@ -8300,17 +8381,17 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "tradeMarkCode",
-        "label": "tradeMarkCode",
+        "label": "Mã hãng xe",
         "type": "text"
       },
       {
         "name": "modelName",
-        "label": "modelName",
+        "label": "Tên dòng xe",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       }
     ],
@@ -8318,43 +8399,43 @@ export const CATALOG_REGISTRY = [
       {
         "name": "modelID",
         "csName": "ModelID",
-        "label": "ModelID",
+        "label": "Mã dòng xe",
         "type": "number"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "tradeMarkCode",
         "csName": "TradeMarkCode",
-        "label": "TradeMarkCode",
+        "label": "Mã hãng xe",
         "type": "text"
       },
       {
         "name": "productionCode",
         "csName": "ProductionCode",
-        "label": "ProductionCode",
+        "label": "Production mã",
         "type": "text"
       },
       {
         "name": "modelName",
         "csName": "ModelName",
-        "label": "ModelName",
+        "label": "Tên dòng xe",
         "type": "text"
       },
       {
         "name": "modelCode",
         "csName": "ModelCode",
-        "label": "ModelCode",
+        "label": "Mã dòng xe",
         "type": "text"
       },
       {
         "name": "isActive",
         "csName": "IsActive",
-        "label": "IsActive",
+        "label": "Hoạt động",
         "type": "text"
       }
     ],
@@ -8377,12 +8458,12 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "receptionFAudType",
-        "label": "receptionFAudType",
+        "label": "Loại sơ đồ kiểm tra xe",
         "type": "text"
       },
       {
         "name": "modelCode",
-        "label": "modelCode",
+        "label": "Mã dòng xe",
         "type": "text"
       }
     ],
@@ -8390,32 +8471,46 @@ export const CATALOG_REGISTRY = [
       {
         "name": "receptionFAudType",
         "csName": "ReceptionFAudType",
-        "label": "ReceptionFAudType",
+        "label": "Loại sơ đồ kiểm tra xe",
         "type": "text"
       },
       {
         "name": "modelCode",
         "csName": "ModelCode",
-        "label": "ModelCode",
+        "label": "Mã dòng xe",
         "type": "text"
       },
       {
         "name": "filePath",
         "csName": "FilePath",
-        "label": "FilePath",
+        "label": "Đường dẫn tệp",
         "type": "text"
       },
       {
         "name": "remark",
         "csName": "Remark",
-        "label": "Remark",
+        "label": "Ghi chú",
         "type": "text"
       },
       {
         "name": "flagActive",
         "csName": "FlagActive",
-        "label": "FlagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật cuối",
+        "type": "date",
+        "readOnly": true
+      },
+      {
+        "name": "logLUBy",
+        "csName": "LogLUBy",
+        "label": "Người cập nhật",
+        "type": "text",
+        "readOnly": true
       }
     ],
     "actions": []
@@ -8437,52 +8532,52 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "partID",
-        "label": "partID",
+        "label": "ID phụ tùng",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "partCode",
-        "label": "partCode",
+        "label": "Mã phụ tùng",
         "type": "text"
       },
       {
         "name": "engName",
-        "label": "engName",
+        "label": "Tên phụ tùng (EN)",
         "type": "text"
       },
       {
         "name": "vieName",
-        "label": "vieName",
+        "label": "Tên phụ tùng (VN)",
         "type": "text"
       },
       {
         "name": "cusTypeID",
-        "label": "cusTypeID",
+        "label": "Khách hàng loại ID",
         "type": "text"
       },
       {
         "name": "freqUsed",
-        "label": "freqUsed",
+        "label": "Freq Used",
         "type": "text"
       },
       {
         "name": "isActive",
-        "label": "isActive",
+        "label": "Hoạt động",
         "type": "text"
       },
       {
         "name": "partGroupID",
-        "label": "partGroupID",
+        "label": "ID nhóm phụ tùng",
         "type": "text"
       },
       {
         "name": "partTypeID",
-        "label": "partTypeID",
+        "label": "ID loại phụ tùng",
         "type": "text"
       }
     ],
@@ -8490,109 +8585,109 @@ export const CATALOG_REGISTRY = [
       {
         "name": "partID",
         "csName": "PartID",
-        "label": "PartID",
+        "label": "ID phụ tùng",
         "type": "number"
       },
       {
         "name": "partGroupID",
         "csName": "PartGroupID",
-        "label": "PartGroupID",
+        "label": "ID nhóm phụ tùng",
         "type": "text"
       },
       {
         "name": "partGroupName",
         "csName": "PartGroupName",
-        "label": "PartGroupName",
+        "label": "Phụ tùng nhóm tên",
         "type": "text"
       },
       {
         "name": "partTypeID",
         "csName": "PartTypeID",
-        "label": "PartTypeID",
+        "label": "ID loại phụ tùng",
         "type": "text"
       },
       {
         "name": "partTypeName",
         "csName": "PartTypeName",
-        "label": "PartTypeName",
+        "label": "Phụ tùng loại tên",
         "type": "text"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "partCode",
         "csName": "PartCode",
-        "label": "PartCode",
+        "label": "Mã phụ tùng",
         "type": "text"
       },
       {
         "name": "engName",
         "csName": "EngName",
-        "label": "EngName",
+        "label": "Tên phụ tùng (EN)",
         "type": "text"
       },
       {
         "name": "vieName",
         "csName": "VieName",
-        "label": "VieName",
+        "label": "Tên phụ tùng (VN)",
         "type": "text"
       },
       {
         "name": "note",
         "csName": "Note",
-        "label": "Note",
+        "label": "Ghi chú",
         "type": "text"
       },
       {
         "name": "unit",
         "csName": "Unit",
-        "label": "Unit",
+        "label": "Đơn vị tính",
         "type": "text"
       },
       {
         "name": "location",
         "csName": "Location",
-        "label": "Location",
+        "label": "Vị trí",
         "type": "text"
       },
       {
         "name": "vAT",
         "csName": "VAT",
-        "label": "VAT",
+        "label": "V AT",
         "type": "number"
       },
       {
         "name": "quantity",
         "csName": "Quantity",
-        "label": "Quantity",
+        "label": "Số lượng",
         "type": "number"
       },
       {
         "name": "minQuantity",
         "csName": "MinQuantity",
-        "label": "MinQuantity",
+        "label": "Tối thiểu số lượng",
         "type": "number"
       },
       {
         "name": "cost",
         "csName": "Cost",
-        "label": "Cost",
+        "label": "Giá vốn",
         "type": "number"
       },
       {
         "name": "price",
         "csName": "Price",
-        "label": "Price",
+        "label": "Đơn giá",
         "type": "number"
       },
       {
         "name": "model",
         "csName": "Model",
-        "label": "Model",
+        "label": "Dòng xe",
         "type": "text"
       }
     ],
@@ -8615,27 +8710,27 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "partCode",
-        "label": "partCode",
+        "label": "Mã phụ tùng",
         "type": "text"
       },
       {
         "name": "vieName",
-        "label": "vieName",
+        "label": "Tên phụ tùng (VN)",
         "type": "text"
       },
       {
         "name": "notRotateFrom",
-        "label": "notRotateFrom",
+        "label": "Not Rotate từ",
         "type": "number"
       },
       {
         "name": "notRotateTo",
-        "label": "notRotateTo",
+        "label": "Not Rotate đến",
         "type": "number"
       }
     ],
@@ -8744,32 +8839,32 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "serCode",
-        "label": "serCode",
+        "label": "Mã công việc DV",
         "type": "text"
       },
       {
         "name": "serName",
-        "label": "serName",
+        "label": "Tên công việc dịch vụ",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "roType",
-        "label": "roType",
+        "label": "Lệnh SC loại",
         "type": "text"
       },
       {
         "name": "isActive",
-        "label": "isActive",
+        "label": "Hoạt động",
         "type": "text"
       },
       {
         "name": "flagWarranty",
-        "label": "flagWarranty",
+        "label": "Cờ bảo hành",
         "type": "text"
       }
     ],
@@ -8777,97 +8872,97 @@ export const CATALOG_REGISTRY = [
       {
         "name": "serID",
         "csName": "SerID",
-        "label": "SerID",
+        "label": "ID công việc",
         "type": "text"
       },
       {
         "name": "typeID",
         "csName": "TypeID",
-        "label": "TypeID",
+        "label": "ID loại",
         "type": "text"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "serCode",
         "csName": "SerCode",
-        "label": "SerCode",
+        "label": "Mã công việc DV",
         "type": "text"
       },
       {
         "name": "serName",
         "csName": "SerName",
-        "label": "SerName",
+        "label": "Tên công việc dịch vụ",
         "type": "text"
       },
       {
         "name": "serTypeID",
         "csName": "SerTypeID",
-        "label": "SerTypeID",
+        "label": "Dịch vụ loại ID",
         "type": "text"
       },
       {
         "name": "stdManHour",
         "csName": "StdManHour",
-        "label": "StdManHour",
+        "label": "Tiêu chuẩn Man giờ",
         "type": "number"
       },
       {
         "name": "cost",
         "csName": "Cost",
-        "label": "Cost",
+        "label": "Giá vốn",
         "type": "number"
       },
       {
         "name": "price",
         "csName": "Price",
-        "label": "Price",
+        "label": "Đơn giá",
         "type": "number"
       },
       {
         "name": "vAT",
         "csName": "VAT",
-        "label": "VAT",
+        "label": "V AT",
         "type": "number"
       },
       {
         "name": "model",
         "csName": "Model",
-        "label": "Model",
+        "label": "Dòng xe",
         "type": "text"
       },
       {
         "name": "note",
         "csName": "Note",
-        "label": "Note",
+        "label": "Ghi chú",
         "type": "text"
       },
       {
         "name": "isActive",
         "csName": "IsActive",
-        "label": "IsActive",
+        "label": "Hoạt động",
         "type": "text"
       },
       {
         "name": "flagWarranty",
         "csName": "FlagWarranty",
-        "label": "FlagWarranty",
+        "label": "Cờ bảo hành",
         "type": "text"
       },
       {
         "name": "factor",
         "csName": "Factor",
-        "label": "Factor",
+        "label": "Hệ số",
         "type": "number"
       },
       {
         "name": "rOType",
         "csName": "ROType",
-        "label": "ROType",
+        "label": "R O loại",
         "type": "text"
       }
     ],
@@ -8890,17 +8985,17 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "typeId",
-        "label": "typeId",
+        "label": "Loại ID",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "typeName",
-        "label": "typeName",
+        "label": "Tên loại",
         "type": "text"
       }
     ],
@@ -8978,27 +9073,27 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "supplierCode",
-        "label": "supplierCode",
+        "label": "Mã nhà cung cấp",
         "type": "text"
       },
       {
         "name": "supplierName",
-        "label": "supplierName",
+        "label": "Tên nhà cung cấp",
         "type": "text"
       },
       {
         "name": "address",
-        "label": "address",
+        "label": "Địa chỉ",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "isActive",
-        "label": "isActive",
+        "label": "Hoạt động",
         "type": "text"
       }
     ],
@@ -9006,37 +9101,37 @@ export const CATALOG_REGISTRY = [
       {
         "name": "supplierID",
         "csName": "SupplierID",
-        "label": "SupplierID",
+        "label": "ID nhà cung cấp",
         "type": "text"
       },
       {
         "name": "supplierCode",
         "csName": "SupplierCode",
-        "label": "SupplierCode",
+        "label": "Mã nhà cung cấp",
         "type": "text"
       },
       {
         "name": "supplierName",
         "csName": "SupplierName",
-        "label": "SupplierName",
+        "label": "Tên nhà cung cấp",
         "type": "text"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "address",
         "csName": "Address",
-        "label": "Address",
+        "label": "Địa chỉ",
         "type": "text"
       },
       {
         "name": "phone",
         "csName": "Phone",
-        "label": "Phone",
+        "label": "Số điện thoại",
         "type": "text"
       },
       {
@@ -9048,19 +9143,19 @@ export const CATALOG_REGISTRY = [
       {
         "name": "contactName",
         "csName": "ContactName",
-        "label": "ContactName",
+        "label": "Liên hệ tên",
         "type": "text"
       },
       {
         "name": "contactPhone",
         "csName": "ContactPhone",
-        "label": "ContactPhone",
+        "label": "Liên hệ SĐT",
         "type": "text"
       },
       {
         "name": "isActive",
         "csName": "IsActive",
-        "label": "IsActive",
+        "label": "Hoạt động",
         "type": "text"
       }
     ],
@@ -9083,17 +9178,17 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "keyWork",
-        "label": "keyWork",
+        "label": "Key công việc",
         "type": "text"
       },
       {
         "name": "isActive",
-        "label": "isActive",
+        "label": "Hoạt động",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       }
     ],
@@ -9101,32 +9196,45 @@ export const CATALOG_REGISTRY = [
       {
         "name": "tradeMarkCode",
         "csName": "TradeMarkCode",
-        "label": "TradeMarkCode",
+        "label": "Mã hãng xe",
         "type": "text"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "tradeMarkName",
         "csName": "TradeMarkName",
-        "label": "TradeMarkName",
+        "label": "Tên hãng xe",
         "type": "text"
       },
       {
         "name": "isActive",
         "csName": "IsActive",
-        "label": "IsActive",
+        "label": "Hoạt động",
         "type": "text"
       },
       {
         "name": "logo",
         "csName": "Logo",
-        "label": "Logo",
+        "label": "Logo hãng xe",
         "type": "text"
+      },
+      {
+        "name": "remark",
+        "csName": "Remark",
+        "label": "Ghi chú",
+        "type": "text"
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật cuối",
+        "type": "date",
+        "readOnly": true
       }
     ],
     "actions": []
@@ -9148,47 +9256,47 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "orderComplainNo",
-        "label": "orderComplainNo",
+        "label": "Đơn hàng khiếu nại số",
         "type": "text"
       },
       {
         "name": "orderComplainType",
-        "label": "orderComplainType",
+        "label": "Đơn hàng khiếu nại loại",
         "type": "text"
       },
       {
         "name": "dmsStatus",
-        "label": "dmsStatus",
+        "label": "DMS trạng thái",
         "type": "text"
       },
       {
         "name": "tstStatus",
-        "label": "tstStatus",
+        "label": "TST trạng thái",
         "type": "text"
       },
       {
         "name": "partCode",
-        "label": "partCode",
+        "label": "Mã phụ tùng",
         "type": "text"
       },
       {
         "name": "requestOrderNo",
-        "label": "requestOrderNo",
+        "label": "Yêu cầu đơn hàng số",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "createFrom",
-        "label": "createFrom",
+        "label": "Tạo từ",
         "type": "date"
       },
       {
         "name": "createTo",
-        "label": "createTo",
+        "label": "Tạo đến",
         "type": "date"
       }
     ],
@@ -9196,109 +9304,109 @@ export const CATALOG_REGISTRY = [
       {
         "name": "orderComplainNo",
         "csName": "OrderComplainNo",
-        "label": "OrderComplainNo",
+        "label": "Đơn hàng khiếu nại số",
         "type": "text"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "dealerName",
         "csName": "DealerName",
-        "label": "DealerName",
+        "label": "Tên đại lý",
         "type": "text"
       },
       {
         "name": "orderComplainType",
         "csName": "OrderComplainType",
-        "label": "OrderComplainType",
+        "label": "Đơn hàng khiếu nại loại",
         "type": "text"
       },
       {
         "name": "partCode",
         "csName": "PartCode",
-        "label": "PartCode",
+        "label": "Mã phụ tùng",
         "type": "text"
       },
       {
         "name": "vieName",
         "csName": "VieName",
-        "label": "VieName",
+        "label": "Tên phụ tùng (VN)",
         "type": "text"
       },
       {
         "name": "quantity",
         "csName": "Quantity",
-        "label": "Quantity",
+        "label": "Số lượng",
         "type": "number"
       },
       {
         "name": "vINCode",
         "csName": "VINCode",
-        "label": "VINCode",
+        "label": "Số khung (VIN)",
         "type": "text"
       },
       {
         "name": "description",
         "csName": "Description",
-        "label": "Description",
+        "label": "Mô tả chi tiết",
         "type": "text"
       },
       {
         "name": "requestOrderNo",
         "csName": "RequestOrderNo",
-        "label": "RequestOrderNo",
+        "label": "Yêu cầu đơn hàng số",
         "type": "text"
       },
       {
         "name": "orderNo",
         "csName": "OrderNo",
-        "label": "OrderNo",
+        "label": "Đơn hàng số",
         "type": "text"
       },
       {
         "name": "transportUnit",
         "csName": "TransportUnit",
-        "label": "TransportUnit",
+        "label": "Transport đơn vị",
         "type": "text"
       },
       {
         "name": "deliveryDateTime",
         "csName": "DeliveryDateTime",
-        "label": "DeliveryDateTime",
+        "label": "Giao nhận ngày giờ",
         "type": "date"
       },
       {
         "name": "deliveryBy",
         "csName": "DeliveryBy",
-        "label": "DeliveryBy",
+        "label": "Giao nhận bởi",
         "type": "text"
       },
       {
         "name": "deliveryLocation",
         "csName": "DeliveryLocation",
-        "label": "DeliveryLocation",
+        "label": "Giao nhận vị trí",
         "type": "text"
       },
       {
         "name": "receiveBy",
         "csName": "ReceiveBy",
-        "label": "ReceiveBy",
+        "label": "Receive bởi",
         "type": "text"
       },
       {
         "name": "assembleDateTime",
         "csName": "AssembleDateTime",
-        "label": "AssembleDateTime",
+        "label": "Assemble ngày giờ",
         "type": "date"
       },
       {
         "name": "assembleBy",
         "csName": "AssembleBy",
-        "label": "AssembleBy",
+        "label": "Assemble bởi",
         "type": "text"
       }
     ],
@@ -9326,47 +9434,47 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "orderPartNo",
-        "label": "orderPartNo",
+        "label": "Số đơn đặt phụ tùng",
         "type": "text"
       },
       {
         "name": "orderSuppierNo",
-        "label": "orderSuppierNo",
+        "label": "Đơn hàng Suppier số",
         "type": "text"
       },
       {
         "name": "createDTimeFrom",
-        "label": "createDTimeFrom",
+        "label": "Tạo D giờ từ",
         "type": "date"
       },
       {
         "name": "createDTimeTo",
-        "label": "createDTimeTo",
+        "label": "Tạo D giờ đến",
         "type": "date"
       },
       {
         "name": "supplierID",
-        "label": "supplierID",
+        "label": "ID nhà cung cấp",
         "type": "text"
       },
       {
         "name": "orderPartStatus",
-        "label": "orderPartStatus",
+        "label": "Đơn hàng phụ tùng trạng thái",
         "type": "text"
       },
       {
         "name": "supplierStatus",
-        "label": "supplierStatus",
+        "label": "Nhà cung cấp trạng thái",
         "type": "text"
       },
       {
         "name": "partCode",
-        "label": "partCode",
+        "label": "Mã phụ tùng",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       }
     ],
@@ -9374,85 +9482,85 @@ export const CATALOG_REGISTRY = [
       {
         "name": "orderPartNo",
         "csName": "OrderPartNo",
-        "label": "OrderPartNo",
+        "label": "Số đơn đặt phụ tùng",
         "type": "text"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "supplierID",
         "csName": "SupplierID",
-        "label": "SupplierID",
+        "label": "ID nhà cung cấp",
         "type": "text"
       },
       {
         "name": "partGroupID",
         "csName": "PartGroupID",
-        "label": "PartGroupID",
+        "label": "ID nhóm phụ tùng",
         "type": "text"
       },
       {
         "name": "deliveryFormCode",
         "csName": "DeliveryFormCode",
-        "label": "DeliveryFormCode",
+        "label": "Mã hình thức giao nhận",
         "type": "text"
       },
       {
         "name": "deliveryLocationCode",
         "csName": "DeliveryLocationCode",
-        "label": "DeliveryLocationCode",
+        "label": "Mã địa điểm giao nhận",
         "type": "text"
       },
       {
         "name": "estimatedDeliverDate",
         "csName": "EstimatedDeliverDate",
-        "label": "EstimatedDeliverDate",
+        "label": "Estimated Deliver ngày",
         "type": "date"
       },
       {
         "name": "requestSuppierDate",
         "csName": "RequestSuppierDate",
-        "label": "RequestSuppierDate",
+        "label": "Yêu cầu Suppier ngày",
         "type": "date"
       },
       {
         "name": "responseSuppierDate",
         "csName": "ResponseSuppierDate",
-        "label": "ResponseSuppierDate",
+        "label": "Response Suppier ngày",
         "type": "date"
       },
       {
         "name": "orderSuppierNo",
         "csName": "OrderSuppierNo",
-        "label": "OrderSuppierNo",
+        "label": "Đơn hàng Suppier số",
         "type": "text"
       },
       {
         "name": "vIN",
         "csName": "VIN",
-        "label": "VIN",
+        "label": "V nhập",
         "type": "text"
       },
       {
         "name": "remark",
         "csName": "Remark",
-        "label": "Remark",
+        "label": "Ghi chú",
         "type": "text"
       },
       {
         "name": "flagTST",
         "csName": "FlagTST",
-        "label": "FlagTST",
+        "label": "Cờ TST",
         "type": "text"
       },
       {
         "name": "tSTID",
         "csName": "TSTID",
-        "label": "TSTID",
+        "label": "T STID",
         "type": "text"
       }
     ],
@@ -9475,22 +9583,22 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "partCode",
-        "label": "partCode",
+        "label": "Mã phụ tùng",
         "type": "text"
       },
       {
         "name": "plateNo",
-        "label": "plateNo",
+        "label": "Biển số xe",
         "type": "text"
       },
       {
         "name": "cvdv",
-        "label": "cvdv",
+        "label": "Cvdv",
         "type": "text"
       }
     ],
@@ -9498,73 +9606,73 @@ export const CATALOG_REGISTRY = [
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "partCode",
         "csName": "PartCode",
-        "label": "PartCode",
+        "label": "Mã phụ tùng",
         "type": "text"
       },
       {
         "name": "vieName",
         "csName": "VieName",
-        "label": "VieName",
+        "label": "Tên phụ tùng (VN)",
         "type": "text"
       },
       {
         "name": "soLuongNo",
         "csName": "SoLuongNo",
-        "label": "SoLuongNo",
+        "label": "So Luong số",
         "type": "number"
       },
       {
         "name": "soLuongTra",
         "csName": "SoLuongTra",
-        "label": "SoLuongTra",
+        "label": "So Luong Tra",
         "type": "number"
       },
       {
         "name": "cVDV",
         "csName": "CVDV",
-        "label": "CVDV",
+        "label": "C VDV",
         "type": "text"
       },
       {
         "name": "oOPlateNo",
         "csName": "OOPlateNo",
-        "label": "OOPlateNo",
+        "label": "O O biển số số",
         "type": "text"
       },
       {
         "name": "loaiXe",
         "csName": "LoaiXe",
-        "label": "LoaiXe",
+        "label": "Loai Xe",
         "type": "text"
       },
       {
         "name": "ngayDatHang",
         "csName": "NgayDatHang",
-        "label": "NgayDatHang",
+        "label": "Ngay Dat Hang",
         "type": "date"
       },
       {
         "name": "ngayVeDuKien",
         "csName": "NgayVeDuKien",
-        "label": "NgayVeDuKien",
+        "label": "Ngay Ve Du Kien",
         "type": "date"
       },
       {
         "name": "ngayHenTra",
         "csName": "NgayHenTra",
-        "label": "NgayHenTra",
+        "label": "Ngay Hen Tra",
         "type": "date"
       },
       {
         "name": "ghiChu",
         "csName": "GhiChu",
-        "label": "GhiChu",
+        "label": "Ghi Chu",
         "type": "text"
       }
     ],
@@ -9587,22 +9695,22 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "paymentFromDate",
-        "label": "paymentFromDate",
+        "label": "Thanh toán từ ngày",
         "type": "date"
       },
       {
         "name": "paymentDate",
-        "label": "paymentDate",
+        "label": "Thanh toán ngày",
         "type": "date"
       },
       {
         "name": "paymentType",
-        "label": "paymentType",
+        "label": "Thanh toán loại",
         "type": "text"
       }
     ],
@@ -9706,32 +9814,32 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "checkInDateFrom",
-        "label": "checkInDateFrom",
+        "label": "Kiểm tra nhập ngày từ",
         "type": "date"
       },
       {
         "name": "checkInDateTo",
-        "label": "checkInDateTo",
+        "label": "Kiểm tra nhập ngày đến",
         "type": "date"
       },
       {
         "name": "plateNo",
-        "label": "plateNo",
+        "label": "Biển số xe",
         "type": "text"
       },
       {
         "name": "roNo",
-        "label": "roNo",
+        "label": "Số lệnh sửa chữa",
         "type": "text"
       },
       {
         "name": "cusName",
-        "label": "cusName",
+        "label": "Tên khách hàng",
         "type": "text"
       }
     ],
@@ -9739,61 +9847,61 @@ export const CATALOG_REGISTRY = [
       {
         "name": "rOID",
         "csName": "ROID",
-        "label": "ROID",
+        "label": "R OID",
         "type": "number"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "rONo",
         "csName": "RONo",
-        "label": "RONo",
+        "label": "R O số",
         "type": "text"
       },
       {
         "name": "flagPause",
         "csName": "FlagPause",
-        "label": "FlagPause",
+        "label": "Cờ Pause",
         "type": "text"
       },
       {
         "name": "remark",
         "csName": "Remark",
-        "label": "Remark",
+        "label": "Ghi chú",
         "type": "text"
       },
       {
         "name": "sRPDDHRemark",
         "csName": "SRPDDHRemark",
-        "label": "SRPDDHRemark",
+        "label": "S RPDDH ghi chú",
         "type": "text"
       },
       {
         "name": "creator",
         "csName": "Creator",
-        "label": "Creator",
+        "label": "Người lập",
         "type": "text"
       },
       {
         "name": "assistant",
         "csName": "Assistant",
-        "label": "Assistant",
+        "label": "CVDV",
         "type": "text"
       },
       {
         "name": "engineer",
         "csName": "Engineer",
-        "label": "Engineer",
+        "label": "KTV",
         "type": "text"
       },
       {
         "name": "qA",
         "csName": "QA",
-        "label": "QA",
+        "label": "Q A",
         "type": "text"
       },
       {
@@ -9805,43 +9913,43 @@ export const CATALOG_REGISTRY = [
       {
         "name": "quanDoc",
         "csName": "QuanDoc",
-        "label": "QuanDoc",
+        "label": "Quan Doc",
         "type": "text"
       },
       {
         "name": "cusID",
         "csName": "CusID",
-        "label": "CusID",
+        "label": "ID khách hàng",
         "type": "number"
       },
       {
         "name": "cusName",
         "csName": "CusName",
-        "label": "CusName",
+        "label": "Tên khách hàng",
         "type": "text"
       },
       {
         "name": "cusAddress",
         "csName": "CusAddress",
-        "label": "CusAddress",
+        "label": "Địa chỉ khách hàng",
         "type": "text"
       },
       {
         "name": "cusTel",
         "csName": "CusTel",
-        "label": "CusTel",
+        "label": "SĐT cố định",
         "type": "text"
       },
       {
         "name": "cusMobile",
         "csName": "CusMobile",
-        "label": "CusMobile",
+        "label": "Di động",
         "type": "text"
       },
       {
         "name": "cusTaxCode",
         "csName": "CusTaxCode",
-        "label": "CusTaxCode",
+        "label": "Khách hàng thuế mã",
         "type": "text"
       }
     ],
@@ -9881,17 +9989,17 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "roId",
-        "label": "roId",
+        "label": "ID lệnh sửa chữa",
         "type": "number"
       },
       {
         "name": "status",
-        "label": "status",
+        "label": "Trạng thái",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       }
     ],
@@ -9899,37 +10007,37 @@ export const CATALOG_REGISTRY = [
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "rOID",
         "csName": "ROID",
-        "label": "ROID",
+        "label": "R OID",
         "type": "number"
       },
       {
         "name": "rONo",
         "csName": "RONo",
-        "label": "RONo",
+        "label": "R O số",
         "type": "text"
       },
       {
         "name": "status",
         "csName": "Status",
-        "label": "Status",
+        "label": "Trạng thái",
         "type": "text"
       },
       {
         "name": "historyDate",
         "csName": "HistoryDate",
-        "label": "HistoryDate",
+        "label": "Lịch sử ngày",
         "type": "date"
       },
       {
         "name": "note",
         "csName": "Note",
-        "label": "Note",
+        "label": "Ghi chú",
         "type": "text"
       }
     ],
@@ -9952,52 +10060,52 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "frameNo",
-        "label": "frameNo",
+        "label": "Số khung (VIN)",
         "type": "text"
       },
       {
         "name": "plateNo",
-        "label": "plateNo",
+        "label": "Biển số xe",
         "type": "text"
       },
       {
         "name": "createdDateFrom",
-        "label": "createdDateFrom",
+        "label": "Từ ngày tạo",
         "type": "date"
       },
       {
         "name": "createdDateTo",
-        "label": "createdDateTo",
+        "label": "Đến ngày tạo",
         "type": "date"
       },
       {
         "name": "rowTypeCode",
-        "label": "rowTypeCode",
+        "label": "Bảo hành loại mã",
         "type": "text"
       },
       {
         "name": "rowTypeDtlCode",
-        "label": "rowTypeDtlCode",
+        "label": "Bảo hành loại Dtl mã",
         "type": "text"
       },
       {
         "name": "isPending",
-        "label": "isPending",
+        "label": "Là chờ xử lý",
         "type": "text"
       },
       {
         "name": "isSent",
-        "label": "isSent",
+        "label": "Là Sent",
         "type": "text"
       },
       {
         "name": "isConfirmed",
-        "label": "isConfirmed",
+        "label": "Là Confirmed",
         "type": "text"
       }
     ],
@@ -10005,109 +10113,109 @@ export const CATALOG_REGISTRY = [
       {
         "name": "rOWID",
         "csName": "ROWID",
-        "label": "ROWID",
+        "label": "R OWID",
         "type": "number"
       },
       {
         "name": "rOWNo",
         "csName": "ROWNo",
-        "label": "ROWNo",
+        "label": "R OW số",
         "type": "text"
       },
       {
         "name": "rOID",
         "csName": "ROID",
-        "label": "ROID",
+        "label": "R OID",
         "type": "number"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "creator",
         "csName": "Creator",
-        "label": "Creator",
+        "label": "Người lập",
         "type": "text"
       },
       {
         "name": "assistant",
         "csName": "Assistant",
-        "label": "Assistant",
+        "label": "CVDV",
         "type": "text"
       },
       {
         "name": "startDate",
         "csName": "StartDate",
-        "label": "StartDate",
+        "label": "Ngày bắt đầu",
         "type": "date"
       },
       {
         "name": "finishedDate",
         "csName": "FinishedDate",
-        "label": "FinishedDate",
+        "label": "Hoàn tất ngày",
         "type": "date"
       },
       {
         "name": "rOWTypeCode",
         "csName": "ROWTypeCode",
-        "label": "ROWTypeCode",
+        "label": "R OW loại mã",
         "type": "text"
       },
       {
         "name": "rOWTypeDtlCode",
         "csName": "ROWTypeDtlCode",
-        "label": "ROWTypeDtlCode",
+        "label": "R OW loại Dtl mã",
         "type": "text"
       },
       {
         "name": "partIDError",
         "csName": "PartIDError",
-        "label": "PartIDError",
+        "label": "Phụ tùng ID lỗi",
         "type": "number"
       },
       {
         "name": "errorCodePN",
         "csName": "ErrorCodePN",
-        "label": "ErrorCodePN",
+        "label": "Lỗi mã PN",
         "type": "text"
       },
       {
         "name": "errorCodeCD",
         "csName": "ErrorCodeCD",
-        "label": "ErrorCodeCD",
+        "label": "Lỗi mã CD",
         "type": "text"
       },
       {
         "name": "cusRequest",
         "csName": "CusRequest",
-        "label": "CusRequest",
+        "label": "Khách hàng yêu cầu",
         "type": "text"
       },
       {
         "name": "carStatus",
         "csName": "CarStatus",
-        "label": "CarStatus",
+        "label": "Xe trạng thái",
         "type": "text"
       },
       {
         "name": "note",
         "csName": "Note",
-        "label": "Note",
+        "label": "Ghi chú",
         "type": "text"
       },
       {
         "name": "flagReadySend",
         "csName": "FlagReadySend",
-        "label": "FlagReadySend",
+        "label": "Cờ Ready Send",
         "type": "text"
       },
       {
         "name": "naturalCode",
         "csName": "NaturalCode",
-        "label": "NaturalCode",
+        "label": "Bản chất mã",
         "type": "text"
       }
     ],
@@ -10130,27 +10238,27 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "frameNo",
-        "label": "frameNo",
+        "label": "Số khung (VIN)",
         "type": "text"
       },
       {
         "name": "fromDate",
-        "label": "fromDate",
+        "label": "Từ ngày",
         "type": "date"
       },
       {
         "name": "toDate",
-        "label": "toDate",
+        "label": "Đến ngày",
         "type": "date"
       },
       {
         "name": "flagDataWH",
-        "label": "flagDataWH",
+        "label": "Cờ Data kho",
         "type": "text"
       }
     ],
@@ -10364,27 +10472,27 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "frameNo",
-        "label": "frameNo",
+        "label": "Số khung (VIN)",
         "type": "text"
       },
       {
         "name": "fromDate",
-        "label": "fromDate",
+        "label": "Từ ngày",
         "type": "date"
       },
       {
         "name": "toDate",
-        "label": "toDate",
+        "label": "Đến ngày",
         "type": "date"
       },
       {
         "name": "flagDataWH",
-        "label": "flagDataWH",
+        "label": "Cờ Data kho",
         "type": "text"
       }
     ],
@@ -10494,52 +10602,52 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "rowNo",
-        "label": "rowNo",
+        "label": "Số báo cáo bảo hành",
         "type": "text"
       },
       {
         "name": "htcRowNo",
-        "label": "htcRowNo",
+        "label": "HTC bảo hành số",
         "type": "text"
       },
       {
         "name": "frameNo",
-        "label": "frameNo",
+        "label": "Số khung (VIN)",
         "type": "text"
       },
       {
         "name": "plateNo",
-        "label": "plateNo",
+        "label": "Biển số xe",
         "type": "text"
       },
       {
         "name": "createdDateFrom",
-        "label": "createdDateFrom",
+        "label": "Từ ngày tạo",
         "type": "date"
       },
       {
         "name": "createdDateTo",
-        "label": "createdDateTo",
+        "label": "Đến ngày tạo",
         "type": "date"
       },
       {
         "name": "approvedDateFrom",
-        "label": "approvedDateFrom",
+        "label": "Đã duyệt ngày từ",
         "type": "date"
       },
       {
         "name": "approvedDateTo",
-        "label": "approvedDateTo",
+        "label": "Đã duyệt ngày đến",
         "type": "date"
       },
       {
         "name": "rowTypeCode",
-        "label": "rowTypeCode",
+        "label": "Bảo hành loại mã",
         "type": "text"
       }
     ],
@@ -10649,37 +10757,37 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "receptionFNo",
-        "label": "receptionFNo",
+        "label": "Tiếp nhận F số",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "plateNo",
-        "label": "plateNo",
+        "label": "Biển số xe",
         "type": "text"
       },
       {
         "name": "cusName",
-        "label": "cusName",
+        "label": "Tên khách hàng",
         "type": "text"
       },
       {
         "name": "status",
-        "label": "status",
+        "label": "Trạng thái",
         "type": "text"
       },
       {
         "name": "createdDateTimeFrom",
-        "label": "createdDateTimeFrom",
+        "label": "Tạo ngày giờ từ",
         "type": "date"
       },
       {
         "name": "createdDateTimeTo",
-        "label": "createdDateTimeTo",
+        "label": "Tạo ngày giờ đến",
         "type": "date"
       }
     ],
@@ -10687,67 +10795,67 @@ export const CATALOG_REGISTRY = [
       {
         "name": "receptionFNo",
         "csName": "ReceptionFNo",
-        "label": "ReceptionFNo",
+        "label": "Tiếp nhận F số",
         "type": "text"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "cusID",
         "csName": "CusID",
-        "label": "CusID",
+        "label": "ID khách hàng",
         "type": "number"
       },
       {
         "name": "carID",
         "csName": "CarID",
-        "label": "CarID",
+        "label": "ID xe",
         "type": "number"
       },
       {
         "name": "km",
         "csName": "Km",
-        "label": "Km",
+        "label": "Số Km",
         "type": "number"
       },
       {
         "name": "fuelLevel",
         "csName": "FuelLevel",
-        "label": "FuelLevel",
+        "label": "Fuel cấp",
         "type": "text"
       },
       {
         "name": "cusRequest",
         "csName": "CusRequest",
-        "label": "CusRequest",
+        "label": "Khách hàng yêu cầu",
         "type": "text"
       },
       {
         "name": "backRepairStatus",
         "csName": "BackRepairStatus",
-        "label": "BackRepairStatus",
+        "label": "Back Repair trạng thái",
         "type": "text"
       },
       {
         "name": "levelOfInspection",
         "csName": "LevelOfInspection",
-        "label": "LevelOfInspection",
+        "label": "Cấp Of Inspection",
         "type": "text"
       },
       {
         "name": "plateNo",
         "csName": "PlateNo",
-        "label": "PlateNo",
+        "label": "Biển số xe",
         "type": "text"
       },
       {
         "name": "modelName",
         "csName": "ModelName",
-        "label": "ModelName",
+        "label": "Tên dòng xe",
         "type": "text"
       },
       {
@@ -10759,31 +10867,31 @@ export const CATALOG_REGISTRY = [
       {
         "name": "cusName",
         "csName": "CusName",
-        "label": "CusName",
+        "label": "Tên khách hàng",
         "type": "text"
       },
       {
         "name": "cusMobile",
         "csName": "CusMobile",
-        "label": "CusMobile",
+        "label": "Di động",
         "type": "text"
       },
       {
         "name": "remark",
         "csName": "Remark",
-        "label": "Remark",
+        "label": "Ghi chú",
         "type": "text"
       },
       {
         "name": "receptionFStatus",
         "csName": "ReceptionFStatus",
-        "label": "ReceptionFStatus",
+        "label": "Tiếp nhận F trạng thái",
         "type": "text"
       },
       {
         "name": "rONo",
         "csName": "RONo",
-        "label": "RONo",
+        "label": "R O số",
         "type": "text"
       }
     ],
@@ -10806,22 +10914,22 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "servicePackageNo",
-        "label": "servicePackageNo",
+        "label": "Mã gói dịch vụ",
         "type": "text"
       },
       {
         "name": "servicePackageName",
-        "label": "servicePackageName",
+        "label": "Tên gói dịch vụ",
         "type": "text"
       },
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "isPublicFlag",
-        "label": "isPublicFlag",
+        "label": "Là dùng chung cờ",
         "type": "text"
       }
     ],
@@ -10829,55 +10937,55 @@ export const CATALOG_REGISTRY = [
       {
         "name": "servicePackageID",
         "csName": "ServicePackageID",
-        "label": "ServicePackageID",
+        "label": "Dịch vụ gói ID",
         "type": "number"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "servicePackageNo",
         "csName": "ServicePackageNo",
-        "label": "ServicePackageNo",
+        "label": "Mã gói dịch vụ",
         "type": "text"
       },
       {
         "name": "servicePackageName",
         "csName": "ServicePackageName",
-        "label": "ServicePackageName",
+        "label": "Tên gói dịch vụ",
         "type": "text"
       },
       {
         "name": "takingTime",
         "csName": "TakingTime",
-        "label": "TakingTime",
+        "label": "Thời gian định mức (giờ)",
         "type": "number"
       },
       {
         "name": "description",
         "csName": "Description",
-        "label": "Description",
+        "label": "Mô tả chi tiết",
         "type": "text"
       },
       {
         "name": "creator",
         "csName": "Creator",
-        "label": "Creator",
+        "label": "Người lập",
         "type": "text"
       },
       {
         "name": "isPublicFlag",
         "csName": "IsPublicFlag",
-        "label": "IsPublicFlag",
+        "label": "Là dùng chung cờ",
         "type": "text"
       },
       {
         "name": "isUserBasePrice",
         "csName": "IsUserBasePrice",
-        "label": "IsUserBasePrice",
+        "label": "Là người dùng cơ sở đơn giá",
         "type": "text"
       }
     ],
@@ -10900,27 +11008,27 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "supplierName",
-        "label": "supplierName",
+        "label": "Tên nhà cung cấp",
         "type": "text"
       },
       {
         "name": "isDebit",
-        "label": "isDebit",
+        "label": "Là công nợ",
         "type": "text"
       },
       {
         "name": "supplierCode",
-        "label": "supplierCode",
+        "label": "Mã nhà cung cấp",
         "type": "text"
       },
       {
         "name": "supplierId",
-        "label": "supplierId",
+        "label": "ID nhà cung cấp",
         "type": "number"
       }
     ],
@@ -10928,61 +11036,61 @@ export const CATALOG_REGISTRY = [
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "paymentID",
         "csName": "PaymentID",
-        "label": "PaymentID",
+        "label": "Thanh toán ID",
         "type": "number"
       },
       {
         "name": "cusID",
         "csName": "CusID",
-        "label": "CusID",
+        "label": "ID khách hàng",
         "type": "number"
       },
       {
         "name": "insNo",
         "csName": "InsNo",
-        "label": "InsNo",
+        "label": "Mã hãng bảo hiểm",
         "type": "text"
       },
       {
         "name": "supplierID",
         "csName": "SupplierID",
-        "label": "SupplierID",
+        "label": "ID nhà cung cấp",
         "type": "number"
       },
       {
         "name": "paymentAmount",
         "csName": "PaymentAmount",
-        "label": "PaymentAmount",
+        "label": "Thanh toán số tiền",
         "type": "number"
       },
       {
         "name": "payPersonName",
         "csName": "PayPersonName",
-        "label": "PayPersonName",
+        "label": "Thanh toán Person tên",
         "type": "text"
       },
       {
         "name": "payPersonIDCardNo",
         "csName": "PayPersonIDCardNo",
-        "label": "PayPersonIDCardNo",
+        "label": "Thanh toán Person ID Card số",
         "type": "text"
       },
       {
         "name": "payDate",
         "csName": "PayDate",
-        "label": "PayDate",
+        "label": "Thanh toán ngày",
         "type": "date"
       },
       {
         "name": "note",
         "csName": "Note",
-        "label": "Note",
+        "label": "Ghi chú",
         "type": "text"
       }
     ],
@@ -11005,42 +11113,42 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "supplierPaymentNo",
-        "label": "supplierPaymentNo",
+        "label": "Nhà cung cấp thanh toán số",
         "type": "text"
       },
       {
         "name": "supplierId",
-        "label": "supplierId",
+        "label": "ID nhà cung cấp",
         "type": "text"
       },
       {
         "name": "status",
-        "label": "status",
+        "label": "Trạng thái",
         "type": "text"
       },
       {
         "name": "createFrom",
-        "label": "createFrom",
+        "label": "Tạo từ",
         "type": "date"
       },
       {
         "name": "createTo",
-        "label": "createTo",
+        "label": "Tạo đến",
         "type": "date"
       },
       {
         "name": "paymentFrom",
-        "label": "paymentFrom",
+        "label": "Thanh toán từ",
         "type": "date"
       },
       {
         "name": "paymentTo",
-        "label": "paymentTo",
+        "label": "Thanh toán đến",
         "type": "date"
       },
       {
         "name": "partCode",
-        "label": "partCode",
+        "label": "Mã phụ tùng",
         "type": "text"
       }
     ],
@@ -11048,67 +11156,67 @@ export const CATALOG_REGISTRY = [
       {
         "name": "supplierPaymentNo",
         "csName": "SupplierPaymentNo",
-        "label": "SupplierPaymentNo",
+        "label": "Nhà cung cấp thanh toán số",
         "type": "text"
       },
       {
         "name": "supplierID",
         "csName": "SupplierID",
-        "label": "SupplierID",
+        "label": "ID nhà cung cấp",
         "type": "text"
       },
       {
         "name": "supplierName",
         "csName": "SupplierName",
-        "label": "SupplierName",
+        "label": "Tên nhà cung cấp",
         "type": "text"
       },
       {
         "name": "address",
         "csName": "Address",
-        "label": "Address",
+        "label": "Địa chỉ",
         "type": "text"
       },
       {
         "name": "dealerCode",
         "csName": "DealerCode",
-        "label": "DealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "paymentDTime",
         "csName": "PaymentDTime",
-        "label": "PaymentDTime",
+        "label": "Thanh toán D giờ",
         "type": "date"
       },
       {
         "name": "description",
         "csName": "Description",
-        "label": "Description",
+        "label": "Mô tả chi tiết",
         "type": "text"
       },
       {
         "name": "paymentBy",
         "csName": "PaymentBy",
-        "label": "PaymentBy",
+        "label": "Thanh toán bởi",
         "type": "text"
       },
       {
         "name": "paymentType",
         "csName": "PaymentType",
-        "label": "PaymentType",
+        "label": "Thanh toán loại",
         "type": "text"
       },
       {
         "name": "tSTRequestNo",
         "csName": "TSTRequestNo",
-        "label": "TSTRequestNo",
+        "label": "T ST yêu cầu số",
         "type": "text"
       },
       {
         "name": "orderPartNo",
         "csName": "OrderPartNo",
-        "label": "OrderPartNo",
+        "label": "Số đơn đặt phụ tùng",
         "type": "text"
       }
     ],
@@ -11136,52 +11244,52 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "userDealerCode",
-        "label": "userDealerCode",
+        "label": "Người dùng đại lý mã",
         "type": "text"
       },
       {
         "name": "model",
-        "label": "model",
+        "label": "Dòng xe",
         "type": "text"
       },
       {
         "name": "engine",
-        "label": "engine",
+        "label": "Số máy",
         "type": "text"
       },
       {
         "name": "remark",
-        "label": "remark",
+        "label": "Ghi chú",
         "type": "text"
       },
       {
         "name": "type",
-        "label": "type",
+        "label": "Loại",
         "type": "text"
       },
       {
         "name": "version",
-        "label": "version",
+        "label": "Version",
         "type": "text"
       },
       {
         "name": "createdDateFrom",
-        "label": "createdDateFrom",
+        "label": "Từ ngày tạo",
         "type": "date"
       },
       {
         "name": "createdDateTo",
-        "label": "createdDateTo",
+        "label": "Đến ngày tạo",
         "type": "date"
       },
       {
         "name": "isActive",
-        "label": "isActive",
+        "label": "Hoạt động",
         "type": "text"
       }
     ],
@@ -11284,47 +11392,47 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       },
       {
         "name": "flagChoSua",
-        "label": "flagChoSua",
+        "label": "Cờ Cho Sua",
         "type": "text"
       },
       {
         "name": "flagDangSua",
-        "label": "flagDangSua",
+        "label": "Cờ Dang Sua",
         "type": "text"
       },
       {
         "name": "flagRepaired",
-        "label": "flagRepaired",
+        "label": "Cờ Repaired",
         "type": "text"
       },
       {
         "name": "flagCheckEnd",
-        "label": "flagCheckEnd",
+        "label": "Cờ kiểm tra kết thúc",
         "type": "text"
       },
       {
         "name": "flagPaid",
-        "label": "flagPaid",
+        "label": "Cờ Paid",
         "type": "text"
       },
       {
         "name": "flagFinished",
-        "label": "flagFinished",
+        "label": "Cờ hoàn tất",
         "type": "text"
       },
       {
         "name": "flagReject",
-        "label": "flagReject",
+        "label": "Cờ từ chối",
         "type": "text"
       },
       {
         "name": "flagKhongDung",
-        "label": "flagKhongDung",
+        "label": "Cờ Khong Dung",
         "type": "text"
       }
     ],
@@ -11428,7 +11536,7 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "dealerCode",
-        "label": "dealerCode",
+        "label": "Mã đại lý",
         "type": "text"
       }
     ],
@@ -11594,12 +11702,12 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "quotationNo",
-        "label": "quotationNo",
+        "label": "Quotation số",
         "type": "text"
       },
       {
         "name": "quatationNo",
-        "label": "quatationNo",
+        "label": "Quatation số",
         "type": "text"
       }
     ],
@@ -11644,7 +11752,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "modelID",
         "csName": "ModelID",
-        "label": "ModelID",
+        "label": "Mã dòng xe",
         "type": "text"
       },
       {
@@ -11697,12 +11805,12 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "tstPartCode",
-        "label": "tstPartCode",
+        "label": "Mã phụ tùng TST",
         "type": "text"
       },
       {
         "name": "vieName",
-        "label": "vieName",
+        "label": "Tên phụ tùng (VN)",
         "type": "text"
       }
     ],
@@ -11710,32 +11818,45 @@ export const CATALOG_REGISTRY = [
       {
         "name": "tSTPartCode",
         "csName": "TSTPartCode",
-        "label": "TSTPartCode",
+        "label": "Mã phụ tùng TST",
         "type": "text"
       },
       {
         "name": "vieName",
         "csName": "VieName",
-        "label": "VieName",
+        "label": "Tên phụ tùng (VN)",
         "type": "text"
       },
       {
         "name": "tSTUnit",
         "csName": "TSTUnit",
-        "label": "TSTUnit",
+        "label": "ĐVT chuẩn TST",
         "type": "text"
       },
       {
         "name": "dMSUnit",
         "csName": "DMSUnit",
-        "label": "DMSUnit",
+        "label": "ĐVT trên DMS",
         "type": "text"
       },
       {
         "name": "exchangeRate",
         "csName": "ExchangeRate",
-        "label": "ExchangeRate",
+        "label": "Tỷ lệ quy đổi",
         "type": "number"
+      },
+      {
+        "name": "remark",
+        "csName": "Remark",
+        "label": "Ghi chú",
+        "type": "text"
+      },
+      {
+        "name": "logLUDateTime",
+        "csName": "LogLUDateTime",
+        "label": "Cập nhật cuối",
+        "type": "date",
+        "readOnly": true
       }
     ],
     "actions": []
@@ -11757,22 +11878,22 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "tstPartCode",
-        "label": "tstPartCode",
+        "label": "Mã phụ tùng TST",
         "type": "text"
       },
       {
         "name": "tstPartName",
-        "label": "tstPartName",
+        "label": "TST phụ tùng tên",
         "type": "text"
       },
       {
         "name": "groupCode",
-        "label": "groupCode",
+        "label": "Mã nhóm quyền",
         "type": "text"
       },
       {
         "name": "typeCode",
-        "label": "typeCode",
+        "label": "Loại mã",
         "type": "text"
       }
     ],
@@ -11883,17 +12004,17 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "groupCode",
-        "label": "groupCode",
+        "label": "Mã nhóm quyền",
         "type": "text"
       },
       {
         "name": "groupName",
-        "label": "groupName",
+        "label": "Tên nhóm quyền",
         "type": "text"
       },
       {
         "name": "flagActive",
-        "label": "flagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       }
     ],
@@ -11971,17 +12092,17 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "typeCode",
-        "label": "typeCode",
+        "label": "Loại mã",
         "type": "text"
       },
       {
         "name": "typeName",
-        "label": "typeName",
+        "label": "Tên loại",
         "type": "text"
       },
       {
         "name": "flagActive",
-        "label": "flagActive",
+        "label": "Trạng thái hiệu lực",
         "type": "text"
       }
     ],
@@ -12059,7 +12180,7 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "partCode",
-        "label": "partCode",
+        "label": "Mã phụ tùng",
         "type": "text"
       }
     ],
@@ -12241,6 +12362,34 @@ export const CATALOG_REGISTRY = [
         "name": "qtyPay",
         "csName": "QtyPay",
         "label": "SL thanh toán dự kiến",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "openingQuantity",
+        "csName": "OpeningQuantity",
+        "label": "Tồn đầu kỳ",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "stockInQuantity",
+        "csName": "StockInQuantity",
+        "label": "SL nhập trong kỳ",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "stockOutPeriodQuantity",
+        "csName": "StockOutPeriodQuantity",
+        "label": "SL xuất trong kỳ",
+        "type": "number",
+        "readOnly": true
+      },
+      {
+        "name": "closingQuantity",
+        "csName": "ClosingQuantity",
+        "label": "Tồn cuối kỳ",
         "type": "number",
         "readOnly": true
       }

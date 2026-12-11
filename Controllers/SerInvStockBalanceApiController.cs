@@ -11,6 +11,30 @@ namespace MiniService.Controllers;
 [Produces("application/json")]
 public class SerInvStockBalanceApiController(ISerInvStockBalanceService svc, IServiceExportService exportSvc) : SerWave14ControllerBase
 {
+    /// <summary>GET /api/v1/ser-inv-stock-balance — Tồn kho đầu kỳ, nhập, xuất, tồn cuối kỳ &amp; khả dụng theo phụ tùng/kho/đại lý.</summary>
+    [HttpGet]
+    public async Task<IActionResult> GetList(
+        [FromQuery] string? dealerCode,
+        [FromQuery] string? partCode,
+        [FromQuery] string? locationCode,
+        [FromQuery] string? warehouseCode,
+        [FromQuery] string? keyword,
+        [FromQuery] int? page = null,
+        [FromQuery] int ft_PageIndex = 0,
+        [FromQuery] int ft_PageSize = 15,
+        [FromQuery] int? pageSize = null)
+    {
+        var idx = page.HasValue && page.Value >= 1 ? page.Value - 1 : ft_PageIndex;
+        var sz = pageSize is > 0 ? pageSize.Value : ft_PageSize;
+        var loc = !string.IsNullOrWhiteSpace(locationCode) ? locationCode : warehouseCode;
+        return ToActionResult(await svc.SearchDLAsync(ResolveDealerScope(dealerCode), partCode, loc, keyword, idx, sz));
+    }
+
+    /// <summary>POST /api/v1/ser-inv-stock-balance/recalculate — Tính lại cân đối tồn kho kỳ hiện tại.</summary>
+    [HttpPost("recalculate")]
+    public async Task<IActionResult> Recalculate([FromBody] SerInvStockBalanceRecalcReq? rq = null, [FromQuery] string? dealerCode = null, [FromQuery] string? periodCode = null)
+        => ToActionResult(await svc.RecalculateAsync(ResolveDealerScope(rq?.DealerCode ?? dealerCode), rq?.PeriodCode ?? periodCode, Actor));
+
     [HttpGet("by-part-id")]
     public async Task<IActionResult> GetByPartID([FromQuery] string? partId, [FromQuery] string? dealerCode, [FromQuery] string? locationId)
         => ToActionResult(await svc.GetByPartIdAsync(partId, ResolveDealerScope(dealerCode), locationId));

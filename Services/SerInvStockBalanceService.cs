@@ -34,9 +34,19 @@ public class SerInvStockBalanceRow
     public decimal VAT { get; set; }
     public decimal Price { get; set; }
     public decimal QtyPay { get; set; }
+    public decimal OpeningQuantity { get; set; }
+    public decimal StockInQuantity { get; set; }
+    public decimal StockOutPeriodQuantity { get; set; }
+    public decimal ClosingQuantity { get; set; }
     public decimal InStockQuantity { get; set; }
     public decimal AvailableQuantity { get; set; }
     public decimal StockOutQuantity { get; set; }
+}
+
+public class SerInvStockBalanceRecalcReq
+{
+    public string? DealerCode { get; set; }
+    public string? PeriodCode { get; set; }
 }
 
 public interface ISerInvStockBalanceService
@@ -44,6 +54,7 @@ public interface ISerInvStockBalanceService
     Task<SerApiResult<object>> GetByPartIdAsync(string? partId, string? dealerCode, string? locationId);
     Task<SerApiResult<object>> GetStockBalanceAsync(string? partId, string? dealerCode, string? locationId);
     Task<SerApiResult<object>> SearchDLAsync(string? dealerCode, string? partCode, string? locationCode, string? keyword, int pageIndex, int pageSize);
+    Task<SerApiResult<object>> RecalculateAsync(string? dealerCode, string? periodCode, string actor);
     Task<SerApiResult<object>> UpsertAsync(SerInvStockBalanceUpsertDto? rq, string? scopedDealer, string actor, bool isCreate);
     Task<SerApiResult<object>> DeleteAsync(int partId, string? scopedDealer, string actor);
     Task<byte[]> ExportXlsxAsync(IServiceExportService exportSvc, string? dealerCode, string? partCode, string? locationCode, string? keyword);
@@ -124,6 +135,24 @@ public class SerInvStockBalanceService(AppDbContext db) : ISerInvStockBalanceSer
             .GroupBy(l => l.PartId)
             .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
 
+        var stockInTotals = (await db.SerInvStockInDetails.AsNoTracking()
+            .Where(d => partIds.Contains(d.PartID))
+            .Join(db.SerInvStockIns.AsNoTracking().Where(s => s.Status == "2" || s.Status == "3"),
+                d => d.StockInID, s => s.Id,
+                (d, s) => new { d.PartID, d.Quantity })
+            .ToListAsync())
+            .GroupBy(x => x.PartID)
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+
+        var stockOutTotals = (await db.SerInvStockOutDetails.AsNoTracking()
+            .Where(d => partIds.Contains(d.PartId))
+            .Join(db.SerInvStockOuts.AsNoTracking().Where(s => s.Status == "2" || s.Status == "3"),
+                d => d.StockOutId, s => s.Id,
+                (d, s) => new { d.PartId, d.Quantity })
+            .ToListAsync())
+            .GroupBy(x => x.PartId)
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+
         var result = new List<SerInvStockBalanceRow>(parts.Count);
         foreach (var p in parts)
         {
@@ -144,6 +173,10 @@ public class SerInvStockBalanceService(AppDbContext db) : ISerInvStockBalanceSer
             var stockOutQty = p.InShipmentQuantity > 0 ? p.InShipmentQuantity : reserved;
             var avail = Math.Max(0m, inStock - stockOutQty);
             var qtyPay = openRoPayQty.TryGetValue(p.Id, out var qPay) ? qPay : 0m;
+            var periodIn = stockInTotals.TryGetValue(p.Id, out var siQ) ? siQ : 0m;
+            var periodOut = stockOutTotals.TryGetValue(p.Id, out var soQ) ? soQ : 0m;
+            var closing = inStock;
+            var opening = Math.Max(0m, closing - periodIn + periodOut);
 
             result.Add(new SerInvStockBalanceRow
             {
@@ -158,6 +191,10 @@ public class SerInvStockBalanceService(AppDbContext db) : ISerInvStockBalanceSer
                 VAT = p.VAT,
                 Price = p.Price,
                 QtyPay = qtyPay,
+                OpeningQuantity = opening,
+                StockInQuantity = periodIn,
+                StockOutPeriodQuantity = periodOut,
+                ClosingQuantity = closing,
                 InStockQuantity = inStock,
                 AvailableQuantity = avail,
                 StockOutQuantity = stockOutQty
@@ -199,6 +236,10 @@ public class SerInvStockBalanceService(AppDbContext db) : ISerInvStockBalanceSer
         var summary = new
         {
             totalParts = total,
+            totalOpening = Math.Round(rows.Sum(r => r.OpeningQuantity), 2),
+            totalStockIn = Math.Round(rows.Sum(r => r.StockInQuantity), 2),
+            totalStockOutPeriod = Math.Round(rows.Sum(r => r.StockOutPeriodQuantity), 2),
+            totalClosing = Math.Round(rows.Sum(r => r.ClosingQuantity), 2),
             totalInStock = Math.Round(rows.Sum(r => r.InStockQuantity), 2),
             totalAvailable = Math.Round(rows.Sum(r => r.AvailableQuantity), 2),
             totalStockOut = Math.Round(rows.Sum(r => r.StockOutQuantity), 2),
@@ -213,6 +254,70 @@ public class SerInvStockBalanceService(AppDbContext db) : ISerInvStockBalanceSer
             itemCount = total,
             pageCount,
             summary
+        });
+    }
+
+    public async Task<SerApiResult<object>> RecalculateAsync(string? dealerCode, string? periodCode, string actor)
+    {
+        var dc = SerDebitPaymentCore.NormalizeDealer(dealerCode);
+        var period = string.IsNullOrWhiteSpace(periodCode) ? DateTime.Today.ToString("yyyy-MM") : periodCode.Trim();
+
+        var partsQ = db.Parts.Where(p => p.IsActive == "1");
+        if (!string.IsNullOrWhiteSpace(dc))
+            partsQ = partsQ.Where(p => p.DealerCode == dc || string.IsNullOrEmpty(p.DealerCode));
+        var parts = await partsQ.OrderBy(p => p.Code).ToListAsync();
+        var partIds = parts.Select(p => p.Id).ToList();
+
+        var openOrderQty = (await db.SerInvStockOutOrderDetails.AsNoTracking()
+            .Where(d => partIds.Contains(d.PartID) && d.StockOutOrder.Status != "3" && d.StockOutOrder.Status != "7")
+            .Select(d => new { d.PartID, d.OrderQuantity, d.SOQuantity })
+            .ToListAsync())
+            .GroupBy(d => d.PartID)
+            .ToDictionary(g => g.Key, g => Math.Max(0m, g.Sum(x => x.OrderQuantity - x.SOQuantity)));
+
+        var updatedCount = 0;
+        var now = DateTime.Now;
+        foreach (var p in parts)
+        {
+            var physical = p.InStockQuantity > 0 || p.OnHand == 0 ? p.InStockQuantity : p.OnHand;
+            if (physical < 0) physical = 0m;
+            var reserved = openOrderQty.TryGetValue(p.Id, out var rQ) ? rQ : 0m;
+            var avail = Math.Max(0m, physical - reserved);
+            var onHandInt = (int)Math.Round(physical, MidpointRounding.AwayFromZero);
+
+            if (p.InStockQuantity != physical || p.InShipmentQuantity != reserved || p.CouldUseQuantity != avail || p.OnHand != onHandInt)
+            {
+                p.InStockQuantity = physical;
+                p.InShipmentQuantity = reserved;
+                p.CouldUseQuantity = avail;
+                p.InventoryQuantity = physical;
+                p.Quantity = physical;
+                p.OnHand = onHandInt;
+                p.LogLUDateTime = now;
+                p.LogLUBy = actor;
+                updatedCount++;
+            }
+        }
+
+        if (updatedCount > 0)
+            await db.SaveChangesAsync();
+
+        var rows = await QueryRowsAsync(dc, null, null, null, null, null);
+        return new(true, 200, "0", $"Đã tính lại cân đối tồn kho kỳ {period} cho {rows.Count} phụ tùng ({updatedCount} mã đồng bộ lại).", new
+        {
+            periodCode = period,
+            dealerCode = dc ?? "ALL",
+            recalculatedParts = rows.Count,
+            updatedParts = updatedCount,
+            totalOpening = Math.Round(rows.Sum(r => r.OpeningQuantity), 2),
+            totalStockIn = Math.Round(rows.Sum(r => r.StockInQuantity), 2),
+            totalStockOut = Math.Round(rows.Sum(r => r.StockOutPeriodQuantity), 2),
+            totalClosing = Math.Round(rows.Sum(r => r.ClosingQuantity), 2),
+            totalAvailable = Math.Round(rows.Sum(r => r.AvailableQuantity), 2),
+            totalValue = Math.Round(rows.Sum(r => r.AvailableQuantity * r.Price), 0),
+            recalculatedAtUtc = DateTime.UtcNow,
+            actor,
+            items = rows.Take(50).ToList()
         });
     }
 

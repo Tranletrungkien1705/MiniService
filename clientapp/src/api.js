@@ -352,17 +352,26 @@ export const api = {
   // Báo cáo BI Công suất Xưởng & KTV
   workshopBi: (dealerCode = '') => apiFetch('/reports/workshop-bi' + qs({ dealerCode })).then(r => r.data),
 
-  // Workshop Tablet & Tồn kho khả dụng (SerInvStockBalance + ServiceWsParity)
-  stockBalanceSearch: (f) => apiFetch('/ser-inv-stock-balance/search-dl' + qs(f)).then(extractList),
+  // Workshop Tablet & Tồn kho khả dụng (SerInvStockBalance + ServiceWsParity + Canonical /ws-parity & /tablet-ro)
+  stockBalanceList: (f) => apiFetch('/ser-inv-stock-balance' + qs(f)).then(extractList),
+  stockBalanceRecalculate: (b = {}) => apiFetch('/ser-inv-stock-balance/recalculate', { method: 'POST', body: b }),
+  stockBalanceSearch: (f) => apiFetch('/ser-inv-stock-balance' + qs(f)).then(extractList),
   stockBalanceByPartId: (partId, dealerCode = '') => apiFetch('/ser-inv-stock-balance/by-part-id' + qs({ partId, dealerCode })).then(r => r.data),
   stockBalanceCreate: (b) => apiFetch('/ser-inv-stock-balance/create', { method: 'POST', body: b }),
   stockBalanceUpdate: (b) => apiFetch('/ser-inv-stock-balance/update', { method: 'PUT', body: b }),
   stockBalanceDelete: (partId, dealerCode = '') => apiFetch(`/ser-inv-stock-balance/${partId}` + qs({ dealerCode }), { method: 'DELETE' }),
-  tabRoQueue: (f) => apiFetch('/service-ws-parity/tab/ro-queue' + qs(f)).then(extractList),
-  tabUpdateFlagPause: (b) => apiFetch('/service-ws-parity/tab/ro-update-flag-pause', { method: 'POST', body: b }),
-  tabUpdateStatus: (b) => apiFetch('/service-ws-parity/tab/ro-update-status', { method: 'POST', body: b }),
+  wsVehicleServiceFrequency: (f = {}) => apiFetch('/ws-parity/vehicle-service-frequency' + qs(f)),
+  wsWarrantyAutoApprove: (b = {}) => apiFetch('/ws-parity/warranty-report-htc-auto-approve', { method: 'POST', body: b }),
+  wsCleanExpiredSessions: () => apiFetch('/ws-parity/clean-expired-sessions', { method: 'POST', body: {} }),
+  tabRoQueue: (f) => apiFetch('/tablet-ro/queue' + qs(f)).then(extractList),
+  tabUpdateFlagPause: (b) => apiFetch(`/tablet-ro/${encodeURIComponent(b.roNo || b.roID)}/pause-flag`, { method: 'POST', body: b }),
+  tabUpdateStatus: (b) => apiFetch(`/tablet-ro/${encodeURIComponent(b.roNo || b.roID)}/status`, { method: 'POST', body: b }),
   tabReport: (slug, f) => apiFetch(`/service-ws-parity/tab/${slug}` + qs(f)),
-  tabRequisitionCreate: (b) => apiFetch('/service-ws-parity/ser-ro-stock-requisition-create', { method: 'POST', body: b }),
+  tabRequisitionCreate: (b) => apiFetch(`/tablet-ro/${encodeURIComponent(b.roNo || b.roID)}/stock-requisition`, { method: 'POST', body: b }),
+  tabRequisitionFinish: (roNoOrId, b = {}) => apiFetch(`/tablet-ro/${encodeURIComponent(roNoOrId)}/stock-requisition/finish`, { method: 'POST', body: b }),
+  tabWarrantyReportV2: (b) => apiFetch('/tablet-ro/warranty-report-v2', { method: 'POST', body: b }),
+  tabExchangeUnits: (f = {}) => apiFetch('/tablet-ro/exchange-units' + qs(f)),
+  tabPdiWarehouse: (f = {}) => apiFetch('/tablet-ro/pdi-warehouse' + qs(f)),
 
   // Generic & Reports
   listUrl: (listPath, f) => apiFetch(listPath + qs(f)).then(extractList),

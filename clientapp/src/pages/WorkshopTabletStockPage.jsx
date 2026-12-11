@@ -38,6 +38,7 @@ export default function WorkshopTabletStockPage() {
   const [sbPageSize, setSbPageSize] = useState(15)
   const [sbFilters, setSbFilters] = useState({ partCode: '', locationCode: '', keyword: '' })
   const [sbLoading, setSbLoading] = useState(false)
+  const [sbRecalcing, setSbRecalcing] = useState(false)
   const [sbModal, setSbModal] = useState(null) // { mode: 'create'|'edit', row }
 
   // === 2. Workshop Tablet RO Queue State ===
@@ -193,6 +194,21 @@ export default function WorkshopTabletStockPage() {
     }
   }
 
+  const handleRecalcStock = async () => {
+    setSbRecalcing(true)
+    try {
+      const res = await api.stockBalanceRecalculate({
+        dealerCode: sess?.dealerCode === 'HTC' ? '' : sess?.dealerCode
+      })
+      flash(true, res?.message || 'Đã tính lại cân đối tồn kho kỳ hiện tại.')
+      loadStockBalance(sbPage, sbPageSize, sbFilters)
+    } catch (e) {
+      flash(false, e.message)
+    } finally {
+      setSbRecalcing(false)
+    }
+  }
+
   const handleDeleteStock = async (row) => {
     try {
       const res = await api.stockBalanceDelete(row.partID, row.dealerCode)
@@ -304,16 +320,26 @@ export default function WorkshopTabletStockPage() {
           </div>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             {section === 'stock' && (
-              <button
-                type="button"
-                className="btn sm"
-                onClick={() => setSbModal({
-                  mode: 'create',
-                  row: { dealerCode: sess?.dealerCode || 'VNN054', unit: 'cái', inStockQuantity: 10, stockOutQuantity: 0, vat: 10, price: 0 }
-                })}
-              >
-                + Điều chỉnh / Thêm tồn kho
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="btn gray sm"
+                  disabled={sbRecalcing}
+                  onClick={handleRecalcStock}
+                >
+                  {sbRecalcing ? 'Đang tính lại...' : 'Tính lại cân đối tồn kho'}
+                </button>
+                <button
+                  type="button"
+                  className="btn sm"
+                  onClick={() => setSbModal({
+                    mode: 'create',
+                    row: { dealerCode: sess?.dealerCode || 'VNN054', unit: 'cái', inStockQuantity: 10, stockOutQuantity: 0, vat: 10, price: 0 }
+                  })}
+                >
+                  + Điều chỉnh / Thêm tồn kho
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -408,7 +434,10 @@ export default function WorkshopTabletStockPage() {
                     <th>Tên phụ tùng</th>
                     <th>ĐVT</th>
                     <th>Vị trí kho</th>
-                    <th className="right">Tồn vật lý</th>
+                    <th className="right">Đầu kỳ</th>
+                    <th className="right">Nhập kỳ</th>
+                    <th className="right">Xuất kỳ</th>
+                    <th className="right">Cuối kỳ</th>
                     <th className="right">Khả dụng</th>
                     <th className="right">Đang giữ/xuất</th>
                     <th className="right">Chờ RO</th>
@@ -418,8 +447,8 @@ export default function WorkshopTabletStockPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {sbLoading && <tr><td colSpan={12} className="center muted" style={{ padding: 20 }}>Đang tải dữ liệu tồn kho...</td></tr>}
-                  {!sbLoading && sbRows.length === 0 && <tr><td colSpan={12} className="center muted" style={{ padding: 20 }}>Chưa có bản ghi tồn kho phù hợp.</td></tr>}
+                  {sbLoading && <tr><td colSpan={15} className="center muted" style={{ padding: 20 }}>Đang tải dữ liệu tồn kho...</td></tr>}
+                  {!sbLoading && sbRows.length === 0 && <tr><td colSpan={15} className="center muted" style={{ padding: 20 }}>Chưa có bản ghi tồn kho phù hợp.</td></tr>}
                   {!sbLoading && sbRows.map(r => (
                     <tr key={r.partID} className="clickable" onDoubleClick={() => setSbModal({ mode: 'edit', row: r })} title="Nhấp đúp để xem chi tiết">
                       <td className="mono">{r.partID}</td>
@@ -427,7 +456,10 @@ export default function WorkshopTabletStockPage() {
                       <td>{r.vieName}</td>
                       <td>{r.unit || 'cái'}</td>
                       <td>{r.locationCode ? `${r.locationCode} — ${r.locationName || ''}` : (r.locationName || '—')}</td>
-                      <td className="right"><b>{r.inStockQuantity}</b></td>
+                      <td className="right">{r.openingQuantity ?? r.inStockQuantity}</td>
+                      <td className="right">{r.stockInQuantity ?? 0}</td>
+                      <td className="right">{r.stockOutPeriodQuantity ?? 0}</td>
+                      <td className="right"><b>{r.closingQuantity ?? r.inStockQuantity}</b></td>
                       <td className="right">
                         <span className={`badge ${r.availableQuantity > 0 ? 'success' : 'danger'}`}>{r.availableQuantity}</span>
                       </td>
