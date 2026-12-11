@@ -93,8 +93,13 @@ function buildExportHeaders(extra = {}) {
   return headers
 }
 
-function triggerBlobDownload(blob, fileName) {
+function triggerBlobDownload(blob, fileName, title = '') {
   const url = URL.createObjectURL(blob)
+  const isPdf = /\.pdf(\?|$)/i.test(fileName || '') || blob.type === 'application/pdf'
+  if (isPdf && typeof window !== 'undefined' && typeof window.__VINACORE_OPEN_PDF_PREVIEW__ === 'function') {
+    window.__VINACORE_OPEN_PDF_PREVIEW__({ url, title: title || fileName, fileName, revokeOnClose: true })
+    return
+  }
   const a = document.createElement('a')
   a.href = url
   a.download = fileName
@@ -155,7 +160,7 @@ async function postTableExport(endpoint, payload, ext) {
   const blob = await res.blob()
   const fallback = `${String(payload?.fileName || body.sheetName || 'export').replace(/\s+/g, '_')}.${ext}`
   const fileName = parseFileNameFromDisposition(res.headers.get('Content-Disposition'), fallback)
-  triggerBlobDownload(blob, fileName)
+  triggerBlobDownload(blob, fileName, body.title)
 }
 
 export function exportTableXlsx(payload) {
