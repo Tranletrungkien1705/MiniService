@@ -3,7 +3,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "btl-bulletin",
     "code": "BtlBulletin",
-    "title": "Bản Tin Kỹ Thuật HQ  (Btl_Bulletin)",
+    "title": "Bản Tin Kỹ Thuật HQ",
     "group": "4. Bảo hành · Chiến dịch · PDI",
     "path": "/btl-bulletin",
     "listPath": "/btl-bulletin/search-hq",
@@ -101,7 +101,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "btl-bulletin-dealer",
     "code": "BtlBulletinDealer",
-    "title": "Bản Tin Kỹ Thuật Đại Lý  (Btl_Bulletin)",
+    "title": "Bản Tin Kỹ Thuật Đại Lý",
     "group": "4. Bảo hành · Chiến dịch · PDI",
     "path": "/btl-bulletin-dealer",
     "listPath": "/btl-bulletin-dealer/search-dl",
@@ -204,7 +204,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "car-warranty-info",
     "code": "CarWarrantyInformation",
-    "title": "Thông Tin Bảo Hành Xe  (Car_Warranty_Information)",
+    "title": "Thông Tin Bảo Hành Xe",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/car-warranty-info",
     "listPath": "/car-warranty-info/by-plate-vin",
@@ -323,7 +323,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "dealer-history-share",
     "code": "DealerHistoryShareMng",
-    "title": "Lịch Sử Sửa Chữa Liên Đại Lý  (DealerHistoryShareMng)",
+    "title": "Lịch Sử Sửa Chữa Liên Đại Lý",
     "group": "5. Đặt hẹn · Khách hàng · CSKH",
     "path": "/dealer-history-share",
     "listPath": "/dealer-history-share/search-dl",
@@ -432,7 +432,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "dlr-mst-dealer-contract-form-print",
     "code": "DlrMstDealerContractFormPrint",
-    "title": "Mẫu In Hợp Đồng / Lệnh SC  (Dlr_Mst_DealerContractFormPrint)",
+    "title": "Mẫu In Hợp Đồng / Lệnh SC",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/dlr-mst-dealer-contract-form-print",
     "listPath": "/dlr-mst-dealer-contract-form-print/search",
@@ -515,7 +515,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "dlr-pdi-request",
     "code": "DlrPDIRequest",
-    "title": "Yêu Cầu PDI Giao Xe  (Dlr_PDIRequest)",
+    "title": "Yêu Cầu PDI Giao Xe",
     "group": "4. Bảo hành · Chiến dịch · PDI",
     "path": "/dlr-pdi-request",
     "listPath": "/dlr-pdi-request/search-dl",
@@ -631,7 +631,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "file-sv-file",
     "code": "FileSvFile",
-    "title": "Quản Lý Tệp Đính Kèm  (FileSv_File)",
+    "title": "Quản Lý Tệp Đính Kèm",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/file-sv-file",
     "listPath": "/file-sv-file/search",
@@ -673,7 +673,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "fileId",
         "csName": "FileId",
-        "label": "Mã tệp (FileId)",
+        "label": "Mã tệp",
         "type": "text"
       },
       {
@@ -754,7 +754,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "jdp-mst-jdpower-term",
     "code": "JDPMstJDPowerTerm",
-    "title": "Kỳ Khảo Sát J.D. Power  (JDP_Mst_JDPowerTerm)",
+    "title": "Kỳ Khảo Sát J.D. Power",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/jdp-mst-jdpower-term",
     "listPath": "/jdp-mst-jdpower-term/search-hq",
@@ -827,7 +827,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "map-sg-so",
     "code": "MapSGSO",
-    "title": "Phân Quyền Nhóm - Đối Tượng  (Map_SG_SO)",
+    "title": "Phân Quyền Nhóm - Đối Tượng",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/map-sg-so",
     "listPath": "/map-sg-so/search",
@@ -938,7 +938,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "map-sg-su",
     "code": "MapSGSU",
-    "title": "Phân Quyền Nhóm - Người Dùng  (Map_SG_SU)",
+    "title": "Phân Quyền Nhóm - Người Dùng",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/map-sg-su",
     "listPath": "/map-sg-su/search",
@@ -1050,7 +1050,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "mst-bom",
     "code": "MstBOM",
-    "title": "Định Mức Vật Tư BOM  (Mst_BOM)",
+    "title": "Định Mức Vật Tư BOM",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/mst-bom",
     "listPath": "/mst-bom/search",
@@ -1137,7 +1137,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "mst-calendar",
     "code": "MstCalendar",
-    "title": "Lịch Làm Việc  (Mst_Calendar)",
+    "title": "Lịch Làm Việc",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/mst-calendar",
     "listPath": "/mst-calendar/search",
@@ -1220,7 +1220,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "mst-car-model-std",
     "code": "MstCarModelStd",
-    "title": "Model Xe Tiêu Chuẩn  (Mst_CarModelStd)",
+    "title": "Model Xe Tiêu Chuẩn",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/mst-car-model-std",
     "listPath": "/mst-car-model-std/search",
@@ -1307,7 +1307,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "mst-compartment",
     "code": "MstCompartment",
-    "title": "Danh Mục Loại Khoang Sửa Chữa  (Mst_Compartment)",
+    "title": "Danh Mục Loại Khoang Sửa Chữa",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/mst-compartment",
     "listPath": "/mst-compartment/search",
@@ -1389,7 +1389,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "mst-dealer",
     "code": "MstDealer",
-    "title": "Danh Mục Đại Lý  (Mst_Dealer)",
+    "title": "Danh Mục Đại Lý",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/mst-dealer",
     "listPath": "/mst-dealer/search",
@@ -1532,7 +1532,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "mst-dealer-bank-account",
     "code": "MstDealerBankAccount",
-    "title": "Tài Khoản Ngân Hàng Đại Lý  (Mst_DealerBankAccount)",
+    "title": "Tài Khoản Ngân Hàng Đại Lý",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/mst-dealer-bank-account",
     "listPath": "/mst-dealer-bank-account/search",
@@ -1620,7 +1620,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "mst-dealer-target",
     "code": "MstDealerTarget",
-    "title": "Chỉ Tiêu Kinh Doanh Đại Lý  (Mst_DealerTarget)",
+    "title": "Chỉ Tiêu Kinh Doanh Đại Lý",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/mst-dealer-target",
     "listPath": "/mst-dealer-target/search-hq",
@@ -1700,7 +1700,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "mst-dealer-target-type",
     "code": "MstDealerTargetType",
-    "title": "Loại Chỉ Tiêu Đại Lý  (Mst_DealerTargetType)",
+    "title": "Loại Chỉ Tiêu Đại Lý",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/mst-dealer-target-type",
     "listPath": "/mst-dealer-target-type/search",
@@ -1779,7 +1779,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "mst-delivery-form",
     "code": "MstDeliveryForm",
-    "title": "Hình Thức Đặt Hàng  (Mst_DeliveryForm)",
+    "title": "Hình Thức Đặt Hàng",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/mst-delivery-form",
     "listPath": "/mst-delivery-form/search",
@@ -1867,7 +1867,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "mst-delivery-location",
     "code": "MstDeliveryLocation",
-    "title": "Địa Điểm Giao Nhận  (Mst_DeliveryLocation)",
+    "title": "Địa Điểm Giao Nhận",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/mst-delivery-location",
     "listPath": "/mst-delivery-location/search-dl",
@@ -1950,7 +1950,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "mst-district",
     "code": "MstDistrict",
-    "title": "Danh Mục Quận Huyện  (Mst_District)",
+    "title": "Danh Mục Quận Huyện",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/mst-district",
     "listPath": "/mst-district/search",
@@ -2059,7 +2059,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "mst-order-complain-image-type",
     "code": "MstOrderComplainImageType",
-    "title": "Loại Ảnh Khiếu Nại  (Mst_OrderComplainImageType)",
+    "title": "Loại Ảnh Khiếu Nại",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/mst-order-complain-image-type",
     "listPath": "/mst-order-complain-image-type/search",
@@ -2147,7 +2147,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "mst-order-complain-type",
     "code": "MstOrderComplainType",
-    "title": "Phân Loại Khiếu Nại  (Mst_OrderComplainType)",
+    "title": "Phân Loại Khiếu Nại",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/mst-order-complain-type",
     "listPath": "/mst-order-complain-type/search",
@@ -2235,7 +2235,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "mst-param",
     "code": "MstParam",
-    "title": "Tham Số Hệ Thống  (Mst_Param)",
+    "title": "Tham Số Hệ Thống",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/mst-param",
     "listPath": "/mst-param/search-dl",
@@ -2328,7 +2328,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "mst-plate-color",
     "code": "MstPlateColor",
-    "title": "Màu Biển Số  (Mst_PlateColor)",
+    "title": "Màu Biển Số",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/mst-plate-color",
     "listPath": "/mst-plate-color/search",
@@ -2411,7 +2411,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "mst-province",
     "code": "MstProvince",
-    "title": "Danh Mục Tỉnh Thành Phố  (Mst_Province)",
+    "title": "Danh Mục Tỉnh Thành Phố",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/mst-province",
     "listPath": "/mst-province/search",
@@ -2520,7 +2520,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "mst-ser-app-type",
     "code": "MstSerAppType",
-    "title": "Loại Cuộc Hẹn Dịch Vụ  (Mst_Ser_AppType)",
+    "title": "Loại Cuộc Hẹn Dịch Vụ",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/mst-ser-app-type",
     "listPath": "/mst-ser-app-type/search",
@@ -2604,7 +2604,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "mst-staff",
     "code": "MstStaff",
-    "title": "Danh Mục Nhân Sự  (Mst_Staff)",
+    "title": "Danh Mục Nhân Sự",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/mst-staff",
     "listPath": "/mst-staff/search",
@@ -2692,7 +2692,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "mst-vin-model-orginal",
     "code": "MstVINModelOrginal",
-    "title": "Nguồn Gốc & Model Theo VIN  (Mst_VINModelOrginal)",
+    "title": "Nguồn Gốc & Model Theo VIN",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/mst-vin-model-orginal",
     "listPath": "/mst-vin-model-orginal/search",
@@ -2776,7 +2776,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "npp-search-car",
     "code": "NPPSearchCar",
-    "title": "NPP Tra Cứu Xe  (NPPSearchCar)",
+    "title": "NPP Tra Cứu Xe",
     "group": "5. Đặt hẹn · Khách hàng · CSKH",
     "path": "/npp-search-car",
     "listPath": "/npp-search-car/search-hq",
@@ -3013,7 +3013,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ro-search-info",
     "code": "ROSearchInfo",
-    "title": "Tra Cứu Trạng Thái Lệnh Sửa Chữa  (ROSearchInfo)",
+    "title": "Tra Cứu Trạng Thái Lệnh Sửa Chữa",
     "group": "2. Lệnh sửa chữa & Xưởng (RO)",
     "path": "/ro-search-info",
     "listPath": "/ro-search-info/search-dl",
@@ -3235,7 +3235,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "req-part-price",
     "code": "ReqPartPrice",
-    "title": "Đề Nghị Cung Cấp Giá Phụ Tùng  (Req_PartPrice)",
+    "title": "Đề Nghị Cung Cấp Giá Phụ Tùng",
     "group": "3. Phụ tùng & Kho xưởng",
     "path": "/req-part-price",
     "listPath": "/req-part-price/search-dl",
@@ -3785,7 +3785,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-app",
     "code": "SerApp",
-    "title": "Lịch Hẹn Dịch Vụ  (Ser_App)",
+    "title": "Lịch Hẹn Dịch Vụ",
     "group": "5. Đặt hẹn · Khách hàng · CSKH",
     "path": "/ser-app",
     "listPath": "/ser-app/search-dl",
@@ -3967,7 +3967,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-assignment-work",
     "code": "SerAssignmentWork",
-    "title": "Phân Công Công Việc KTV  (Ser_AssignmentWork)",
+    "title": "Phân Công Công Việc KTV",
     "group": "2. Lệnh sửa chữa & Xưởng (RO)",
     "path": "/ser-assignment-work",
     "listPath": "/ser-assignment-work/search-dl",
@@ -4115,7 +4115,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-campaign",
     "code": "SerCampaign",
-    "title": "Chiến Dịch Dịch Vụ  (Ser_Campaign)",
+    "title": "Chiến Dịch Dịch Vụ",
     "group": "4. Bảo hành · Chiến dịch · PDI",
     "path": "/ser-campaign",
     "listPath": "/ser-campaign/search-dl",
@@ -4198,7 +4198,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-campaign-marketing",
     "code": "SerCampaignMarketing",
-    "title": "Chiến Dịch Marketing  (Ser_CampaignMarketing)",
+    "title": "Chiến Dịch Marketing",
     "group": "4. Bảo hành · Chiến dịch · PDI",
     "path": "/ser-campaign-marketing",
     "listPath": "/ser-campaign-marketing/search-dl",
@@ -4410,7 +4410,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-cavity",
     "code": "SerCavity",
-    "title": "Khoang Sửa Chữa  (Ser_Cavity)",
+    "title": "Khoang Sửa Chữa",
     "group": "2. Lệnh sửa chữa & Xưởng (RO)",
     "path": "/ser-cavity",
     "listPath": "/ser-cavity/search-dl",
@@ -4788,7 +4788,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-customer-car",
     "code": "SerCustomerCar",
-    "title": "Khách Hàng & Xe (SerCustomerCar)",
+    "title": "Khách Hàng & Xe",
     "group": "5. Đặt hẹn · Khách hàng · CSKH",
     "path": "/ser-customer-car",
     "listPath": "/ser-customer-car/search-dl",
@@ -5416,7 +5416,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-customer-group",
     "code": "SerCustomerGroup",
-    "title": "Nhóm Khách Hàng / Khách Đoàn  (Ser_CustomerGroup)",
+    "title": "Nhóm Khách Hàng / Khách Đoàn",
     "group": "5. Đặt hẹn · Khách hàng · CSKH",
     "path": "/ser-customer-group",
     "listPath": "/ser-customer-group/search-dl",
@@ -5516,7 +5516,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-engineer",
     "code": "SerEngineer",
-    "title": "CVDV & Kỹ Thuật Viên  (Ser_Engineer)",
+    "title": "CVDV & Kỹ Thuật Viên",
     "group": "2. Lệnh sửa chữa & Xưởng (RO)",
     "path": "/ser-engineer",
     "listPath": "/ser-engineer/search-dl",
@@ -5649,7 +5649,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-group-repair",
     "code": "SerGroupRepair",
-    "title": "Tổ Sửa Chữa  (Ser_GroupRepair)",
+    "title": "Tổ Sửa Chữa",
     "group": "2. Lệnh sửa chữa & Xưởng (RO)",
     "path": "/ser-group-repair",
     "listPath": "/ser-group-repair/search-dl",
@@ -5730,7 +5730,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-insurance",
     "code": "SerInsurance",
-    "title": "Hãng Bảo Hiểm  (Ser_Insurance)",
+    "title": "Hãng Bảo Hiểm",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/ser-insurance",
     "listPath": "/ser-insurance/search-dl",
@@ -5842,7 +5842,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-insurance-contract",
     "code": "SerInsuranceContract",
-    "title": "Hợp Đồng Bảo Hiểm  (Ser_InsuranceContract)",
+    "title": "Hợp Đồng Bảo Hiểm",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/ser-insurance-contract",
     "listPath": "/ser-insurance-contract/search-dl",
@@ -6048,7 +6048,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-inv-part-price",
     "code": "SerInvPartPrice",
-    "title": "Bảng Giá Phụ Tùng  (Ser_Inv_PartPrice)",
+    "title": "Bảng Giá Phụ Tùng",
     "group": "3. Phụ tùng & Kho xưởng",
     "path": "/ser-inv-part-price",
     "listPath": "/ser-inv-part-price/search-dl",
@@ -6172,7 +6172,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-inv-quote",
     "code": "SerInvQuote",
-    "title": "Báo giá phụ tùng (Ser_Inv_Quote)",
+    "title": "Báo giá phụ tùng",
     "group": "3. Phụ tùng & Kho xưởng",
     "path": "/ser-inv-quote",
     "listPath": "/ser-inv-quote/search-dl",
@@ -6303,7 +6303,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-inv-stock-adj",
     "code": "SerInvStockAdj",
-    "title": "Điều Chuyển Tồn Kho  (Ser_Inv_StockAdj)",
+    "title": "Điều Chuyển Tồn Kho",
     "group": "3. Phụ tùng & Kho xưởng",
     "path": "/ser-inv-stock-adj",
     "listPath": "/ser-inv-stock-adj/search-dl",
@@ -6390,7 +6390,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-inv-stock",
     "code": "SerInvStock",
-    "title": "Kho Phụ Tùng  (Ser_Inv_Stock)",
+    "title": "Kho Phụ Tùng",
     "group": "3. Phụ tùng & Kho xưởng",
     "path": "/ser-inv-stock",
     "listPath": "/ser-inv-stock/search-dl",
@@ -6507,7 +6507,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-inv-stockin",
     "code": "SerInvStockIn",
-    "title": "Phiếu Nhập Kho  (Ser_Inv_StockIn)",
+    "title": "Phiếu Nhập Kho",
     "group": "3. Phụ tùng & Kho xưởng",
     "path": "/ser-inv-stockin",
     "listPath": "/ser-inv-stockin/search-dl",
@@ -6702,7 +6702,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-inv-stockout",
     "code": "SerInvStockOut",
-    "title": "Xuất kho phụ tùng (Ser_Inv_StockOut)",
+    "title": "Xuất kho phụ tùng",
     "group": "3. Phụ tùng & Kho xưởng",
     "path": "/ser-inv-stockout",
     "listPath": "/ser-inv-stockout/search-dl",
@@ -6861,7 +6861,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-inv-stock-out-order",
     "code": "SerInvStockOutOrder",
-    "title": "Lệnh Xuất Kho  (Ser_Inv_StockOutOrder)",
+    "title": "Lệnh Xuất Kho",
     "group": "3. Phụ tùng & Kho xưởng",
     "path": "/ser-inv-stock-out-order",
     "listPath": "/ser-inv-stock-out-order/search-dl",
@@ -7256,7 +7256,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-mst-customer-type",
     "code": "SerMSTCustomerType",
-    "title": "Loại Khách Hàng  (Ser_MST_CustomerType)",
+    "title": "Loại Khách Hàng",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/ser-mst-customer-type",
     "listPath": "/ser-mst-customer-type/search-dl",
@@ -7332,7 +7332,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-mst-part-group",
     "code": "SerMSTPartGroup",
-    "title": "Nhóm Phụ Tùng  (Ser_MST_PartGroup)",
+    "title": "Nhóm Phụ Tùng",
     "group": "3. Phụ tùng & Kho xưởng",
     "path": "/ser-mst-part-group",
     "listPath": "/ser-mst-part-group/search-dl",
@@ -7425,7 +7425,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-mst-part-type",
     "code": "SerMSTPartType",
-    "title": "Loại Hàng Phụ Tùng  (Ser_MST_PartType)",
+    "title": "Loại Hàng Phụ Tùng",
     "group": "3. Phụ tùng & Kho xưởng",
     "path": "/ser-mst-part-type",
     "listPath": "/ser-mst-part-type/search-dl",
@@ -7508,7 +7508,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-mst-ro-complaint-diagnostic-error",
     "code": "SerMSTROComplaintDiagnosticError",
-    "title": "Mã Lỗi Phàn Nàn & Chẩn Đoán  (Ser_MST_ROComplaintDiagnosticError)",
+    "title": "Mã Lỗi Phàn Nàn & Chẩn Đoán",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/ser-mst-ro-complaint-diagnostic-error",
     "listPath": "/ser-mst-ro-complaint-diagnostic-error/search",
@@ -7613,7 +7613,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-mst-ro-maintance-setting",
     "code": "SerMSTROMaintanceSetting",
-    "title": "Định Mức Bảo Dưỡng CSBH  (Ser_MST_ROMaintanceSetting)",
+    "title": "Định Mức Bảo Dưỡng CSBH",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/ser-mst-ro-maintance-setting",
     "listPath": "/ser-mst-ro-maintance-setting/search",
@@ -7690,7 +7690,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-mst-ro-warranty-photo-type",
     "code": "SerMSTROWarrantyPhotoType",
-    "title": "Loại Ảnh Bảo Hành  (Ser_MST_ROWarrantyPhotoType)",
+    "title": "Loại Ảnh Bảo Hành",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/ser-mst-ro-warranty-photo-type",
     "listPath": "/ser-mst-ro-warranty-photo-type/search",
@@ -7768,7 +7768,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-mst-ro-warranty-type",
     "code": "SerMSTROWarrantyType",
-    "title": "Loại Báo Cáo Bảo Hành  (Ser_MST_ROWarrantyType)",
+    "title": "Loại Báo Cáo Bảo Hành",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/ser-mst-ro-warranty-type",
     "listPath": "/ser-mst-ro-warranty-type/search",
@@ -7955,7 +7955,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-mst-ro-warranty-work",
     "code": "SerMSTROWarrantyWork",
-    "title": "Công Việc Bảo Hành  (Ser_MST_ROWarrantyWork)",
+    "title": "Công Việc Bảo Hành",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/ser-mst-ro-warranty-work",
     "listPath": "/ser-mst-ro-warranty-work/search",
@@ -8069,7 +8069,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-mst-cus-service-factor",
     "code": "SerMstCusServiceFactor",
-    "title": "Hệ Số Dịch Vụ Khách Hàng  (Ser_Mst_CusServiceFactor)",
+    "title": "Hệ Số Dịch Vụ Khách Hàng",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/ser-mst-cus-service-factor",
     "listPath": "/ser-mst-cus-service-factor/search-dl",
@@ -8263,7 +8263,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-mst-location",
     "code": "SerMstLocation",
-    "title": "Vị Trí Kho Phụ Tùng  (Ser_Mst_Location)",
+    "title": "Vị Trí Kho Phụ Tùng",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/ser-mst-location",
     "listPath": "/ser-mst-location/search-dl",
@@ -8367,7 +8367,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-mst-model",
     "code": "SerMstModel",
-    "title": "Model Xe Đại Lý  (Ser_Mst_Model)",
+    "title": "Model Xe Đại Lý",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/ser-mst-model",
     "listPath": "/ser-mst-model/search-dl",
@@ -8518,7 +8518,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-mst-part",
     "code": "SerMstPart",
-    "title": "Danh mục phụ tùng (Ser_MST_Part)",
+    "title": "Danh mục phụ tùng",
     "group": "3. Phụ tùng & Kho xưởng",
     "path": "/ser-mst-part",
     "listPath": "/ser-mst-part/search-dl",
@@ -8825,7 +8825,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-mst-service",
     "code": "SerMstService",
-    "title": "Danh Mục Công Việc Dịch Vụ  (Ser_MST_Service)",
+    "title": "Danh Mục Công Việc Dịch Vụ",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/ser-mst-service",
     "listPath": "/ser-mst-service/search-dl",
@@ -8971,7 +8971,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-mst-service-type",
     "code": "SerMstServiceType",
-    "title": "Loại Công Việc Dịch Vụ  (Ser_Mst_ServiceType)",
+    "title": "Loại Công Việc Dịch Vụ",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/ser-mst-service-type",
     "listPath": "/ser-mst-service-type/search-dl",
@@ -9059,7 +9059,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-mst-supplier",
     "code": "SerMstSupplier",
-    "title": "Danh Mục Nhà Cung Cấp  (Ser_Mst_Supplier)",
+    "title": "Danh Mục Nhà Cung Cấp",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/ser-mst-supplier",
     "listPath": "/ser-mst-supplier/search-dl",
@@ -9164,7 +9164,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-mst-trade-mark",
     "code": "SerMstTradeMark",
-    "title": "Hiệu Xe / Thương Hiệu  (Ser_Mst_TradeMark)",
+    "title": "Hiệu Xe / Thương Hiệu",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/ser-mst-trade-mark",
     "listPath": "/ser-mst-trade-mark/search-dl",
@@ -9242,7 +9242,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-order-complain",
     "code": "SerOrderComplain",
-    "title": "Khiếu Nại Đơn Hàng  (Ser_OrderComplain)",
+    "title": "Khiếu Nại Đơn Hàng",
     "group": "5. Đặt hẹn · Khách hàng · CSKH",
     "path": "/ser-order-complain",
     "listPath": "/ser-order-complain/search-dl",
@@ -9420,7 +9420,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-order-part",
     "code": "SerOrderPart",
-    "title": "Đơn Đặt Hàng Phụ Tùng NCC  (Ser_Order_Part)",
+    "title": "Đơn Đặt Hàng Phụ Tùng NCC",
     "group": "3. Phụ tùng & Kho xưởng",
     "path": "/ser-order-part",
     "listPath": "/ser-order-part/search-dl",
@@ -10046,7 +10046,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-ro-warranty-report",
     "code": "SerROWarrantyReportDealer",
-    "title": "Báo Cáo Bảo Hành  (Ser_ROWarrantyReport)",
+    "title": "Báo Cáo Bảo Hành",
     "group": "2. Lệnh sửa chữa & Xưởng (RO)",
     "path": "/ser-ro-warranty-report",
     "listPath": "/ser-ro-warranty-report/search-dl",
@@ -10588,7 +10588,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-ro-warranty-report-npp",
     "code": "SerROWarrantyReportNPP",
-    "title": "Duyệt Bảo Hành NPP/HQ  (Ser_ROWarrantyReport)",
+    "title": "Duyệt Bảo Hành NPP/HQ",
     "group": "2. Lệnh sửa chữa & Xưởng (RO)",
     "path": "/ser-ro-warranty-report-npp",
     "listPath": "/ser-ro-warranty-report-npp/search-hq",
@@ -10900,7 +10900,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-service-package",
     "code": "SerServicePackage",
-    "title": "Gói Dịch Vụ  (Ser_ServicePackage)",
+    "title": "Gói Dịch Vụ",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/ser-service-package",
     "listPath": "/ser-service-package/search-dl",
@@ -11099,7 +11099,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-supplier-payment",
     "code": "SerSupplierPayment",
-    "title": "Xuất Trả Nhà Cung Cấp  (Ser_SupplierPayment)",
+    "title": "Xuất Trả Nhà Cung Cấp",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/ser-supplier-payment",
     "listPath": "/ser-supplier-payment/search-dl",
@@ -11230,7 +11230,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-technical-library",
     "code": "SerTechnicalLibrary",
-    "title": "Thư Viện Kỹ Thuật  (Ser_Technical_Library)",
+    "title": "Thư Viện Kỹ Thuật",
     "group": "7. Danh mục Hệ thống (Mst / Map / File)",
     "path": "/ser-technical-library",
     "listPath": "/ser-technical-library/search-dl",
@@ -12251,7 +12251,7 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-inv-stock-balance",
     "code": "SerInvStockBalance",
-    "title": "Tồn Kho & Khả Dụng Phụ Tùng (Ser_Inv_StockBalance)",
+    "title": "Tồn Kho & Khả Dụng Phụ Tùng",
     "group": "3. Kho phụ tùng & Giá bán",
     "path": "/ser-inv-stock-balance",
     "listPath": "/ser-inv-stock-balance/search-dl",

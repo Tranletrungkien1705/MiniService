@@ -901,7 +901,7 @@ function RODetailModal({ roId, onClose, onEdit, onChanged }) {
               </span>
             </div>
             <div className="dl-item">
-              <span className="k">Hóa đơn điện tử (MiniTVAN)</span>
+              <span className="k">Hóa đơn điện tử</span>
               <span className="v">
                 {timeline?.eInvoice?.code
                   ? <><span className="mono">{timeline.eInvoice.code}</span> <StatusBadge value={timeline.eInvoice.status} /></>

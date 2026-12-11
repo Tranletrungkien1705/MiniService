@@ -615,7 +615,7 @@ export default function WorkshopTabletStockPage() {
           <>
             <div className="filter-bar">
               <div className="f-item" style={{ minWidth: 260 }}>
-                <label>Báo cáo Tablet (WSCarSvTab)</label>
+                <label>Báo cáo Tablet</label>
                 <select value={rptSlug} onChange={e => setRptSlug(e.target.value)}>
                   {TAB_REPORTS.map(r => <option key={r.key} value={r.key}>{r.label}</option>)}
                 </select>
@@ -659,21 +659,21 @@ export default function WorkshopTabletStockPage() {
 
             <div className="kpi-grid">
               <div className="kpi">
-                <div className="kpi-label">Video hướng dẫn Tablet (FilePathVideo)</div>
+                <div className="kpi-label">Video hướng dẫn Tablet</div>
                 <div className="kpi-val">{tabAssets.videos.length} mục</div>
                 <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
                   {tabAssets.videos.slice(0, 2).map(x => x.filePathVideoName || x.filePathVideoCode).join(' · ') || 'Đã sẵn sàng đồng bộ'}
                 </div>
               </div>
               <div className="kpi">
-                <div className="kpi-label">Sơ đồ kiểm tra 360° (ModelAudImage)</div>
+                <div className="kpi-label">Sơ đồ kiểm tra 360°</div>
                 <div className="kpi-val">{tabAssets.images.length} mẫu</div>
                 <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
                   {tabAssets.images.slice(0, 2).map(x => `${x.modelCode || ''} (${x.receptionFAudType || ''})`).join(' · ') || 'Đã sẵn sàng đồng bộ'}
                 </div>
               </div>
               <div className="kpi">
-                <div className="kpi-label">Mã lỗi tiếp nhận Tablet (ReceptionError)</div>
+                <div className="kpi-label">Mã lỗi tiếp nhận Tablet</div>
                 <div className="kpi-val">{tabAssets.errors.length} mã</div>
                 <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
                   {tabAssets.errors.slice(0, 2).map(x => `${x.errorCode}: ${x.errorName}`).join(' · ') || 'Đã sẵn sàng đồng bộ'}
