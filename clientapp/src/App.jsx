@@ -1,9 +1,35 @@
 /**
- * App.jsx — Khung ứng dụng Hyundai Service Workshop Pro — Single Clean Collapsible Sidebar & Đăng nhập một lần MiniSSO.
+ * App.jsx — Khung ứng dụng Hyundai Service Workshop Pro — VinaCore UI/UX Pro Max 1-Sidebar + Topbar Hub & MiniSSO.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { CommandPalette, Icon } from './components/EnterprisePrimitives'
+import {
+  BarChart3,
+  Calendar,
+  Car,
+  ChevronDown,
+  ChevronRight,
+  ClipboardList,
+  CreditCard,
+  FileSpreadsheet,
+  FolderKanban,
+  Layers,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Printer,
+  Search,
+  Settings,
+  ShieldCheck,
+  UserCircle2,
+  Users,
+  Warehouse,
+  Wrench,
+  X
+} from 'lucide-react'
+import { CommandPalette } from './components/EnterprisePrimitives'
 import { setSsoOrigin, ssoUrl } from './vinacore-ui/config/ssoOrigin'
 import { Flash, Modal } from './components/UiKit'
 import { CATALOG_REGISTRY } from './data/catalogRegistry'
@@ -20,7 +46,9 @@ import WorkshopBiPage from './pages/WorkshopBiPage'
 import WorkshopTabletStockPage from './pages/WorkshopTabletStockPage'
 import './vinacore-ui/styles/vinacore-responsive.css'
 import {
-  VinaAppRail,
+  VinaAppSwitcherButton,
+  VinaNotifBell,
+  VinaRowDetailHost,
   VinaLanguageSwitcher,
   VinaCopilotDrawer,
   VinaConsentCheckbox,
@@ -30,9 +58,36 @@ import {
   validateVinaConsentState
 } from './vinacore-ui'
 
+const IC = { size: 18, strokeWidth: 1.85, 'aria-hidden': true }
+
+const NAV_ICON_MAP = {
+  dashboard: LayoutDashboard,
+  calendar: Calendar,
+  users: Users,
+  order: ClipboardList,
+  wrench: Wrench,
+  warehouse: Warehouse,
+  layers: Layers,
+  shield: ShieldCheck,
+  finance: CreditCard,
+  chart: BarChart3,
+  car: Car,
+  settings: Settings,
+  printer: Printer,
+  search: Search,
+  folder: FolderKanban,
+  file: FileSpreadsheet
+}
+
+function NavIcon({ name, size = 18 }) {
+  const Comp = NAV_ICON_MAP[name] || Settings
+  return <Comp size={size} strokeWidth={1.85} aria-hidden="true" style={{ flexShrink: 0 }} />
+}
+
 const OVERVIEW_TIERS = [
   {
     tier: 'Tiếp nhận & Báo giá',
+    icon: 'order',
     items: [
       { to: '/', label: 'Tổng quan xưởng', icon: 'dashboard', end: true },
       { to: '/appointments', label: 'Đặt hẹn dịch vụ', icon: 'calendar' },
@@ -42,6 +97,7 @@ const OVERVIEW_TIERS = [
   },
   {
     tier: 'Điều phối & Kho phụ tùng',
+    icon: 'wrench',
     items: [
       { to: '/workshop-tablet-stock?section=tablet', label: 'Phân công khoang sửa chữa', icon: 'wrench' },
       { to: '/catalog/ser-assignment-work', label: 'Giao việc cho kỹ thuật viên', icon: 'users' },
@@ -52,6 +108,7 @@ const OVERVIEW_TIERS = [
   },
   {
     tier: 'Kiểm tra chất lượng & Thanh toán',
+    icon: 'shield',
     items: [
       { to: '/warranty', label: 'Kiểm tra chất lượng & Bảo hành', icon: 'shield' },
       { to: '/catalog/ser-payment', label: 'Quyết toán & Thu ngân', icon: 'finance' },
@@ -60,6 +117,7 @@ const OVERVIEW_TIERS = [
   },
   {
     tier: 'Giao xe, Chăm sóc & Thống kê',
+    icon: 'chart',
     items: [
       { to: '/catalog/ser-customer-care-72h', label: 'Chăm sóc khách hàng sau 72 giờ', icon: 'users' },
       { to: '/workshop-bi', label: 'Thống kê công suất xưởng', icon: 'chart' },
@@ -280,32 +338,35 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
   const showReportsTree = q ? filteredReports.length > 0 : reportsOpen
 
   return (
-    <div className="msv-app-row">
-    <VinaAppRail activeKey="SERVICE" />
     <div className="msv-shell">
+      <VinaRowDetailHost />
       <header className="msv-topbar">
-        <div className="row" style={{ gap: 8, flexWrap: 'nowrap', flexShrink: 0 }}>
-          <button
-            type="button"
-            className="msv-desktop-toggle"
-            onClick={() => setSidebarCollapsed(v => !v)}
-            title={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-            aria-label="Thu gọn hoặc mở rộng thanh điều hướng"
-            aria-pressed={sidebarCollapsed}
-          >
-            {sidebarCollapsed ? '☰' : '⇄'}
-          </button>
+        <div className="msv-topbar-left">
           <button
             type="button"
             className="msv-mobile-toggle"
             onClick={() => setMobileNavOpen(o => !o)}
             aria-label="Mở menu điều hướng"
+            aria-expanded={mobileNavOpen}
           >
-            ☰
+            <Menu {...IC} />
           </button>
+          <button
+            type="button"
+            className="msv-desktop-toggle"
+            onClick={() => setSidebarCollapsed(v => !v)}
+            title={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+            aria-label={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+            aria-pressed={sidebarCollapsed}
+          >
+            {sidebarCollapsed ? <PanelLeftOpen {...IC} /> : <PanelLeftClose {...IC} />}
+          </button>
+          <VinaAppSwitcherButton />
           <NavLink to="/" className="msv-brand">
-            <div className="msv-brand-mark">H</div>
-            <div>
+            <div className="msv-brand-mark">
+              <Wrench size={18} strokeWidth={1.85} aria-hidden="true" />
+            </div>
+            <div className="msv-brand-copy">
               <div className="msv-brand-name">Hyundai Service Pro</div>
               <div className="msv-brand-sub">Quản trị Xưởng Dịch vụ 3S</div>
             </div>
@@ -314,34 +375,41 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
 
         <div className="msv-top-context" aria-label="Màn hình hiện tại">
           <span className="msv-top-crumb-group">{breadcrumb.group}</span>
-          <span style={{ color: 'rgba(255,255,255,0.45)' }}>/</span>
+          <span className="msv-top-crumb-sep">/</span>
           <strong className="msv-top-crumb-page">{exportConfig?.title || breadcrumb.title}</strong>
         </div>
 
         <div className="msv-top-right">
           <button
             type="button"
-            className="msv-top-btn"
+            className="msv-top-btn msv-search-trigger"
             onClick={() => setCmdOpen(true)}
             title="Tìm nhanh phân hệ & báo cáo (Ctrl+K)"
+            aria-label="Tìm nhanh phân hệ & báo cáo"
           >
-            <Icon name="search" size={14} />
+            <Search size={16} strokeWidth={1.85} aria-hidden="true" />
             <span className="msv-kbd">Ctrl+K</span>
           </button>
 
+          <VinaNotifBell />
           <VinaLanguageSwitcher />
 
           {session?.authenticated ? (
             <div className="msv-sso-pill">
               <button
                 type="button"
-                style={{ border: 'none', background: 'transparent', color: '#fff', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5, padding: 0, fontFamily: 'inherit', fontSize: 12 }}
+                className="msv-sso-user-btn"
                 onClick={() => setSessionModalOpen(true)}
+                title={session.email || session.name || 'Tài khoản'}
               >
+                <UserCircle2 size={16} strokeWidth={1.85} aria-hidden="true" />
                 {session.tenant && <span className="msv-sso-tenant">{session.tenant}</span>}
-                <span>{session.name || session.email || 'Tài khoản'}</span>
+                <span className="msv-sso-name">{session.name || session.email || 'Tài khoản'}</span>
               </button>
-              <button type="button" className="msv-sso-logout" onClick={onLogout}>Đăng xuất</button>
+              <button type="button" className="msv-sso-logout" onClick={onLogout} aria-label="Đăng xuất">
+                <LogOut size={15} strokeWidth={1.85} aria-hidden="true" />
+                <span className="msv-logout-label">Đăng xuất</span>
+              </button>
             </div>
           ) : null}
         </div>
@@ -349,7 +417,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
 
       <div className="msv-body">
         {mobileNavOpen && <div className="mobile-nav-backdrop" onClick={() => setMobileNavOpen(false)} />}
-        <aside className={`msv-sidebar ${sidebarCollapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`}>
+        <aside className={`msv-sidebar ${sidebarCollapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`} aria-label="Điều hướng Xưởng 3S">
           <div className="msv-sidebar-head">
             <div className="msv-sidebar-title">Điều hướng Xưởng 3S</div>
             <button
@@ -358,7 +426,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
               aria-label="Đóng menu"
               onClick={() => setMobileNavOpen(false)}
             >
-              ✕
+              <X {...IC} />
             </button>
           </div>
 
@@ -367,6 +435,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
               value={navQuery}
               onChange={e => setNavQuery(e.target.value)}
               placeholder={`Tìm ${CATALOG_REGISTRY.length + REPORTS_CATALOG.length + 7} màn hình...`}
+              aria-label="Lọc nhanh menu"
             />
           </div>
 
@@ -379,14 +448,17 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
               const key = `tier:${group.tier}`
               const isOpen = isGroupOpen(key)
               return (
-                <div key={group.tier}>
+                <div key={group.tier} className="msv-nav-group">
                   <button
                     type="button"
                     className="msv-group-btn"
                     aria-expanded={isOpen}
                     onClick={() => toggleGroup(key)}
                   >
-                    <span>{group.tier}</span>
+                    <span className="msv-group-label">
+                      <NavIcon name={group.icon} size={18} />
+                      <span>{group.tier}</span>
+                    </span>
                     <Chev open={isOpen} />
                   </button>
                   {isOpen && group.items.map(it => (
@@ -397,7 +469,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
                       className={() => `msv-sublink ${matchLinkActive(loc, it.to) ? 'active' : ''}`}
                       title={it.label}
                     >
-                      <Icon name={it.icon} size={15} />
+                      <NavIcon name={it.icon} size={18} />
                       <span className="msv-sublink-text">{it.label}</span>
                     </NavLink>
                   ))}
@@ -411,21 +483,27 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
               aria-expanded={showCatalogTree}
               onClick={() => setCatalogOpen(v => !v)}
             >
-              <span>Danh mục & Phân hệ ({CATALOG_REGISTRY.length})</span>
+              <span className="msv-group-label">
+                <NavIcon name="folder" size={18} />
+                <span>Danh mục & Phân hệ ({CATALOG_REGISTRY.length})</span>
+              </span>
               <Chev open={showCatalogTree} />
             </button>
             {showCatalogTree && filteredCatalogGroups.map(g => {
               const key = `cat:${g.title}`
               const isOpen = isGroupOpen(key)
               return (
-                <div key={g.title}>
+                <div key={g.title} className="msv-nav-group">
                   <button
                     type="button"
                     className="msv-group-btn"
                     aria-expanded={isOpen}
                     onClick={() => toggleGroup(key)}
                   >
-                    <span>{g.title} ({g.items.length})</span>
+                    <span className="msv-group-label">
+                      <NavIcon name={g.icon} size={18} />
+                      <span>{g.title} ({g.items.length})</span>
+                    </span>
                     <Chev open={isOpen} />
                   </button>
                   {isOpen && g.items.map(it => (
@@ -435,7 +513,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
                       className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`}
                       title={`${it.label} (${it.code})`}
                     >
-                      <Icon name={it.icon} size={15} />
+                      <NavIcon name={it.icon} size={18} />
                       <span className="msv-sublink-text">{it.label}</span>
                     </NavLink>
                   ))}
@@ -449,7 +527,10 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
               aria-expanded={showReportsTree}
               onClick={() => setReportsOpen(v => !v)}
             >
-              <span>Trung tâm Báo cáo ({REPORTS_CATALOG.length})</span>
+              <span className="msv-group-label">
+                <NavIcon name="chart" size={18} />
+                <span>Trung tâm Báo cáo ({REPORTS_CATALOG.length})</span>
+              </span>
               <Chev open={showReportsTree} />
             </button>
             {showReportsTree && (
@@ -459,7 +540,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
                   end
                   className={() => `msv-sublink ${loc.pathname === '/reports' && !currentRptId ? 'active' : ''}`}
                 >
-                  <Icon name="chart" size={15} />
+                  <NavIcon name="chart" size={18} />
                   <span className="msv-sublink-text">Tất cả {REPORTS_CATALOG.length} báo cáo</span>
                 </NavLink>
                 {filteredReports.map((r, i) => (
@@ -469,7 +550,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
                     className={() => `msv-sublink ${loc.pathname === '/reports' && currentRptId === r.id ? 'active' : ''}`}
                     title={`${r.title} (${r.code})`}
                   >
-                    <Icon name={RPT_ICONS[i % RPT_ICONS.length]} size={15} />
+                    <NavIcon name={RPT_ICONS[i % RPT_ICONS.length]} size={18} />
                     <span className="msv-sublink-text">{r.title}</span>
                   </NavLink>
                 ))}
@@ -505,7 +586,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
                   onClick={() => handleExport('xlsx')}
                   title={`Xuất Excel (.xlsx) · ${exportConfig?.title || breadcrumb.title}`}
                 >
-                  <Icon name="order" size={13} /> {exportBusy === 'xlsx' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}
+                  <NavIcon name="file" size={14} /> {exportBusy === 'xlsx' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}
                 </button>
               )}
               {hasExport && exportConfig?.onExportPdf && (
@@ -516,17 +597,17 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
                   onClick={() => handleExport('pdf')}
                   title={`In / Tải PDF · ${exportConfig?.title || breadcrumb.title}`}
                 >
-                  <Icon name="printer" size={13} /> {exportBusy === 'pdf' ? 'Đang tạo...' : 'In / Tải PDF'}
+                  <NavIcon name="printer" size={14} /> {exportBusy === 'pdf' ? 'Đang tạo...' : 'In / Tải PDF'}
                 </button>
               )}
               <NavLink to="/appointments" className="btn ghost xs">
-                <Icon name="calendar" size={13} /> Đặt hẹn
+                <NavIcon name="calendar" size={14} /> Đặt hẹn
               </NavLink>
               <NavLink to="/repair-orders" className="btn ghost xs">
-                <Icon name="order" size={13} /> Lệnh SC
+                <NavIcon name="order" size={14} /> Lệnh SC
               </NavLink>
               <NavLink to="/inventory-stock" className="btn ghost xs">
-                <Icon name="warehouse" size={13} /> Kho PT
+                <NavIcon name="warehouse" size={14} /> Kho PT
               </NavLink>
             </div>
           </div>
@@ -641,14 +722,14 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
         onNavigate={(path) => navigate(path)}
       />
     </div>
-    </div>
   )
 }
 
 const RPT_ICONS = ['order', 'chart', 'finance', 'layers', 'wrench', 'car', 'warehouse', 'users']
-// Chevron 16px, xoay khi mở nhóm
 const Chev = ({ open }) => (
-  <svg className="msv-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .15s', flex: '0 0 16px' }}><path d="m9 6 6 6-6 6" /></svg>
+  <span className="msv-chev" aria-hidden="true">
+    {open ? <ChevronDown size={16} strokeWidth={1.85} /> : <ChevronRight size={16} strokeWidth={1.85} />}
+  </span>
 )
 
 export default function App() {

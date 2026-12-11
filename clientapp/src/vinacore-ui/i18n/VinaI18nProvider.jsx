@@ -523,8 +523,9 @@ export function VinaLanguageSwitcher({ style = null }) {
   if (list.length > 3) {
     return (
       <select
+        className="vc-lang-select"
         data-no-translate="true"
-        aria-label="Chọn ngôn ngữ / Select language"
+        aria-label="Chọn Ngôn ngữ / Select Language"
         value={lang}
         onChange={(e) => setLang(e.target.value)}
         style={{
@@ -536,6 +537,7 @@ export function VinaLanguageSwitcher({ style = null }) {
           fontSize: 12,
           fontWeight: 700,
           cursor: 'pointer',
+          height: 36,
           ...(style || {}),
         }}
       >
@@ -548,18 +550,20 @@ export function VinaLanguageSwitcher({ style = null }) {
 
   return (
     <div
+      className="vc-lang-switch"
       data-no-translate="true"
       role="group"
-      aria-label="Chuyển ngôn ngữ / Switch language"
+      aria-label="Chuyển Ngôn ngữ / Switch Language"
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        border: '1px solid #cbd5e1',
-        borderRadius: 8,
+        border: '1px solid #e2e8f0',
+        borderRadius: 9,
         overflow: 'hidden',
         background: '#f8fafc',
         fontSize: 12,
         fontWeight: 700,
+        height: 36,
         ...(style || {}),
       }}
     >
@@ -567,13 +571,15 @@ export function VinaLanguageSwitcher({ style = null }) {
         <button
           key={code}
           type="button"
+          data-lang={code}
           onClick={() => setLang(code)}
           aria-pressed={lang === code}
           style={{
             border: 'none',
-            padding: '5px 9px',
+            height: '100%',
+            padding: '0 10px',
             cursor: 'pointer',
-            background: lang === code ? '#0f766e' : 'transparent',
+            background: lang === code ? '#00703c' : 'transparent',
             color: lang === code ? '#ffffff' : '#334155',
             fontWeight: 700,
             fontSize: 12,
