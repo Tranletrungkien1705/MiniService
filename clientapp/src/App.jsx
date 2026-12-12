@@ -1,5 +1,5 @@
 /**
- * App.jsx — Khung ứng dụng Hyundai Service Workshop Pro — VinaCore UI/UX Pro Max 1-Sidebar + Topbar Hub & MiniSSO.
+ * App.jsx — Khung ứng dụng VinaCore Service Pro — SkyCS Horizontal Priority+ Topbar (VinaSkyTopbar) + Full-Width 100% & MiniSSO.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
@@ -7,8 +7,6 @@ import {
   BarChart3,
   Calendar,
   Car,
-  ChevronDown,
-  ChevronRight,
   ClipboardList,
   CreditCard,
   FileSpreadsheet,
@@ -16,9 +14,6 @@ import {
   Layers,
   LayoutDashboard,
   LogOut,
-  Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
   Printer,
   Search,
   Settings,
@@ -26,8 +21,7 @@ import {
   UserCircle2,
   Users,
   Warehouse,
-  Wrench,
-  X
+  Wrench
 } from 'lucide-react'
 import { CommandPalette } from './components/EnterprisePrimitives'
 import { setSsoOrigin, ssoUrl } from './vinacore-ui/config/ssoOrigin'
@@ -48,7 +42,6 @@ import WorkshopBiPage from './pages/WorkshopBiPage'
 import WorkshopTabletStockPage from './pages/WorkshopTabletStockPage'
 import './vinacore-ui/styles/vinacore-responsive.css'
 import {
-  VinaAppSwitcherButton,
   VinaNotifBell,
   VinaRowDetailHost,
   VinaLanguageSwitcher,
@@ -59,6 +52,7 @@ import {
   useVinaPageExportContext,
   validateVinaConsentState
 } from './vinacore-ui'
+import { VinaSkyTopbar } from './vinacore-ui/components/VinaSkyTopbar.jsx'
 
 const IC = { size: 18, strokeWidth: 1.85, 'aria-hidden': true }
 
@@ -88,42 +82,42 @@ function NavIcon({ name, size = 18 }) {
 
 const OVERVIEW_TIERS = [
   {
+    id: 'intake',
     tier: 'Tiếp nhận & Báo giá',
-    icon: 'order',
     items: [
-      { to: '/', label: 'Tổng quan xưởng', icon: 'dashboard', end: true },
-      { to: '/appointments', label: 'Đặt hẹn dịch vụ', icon: 'calendar' },
-      { to: '/customers-cars', label: 'Hồ sơ khách hàng & xe', icon: 'users' },
-      { to: '/repair-orders', label: 'Lệnh sửa chữa & Báo giá', icon: 'order' },
+      { to: '/', label: 'Tổng quan xưởng', end: true },
+      { to: '/appointments', label: 'Đặt hẹn dịch vụ' },
+      { to: '/customers-cars', label: 'Hồ sơ khách hàng & xe' },
+      { to: '/repair-orders', label: 'Lệnh sửa chữa & Báo giá' },
     ],
   },
   {
-    tier: 'Điều phối & Kho phụ tùng',
-    icon: 'wrench',
+    id: 'workshop',
+    tier: 'Khoang & Phụ tùng',
     items: [
-      { to: '/workshop-tablet-stock?section=tablet', label: 'Phân công khoang sửa chữa', icon: 'wrench' },
-      { to: '/catalog/ser-assignment-work', label: 'Giao việc cho kỹ thuật viên', icon: 'users' },
-      { to: '/inventory-stock', label: 'Nhập / xuất / tồn kho phụ tùng', icon: 'warehouse' },
-      { to: '/workshop-tablet-stock?section=stock', label: 'Tồn kho khả dụng', icon: 'warehouse' },
-      { to: '/catalog/ser-mst-part', label: 'Danh mục phụ tùng', icon: 'layers' },
+      { to: '/workshop-tablet-stock?section=tablet', label: 'Phân công khoang sửa chữa' },
+      { to: '/catalog/ser-assignment-work', label: 'Giao việc cho kỹ thuật viên' },
+      { to: '/inventory-stock', label: 'Nhập / xuất / tồn kho phụ tùng' },
+      { to: '/workshop-tablet-stock?section=stock', label: 'Tồn kho khả dụng' },
+      { to: '/catalog/ser-mst-part', label: 'Danh mục phụ tùng' },
     ],
   },
   {
-    tier: 'Kiểm tra chất lượng & Thanh toán',
-    icon: 'shield',
+    id: 'qc',
+    tier: 'Bảo hành & Thu ngân',
     items: [
-      { to: '/warranty', label: 'Kiểm tra chất lượng & Bảo hành', icon: 'shield' },
-      { to: '/catalog/ser-payment', label: 'Quyết toán & Thu ngân', icon: 'finance' },
-      { to: '/catalog/ser-cus-debit-payment', label: 'Công nợ & Thanh toán khách hàng', icon: 'finance' },
+      { to: '/warranty', label: 'Kiểm tra chất lượng & Bảo hành' },
+      { to: '/catalog/ser-payment', label: 'Quyết toán & Thu ngân' },
+      { to: '/catalog/ser-cus-debit-payment', label: 'Công nợ & Thanh toán khách hàng' },
     ],
   },
   {
-    tier: 'Giao xe, Chăm sóc & Thống kê',
-    icon: 'chart',
+    id: 'care',
+    tier: 'Giao xe & Thống kê',
     items: [
-      { to: '/catalog/ser-customer-care-72h', label: 'Chăm sóc khách hàng sau 72 giờ', icon: 'users' },
-      { to: '/workshop-bi', label: 'Thống kê công suất xưởng', icon: 'chart' },
-      { to: '/reports', label: `Trung tâm báo cáo (${REPORTS_CATALOG.length})`, icon: 'chart' },
+      { to: '/catalog/ser-customer-care-72h', label: 'Chăm sóc khách hàng sau 72 giờ' },
+      { to: '/workshop-bi', label: 'Thống kê công suất xưởng' },
+      { to: '/reports', label: `Trung tâm báo cáo (${REPORTS_CATALOG.length})` },
     ],
   },
 ]
@@ -137,29 +131,11 @@ function matchLinkActive(loc, to) {
   return loc.pathname === p && (!loc.search || !OVERVIEW_TIERS.some(t => t.items.some(i => i.to === `${loc.pathname}${loc.search}`)))
 }
 
-function iconForGroup(groupTitle = '') {
-  const g = groupTitle.toLowerCase()
-  if (g.includes('lệnh sửa chữa') || g.includes('xưởng')) return 'wrench'
-  if (g.includes('phụ tùng') || g.includes('kho')) return 'warehouse'
-  if (g.includes('bảo hành') || g.includes('pdi')) return 'shield'
-  if (g.includes('đặt hẹn') || g.includes('khách hàng')) return 'users'
-  if (g.includes('tài chính') || g.includes('bảo hiểm')) return 'finance'
-  return 'settings'
-}
-
 function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, flash }) {
   const loc = useLocation()
   const navigate = useNavigate()
   const { exportConfig } = useVinaPageExportContext()
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-  const [openGroups, setOpenGroups] = useState(() => {
-    return {} // mặc định đóng tất cả nhóm khi mới vào
-  })
-  const [mobileNavOpen, setMobileNavOpen] = useState(false)
-  const [navQuery, setNavQuery] = useState('')
-  const [catalogOpen, setCatalogOpen] = useState(false)
-  const [reportsOpen, setReportsOpen] = useState(false)
   const [cmdOpen, setCmdOpen] = useState(false)
   const [exportBusy, setExportBusy] = useState('')
   const [sessionModalOpen, setSessionModalOpen] = useState(false)
@@ -170,12 +146,6 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
   })
   const [consentMsg, setConsentMsg] = useState(null)
   const [consentBusy, setConsentBusy] = useState(false)
-
-  useEffect(() => {
-    setMobileNavOpen(false)
-    if (loc.pathname.startsWith('/catalog/')) setCatalogOpen(true)
-    if (loc.pathname === '/reports') setReportsOpen(true)
-  }, [loc.pathname])
 
   useEffect(() => {
     const onKey = (e) => {
@@ -191,36 +161,21 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const catalogGroups = useMemo(() => {
-    const masterItems = CATALOG_REGISTRY
-      .filter(m => m.id.startsWith('mst-') || m.id.startsWith('ser-mst-'))
+  const sortedCatalogItems = useMemo(() => {
+    const isMaster = (m) => m.id.startsWith('mst-') || m.id.startsWith('ser-mst-')
+    return [...CATALOG_REGISTRY]
+      .sort((a, b) => {
+        const ma = isMaster(a) ? 0 : 1
+        const mb = isMaster(b) ? 0 : 1
+        if (ma !== mb) return ma - mb
+        return a.title.localeCompare(b.title, 'vi')
+      })
       .map(m => ({
+        id: `cat-${m.id}`,
         to: `/catalog/${m.id}`,
         label: m.title,
-        code: m.code,
-        icon: 'settings',
+        badge: m.code,
       }))
-    const map = new Map()
-    for (const m of CATALOG_REGISTRY) {
-      if (!map.has(m.group)) map.set(m.group, [])
-      map.get(m.group).push(m)
-    }
-    const grouped = Array.from(map.entries())
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([title, items]) => ({
-        title,
-        icon: iconForGroup(title),
-        items: items.map(m => ({
-          to: `/catalog/${m.id}`,
-          label: m.title,
-          code: m.code,
-          icon: iconForGroup(title),
-        }))
-      }))
-    return [
-      { title: 'Danh mục dùng chung', icon: 'settings', items: masterItems },
-      ...grouped
-    ]
   }, [])
 
   const paletteItems = useMemo(() => {
@@ -272,57 +227,49 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
     return { group: 'Phân hệ', title: p }
   }, [loc.pathname, loc.search])
 
-  const q = navQuery.trim().toLowerCase()
   const currentRptId = new URLSearchParams(loc.search).get('rpt')
 
-  const filteredTiers = useMemo(() => {
-    if (!q) return OVERVIEW_TIERS
-    return OVERVIEW_TIERS
-      .map(t => ({ ...t, items: t.items.filter(i => i.label.toLowerCase().includes(q)) }))
-      .filter(t => t.items.length > 0)
-  }, [q])
-
-  const filteredCatalogGroups = useMemo(() => {
-    if (!q) return catalogGroups
-    return catalogGroups
-      .map(g => ({
-        ...g,
-        items: g.items.filter(it =>
-          it.label.toLowerCase().includes(q) ||
-          it.code.toLowerCase().includes(q) ||
-          it.to.toLowerCase().includes(q)
-        )
-      }))
-      .filter(g => g.items.length > 0)
-  }, [catalogGroups, q])
-
-  const filteredReports = useMemo(() => {
-    if (!q) return REPORTS_CATALOG
-    return REPORTS_CATALOG.filter(r =>
-      r.title.toLowerCase().includes(q) ||
-      r.code.toLowerCase().includes(q) ||
-      r.id.toLowerCase().includes(q)
-    )
-  }, [q])
-
-  const firstNav = useRef(true)
-  useEffect(() => {
-    if (firstNav.current) { firstNav.current = false; return } // lần vào đầu: giữ đóng hết
-    setOpenGroups(prev => {
-      const next = { ...prev }
-      for (const t of OVERVIEW_TIERS) {
-        if (t.items.some(i => matchLinkActive(loc, i.to))) next[`tier:${t.tier}`] = true
-      }
-      for (const g of catalogGroups) {
-        if (g.items.some(i => i.to === loc.pathname)) next[`cat:${g.title}`] = true
-      }
-      return next
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loc.pathname, loc.search, catalogGroups])
-
-  const toggleGroup = (key) => setOpenGroups(p => ({ ...p, [key]: !p[key] }))
-  const isGroupOpen = (key) => !!q || !!openGroups[key]
+  const topbarGroups = useMemo(() => {
+    const coreGroups = OVERVIEW_TIERS.map(group => ({
+      id: group.id,
+      label: group.tier,
+      items: group.items.map(it => ({
+        id: it.to,
+        label: it.label,
+        to: it.to,
+        end: it.end,
+        active: matchLinkActive(loc, it.to),
+      })),
+    }))
+    const catalogGroup = {
+      id: 'catalog',
+      label: 'Danh mục & Phân hệ',
+      items: sortedCatalogItems.map(it => ({
+        ...it,
+        active: loc.pathname === it.to,
+      })),
+    }
+    const reportsGroup = {
+      id: 'reports',
+      label: 'Báo cáo',
+      items: [
+        {
+          id: '/reports',
+          label: `Tất cả ${REPORTS_CATALOG.length} báo cáo`,
+          to: '/reports',
+          active: loc.pathname === '/reports' && !currentRptId,
+        },
+        ...REPORTS_CATALOG.map(r => ({
+          id: `rpt-${r.id}`,
+          label: r.title,
+          to: `/reports?rpt=${r.id}`,
+          badge: r.code,
+          active: loc.pathname === '/reports' && currentRptId === r.id,
+        })),
+      ],
+    }
+    return [...coreGroups, catalogGroup, reportsGroup]
+  }, [loc, sortedCatalogItems, currentRptId])
 
   // Chỉ hiển thị xuất tệp khi màn hình hiện tại thật sự đăng ký export (không fallback toàn cục)
   const hasExport = loc.pathname !== '/' && !!(exportConfig?.onExportExcel || exportConfig?.onExportPdf)
@@ -342,290 +289,109 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
   }
 
   const ssoPortalUrl = session?.ssoPortalUrl || '#'
-  const showCatalogTree = q ? filteredCatalogGroups.length > 0 : catalogOpen
-  const showReportsTree = q ? filteredReports.length > 0 : reportsOpen
 
   return (
-    <div className="msv-shell">
+    <div className="vsky-shell msv-shell">
       <VinaRowDetailHost />
-      <header className="msv-topbar">
-        <div className="msv-topbar-left">
-          <button
-            type="button"
-            className="msv-mobile-toggle"
-            onClick={() => setMobileNavOpen(o => !o)}
-            aria-label="Mở menu điều hướng"
-            aria-expanded={mobileNavOpen}
-          >
-            <Menu {...IC} />
-          </button>
-          <button
-            type="button"
-            className="msv-desktop-toggle"
-            onClick={() => setSidebarCollapsed(v => !v)}
-            title={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-            aria-label={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-            aria-pressed={sidebarCollapsed}
-          >
-            {sidebarCollapsed ? <PanelLeftOpen {...IC} /> : <PanelLeftClose {...IC} />}
-          </button>
-          <VinaAppSwitcherButton />
-          <NavLink to="/" className="msv-brand">
-            <div className="msv-brand-mark">
-              <Wrench size={18} strokeWidth={1.85} aria-hidden="true" />
-            </div>
-            <div className="msv-brand-copy">
-              <div className="msv-brand-name">VinaCore Service Pro</div>
-              <div className="msv-brand-sub">Quản trị Xưởng Dịch vụ 3S</div>
-            </div>
-          </NavLink>
-        </div>
+      <VinaSkyTopbar
+        brandName="VinaCore"
+        brandSub="Service Pro"
+        brandMark="SV"
+        brandIcon={<Wrench size={16} strokeWidth={2} aria-hidden="true" />}
+        onBrandClick={() => navigate('/')}
+        groups={topbarGroups}
+        onNavigate={(item) => { if (item?.to) navigate(item.to) }}
+        showAppSwitcher={true}
+        rightSlot={
+          <>
+            <button
+              type="button"
+              className="msv-top-btn msv-search-trigger"
+              onClick={() => setCmdOpen(true)}
+              title="Tìm nhanh phân hệ & báo cáo (Ctrl+K)"
+              aria-label="Tìm nhanh phân hệ & báo cáo"
+            >
+              <Search size={16} strokeWidth={1.85} aria-hidden="true" />
+              <span className="msv-kbd">Ctrl+K</span>
+            </button>
 
-        <div className="msv-top-context" aria-label="Màn hình hiện tại">
-          <span className="msv-top-crumb-group">{breadcrumb.group}</span>
-          <span className="msv-top-crumb-sep">/</span>
-          <strong className="msv-top-crumb-page">{exportConfig?.title || breadcrumb.title}</strong>
-        </div>
+            <VinaNotifBell />
+            <VinaLanguageSwitcher />
 
-        <div className="msv-top-right">
-          <button
-            type="button"
-            className="msv-top-btn msv-search-trigger"
-            onClick={() => setCmdOpen(true)}
-            title="Tìm nhanh phân hệ & báo cáo (Ctrl+K)"
-            aria-label="Tìm nhanh phân hệ & báo cáo"
-          >
-            <Search size={16} strokeWidth={1.85} aria-hidden="true" />
-            <span className="msv-kbd">Ctrl+K</span>
-          </button>
+            {session?.authenticated ? (
+              <div className="msv-sso-pill">
+                <button
+                  type="button"
+                  className="msv-sso-user-btn"
+                  onClick={() => setSessionModalOpen(true)}
+                  title={session.email || session.name || 'Tài khoản'}
+                >
+                  <UserCircle2 size={16} strokeWidth={1.85} aria-hidden="true" />
+                  {session.tenant && <span className="msv-sso-tenant">{session.tenant}</span>}
+                  <span className="msv-sso-name">{session.name || session.email || 'Tài khoản'}</span>
+                </button>
+                <button type="button" className="msv-sso-logout" onClick={onLogout} aria-label="Đăng xuất">
+                  <LogOut size={15} strokeWidth={1.85} aria-hidden="true" />
+                  <span className="msv-logout-label">Đăng xuất</span>
+                </button>
+              </div>
+            ) : (
+              <button type="button" className="msv-top-btn sso" onClick={onStartSsoLogin}>MiniSSO</button>
+            )}
+          </>
+        }
+      />
 
-          <VinaNotifBell />
-          <VinaLanguageSwitcher />
-
-          {session?.authenticated ? (
-            <div className="msv-sso-pill">
+      <main className="vsky-main">
+        <div className="msv-subbar">
+          <div className="breadcrumb">
+            <span>{breadcrumb.group}</span>
+            <span>/</span>
+            <strong>{exportConfig?.title || breadcrumb.title}</strong>
+          </div>
+          <div className="row">
+            {hasExport && exportConfig?.onExportExcel && (
               <button
                 type="button"
-                className="msv-sso-user-btn"
-                onClick={() => setSessionModalOpen(true)}
-                title={session.email || session.name || 'Tài khoản'}
+                className="btn ghost xs no-print"
+                disabled={!!exportBusy}
+                onClick={() => handleExport('xlsx')}
+                title={`Xuất Excel (.xlsx) · ${exportConfig?.title || breadcrumb.title}`}
               >
-                <UserCircle2 size={16} strokeWidth={1.85} aria-hidden="true" />
-                {session.tenant && <span className="msv-sso-tenant">{session.tenant}</span>}
-                <span className="msv-sso-name">{session.name || session.email || 'Tài khoản'}</span>
+                <NavIcon name="file" size={14} /> {exportBusy === 'xlsx' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}
               </button>
-              <button type="button" className="msv-sso-logout" onClick={onLogout} aria-label="Đăng xuất">
-                <LogOut size={15} strokeWidth={1.85} aria-hidden="true" />
-                <span className="msv-logout-label">Đăng xuất</span>
-              </button>
-            </div>
-          ) : null}
-        </div>
-      </header>
-
-      <div className="msv-body">
-        {mobileNavOpen && <div className="mobile-nav-backdrop" onClick={() => setMobileNavOpen(false)} />}
-        <aside className={`msv-sidebar ${sidebarCollapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`} aria-label="Điều hướng Xưởng 3S">
-          <div className="msv-sidebar-head">
-            <div className="msv-sidebar-title">Điều hướng Xưởng 3S</div>
-            <button
-              type="button"
-              className="msv-sidebar-close"
-              aria-label="Đóng menu"
-              onClick={() => setMobileNavOpen(false)}
-            >
-              <X {...IC} />
-            </button>
-          </div>
-
-          <div className="msv-sidebar-search">
-            <input
-              value={navQuery}
-              onChange={e => setNavQuery(e.target.value)}
-              placeholder={`Tìm ${CATALOG_REGISTRY.length + REPORTS_CATALOG.length + 7} màn hình...`}
-              aria-label="Lọc nhanh menu"
-            />
-          </div>
-
-          <nav
-            className="msv-subnav"
-            aria-label="Menu điều hướng duy nhất"
-            onClick={(e) => { if (e.target.closest('a.msv-sublink')) setMobileNavOpen(false) }}
-          >
-            {filteredTiers.map(group => {
-              const key = `tier:${group.tier}`
-              const isOpen = isGroupOpen(key)
-              return (
-                <div key={group.tier} className="msv-nav-group">
-                  <button
-                    type="button"
-                    className="msv-group-btn"
-                    aria-expanded={isOpen}
-                    onClick={() => toggleGroup(key)}
-                  >
-                    <span className="msv-group-label">
-                      <NavIcon name={group.icon} size={18} />
-                      <span>{group.tier}</span>
-                    </span>
-                    <Chev open={isOpen} />
-                  </button>
-                  {isOpen && group.items.map(it => (
-                    <NavLink
-                      key={it.to}
-                      to={it.to}
-                      end={it.end}
-                      className={() => `msv-sublink ${matchLinkActive(loc, it.to) ? 'active' : ''}`}
-                      title={it.label}
-                    >
-                      <NavIcon name={it.icon} size={18} />
-                      <span className="msv-sublink-text">{it.label}</span>
-                    </NavLink>
-                  ))}
-                </div>
-              )
-            })}
-
-            <button
-              type="button"
-              className="msv-sidebar-section-toggle"
-              aria-expanded={showCatalogTree}
-              onClick={() => setCatalogOpen(v => !v)}
-            >
-              <span className="msv-group-label">
-                <NavIcon name="folder" size={18} />
-                <span>Danh mục & Phân hệ ({CATALOG_REGISTRY.length})</span>
-              </span>
-              <Chev open={showCatalogTree} />
-            </button>
-            {showCatalogTree && filteredCatalogGroups.map(g => {
-              const key = `cat:${g.title}`
-              const isOpen = isGroupOpen(key)
-              return (
-                <div key={g.title} className="msv-nav-group">
-                  <button
-                    type="button"
-                    className="msv-group-btn"
-                    aria-expanded={isOpen}
-                    onClick={() => toggleGroup(key)}
-                  >
-                    <span className="msv-group-label">
-                      <NavIcon name={g.icon} size={18} />
-                      <span>{g.title} ({g.items.length})</span>
-                    </span>
-                    <Chev open={isOpen} />
-                  </button>
-                  {isOpen && g.items.map(it => (
-                    <NavLink
-                      key={it.to}
-                      to={it.to}
-                      className={({ isActive }) => `msv-sublink ${isActive ? 'active' : ''}`}
-                      title={`${it.label} (${it.code})`}
-                    >
-                      <NavIcon name={it.icon} size={18} />
-                      <span className="msv-sublink-text">{it.label}</span>
-                    </NavLink>
-                  ))}
-                </div>
-              )
-            })}
-
-            <button
-              type="button"
-              className="msv-sidebar-section-toggle"
-              aria-expanded={showReportsTree}
-              onClick={() => setReportsOpen(v => !v)}
-            >
-              <span className="msv-group-label">
-                <NavIcon name="chart" size={18} />
-                <span>Trung tâm Báo cáo ({REPORTS_CATALOG.length})</span>
-              </span>
-              <Chev open={showReportsTree} />
-            </button>
-            {showReportsTree && (
-              <div>
-                <NavLink
-                  to="/reports"
-                  end
-                  className={() => `msv-sublink ${loc.pathname === '/reports' && !currentRptId ? 'active' : ''}`}
-                >
-                  <NavIcon name="chart" size={18} />
-                  <span className="msv-sublink-text">Tất cả {REPORTS_CATALOG.length} báo cáo</span>
-                </NavLink>
-                {filteredReports.map((r, i) => (
-                  <NavLink
-                    key={r.id}
-                    to={`/reports?rpt=${r.id}`}
-                    className={() => `msv-sublink ${loc.pathname === '/reports' && currentRptId === r.id ? 'active' : ''}`}
-                    title={`${r.title} (${r.code})`}
-                  >
-                    <NavIcon name={RPT_ICONS[i % RPT_ICONS.length]} size={18} />
-                    <span className="msv-sublink-text">{r.title}</span>
-                  </NavLink>
-                ))}
-              </div>
             )}
-          </nav>
-
-          <div className="msv-sidebar-foot">
-            <button type="button" onClick={() => { setConsentMsg(null); setConsentOpen(true); setMobileNavOpen(false) }}>
+            {hasExport && exportConfig?.onExportPdf && (
+              <button
+                type="button"
+                className="btn ghost xs no-print"
+                disabled={!!exportBusy}
+                onClick={() => handleExport('pdf')}
+                title={`In / Tải PDF · ${exportConfig?.title || breadcrumb.title}`}
+              >
+                <NavIcon name="printer" size={14} /> {exportBusy === 'pdf' ? 'Đang tạo...' : 'In / Tải PDF'}
+              </button>
+            )}
+            <NavLink to="/appointments" className="btn ghost xs">
+              <NavIcon name="calendar" size={14} /> Đặt hẹn
+            </NavLink>
+            <NavLink to="/repair-orders" className="btn ghost xs">
+              <NavIcon name="order" size={14} /> Lệnh SC
+            </NavLink>
+            <NavLink to="/inventory-stock" className="btn ghost xs">
+              <NavIcon name="warehouse" size={14} /> Kho PT
+            </NavLink>
+            <button type="button" className="btn ghost xs" onClick={() => { setConsentMsg(null); setConsentOpen(true) }}>
               Quyền riêng tư (NĐ 13)
             </button>
-            {session?.authenticated ? (
-              <button type="button" onClick={onLogout}>Đăng xuất</button>
-            ) : (
-              <button type="button" onClick={onStartSsoLogin}>MiniSSO</button>
-            )}
           </div>
-        </aside>
-
-        <div className="msv-main">
-          <div className="msv-subbar">
-            <div className="breadcrumb">
-              <span>{breadcrumb.group}</span>
-              <span>/</span>
-              <strong>{breadcrumb.title}</strong>
-            </div>
-            <div className="row">
-              {hasExport && exportConfig?.onExportExcel && (
-                <button
-                  type="button"
-                  className="btn ghost xs"
-                  disabled={!!exportBusy}
-                  onClick={() => handleExport('xlsx')}
-                  title={`Xuất Excel (.xlsx) · ${exportConfig?.title || breadcrumb.title}`}
-                >
-                  <NavIcon name="file" size={14} /> {exportBusy === 'xlsx' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}
-                </button>
-              )}
-              {hasExport && exportConfig?.onExportPdf && (
-                <button
-                  type="button"
-                  className="btn ghost xs"
-                  disabled={!!exportBusy}
-                  onClick={() => handleExport('pdf')}
-                  title={`In / Tải PDF · ${exportConfig?.title || breadcrumb.title}`}
-                >
-                  <NavIcon name="printer" size={14} /> {exportBusy === 'pdf' ? 'Đang tạo...' : 'In / Tải PDF'}
-                </button>
-              )}
-              <NavLink to="/appointments" className="btn ghost xs">
-                <NavIcon name="calendar" size={14} /> Đặt hẹn
-              </NavLink>
-              <NavLink to="/repair-orders" className="btn ghost xs">
-                <NavIcon name="order" size={14} /> Lệnh SC
-              </NavLink>
-              <NavLink to="/inventory-stock" className="btn ghost xs">
-                <NavIcon name="warehouse" size={14} /> Kho PT
-              </NavLink>
-            </div>
-          </div>
-
-          <main className="content-body">
-            <Flash msg={flashMsg} onClose={onClearFlash} />
-            <Outlet />
-          </main>
         </div>
-      </div>
+
+        <div className="content-body">
+          <Flash msg={flashMsg} onClose={onClearFlash} />
+          <Outlet />
+        </div>
+      </main>
 
       {sessionModalOpen && (
         <Modal
@@ -732,13 +498,6 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
     </div>
   )
 }
-
-const RPT_ICONS = ['order', 'chart', 'finance', 'layers', 'wrench', 'car', 'warehouse', 'users']
-const Chev = ({ open }) => (
-  <span className="msv-chev" aria-hidden="true">
-    {open ? <ChevronDown size={16} strokeWidth={1.85} /> : <ChevronRight size={16} strokeWidth={1.85} />}
-  </span>
-)
 
 export default function App() {
   const [session, setSession] = useState({
