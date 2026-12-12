@@ -36,10 +36,12 @@ import { CATALOG_REGISTRY } from './data/catalogRegistry'
 import { REPORTS_CATALOG } from './data/reportsCatalog'
 import DashboardPage from './pages/DashboardPage'
 import RepairOrdersPage from './pages/RepairOrdersPage'
+import RepairOrderDetailPage from './pages/RepairOrderDetailPage'
 import InventoryStockPage from './pages/InventoryStockPage'
 import AppointmentsPage from './pages/AppointmentsPage'
 import CustomersCarsPage from './pages/CustomersCarsPage'
 import WarrantyPage from './pages/WarrantyPage'
+import WarrantyDetailPage from './pages/WarrantyDetailPage'
 import GenericModulePage from './pages/GenericModulePage'
 import ReportsHubPage from './pages/ReportsHubPage'
 import WorkshopBiPage from './pages/WorkshopBiPage'
@@ -130,6 +132,8 @@ function matchLinkActive(loc, to) {
   const [p, q] = to.split('?')
   if (q) return loc.pathname === p && loc.search === `?${q}`
   if (p === '/') return loc.pathname === '/'
+  if (p === '/repair-orders' && loc.pathname.startsWith('/repair-orders/')) return true
+  if (p === '/warranty' && loc.pathname.startsWith('/warranty/')) return true
   return loc.pathname === p && (!loc.search || !OVERVIEW_TIERS.some(t => t.items.some(i => i.to === `${loc.pathname}${loc.search}`)))
 }
 
@@ -241,11 +245,15 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
     const p = loc.pathname
     if (p === '/') return { group: 'Tổng quan', title: 'Tổng quan xưởng & khoang sửa chữa' }
     if (p === '/repair-orders') return { group: 'Xưởng & Lệnh sửa chữa', title: 'Lệnh sửa chữa & Báo giá xưởng' }
+    if (p === '/repair-orders/new') return { group: 'Xưởng & Lệnh sửa chữa', title: 'Tạo Lệnh sửa chữa mới' }
+    if (p.startsWith('/repair-orders/')) return { group: 'Xưởng & Lệnh sửa chữa', title: `Chi tiết Lệnh SC #${p.replace('/repair-orders/', '')}` }
     if (p === '/appointments') return { group: 'Xưởng & Lệnh sửa chữa', title: 'Đặt hẹn dịch vụ' }
     if (p === '/customers-cars') return { group: 'Xưởng & Lệnh sửa chữa', title: 'Khách hàng & Xe' }
     if (p === '/inventory-stock') return { group: 'Kho phụ tùng & Bảo hành', title: 'Nhập/Xuất kho phụ tùng' }
     if (p === '/workshop-tablet-stock') return { group: 'Kho phụ tùng & Bảo hành', title: 'Phân công khoang & Tồn kho khả dụng' }
     if (p === '/warranty') return { group: 'Kho phụ tùng & Bảo hành', title: 'Báo cáo bảo hành' }
+    if (p === '/warranty/new') return { group: 'Kho phụ tùng & Bảo hành', title: 'Lập Báo cáo bảo hành mới' }
+    if (p.startsWith('/warranty/')) return { group: 'Kho phụ tùng & Bảo hành', title: `Chi tiết BCBH #${p.replace('/warranty/', '')}` }
     if (p === '/workshop-bi') return { group: 'Báo cáo', title: 'Thống kê công suất xưởng & hiệu suất kỹ thuật viên' }
     if (p === '/reports') {
       const sp = new URLSearchParams(loc.search)
@@ -870,11 +878,15 @@ export default function App() {
         >
           <Route path="/" element={<DashboardPage />} />
           <Route path="/repair-orders" element={<RepairOrdersPage />} />
+          <Route path="/repair-orders/new" element={<RepairOrderDetailPage />} />
+          <Route path="/repair-orders/:roId" element={<RepairOrderDetailPage />} />
           <Route path="/inventory-stock" element={<InventoryStockPage />} />
           <Route path="/workshop-tablet-stock" element={<WorkshopTabletStockPage />} />
           <Route path="/appointments" element={<AppointmentsPage />} />
           <Route path="/customers-cars" element={<CustomersCarsPage />} />
           <Route path="/warranty" element={<WarrantyPage />} />
+          <Route path="/warranty/new" element={<WarrantyDetailPage />} />
+          <Route path="/warranty/:rowId" element={<WarrantyDetailPage />} />
           <Route path="/workshop-bi" element={<WorkshopBiPage />} />
           <Route path="/reports" element={<ReportsHubPage />} />
           <Route path="/catalog/:moduleId" element={<GenericModulePage />} />

@@ -144,11 +144,11 @@ public sealed class CopilotAndConsentTests
         Assert.Equal("WorkshopCopilot", guestMeta.GetProperty("persona").GetProperty("botName").GetString());
         Assert.Contains("Guest", guestMeta.GetProperty("actorRoles").EnumerateArray().Select(x => x.GetString()));
 
-        // P0-2: Guest bị chặn tra cứu RO theo biển số (403)
+        // P0-2: Guest chưa đăng nhập bị chặn (401 Unauthorized) ở lớp bảo vệ Copilot
         var guestRoSearch = await host.Client.PostAsJsonAsync("/api/v1/copilot/chat", new { message = "Tra cứu RO biển số 30A-123.45" });
-        Assert.Equal(HttpStatusCode.Forbidden, guestRoSearch.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, guestRoSearch.StatusCode);
         var guestMutate = await host.Client.PostAsJsonAsync("/api/v1/copilot/chat", new { message = "Lập nháp RO mới cho xe 51G-678.90" });
-        Assert.Equal(HttpStatusCode.Forbidden, guestMutate.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, guestMutate.StatusCode);
 
         // Đăng nhập role hợp lệ (Cố vấn dịch vụ) cho bước đọc RO
         await host.Client.PostAsJsonAsync("/api/v1/auth/test-session", new TestSessionReq("cvdv-nam", "dealer"));

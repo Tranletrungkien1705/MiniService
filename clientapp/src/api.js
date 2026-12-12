@@ -118,6 +118,20 @@ function parseFileNameFromDisposition(header, fallback) {
   return fallback
 }
 
+export async function fetchExportBlob(path, params = {}) {
+  const query = params && typeof params === 'object' ? qs(params) : ''
+  const url = (path.startsWith('/api/') ? path : BASE + path) + query
+  lastApi.path = `GET ${url}`
+  const res = await fetch(url, { credentials: 'same-origin', headers: buildExportHeaders() })
+  if (!res.ok) {
+    const text = await res.text()
+    throw new Error(text || `Lỗi tải file (${res.status})`)
+  }
+  const blob = await res.blob()
+  const fileName = parseFileNameFromDisposition(res.headers.get('Content-Disposition'), 'document.pdf')
+  return { blob, fileName }
+}
+
 export async function downloadExportFile(path, paramsOrFallback = 'export', fallbackName = 'export') {
   let query = ''
   let fallback = fallbackName
@@ -265,11 +279,23 @@ export const api = {
   roReject: (id, b) => apiFetch(`/ser-ro/${id}/status/reject`, { method: 'POST', body: b }),
   roServiceItemsOk: (id, items) => apiFetch(`/ser-ro/${id}/service-items-status`, { method: 'POST', body: items }),
   roUpdateMaintance: (b) => apiFetch('/ser-ro/update-maintance', { method: 'POST', body: b }),
+  roUpdatePlanedDelivery: (b) => apiFetch('/ser-ro/update-planed-delivery', { method: 'POST', body: b }),
   roUpdateRoMeta: (b) => apiFetch('/ser-ro/update-ro', { method: 'POST', body: b }),
   roTimeline: (id) => apiFetch(`/ser-ro/${id}/workflow-timeline`).then(r => r.data),
   roIssueEInvoice: (id) => apiFetch(`/ros/${id}/einvoice`, { method: 'POST', body: {} }),
   roAttachments: (id) => apiFetch(`/ser-ro/${id}/attachments`).then(r => r.data || []),
   roUploadAttachments: (b) => apiFetch('/ser-ro/attachments/upload', { method: 'POST', body: b }),
+  roRemoveAttachment: (fileId) => apiFetch(`/ser-ro/attachments/${fileId}`, { method: 'DELETE' }),
+  roInsuranceAttachments: (id) => apiFetch(`/ser-ro/${id}/insurance-attachments`).then(r => r.data),
+  roCreateInsuranceAttachments: (b) => apiFetch('/ser-ro/insurance-attachments/create', { method: 'POST', body: b }),
+  roInvoice: (id) => apiFetch(`/ser-ro/${id}/invoice`).then(r => r.data),
+  roDebit: (id) => apiFetch(`/ser-ro/${id}/debit`).then(r => r.data),
+  roDebitCreate: (b) => apiFetch('/ser-ro/debit/create', { method: 'POST', body: b }),
+  roDebitUpdate: (b) => apiFetch('/ser-ro/debit/update', { method: 'PUT', body: b }),
+  roDebitDelete: (cusDebitId) => apiFetch(`/ser-ro/debit/${cusDebitId}`, { method: 'DELETE' }),
+  roMemberVoucher: (id, memberNo) => apiFetch(`/ser-ro/${id}/member-voucher` + qs({ memberNo })).then(r => r.data),
+  roMemberVoucherSave: (b) => apiFetch('/ser-ro/member-voucher/save', { method: 'POST', body: b }),
+  roForWarranty: (id) => apiFetch(`/ser-ro/${id}/warranty`).then(r => r.data),
 
   // Điều phối Khoang & Kỹ thuật viên (Ser_Cavity, Ser_Engineer, Ser_AssignmentWork)
   cavitiesAssignment: (dealerCode = '') => apiFetch('/ser-cavity/for-assignment-dl' + qs({ dealerCode })).then(extractList),
@@ -338,6 +364,7 @@ export const api = {
   warMeta: () => apiFetch('/ser-ro-warranty-report/meta').then(r => r.data),
   warSearch: (f) => apiFetch('/ser-ro-warranty-report/search-dl' + qs(f)).then(extractList),
   warGet: (id) => apiFetch(`/ser-ro-warranty-report/${id}`).then(r => r.data),
+  warGetByRo: (roId) => apiFetch(`/ser-ro-warranty-report/by-ro/${roId}`).then(r => r.data),
   warCreate: (b) => apiFetch('/ser-ro-warranty-report/create', { method: 'POST', body: b }),
   warUpdate: (b) => apiFetch('/ser-ro-warranty-report/update', { method: 'PUT', body: b }),
   warSentNpp: (b) => apiFetch('/ser-ro-warranty-report/sent-npp', { method: 'POST', body: b }),
