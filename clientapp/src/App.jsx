@@ -375,7 +375,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
               <Wrench size={18} strokeWidth={1.85} aria-hidden="true" />
             </div>
             <div className="msv-brand-copy">
-              <div className="msv-brand-name">Hyundai Service Pro</div>
+              <div className="msv-brand-name">VinaCore Service Pro</div>
               <div className="msv-brand-sub">Quản trị Xưởng Dịch vụ 3S</div>
             </div>
           </NavLink>
@@ -851,7 +851,7 @@ export default function App() {
     return (
       <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0f172a', padding: 20 }}>
         <div style={{ background: '#fff', borderRadius: 16, padding: 28, width: '100%', maxWidth: 440, textAlign: 'center', display: 'grid', gap: 14 }}>
-          <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800 }}>Hyundai Service Pro</h2>
+          <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800 }}>VinaCore Service Pro</h2>
           <p className="muted" style={{ margin: 0 }}>
             Đăng nhập tập trung MiniSSO chưa hoàn tất ({ssoError}). Vui lòng thử lại.
           </p>
