@@ -773,14 +773,14 @@ export default function App() {
     const params = new URLSearchParams(window.location.search)
     if (params.has('sso_error')) {
       params.delete('sso_error')
-      const clean = `${window.location.pathname}${params.toString() ? `?${params}` : ''}`
+      const clean = `${window.location.pathname}${params.toString() ? `?${params}` : ''}${window.location.hash}`
       window.history.replaceState({}, '', clean)
     }
     fetchSession()
   }, [fetchSession])
 
   const startSsoLogin = useCallback(() => {
-    const returnTo = `${window.location.pathname}${window.location.search}`
+    const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`
     const base = session?.ssoLoginUrl || '/api/auth/sso/login'
     window.location.assign(`${base}?returnTo=${encodeURIComponent(returnTo)}`)
   }, [session?.ssoLoginUrl])
@@ -798,14 +798,40 @@ export default function App() {
     else loggingOut.current = false
   }, [])
 
+  const ssoRetrying = Boolean(
+    ssoError &&
+      (() => {
+        try {
+          return sessionStorage.getItem('vc_sso_retried') !== '1'
+        } catch {
+          return false
+        }
+      })()
+  )
+
   // Mọi route SPA đều yêu cầu MiniSSO (không có route công khai)
   useEffect(() => {
-    if (session.checked && !session.authenticated && !ssoError && !loggingOut.current) {
-      startSsoLogin()
+    if (session.authenticated) {
+      try { sessionStorage.removeItem('vc_sso_retried') } catch {}
+      return
     }
+    if (!session.checked || loggingOut.current) return
+    if (!ssoError) {
+      startSsoLogin()
+      return
+    }
+    try {
+      if (sessionStorage.getItem('vc_sso_retried') !== '1') {
+        const t = setTimeout(() => {
+          try { sessionStorage.setItem('vc_sso_retried', '1') } catch {}
+          startSsoLogin()
+        }, 1200)
+        return () => clearTimeout(t)
+      }
+    } catch {}
   }, [session.checked, session.authenticated, ssoError, startSsoLogin])
 
-  if (!session.checked || (!session.authenticated && !ssoError)) {
+  if (!session.checked || (!session.authenticated && (!ssoError || ssoRetrying))) {
     return (
       <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0f172a', color: '#e2e8f0', padding: 20, textAlign: 'center', fontSize: 15, fontWeight: 600 }}>
         Đang đồng bộ phiên đăng nhập tập trung MiniSSO...
@@ -821,8 +847,7 @@ export default function App() {
           <p className="muted" style={{ margin: 0 }}>
             Đăng nhập tập trung MiniSSO chưa hoàn tất ({ssoError}). Vui lòng thử lại.
           </p>
-          <button type="button" className="btn" onClick={startSsoLogin}>Đăng nhập tập trung qua MiniSSO</button>
-          <a href={session.ssoRegisterUrl || '#'} target="_blank" rel="noreferrer">Đăng ký tài khoản mới</a>
+          <button type="button" className="btn" onClick={startSsoLogin}>Đăng nhập qua MiniSSO</button>
         </div>
       </div>
     )
