@@ -6,6 +6,14 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, getSession } from '../api'
 import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge, getPropCI } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui'
+import {
+  buildCatalogMediaSvgDataUrl,
+  loadLocalMediaBundle,
+  resolveSafeMediaThumb,
+  saveLocalMediaBundle,
+  splitMediaUrls,
+  uploadMediaFileToVault,
+} from '../utils/attachmentPreview'
 
 export default function InventoryStockPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -729,19 +737,38 @@ function PartsTab() {
       </div>
       <div className="table-wrap">
         <table>
-          <thead><tr><th>ID</th><th>Mã PT</th><th>Tên tiếng Việt</th><th>ĐVT</th><th className="right">Giá bán</th><th className="right">VAT%</th><th className="right">Tồn kho</th><th className="right">Định mức</th><th>TT</th><th>Thao tác</th></tr></thead>
+          <thead><tr><th style={{ width: 58 }}>Ảnh</th><th>ID</th><th>Mã PT</th><th>Tên tiếng Việt</th><th>ĐVT</th><th className="right">Giá bán</th><th className="right">VAT%</th><th className="right">Tồn kho</th><th className="right">Định mức</th><th>TT</th><th>Thao tác</th></tr></thead>
           <tbody>
-            {loading && <tr><td colSpan={10} className="center muted" style={{ padding: 18 }}>Đang tải...</td></tr>}
-            {!loading && rows.length === 0 && <tr><td colSpan={10} className="center muted" style={{ padding: 18 }}>Chưa có phụ tùng nào.</td></tr>}
-            {!loading && rows.map(p => (
+            {loading && <tr><td colSpan={11} className="center muted" style={{ padding: 18 }}>Đang tải...</td></tr>}
+            {!loading && rows.length === 0 && <tr><td colSpan={11} className="center muted" style={{ padding: 18 }}>Chưa có phụ tùng nào.</td></tr>}
+            {!loading && rows.map(p => {
+              const mediaSaved = loadLocalMediaBundle(`ser-mst-part:${p.partCode || p.partID}`)
+              const thumbSrc = resolveSafeMediaThumb(mediaSaved.images || p.imageUrl || '', {
+                title: p.vieName || p.engName || 'Phụ tùng',
+                code: p.partCode,
+                subtitle: p.model || p.location || 'Kho PT',
+                kind: 'part'
+              })
+              return (
               <tr key={p.partID} className="clickable" onDoubleClick={() => setModal({ mode: 'edit', data: { ...p, quantity: p.quantity ?? p.qty ?? 0 } })} title="Nhấp đúp để xem chi tiết">
+                <td>
+                  <img
+                    src={thumbSrc}
+                    alt={p.vieName || p.partCode}
+                    style={{ width: 44, height: 32, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border)', display: 'block', background: '#f8fafc' }}
+                    onError={(e) => {
+                      e.currentTarget.onerror = null
+                      e.currentTarget.src = buildCatalogMediaSvgDataUrl({ title: p.vieName || 'Phụ tùng', code: p.partCode, kind: 'part' })
+                    }}
+                  />
+                </td>
                 <td className="mono">{p.partID}</td><td className="mono"><b>{p.partCode}</b></td><td>{p.vieName}</td><td>{p.unit}</td>
                 <td className="right">{fmtMoney(p.price)}</td><td className="right">{p.vat}%</td>
                 <td className="right"><b>{p.quantity ?? p.qty ?? 0}</b></td><td className="right">{p.minQuantity ?? 0}</td>
                 <td><StatusBadge value={p.isActive} /></td>
                 <td><button className="btn ghost xs" onClick={e => { e.stopPropagation(); setModal({ mode: 'edit', data: { ...p, quantity: p.quantity ?? p.qty ?? 0 } }) }}>Chi tiết / Sửa</button></td>
               </tr>
-            ))}
+            )})}
           </tbody>
         </table>
       </div>
@@ -763,6 +790,27 @@ function PartFormModal({ mode, initial, onClose, onSaved }) {
   const [meta, setMeta] = useState({ partGroups: [], partTypes: [] })
   const [err, setErr] = useState('')
   const [saving, setSaving] = useState(false)
+  const [uploadBusy, setUploadBusy] = useState(false)
+  const [mediaBundle, setMediaBundle] = useState(() => loadLocalMediaBundle(`ser-mst-part:${initial?.partCode || initial?.partID || ''}`))
+
+  const handleUploadPartMedia = async (file) => {
+    if (!file) return
+    setUploadBusy(true); setErr('')
+    try {
+      const up = await uploadMediaFileToVault(file, `part-${f.partCode || 'new'}`)
+      setMediaBundle(prev => {
+        const next = { ...prev }
+        if (up.mediaType === 'video') next.videos = [...splitMediaUrls(prev.videos), up.url].join('\n')
+        else if (up.mediaType === 'pdf') next.pdfs = [...splitMediaUrls(prev.pdfs), up.url].join('\n')
+        else next.images = [...splitMediaUrls(prev.images), up.url].join('\n')
+        return next
+      })
+    } catch (ex) {
+      setErr(ex?.message || 'Tải tệp phụ tùng thất bại.')
+    } finally {
+      setUploadBusy(false)
+    }
+  }
 
   useEffect(() => {
     api.partMeta().then(m => {
@@ -800,9 +848,11 @@ function PartFormModal({ mode, initial, onClose, onSaved }) {
       }
       if (mode === 'edit') {
         await api.partUpdate(payload)
+        saveLocalMediaBundle(`ser-mst-part:${f.partCode.trim()}`, mediaBundle)
         onSaved(`Đã cập nhật phụ tùng ${f.partCode} thành công!`)
       } else {
         await api.partCreate(payload)
+        saveLocalMediaBundle(`ser-mst-part:${f.partCode.trim()}`, mediaBundle)
         onSaved(`Đã thêm phụ tùng ${f.partCode} thành công!`)
       }
     } catch (ex) { setErr(ex.message) }
@@ -846,6 +896,39 @@ function PartFormModal({ mode, initial, onClose, onSaved }) {
               <option value="1">Đang sử dụng</option>
               <option value="0">Ngưng sử dụng</option>
             </select>
+          </div>
+        </div>
+        <div style={{ marginTop: 12, padding: 12, border: '1px solid var(--border)', borderRadius: 10, background: 'var(--surface-subtle, #f8fafc)' }}>
+          <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
+            <strong style={{ fontSize: 13 }}>Ảnh / Video hướng dẫn / Catalog PDF Phụ tùng</strong>
+            <label className="btn ghost xs" style={{ cursor: 'pointer', margin: 0 }}>
+              {uploadBusy ? 'Đang tải...' : '+ Tải tệp Ảnh / Video / PDF'}
+              <input
+                type="file"
+                accept="image/*,video/mp4,video/webm,application/pdf"
+                style={{ display: 'none' }}
+                disabled={uploadBusy}
+                onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) handleUploadPartMedia(file) }}
+              />
+            </label>
+          </div>
+          <div className="form-grid" style={{ marginBottom: 10 }}>
+            <div><label>URL Ảnh phụ tùng</label><textarea rows={2} value={mediaBundle.images} onChange={e => setMediaBundle({ ...mediaBundle, images: e.target.value })} placeholder="https://... hoặc data:image/..." /></div>
+            <div><label>URL Video kỹ thuật</label><textarea rows={2} value={mediaBundle.videos} onChange={e => setMediaBundle({ ...mediaBundle, videos: e.target.value })} placeholder="https://...mp4" /></div>
+            <div><label>URL Tài liệu PDF</label><textarea rows={2} value={mediaBundle.pdfs} onChange={e => setMediaBundle({ ...mediaBundle, pdfs: e.target.value })} placeholder="https://...pdf" /></div>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-start' }}>
+            <img
+              src={resolveSafeMediaThumb(mediaBundle.images, { title: f.vieName || 'Phụ tùng', code: f.partCode, kind: 'part' })}
+              alt={f.vieName || f.partCode || 'Phụ tùng'}
+              style={{ width: 92, height: 62, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border)', background: '#fff' }}
+            />
+            {splitMediaUrls(mediaBundle.videos).map((v, i) => (
+              <video key={i} src={v} controls preload="metadata" style={{ width: 210, maxHeight: 120, borderRadius: 8, border: '1px solid var(--border)' }} />
+            ))}
+            {splitMediaUrls(mediaBundle.pdfs).map((p, i) => (
+              <a key={i} href={p} target="_blank" rel="noreferrer" className="btn ghost xs">📄 Catalog PDF #{i + 1}</a>
+            ))}
           </div>
         </div>
       </form>

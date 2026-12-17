@@ -7,6 +7,68 @@ import { api, exportTablePdf, exportTableXlsx } from '../api'
 import { CATALOG_REGISTRY } from '../data/catalogRegistry'
 import { Flash, Modal, Pager, PickerField, StatusBadge, getPropCI } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui'
+import {
+  buildCatalogMediaSvgDataUrl,
+  classifyMediaUrl,
+  loadLocalMediaBundle,
+  resolveSafeMediaThumb,
+  saveLocalMediaBundle,
+  splitMediaUrls,
+  uploadMediaFileToVault,
+} from '../utils/attachmentPreview'
+
+function detectMediaModule(mod) {
+  if (!mod) return false
+  if (mod.mediaEnabled) return true
+  const id = String(mod.id || '').toLowerCase()
+  if (/part|model|video|file|bulletin|library|image|car/.test(id)) return true
+  return (mod.fields || []).some(f => /filepath|fileurl|avatar|image|video|attachment/i.test(f.name))
+}
+
+function getRowMediaScope(mod, row, rowKey = '') {
+  const k = rowKey || getPropCI(row, mod?.keyParam) || getPropCI(row, 'partCode') || getPropCI(row, 'modelCode') || getPropCI(row, 'fileId') || ''
+  return k ? `${mod?.id || 'mod'}:${String(k)}` : ''
+}
+
+function extractRowMedia(mod, row, rowKey = '') {
+  const scope = getRowMediaScope(mod, row, rowKey)
+  const saved = loadLocalMediaBundle(scope)
+  const rawImgCandidates = [
+    getPropCI(row, 'fileFullPathAvatar'),
+    getPropCI(row, 'filePathAvatar'),
+    getPropCI(row, 'imageUrl'),
+    getPropCI(row, 'filePath'),
+    getPropCI(row, 'fileUrlLocal'),
+    getPropCI(row, 'fileUrlFS'),
+    getPropCI(row, 'fileAttachmentBase64'),
+  ].filter(Boolean)
+  const rawVideoCandidates = [
+    getPropCI(row, 'filePathVideo'),
+    getPropCI(row, 'videoUrl'),
+  ].filter(Boolean)
+
+  const imgs = [...splitMediaUrls(saved.images)]
+  const vids = [...splitMediaUrls(saved.videos)]
+  const pdfs = [...splitMediaUrls(saved.pdfs)]
+
+  for (const cand of [...rawImgCandidates, ...rawVideoCandidates]) {
+    for (const u of splitMediaUrls(cand)) {
+      const kind = classifyMediaUrl(u)
+      if (kind === 'video' && !vids.includes(u)) vids.push(u)
+      else if (kind === 'pdf' && !pdfs.includes(u)) pdfs.push(u)
+      else if (kind === 'image' && !imgs.includes(u)) imgs.push(u)
+    }
+  }
+  const title = getPropCI(row, 'vieName') || getPropCI(row, 'modelName') || getPropCI(row, 'fileFullName') || getPropCI(row, 'filePathVideoName') || getPropCI(row, 'productName') || mod?.title || 'MiniService'
+  const code = rowKey || getPropCI(row, 'partCode') || getPropCI(row, 'modelCode') || getPropCI(row, 'fileId') || mod?.code || ''
+  const thumbSrc = resolveSafeMediaThumb(imgs[0] || '', {
+    title,
+    code,
+    subtitle: mod?.title || '',
+    kind: mod?.mediaKind || (vids.length ? 'video' : pdfs.length ? 'file' : 'part')
+  })
+  return { scope, imgs, vids, pdfs, thumbSrc, title, code }
+}
 
 function detectPickerType(fieldName = '') {
   const n = fieldName.toLowerCase()
@@ -63,6 +125,9 @@ export default function GenericModulePage() {
   }
 
   useEffect(() => { load(page, filters, pageSize) }, [mod?.id, page, pageSize])
+
+  const isMediaModule = useMemo(() => detectMediaModule(mod), [mod])
+  const [mediaVersion, setMediaVersion] = useState(0)
 
   const cols = useMemo(() => {
     if (rows.length > 0) {
@@ -185,15 +250,32 @@ export default function GenericModulePage() {
         <table>
           <thead>
             <tr>
+              {isMediaModule && <th style={{ width: 62 }}>Ảnh</th>}
               {cols.map(c => <th key={c}>{getColLabel(c)}</th>)}
               {(canEdit || canDelete || mod.actions.length > 0) && <th>Thao tác</th>}
             </tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={cols.length + 1} className="center muted" style={{ padding: 20 }}>Đang tải...</td></tr>}
-            {!loading && rows.length === 0 && <tr><td colSpan={cols.length + 1} className="center muted" style={{ padding: 20 }}>Chưa có dữ liệu.</td></tr>}
-            {!loading && rows.map((row, idx) => (
-              <tr key={getRowKey(row) + '_' + idx} className="clickable" onDoubleClick={() => setDetailRow(row)} title="Nhấp đúp để xem chi tiết">
+            {loading && <tr><td colSpan={cols.length + (isMediaModule ? 2 : 1)} className="center muted" style={{ padding: 20 }}>Đang tải...</td></tr>}
+            {!loading && rows.length === 0 && <tr><td colSpan={cols.length + (isMediaModule ? 2 : 1)} className="center muted" style={{ padding: 20 }}>Chưa có dữ liệu.</td></tr>}
+            {!loading && rows.map((row, idx) => {
+              const rKey = getRowKey(row)
+              const mediaInfo = isMediaModule ? extractRowMedia(mod, row, rKey) : null
+              return (
+              <tr key={rKey + '_' + idx} className="clickable" onDoubleClick={() => setDetailRow(row)} title="Nhấp đúp để xem chi tiết">
+                {isMediaModule && (
+                  <td>
+                    <img
+                      src={mediaInfo.thumbSrc}
+                      alt={mediaInfo.title}
+                      style={{ width: 48, height: 34, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border)', display: 'block', background: '#f8fafc' }}
+                      onError={(e) => {
+                        e.currentTarget.onerror = null
+                        e.currentTarget.src = buildCatalogMediaSvgDataUrl({ title: mediaInfo.title, code: mediaInfo.code, kind: mod?.mediaKind || 'part' })
+                      }}
+                    />
+                  </td>
+                )}
                 {cols.map(c => {
                   const val = row[c]
                   if (c.toLowerCase().includes('status') || c.toLowerCase() === 'flagactive' || c.toLowerCase() === 'isactive') {
@@ -205,7 +287,7 @@ export default function GenericModulePage() {
                   <td>
                     <div className="row" style={{ flexWrap: 'wrap', gap: 4 }} onClick={e => e.stopPropagation()}>
                       {canEdit && (
-                        <button className="btn ghost xs" onClick={() => setEditModal({ mode: 'edit', row, key: getRowKey(row) })}>Sửa</button>
+                        <button className="btn ghost xs" onClick={() => setEditModal({ mode: 'edit', row, key: rKey })}>Sửa</button>
                       )}
                       {mod.actions.map(act => (
                         <button key={act.sub} className="btn success xs" onClick={() => doAction(row, act)}>{act.label}</button>
@@ -217,7 +299,7 @@ export default function GenericModulePage() {
                   </td>
                 )}
               </tr>
-            ))}
+            )})}
           </tbody>
         </table>
       </div>
@@ -265,6 +347,12 @@ export default function GenericModulePage() {
                 )
               })}
           </div>
+          <InlineMediaPanel
+            mod={mod}
+            row={detailRow}
+            rowKey={getRowKey(detailRow)}
+            onUpdated={() => setMediaVersion(v => v + 1)}
+          />
         </Modal>
       )}
 
@@ -293,6 +381,40 @@ function GenericEditModal({ mod, mode, initialRow, editKey, onClose, onSaved }) 
   })
   const [err, setErr] = useState('')
   const [saving, setSaving] = useState(false)
+  const initialMedia = useMemo(() => extractRowMedia(mod, initialRow, editKey), [mod, initialRow, editKey])
+  const [mediaBundle, setMediaBundle] = useState(() => ({
+    images: initialMedia.imgs.join('\n'),
+    videos: initialMedia.vids.join('\n'),
+    pdfs: initialMedia.pdfs.join('\n'),
+  }))
+  const [uploadBusy, setUploadBusy] = useState(false)
+
+  const handleUploadMedia = async (file) => {
+    if (!file) return
+    setUploadBusy(true); setErr('')
+    try {
+      const up = await uploadMediaFileToVault(file, `${mod.code || 'catalog'}-${editKey || 'new'}`)
+      setMediaBundle(prev => {
+        const next = { ...prev }
+        if (up.mediaType === 'video') next.videos = [...splitMediaUrls(prev.videos), up.url].join('\n')
+        else if (up.mediaType === 'pdf') next.pdfs = [...splitMediaUrls(prev.pdfs), up.url].join('\n')
+        else next.images = [...splitMediaUrls(prev.images), up.url].join('\n')
+        return next
+      })
+      if (up.mediaType === 'video' && form.filePathVideo !== undefined) setForm(p => ({ ...p, filePathVideo: up.url }))
+      else if (up.mediaType === 'image') {
+        if (form.filePathAvatar !== undefined) setForm(p => ({ ...p, filePathAvatar: up.url }))
+        else if (form.filePath !== undefined) setForm(p => ({ ...p, filePath: up.url }))
+        else if (form.fileUrlLocal !== undefined) setForm(p => ({ ...p, fileUrlLocal: up.url }))
+      } else if (up.mediaType === 'pdf' && form.fileUrlLocal !== undefined) {
+        setForm(p => ({ ...p, fileUrlLocal: up.url }))
+      }
+    } catch (ex) {
+      setErr(ex?.message || 'Tải tệp media thất bại.')
+    } finally {
+      setUploadBusy(false)
+    }
+  }
 
   const submit = async (e) => {
     e.preventDefault(); setErr(''); setSaving(true)
@@ -322,9 +444,11 @@ function GenericEditModal({ mod, mode, initialRow, editKey, onClose, onSaved }) 
       }
       if (mode === 'create') {
         await api.createUrl(mod.createPath, payload)
+        saveLocalMediaBundle(getRowMediaScope(mod, inner, editKey), mediaBundle)
         onSaved(`Đã thêm mới ${mod.code} thành công!`)
       } else {
         await api.updateUrl(mod.updatePath, mod.updateMethod, payload)
+        saveLocalMediaBundle(getRowMediaScope(mod, inner, editKey), mediaBundle)
         onSaved(`Đã cập nhật ${mod.code} (${editKey}) thành công!`)
       }
     } catch (ex) { setErr(ex.message) }
@@ -388,7 +512,138 @@ function GenericEditModal({ mod, mode, initialRow, editKey, onClose, onSaved }) 
             )
           })}
         </div>
+        <InlineMediaFieldsBlock
+          title={initialMedia.title}
+          code={editKey || initialMedia.code}
+          mediaKind={mod?.mediaKind || 'part'}
+          bundle={mediaBundle}
+          onChange={setMediaBundle}
+          onUploadFile={handleUploadMedia}
+          uploadBusy={uploadBusy}
+        />
       </form>
     </Modal>
+  )
+}
+
+function InlineMediaFieldsBlock({ title, code, mediaKind, bundle, onChange, onUploadFile, uploadBusy }) {
+  const imgs = splitMediaUrls(bundle.images)
+  const vids = splitMediaUrls(bundle.videos)
+  const pdfs = splitMediaUrls(bundle.pdfs)
+  const thumb = resolveSafeMediaThumb(imgs[0] || '', { title, code, kind: mediaKind })
+
+  return (
+    <div style={{ marginTop: 14, padding: 12, border: '1px solid var(--border)', borderRadius: 10, background: 'var(--surface-subtle, #f8fafc)' }}>
+      <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
+        <strong style={{ fontSize: 13 }}>Tư liệu Ảnh / Video / PDF đính kèm</strong>
+        <label className="btn ghost xs" style={{ cursor: 'pointer', margin: 0 }}>
+          {uploadBusy ? 'Đang tải...' : '+ Tải tệp Ảnh / Video / PDF'}
+          <input
+            type="file"
+            accept="image/*,video/mp4,video/webm,application/pdf"
+            style={{ display: 'none' }}
+            disabled={uploadBusy}
+            onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onUploadFile?.(f) }}
+          />
+        </label>
+      </div>
+      <div className="form-grid" style={{ marginBottom: 10 }}>
+        <div>
+          <label>URL Ảnh (mỗi dòng 1 URL)</label>
+          <textarea rows={2} value={bundle.images} onChange={e => onChange({ ...bundle, images: e.target.value })} placeholder="https://... hoặc data:image/..." />
+        </div>
+        <div>
+          <label>URL Video (MP4 / WebM)</label>
+          <textarea rows={2} value={bundle.videos} onChange={e => onChange({ ...bundle, videos: e.target.value })} placeholder="https://...mp4 hoặc /api/v1/vina-media/file/..." />
+        </div>
+        <div>
+          <label>URL Tài liệu PDF</label>
+          <textarea rows={2} value={bundle.pdfs} onChange={e => onChange({ ...bundle, pdfs: e.target.value })} placeholder="https://...pdf hoặc /api/v1/vina-media/file/..." />
+        </div>
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-start' }}>
+        <img
+          src={thumb}
+          alt={title || 'Ảnh đại diện'}
+          style={{ width: 96, height: 64, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border)', background: '#fff' }}
+          onError={(e) => {
+            e.currentTarget.onerror = null
+            e.currentTarget.src = buildCatalogMediaSvgDataUrl({ title, code, kind: mediaKind })
+          }}
+        />
+        {imgs.slice(1, 5).map((u, idx) => (
+          <img
+            key={idx}
+            src={resolveSafeMediaThumb(u, { title, code, kind: mediaKind })}
+            alt={`${title || 'Ảnh'} ${idx + 2}`}
+            style={{ width: 96, height: 64, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border)', background: '#fff' }}
+          />
+        ))}
+        {vids.map((v, idx) => (
+          <video key={idx} src={v} controls preload="metadata" style={{ width: 220, maxHeight: 130, borderRadius: 8, border: '1px solid var(--border)', background: '#0f172a' }} />
+        ))}
+        {pdfs.map((p, idx) => (
+          <a key={idx} href={p} target="_blank" rel="noreferrer" className="btn ghost xs">
+            📄 PDF #{idx + 1}
+          </a>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function InlineMediaPanel({ mod, row, rowKey, onUpdated }) {
+  const initial = useMemo(() => extractRowMedia(mod, row, rowKey), [mod, row, rowKey])
+  const [bundle, setBundle] = useState(() => ({
+    images: initial.imgs.join('\n'),
+    videos: initial.vids.join('\n'),
+    pdfs: initial.pdfs.join('\n'),
+  }))
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+
+  useEffect(() => {
+    setBundle({
+      images: initial.imgs.join('\n'),
+      videos: initial.vids.join('\n'),
+      pdfs: initial.pdfs.join('\n'),
+    })
+  }, [initial.scope])
+
+  const persist = (next) => {
+    setBundle(next)
+    saveLocalMediaBundle(initial.scope, next)
+    onUpdated?.()
+  }
+
+  const handleUpload = async (file) => {
+    setBusy(true); setErr('')
+    try {
+      const up = await uploadMediaFileToVault(file, `${mod?.code || 'mod'}-${rowKey}`)
+      const next = { ...bundle }
+      if (up.mediaType === 'video') next.videos = [...splitMediaUrls(bundle.videos), up.url].join('\n')
+      else if (up.mediaType === 'pdf') next.pdfs = [...splitMediaUrls(bundle.pdfs), up.url].join('\n')
+      else next.images = [...splitMediaUrls(bundle.images), up.url].join('\n')
+      persist(next)
+    } catch (ex) {
+      setErr(ex?.message || 'Không tải được tệp.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div>
+      {err && <Flash msg={{ ok: false, text: err }} onClose={() => setErr('')} />}
+      <InlineMediaFieldsBlock
+        title={initial.title}
+        code={initial.code}
+        mediaKind={mod?.mediaKind || 'part'}
+        bundle={bundle}
+        onChange={persist}
+        onUploadFile={handleUpload}
+        uploadBusy={busy}
+      />
+    </div>
   )
 }
