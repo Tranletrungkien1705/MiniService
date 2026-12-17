@@ -131,7 +131,7 @@ public class SerSupplierPaymentService(AppDbContext db) : ISerSupplierPaymentSer
         var q = BuildQuery(supplierPaymentNo, supplierId, status, createFrom, createTo, paymentFrom, paymentTo, partCode);
         var total = await q.CountAsync();
         var items = await q.OrderByDescending(x => x.Id).Include(x => x.Details)
-            .Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+            .Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
 
         var dataList = items.Select(p => (object)new
         {
@@ -428,7 +428,7 @@ public class SerSupplierPaymentService(AppDbContext db) : ISerSupplierPaymentSer
 
     public async Task<string> BuildExportCsvAsync(string? supplierPaymentNo, string? supplierId, string? status, DateTime? createFrom, DateTime? createTo, DateTime? paymentFrom = null, DateTime? paymentTo = null, string? partCode = null)
     {
-        var list = await BuildQuery(supplierPaymentNo, supplierId, status, createFrom, createTo, paymentFrom, paymentTo, partCode).OrderByDescending(x => x.Id).ToListAsync();
+        var list = await BuildQuery(supplierPaymentNo, supplierId, status, createFrom, createTo, paymentFrom, paymentTo, partCode).OrderByDescending(x => x.Id).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("SupplierPaymentNo,SupplierID,SupplierName,CreateDTime,PaymentDTime,SupplierPaymentStatusName,Description,CreateBy,LogLUBy");
         foreach (var p in list)

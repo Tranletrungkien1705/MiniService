@@ -68,7 +68,7 @@ public class MstOrderComplainTypeService(AppDbContext db) : IMstOrderComplainTyp
         var total = await q.CountAsync();
         var rows = await q.OrderBy(x => x.OrderComplainType)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pageCount);
@@ -137,7 +137,7 @@ public class MstOrderComplainTypeService(AppDbContext db) : IMstOrderComplainTyp
         var rows = await BuildFilteredQuery(orderComplainType, orderComplainTypeName, flagActive)
             .OrderBy(x => x.OrderComplainType)
             .Take(5000)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("OrderComplainType,OrderComplainTypeName,FlagActive,LogLUDTime,LogLUBy");
         foreach (var x in rows)

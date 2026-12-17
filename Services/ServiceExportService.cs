@@ -323,7 +323,7 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
                 (r.Customer != null && r.Customer.Name.ToLower().Contains(cn)));
         }
 
-        var ros = await roQuery.OrderByDescending(r => r.Id).Take(MaxRows).ToListAsync(ct);
+        var ros = await roQuery.OrderByDescending(r => r.Id).Take(MaxRows).AsNoTracking().ToListAsync(ct);
 
         var warQuery = db.SerROWarrantyReports.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(dealerCode))

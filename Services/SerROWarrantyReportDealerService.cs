@@ -352,7 +352,7 @@ public class SerROWarrantyReportDealerService(AppDbContext db) : ISerROWarrantyR
                     l.FlagPTC,
                     l.Note
                 })
-            }).ToListAsync();
+            }).AsNoTracking().ToListAsync();
 
         return new
         {
@@ -447,7 +447,7 @@ public class SerROWarrantyReportDealerService(AppDbContext db) : ISerROWarrantyR
             rowTypeCode, rowTypeDtlCode, isPending, isSent, isConfirmed, isHtcRevert, isAccept, isReject);
 
         var count = await q.CountAsync();
-        var items = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pageCount = count == 0 ? 0 : (count % pageSize == 0 ? count / pageSize : count / pageSize + 1);
         return new SerPagedData<object>(items.Select(x => ProjectReport(x, false)).ToList(), pageIndex, pageSize, count, pageCount);
     }
@@ -1438,7 +1438,7 @@ public class SerROWarrantyReportDealerService(AppDbContext db) : ISerROWarrantyR
     {
         var q = await BuildSearchQueryAsync(dealerCode, frameNo, plateNo, createdDateFrom, createdDateTo,
             rowTypeCode, rowTypeDtlCode, isPending, isSent, isConfirmed, isHtcRevert, isAccept, isReject);
-        var items = await q.OrderByDescending(x => x.Id).ToListAsync();
+        var items = await q.OrderByDescending(x => x.Id).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("ROWID,ROWNO,DEALERCODE,ROID,RONO,FRAMENO,PLATENO,CUSNAME,ROWTYPECODE,ROWTYPEDTLCODE,ERRORCODEPN,ERRORCODECD,WARRANTYSTATUS,TOTALAMOUNT,CREATEDDATE");
         foreach (var r in items)

@@ -45,7 +45,7 @@ public class MstCompartmentService(AppDbContext db) : IMstCompartmentService
         var total = await q.CountAsync();
         var rows = await q.OrderBy(x => x.CompartmentCode)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var items = rows.Select(x => (object)new
         {
@@ -104,7 +104,7 @@ public class MstCompartmentService(AppDbContext db) : IMstCompartmentService
 
     public async Task<string> BuildExportCsvAsync(string? keyWord, string? flagActive)
     {
-        var rows = await BuildQuery(keyWord, flagActive).OrderBy(x => x.CompartmentCode).ToListAsync();
+        var rows = await BuildQuery(keyWord, flagActive).OrderBy(x => x.CompartmentCode).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("CompartmentCode,CompartmentName,FlagActive,LogLUDateTime,LogLUBy");
         foreach (var r in rows)

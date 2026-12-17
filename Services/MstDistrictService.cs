@@ -73,7 +73,7 @@ public class MstDistrictService(AppDbContext db) : IMstDistrictService
             q = q.Where(x => x.CreatedBy != null && EF.Functions.Like(x.CreatedBy, pat));
         }
 
-        var rowsAll = await q.OrderBy(x => x.ProvinceCode).ThenBy(x => x.DistrictCode).ToListAsync();
+        var rowsAll = await q.OrderBy(x => x.ProvinceCode).ThenBy(x => x.DistrictCode).AsNoTracking().ToListAsync();
         if (!string.IsNullOrWhiteSpace(createdDate))
         {
             var cd = createdDate.Trim();

@@ -116,7 +116,7 @@ public class SerCampaignMarketingService(AppDbContext db) : ISerCampaignMarketin
         if (effTo.HasValue) q = q.Where(x => x.EffDateEnd == null || x.EffDateEnd <= effTo.Value.Date.AddDays(1).AddSeconds(-1));
 
         var total = await q.CountAsync();
-        var items = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(items.Select(x => ProjectHeader(x, false)).ToList(), pageIndex, pageSize, total, pageCount);
     }

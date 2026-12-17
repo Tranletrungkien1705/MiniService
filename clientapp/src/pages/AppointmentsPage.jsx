@@ -295,6 +295,9 @@ function AppointmentCreateModal({ meta, defaultDealer, onClose, onSaved }) {
             <select value={f.appTypeCode} onChange={e => setF({ ...f, appTypeCode: e.target.value })}>
               {(meta.appTypes || []).map(t => <option key={t.appTypeCode} value={t.appTypeCode}>{t.appTypeName}</option>)}
               {(!meta.appTypes || meta.appTypes.length === 0) && <option value="BD">Bảo dưỡng</option>}
+              {meta.appTypes && meta.appTypes.length > 0 && f.appTypeCode && !meta.appTypes.some(t => t.appTypeCode === f.appTypeCode) && (
+                <option value={f.appTypeCode}>{f.appTypeCode}</option>
+              )}
             </select>
           </div>
           <div><label>Ngày hẹn *</label><input type="date" required value={f.appDateTimeFrom} onChange={e => setF({ ...f, appDateTimeFrom: e.target.value })} /></div>

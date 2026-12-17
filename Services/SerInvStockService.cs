@@ -100,7 +100,7 @@ public class SerInvStockService(AppDbContext db) : ISerInvStockService
         if (pageIndex < 0) pageIndex = 0;
         var total = await q.CountAsync();
         var rows = await q.OrderBy(x => x.StockNo).ThenBy(x => x.DealerCode)
-            .Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+            .Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pageCount);
     }
@@ -351,7 +351,7 @@ public class SerInvStockService(AppDbContext db) : ISerInvStockService
     public async Task<byte[]> ExportCsvAsync(string? stockNo, string? dealerCode, string? stockName, string? address, string? isActive, bool dealerExact)
     {
         var list = await BuildQuery(stockNo, dealerCode, dealerExact, stockName, address, isActive)
-            .OrderBy(x => x.StockNo).ThenBy(x => x.DealerCode).ToListAsync();
+            .OrderBy(x => x.StockNo).ThenBy(x => x.DealerCode).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("StockNo,DealerCode,StockName,Address,Contact,Telephone,Mobi,Email,Manager,IsActive");
         foreach (var x in list)

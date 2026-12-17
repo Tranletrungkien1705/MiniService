@@ -77,7 +77,7 @@ public class MstBOMService(AppDbContext db) : IMstBOMService
         var rows = await q.OrderBy(x => x.BOMCode)
             .Include(x => x.Details)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var items = rows.Select(b => (object)new
         {
@@ -293,7 +293,7 @@ public class MstBOMService(AppDbContext db) : IMstBOMService
         var rows = await BuildQuery(bomCode, bomDesc, flagActive)
             .Include(x => x.Details)
             .OrderBy(x => x.BOMCode)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var sb = new StringBuilder();
         sb.AppendLine("BOMCode,BOMDesc,FlagActive,Remark,PartCode,PartName,Unit,QtyMin");

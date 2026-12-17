@@ -74,7 +74,7 @@ public class DlrPDIRequestService(AppDbContext db) : IDlrPDIRequestService
         var total = await q.CountAsync();
         var rows = await q.OrderByDescending(x => x.Id)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var items = rows.Select(x => (object)new
         {
@@ -221,7 +221,7 @@ public class DlrPDIRequestService(AppDbContext db) : IDlrPDIRequestService
             .Include(x => x.Details)
             .OrderByDescending(x => x.Id)
             .Take(200)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var sb = new StringBuilder();
         sb.AppendLine("DealerCode,DlrPDIReqNo,CreatedDate,ApprovedDate,DlrPDIReqStatus,FlagAccessory,VinTotal,VinFTotal,VIN,CVModelCode,MCMModelName,DlrContractNo,DDCFullName,RONo,ROStatus");

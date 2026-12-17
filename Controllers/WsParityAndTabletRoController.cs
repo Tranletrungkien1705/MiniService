@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MiniService.Data;
@@ -34,6 +35,7 @@ public class TabletRoStatusReq
 /// 1. 3 Missing ASMX WebMethods (/api/v1/ws-parity/*)
 /// 2. 11 Workshop Tablet RO Endpoints (/api/v1/tablet-ro/*)
 /// </summary>
+[Authorize]
 [ApiController]
 [Produces("application/json")]
 public class WsParityAndTabletRoController(IServiceWsParityService svc, AppDbContext db) : SerWave14ControllerBase

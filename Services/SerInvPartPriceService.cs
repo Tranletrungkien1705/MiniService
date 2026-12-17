@@ -118,7 +118,7 @@ public class SerInvPartPriceService(AppDbContext db) : ISerInvPartPriceService
         if (pageIndex < 0) pageIndex = 0;
         var total = await q.CountAsync();
         var rows = await q.OrderBy(x => x.PartCode).ThenByDescending(x => x.DateEffect)
-            .Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+            .Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var partIds = rows.Select(r => r.PartID).Distinct().ToList();
         var partMap = await db.Parts.AsNoTracking().Where(p => partIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
         var items = rows.Select(r => Project(r, partMap.GetValueOrDefault(r.PartID))).ToList();
@@ -369,7 +369,7 @@ public class SerInvPartPriceService(AppDbContext db) : ISerInvPartPriceService
     public async Task<byte[]> ExportCsvAsync(string? partCode, string? vieName, string? dealerCode, DateTime? dateEffectFrom, DateTime? dateEffectTo, string? isActive, bool dealerExact)
     {
         var list = await BuildQuery(partCode, vieName, dealerCode, dealerExact, dateEffectFrom, dateEffectTo, isActive)
-            .OrderBy(x => x.PartCode).ThenByDescending(x => x.DateEffect).ToListAsync();
+            .OrderBy(x => x.PartCode).ThenByDescending(x => x.DateEffect).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("PartPriceID,DealerCode,PartCode,VieName,Price,DateEffect,FlagInTST,IsActive,Remark");
         foreach (var x in list)

@@ -150,7 +150,7 @@ public partial class ReqPartPriceService(AppDbContext db) : IReqPartPriceService
         var total = await q.CountAsync();
         var rows = await q.OrderByDescending(x => x.Id)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(rows.Select(ProjectHeader).ToList(), pageIndex, pageSize, total, pageCount);
@@ -398,7 +398,7 @@ public partial class ReqPartPriceService(AppDbContext db) : IReqPartPriceService
     public async Task<string> BuildExportCsvAsync(string? reqPartPriceNo, DateTime? createFrom, DateTime? createTo, string? dmsStatus, string? tstStatus, string? dmsPartCode, string? dealerCode, bool isWh = false)
     {
         var headers = await BuildSearchQuery(reqPartPriceNo, createFrom, createTo, dmsStatus, tstStatus, dmsPartCode, dealerCode)
-            .OrderByDescending(x => x.Id).Take(2000).ToListAsync();
+            .OrderByDescending(x => x.Id).Take(2000).AsNoTracking().ToListAsync();
 
         var sb = new StringBuilder();
         sb.AppendLine("ReqPartPriceNo,TSTReqPartPriceID,CreateDTime,CreateBy,DMSReqPartPriceStatusName,TSTReqPartPriceStatusName,Description,TSTSentDate,DMSPartCode,VieName,VINCode,DeliveryFormName,Remark");

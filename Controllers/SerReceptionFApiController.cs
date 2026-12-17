@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniService.Services;
 
@@ -7,6 +8,7 @@ namespace MiniService.Controllers;
 /// Port 1:1 SerReceptionFController.cs (8 actions + CreateDL) — Phiếu tiếp nhận / giao xe (Ser_ReceptionF).
 /// Nguồn canonical: 2023.H.CarServices/13.ClientGate/V10/idn.CarSv/idn.CarService.WebAPI/Controllers/SerReceptionFController.cs
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/v1/ser-reception-f")]
 [Produces("application/json")]

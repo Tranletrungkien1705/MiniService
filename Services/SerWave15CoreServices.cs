@@ -366,7 +366,7 @@ public class SerInvStockOutOrderServiceService(AppDbContext db) : ISerInvStockOu
                 x.CreatedDate,
                 x.CreatedBy,
                 IsWh = isWh
-            }).ToListAsync();
+            }).AsNoTracking().ToListAsync();
 
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(rows.Cast<object>().ToList(), pageIndex, pageSize, total, pageCount);
@@ -843,7 +843,7 @@ public class TSTPartService(AppDbContext db) : ITSTPartService
                 x.Quantity, x.IF_InvOutNo, x.VATRateCode, x.ActualReceiptDTimeUTC,
                 x.UPAfterDC, x.TPAfterDC, x.ValVAT, x.TPAfterVAT, x.ApprDTimeUTC,
                 x.DealerCode, x.DealerName, x.PartID, x.BalanceLocationCode, x.BalanceLocationID
-            }).ToListAsync();
+            }).AsNoTracking().ToListAsync();
 
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new(true, 200, "0", null, new SerPagedData<object>(items.Cast<object>().ToList(), pageIndex, pageSize, total, pageCount));

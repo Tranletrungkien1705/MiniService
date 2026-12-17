@@ -106,7 +106,7 @@ public class SerInvStockBalanceService(AppDbContext db) : ISerInvStockBalanceSer
                 || (p.Location != null && EF.Functions.Like(p.Location, pat, "\\")));
         }
 
-        var parts = await q.OrderBy(p => p.Code).ThenBy(p => p.Id).ToListAsync();
+        var parts = await q.OrderBy(p => p.Code).ThenBy(p => p.Id).AsNoTracking().ToListAsync();
         if (parts.Count == 0) return [];
 
         var locations = await db.SerMstLocations.AsNoTracking().ToListAsync();

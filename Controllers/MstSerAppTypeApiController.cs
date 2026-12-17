@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniService.Services;
 
@@ -7,6 +8,7 @@ namespace MiniService.Controllers;
 /// Port 1:1 MstSerAppTypeController.cs (1 action + Search/Save) — Loại cuộc hẹn dịch vụ (Mst_Ser_AppType).
 /// Nguồn canonical: 2023.H.CarServices/13.ClientGate/V10/idn.CarSv/idn.CarService.WebAPI/Controllers/MstSerAppTypeController.cs
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/v1/mst-ser-app-type")]
 [Produces("application/json")]

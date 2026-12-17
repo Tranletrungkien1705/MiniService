@@ -120,7 +120,7 @@ public class SerInsuranceService(AppDbContext db) : ISerInsuranceService
         var count = await q.CountAsync();
         var items = await q.OrderBy(x => x.InsNo).ThenBy(x => x.DealerCode)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var pageCount = count == 0 ? 0 : (count % pageSize == 0 ? count / pageSize : count / pageSize + 1);
         return new SerPagedData<object>(items.Select(ProjectInsurance).ToList(), pageIndex, pageSize, count, pageCount);
@@ -250,7 +250,7 @@ public class SerInsuranceService(AppDbContext db) : ISerInsuranceService
     public async Task<string> BuildExportCsvAsync(string? insNo, string? insVieName, string? address, string? dealerCode, bool scopeDealer)
     {
         var items = await BuildQuery(insNo, insVieName, address, dealerCode, scopeDealer)
-            .OrderBy(x => x.InsNo).ToListAsync();
+            .OrderBy(x => x.InsNo).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("Mã hãng bảo hiểm (*),Tên tiếng Việt,Tên tiếng Anh,Địa chỉ,Điện thoại,Fax,Email,Trang web,Mã số thuế,Mô tả");
         foreach (var x in items)

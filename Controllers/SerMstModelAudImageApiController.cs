@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniService.Services;
 
@@ -7,6 +8,7 @@ namespace MiniService.Controllers;
 /// Port 1:1 SerMstModelAudImageController.cs (7 actions) — Danh mục ảnh kiểm tra model (Ser_Mst_ModelAudImage).
 /// Nguồn canonical: 2023.H.CarServices/13.ClientGate/V10/idn.CarSv/idn.CarService.WebAPI/Controllers/SerMstModelAudImageController.cs
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/v1/ser-mst-model-aud-image")]
 [Produces("application/json")]

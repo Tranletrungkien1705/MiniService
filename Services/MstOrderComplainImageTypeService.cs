@@ -68,7 +68,7 @@ public class MstOrderComplainImageTypeService(AppDbContext db) : IMstOrderCompla
         var total = await q.CountAsync();
         var rows = await q.OrderBy(x => x.OrderComplainImageType)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pageCount);
@@ -137,7 +137,7 @@ public class MstOrderComplainImageTypeService(AppDbContext db) : IMstOrderCompla
         var rows = await BuildFilteredQuery(orderComplainTypeCode, orderComplainTypeName, flagActive)
             .OrderBy(x => x.OrderComplainImageType)
             .Take(5000)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("OrderComplainImageType,OrderComplainImageName,FlagActive");
         foreach (var x in rows)

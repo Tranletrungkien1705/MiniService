@@ -1,4 +1,5 @@
 using System.Text;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniService.Services;
 
@@ -8,6 +9,7 @@ namespace MiniService.Controllers;
 /// Port 1:1 DlrPDIRequestController.cs (13 actions) — Yêu cầu PDI giao xe từ DMS Sales.
 /// Nguồn canonical: 2023.H.CarServices/13.ClientGate/V10/idn.CarSv/idn.CarService.WebAPI/Controllers/DlrPDIRequestController.cs
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/v1/dlr-pdi-request")]
 [Produces("application/json")]

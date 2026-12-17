@@ -212,7 +212,7 @@ public class OSHCCService(AppDbContext db) : IOSHCCService
         }
 
         var total = await q.CountAsync();
-        var rows = await q.OrderBy(c => c.Id).Skip(start).Take(count).ToListAsync();
+        var rows = await q.OrderBy(c => c.Id).Skip(start).Take(count).AsNoTracking().ToListAsync();
 
         var list = rows.Select(c => new
         {
@@ -510,7 +510,7 @@ public class OSHCCService(AppDbContext db) : IOSHCCService
     {
         var ros = await BuildFinishedRoQuery(dealerCode, checkInFrom, checkInTo, plateNo, frameNo)
             .OrderByDescending(r => r.Id)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var dealers = await db.MstDealers.AsNoTracking().ToDictionaryAsync(d => d.DealerCode, d => d.DealerName);
         var plateColors = await db.MstPlateColors.AsNoTracking().ToDictionaryAsync(p => p.PlateColorCode, p => p.PlateColorName);
@@ -554,7 +554,7 @@ public class OSHCCService(AppDbContext db) : IOSHCCService
     {
         var ros = await BuildFinishedRoQuery(dealerCode, checkInFrom, checkInTo, plateNo, frameNo)
             .OrderByDescending(r => r.Id)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var dealers = await db.MstDealers.AsNoTracking().ToDictionaryAsync(d => d.DealerCode, d => d.DealerName);
         var list = ros.Select(r => new

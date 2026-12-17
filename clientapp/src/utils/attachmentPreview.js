@@ -181,8 +181,8 @@ export async function uploadMediaFileToVault(file, fallbackTitle = 'media') {
       const json = await res.json().catch(() => ({}))
       if (json?.url) return { url: json.url, mediaType: json.mediaType || classifyMediaUrl(file.name), name: file.name }
     }
-  } catch {
-    // fallback below
+  } catch (err) {
+    console.warn('[attachmentPreview] Server upload unavailable, falling back to inline preview:', err)
   }
   if (file.type.startsWith('image/')) {
     const dataUrl = await readImageFileAsDataUrl(file, 1080)
@@ -223,7 +223,7 @@ export function saveLocalMediaBundle(scopeKey, bundle) {
       videos: String(bundle?.videos || ''),
       pdfs: String(bundle?.pdfs || ''),
     }))
-  } catch {
-    // ignore storage quota errors
+  } catch (err) {
+    console.warn('[attachmentPreview] Failed to persist local media bundle:', err)
   }
 }

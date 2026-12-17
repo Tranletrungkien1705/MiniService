@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniService.Services;
 
@@ -7,6 +8,7 @@ namespace MiniService.Controllers;
 /// Port 1:1 SerMstPartSPController.cs (5 actions) — Phụ tùng chậm luân chuyển đề xuất chia sẻ (Ser_Mst_Part_SP).
 /// Nguồn canonical: 2023.H.CarServices/13.ClientGate/V10/idn.CarSv/idn.CarService.WebAPI/Controllers/SerMstPartSPController.cs
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/v1/ser-mst-part-sp")]
 [Produces("application/json")]

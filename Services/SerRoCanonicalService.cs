@@ -1020,7 +1020,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
     {
         if (string.IsNullOrWhiteSpace(plateNo) && string.IsNullOrWhiteSpace(frameNo))
             return Fail(400, "SerRO_CheckCarExistCard_InvalidInput", "Cần truyền biển số (PlateNo) hoặc số khung (FrameNo).");
-        var cars = await db.Cars.Include(c => c.Customer).ToListAsync();
+        var cars = await db.Cars.Include(c => c.Customer).AsNoTracking().ToListAsync();
         var np = SerCustomerCarService.NormPlate(plateNo);
         var car = cars.FirstOrDefault(c =>
             (!string.IsNullOrWhiteSpace(np) && SerCustomerCarService.NormPlate(c.Plate) == np)
@@ -1060,7 +1060,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
 
         var list = await db.SerROMemberVouchers
             .Where(v => v.ROId == roId && v.MemberNo == memberNo.Trim())
-            .OrderBy(v => v.Id).ToListAsync();
+            .OrderBy(v => v.Id).AsNoTracking().ToListAsync();
         return Ok(list.Select(v => new
         {
             v.Id, check = v.Check, roID = v.ROId, memberNo = v.MemberNo, voucherNo = v.VoucherNo,
@@ -1115,7 +1115,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         if (ro.Status is not (ROStatus.CheckEnd or ROStatus.Paid or ROStatus.Finished))
             return Fail(400, "SerRO_GetInvoiceDebitByROIDDL_ROStatusNotMatched", "RO phải ở trạng thái CEND/PAID/FNS để xem công nợ.");
 
-        var debits = await db.SerCusDebits.Where(d => d.ROId == roId).OrderByDescending(d => d.Id).ToListAsync();
+        var debits = await db.SerCusDebits.Where(d => d.ROId == roId).OrderByDescending(d => d.Id).AsNoTracking().ToListAsync();
         return Ok(new
         {
             roID = ro.Id, roNo = ro.Code, cusID = ro.CustomerId,
@@ -1244,7 +1244,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
     public async Task<SerApiResult<object>> GetAttachmentsAsync(int roId)
     {
         if (roId <= 0) return Fail(400, "SerRO_GetAttachmentByROIDDL_ROIDEmpty", "Thiếu ROID.");
-        var list = await db.SerROAttachments.Where(a => a.ROId == roId).OrderByDescending(a => a.Id).ToListAsync();
+        var list = await db.SerROAttachments.Where(a => a.ROId == roId).OrderByDescending(a => a.Id).AsNoTracking().ToListAsync();
         return Ok(list.Select(a => new
         {
             id = a.Id, roID = a.ROId, roNo = a.RONo, attachmentType = a.AttachmentType,
@@ -1301,7 +1301,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         if (roId <= 0) return Fail(400, "SerRO_GetInsuranceAttachmentByROIDDL_ROIDEmpty", "Thiếu ROID.");
         var ro = await db.ROs.Include(r => r.Car).FirstOrDefaultAsync(r => r.Id == roId);
         if (ro == null) return Fail(404, "SerRO_GetInsuranceAttachmentByROIDDL_ROIDNotFound", "Không tìm thấy RO.");
-        var list = await db.SerInsuranceAttachments.Where(a => a.ROId == roId).OrderByDescending(a => a.Id).ToListAsync();
+        var list = await db.SerInsuranceAttachments.Where(a => a.ROId == roId).OrderByDescending(a => a.Id).AsNoTracking().ToListAsync();
         return Ok(new
         {
             roID = ro.Id, insNo = ro.InsNo ?? ro.Car?.InsNo, insName = ro.InsName ?? ro.Car?.InsName,

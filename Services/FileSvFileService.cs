@@ -108,7 +108,7 @@ public class FileSvFileService(AppDbContext db) : IFileSvFileService
         var rows = await q.OrderByDescending(x => x.CreateDTimeUTC)
             .ThenBy(x => x.FileId)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var items = rows.Select(Project).ToList();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;

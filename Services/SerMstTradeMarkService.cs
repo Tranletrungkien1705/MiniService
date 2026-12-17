@@ -80,7 +80,7 @@ public partial class SerMstTradeMarkService(AppDbContext db) : ISerMstTradeMarkS
         if (pageIndex < 0) pageIndex = 0;
         var total = await q.CountAsync();
         var rows = await q.OrderBy(x => x.TradeMarkCode).ThenBy(x => x.DealerCode)
-            .Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+            .Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pageCount);
     }
@@ -285,7 +285,7 @@ public partial class SerMstTradeMarkService(AppDbContext db) : ISerMstTradeMarkS
     public async Task<byte[]> ExportCsvAsync(string? keyWork, string? dealerCode, string? isActive)
     {
         var items = await BuildQuery(keyWork, dealerCode, !string.IsNullOrWhiteSpace(dealerCode), isActive)
-            .OrderBy(x => x.TradeMarkCode).ToListAsync();
+            .OrderBy(x => x.TradeMarkCode).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("TradeMarkCode,TradeMarkName,DealerCode,IsActive,Logo");
         foreach (var x in items)

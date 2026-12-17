@@ -44,7 +44,7 @@ public class SerMstROWarrantyPhotoTypeService(AppDbContext db) : ISerMstROWarran
         if (pageIndex < 0) pageIndex = 0;
         var q = BuildQuery(rowptCode);
         var total = await q.CountAsync();
-        var rows = await q.OrderBy(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderBy(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pageCount);
     }

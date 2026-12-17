@@ -107,7 +107,7 @@ public class SearchROService(AppDbContext db) : ISearchROService
 
         var total = await q.CountAsync();
         var rows = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).ThenByDescending(r => r.Id)
-            .Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+            .Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
 
         var items = rows.Select(r => (object)new
         {
@@ -230,7 +230,7 @@ public class SearchRONPPService(AppDbContext db) : ISearchRONPPService
 
         var total = await q.CountAsync();
         var rows = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).ThenByDescending(r => r.Id)
-            .Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+            .Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
 
         var items = rows.Select(r => (object)new
         {
@@ -269,7 +269,7 @@ public class SearchRONPPService(AppDbContext db) : ISearchRONPPService
     {
         var rows = await BuildQuery(dealerCode, checkInDateFrom, checkInDateTo, actualDeliveryDateFrom, actualDeliveryDateTo,
             plateNo, frameNo, flagChoSua, flagDangSua, flagRepaired, flagCheckEnd, flagPaid, flagFinished, flagReject, flagKhongDung)
-            .OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).ThenByDescending(r => r.Id).ToListAsync();
+            .OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).ThenByDescending(r => r.Id).AsNoTracking().ToListAsync();
 
         var sb = new StringBuilder();
         sb.AppendLine("ROID,RONo,DealerCode,PlateNo,FrameNo,CusName,TrademarkNameModel,Creator,CheckInDate,PlanedDeliveryDate,ActualDeliveryDate,Status,StatusName,CusRequest");
@@ -581,7 +581,7 @@ public class SerCustomerCarCanonicalService(AppDbContext db) : ISerCustomerCarCa
         }
 
         var total = await q.CountAsync();
-        var items = await q.OrderByDescending(c => c.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.OrderByDescending(c => c.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(items.Select(ProjectCustomerCar).ToList(), pageIndex, pageSize, total, pageCount);
     }
@@ -799,7 +799,7 @@ public class SerCustomerCarCanonicalService(AppDbContext db) : ISerCustomerCarCa
         }
 
         var total = await q.CountAsync();
-        var rows = await q.OrderByDescending(c => c.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderByDescending(c => c.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(rows.Select(ProjectCustomerCar).ToList(), pageIndex, pageSize, total, pageCount);
     }

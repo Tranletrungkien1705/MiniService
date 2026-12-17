@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniService.Services;
 
@@ -8,6 +9,7 @@ namespace MiniService.Controllers;
 /// Tách route riêng khỏi RoController (/RO) và SerROApiController (/api/v1/ser-ro).
 /// Nguồn canonical: 2023.H.CarServices/13.ClientGate/V10/idn.CarSv/idn.CarService.WebAPI/Controllers/RepairOrderController.cs
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/v1/repair-order")]
 [Produces("application/json")]

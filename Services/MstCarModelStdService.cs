@@ -73,7 +73,7 @@ public class MstCarModelStdService(AppDbContext db) : IMstCarModelStdService
         var total = await q.CountAsync();
         var rows = await q.OrderBy(x => x.ModelCode)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var items = rows.Select(Project).ToList();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
@@ -223,7 +223,7 @@ public class MstCarModelStdService(AppDbContext db) : IMstCarModelStdService
     {
         var rows = await BuildQuery(modelCode, modelName, flagActive)
             .OrderBy(x => x.ModelCode)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var sb = new StringBuilder();
         sb.AppendLine("ModelCode,ModelName,FlagActive,Remark");

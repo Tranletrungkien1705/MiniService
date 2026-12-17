@@ -109,7 +109,7 @@ public class SerCustomerGroupService(AppDbContext db) : ISerCustomerGroupService
         if (pageIndex < 0) pageIndex = 0;
         var total = await q.CountAsync();
         var rows = await q.OrderBy(x => x.GroupNo).ThenBy(x => x.DealerCode)
-            .Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+            .Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(rows.Select(ProjectHeader).ToList(), pageIndex, pageSize, total, pageCount);
     }
@@ -313,7 +313,7 @@ public class SerCustomerGroupService(AppDbContext db) : ISerCustomerGroupService
     public async Task<byte[]> ExportCsvAsync(string? groupNo, string? groupName, string? address, string? dealerCode, bool dealerExact)
     {
         var list = await BuildQuery(groupNo, groupName, address, dealerCode, dealerExact)
-            .OrderBy(x => x.GroupNo).ThenBy(x => x.DealerCode).ToListAsync();
+            .OrderBy(x => x.GroupNo).ThenBy(x => x.DealerCode).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("GroupNo,DealerCode,GroupName,Address,TelePhone,Fax,Email,TaxCode,IsActive");
         foreach (var x in list)

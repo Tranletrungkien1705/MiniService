@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniService.Services;
 
@@ -7,6 +8,7 @@ namespace MiniService.Controllers;
 /// Port 1:1 SerCustomerCarController.cs (13 actions) — Khách hàng &amp; Xe, tra cứu công khai, lịch sử sửa chữa, truy vấn hội viên &amp; chiến dịch.
 /// Nguồn canonical: 2023.H.CarServices/13.ClientGate/V10/idn.CarSv/idn.CarService.WebAPI/Controllers/SerCustomerCarController.cs
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/v1/ser-customer-car")]
 [Produces("application/json")]

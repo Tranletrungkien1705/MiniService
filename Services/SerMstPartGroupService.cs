@@ -90,7 +90,7 @@ public class SerMstPartGroupService(AppDbContext db) : ISerMstPartGroupService
         if (pageSize <= 0) pageSize = 10;
         if (pageIndex < 0) pageIndex = 0;
         var total = await q.CountAsync();
-        var rows = await q.OrderBy(x => x.PartGroupID).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderBy(x => x.PartGroupID).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1);
     }
 
@@ -359,7 +359,7 @@ public class SerMstPartGroupService(AppDbContext db) : ISerMstPartGroupService
 
     public async Task<string> BuildExportCsvAsync(string? partGroupId, string? groupCode, string? groupName, string? dealerCode, string? isActive)
     {
-        var rows = await BuildQuery(partGroupId, groupCode, groupName, dealerCode, isActive).OrderBy(x => x.PartGroupID).ToListAsync();
+        var rows = await BuildQuery(partGroupId, groupCode, groupName, dealerCode, isActive).OrderBy(x => x.PartGroupID).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("PartGroupID,DealerCode,ParentID,OrderID,GroupCode,GroupName,IsActive,LogLUBy");
         foreach (var r in rows)

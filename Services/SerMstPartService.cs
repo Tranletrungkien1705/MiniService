@@ -223,7 +223,7 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
         }
 
         var total = await q.CountAsync();
-        var items = await q.OrderBy(p => p.Code).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.OrderBy(p => p.Code).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pageCount = (int)Math.Ceiling(total / (double)pageSize);
         return new SerPagedData<object>(
             items.Select(p => ProjectPart(p, normCusTypeId, cusTypeFactor.HasValue && p.Factor == 1m ? cusTypeFactor.Value : p.Factor)).ToList(),
@@ -235,7 +235,7 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
         var q = db.Parts.Where(p => p.IsActive == "1");
         if (!string.IsNullOrWhiteSpace(dealerCode))
             q = q.Where(p => p.DealerCode == dealerCode.Trim());
-        var list = await q.OrderBy(p => p.Code).ToListAsync();
+        var list = await q.OrderBy(p => p.Code).AsNoTracking().ToListAsync();
         return list.Select(ProjectPart).ToList();
     }
 
@@ -247,7 +247,7 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
         if (!string.IsNullOrWhiteSpace(dealerCode))
             q = q.Where(p => p.DealerCode == dealerCode.Trim());
 
-        var list = await q.OrderBy(p => p.Code).ToListAsync();
+        var list = await q.OrderBy(p => p.Code).AsNoTracking().ToListAsync();
         var cleanKeys = (keywords ?? []).Where(k => !string.IsNullOrWhiteSpace(k)).Select(k => k.Trim()).ToList();
         if (cleanKeys.Count > 0)
         {

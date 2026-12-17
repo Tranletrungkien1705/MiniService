@@ -96,7 +96,7 @@ public class SerInsuranceContractService(AppDbContext db) : ISerInsuranceContrac
         if (pageIndex < 0) pageIndex = 0;
         var total = await q.CountAsync();
         var rows = await q.OrderByDescending(x => x.StartDate).ThenByDescending(x => x.FinishDate)
-            .Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+            .Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pageCount);
     }
@@ -321,7 +321,7 @@ public class SerInsuranceContractService(AppDbContext db) : ISerInsuranceContrac
     public async Task<byte[]> ExportCsvAsync(string? inContractNo, string? insNo, string? dealerCode, string? isActive, bool dealerExact)
     {
         var list = await BuildQuery(inContractNo, insNo, null, dealerCode, dealerExact, isActive)
-            .OrderByDescending(x => x.StartDate).ToListAsync();
+            .OrderByDescending(x => x.StartDate).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("InContractID,DealerCode,InContractNo,InContractCode,InsNo,InsVieName,StartDate,FinishDate,TypePayment,PaymentLimit,IsActive");
         foreach (var x in list)

@@ -100,7 +100,7 @@ public class SerMstServiceService(AppDbContext db) : ISerMstServiceService
 
         var q = BuildQuery(serCode, serName, dealerCode, roType, isActive, flagWarranty);
         var total = await q.CountAsync();
-        var items = await q.OrderBy(x => x.SerCode).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.OrderBy(x => x.SerCode).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(items.Select(Project).ToList(), pageIndex, pageSize, total, pageCount);
     }
@@ -362,7 +362,7 @@ public class SerMstServiceService(AppDbContext db) : ISerMstServiceService
 
     public async Task<string> BuildExportCsvAsync(string? serCode, string? serName, string? dealerCode, string? roType, string? isActive)
     {
-        var list = await BuildQuery(serCode, serName, dealerCode, roType, isActive, null).OrderBy(x => x.SerCode).ToListAsync();
+        var list = await BuildQuery(serCode, serName, dealerCode, roType, isActive, null).OrderBy(x => x.SerCode).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("SerID,SerCode,SerName,DealerCode,ROType,StdManHour,Cost,Price,VAT,Model,FlagWarranty,IsActive,Note");
         foreach (var s in list)

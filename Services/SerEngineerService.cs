@@ -122,7 +122,7 @@ public class SerEngineerService(AppDbContext db) : ISerEngineerService
         if (pageSize <= 0) pageSize = 10;
         if (pageIndex < 0) pageIndex = 0;
         var total = await q.CountAsync();
-        var rows = await q.OrderBy(x => x.EngineerNo).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderBy(x => x.EngineerNo).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pageCount);
     }

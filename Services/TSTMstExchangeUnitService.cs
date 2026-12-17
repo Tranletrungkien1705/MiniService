@@ -68,7 +68,7 @@ public class TSTMstExchangeUnitService(AppDbContext db) : ITSTMstExchangeUnitSer
 
         var q = BuildQuery(tstPartCode, vieName);
         var total = await q.CountAsync();
-        var rows = await q.OrderBy(x => x.TSTPartCode).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderBy(x => x.TSTPartCode).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pageCount);
     }
@@ -307,7 +307,7 @@ public class TSTMstExchangeUnitService(AppDbContext db) : ITSTMstExchangeUnitSer
 
     public async Task<byte[]> ExportCsvAsync(string? tstPartCode, string? vieName)
     {
-        var rows = await BuildQuery(tstPartCode, vieName).OrderBy(x => x.TSTPartCode).ToListAsync();
+        var rows = await BuildQuery(tstPartCode, vieName).OrderBy(x => x.TSTPartCode).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("TSTPartCode,VieName,TSTUnit,DMSUnit,ExchangeRate,LogLUDateTime,LogLUBy");
         foreach (var r in rows)

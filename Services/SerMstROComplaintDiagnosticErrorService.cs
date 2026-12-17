@@ -90,7 +90,7 @@ public partial class SerMstROComplaintDiagnosticErrorService(AppDbContext db) : 
         if (pageIndex < 0) pageIndex = 0;
         var q = BuildQuery(errorCode, errorName, errorType, flagActive);
         var total = await q.CountAsync();
-        var rows = await q.OrderBy(x => x.ErrorTypeCode).ThenBy(x => x.ErrorCode).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderBy(x => x.ErrorTypeCode).ThenBy(x => x.ErrorCode).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1);
     }
 
@@ -316,7 +316,7 @@ public partial class SerMstROComplaintDiagnosticErrorService(AppDbContext db) : 
 
     public async Task<string> BuildExportCsvAsync(string? errorCode, string? errorName, string? errorType, string? flagActive)
     {
-        var rows = await BuildQuery(errorCode, errorName, errorType, flagActive).OrderBy(x => x.ErrorTypeCode).ThenBy(x => x.ErrorCode).ToListAsync();
+        var rows = await BuildQuery(errorCode, errorName, errorType, flagActive).OrderBy(x => x.ErrorTypeCode).ThenBy(x => x.ErrorCode).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("ErrorCode,ErrorTypeCode,ErrorName,ErrorDesc,Remark,FlagActive,LogLUBy");
         foreach (var r in rows)

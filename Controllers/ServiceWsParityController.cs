@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniService.Services;
 
@@ -6,6 +7,7 @@ namespace MiniService.Controllers;
 /// <summary>
 /// Parity Controller cho toàn bộ 38 Service WebMethods (WSCarSv) + 11 Workshop Tablet WebMethods (WSCarSvTab).
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/v1/service-ws-parity")]
 [Produces("application/json")]

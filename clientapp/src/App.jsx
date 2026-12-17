@@ -540,7 +540,9 @@ export default function App() {
         if (data?.ssoAuthority) setSsoOrigin(data.ssoAuthority)
         setSession(prev => ({ ...prev, ...data }))
       }
-    } catch {}
+    } catch (err) {
+      console.warn('[MiniService] Failed to fetch auth session:', err)
+    }
     setSession(prev => ({ ...prev, checked: true }))
   }, [])
 
@@ -567,7 +569,9 @@ export default function App() {
       const res = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })
       const data = await res.json().catch(() => ({}))
       ssoLogoutUrl = data?.ssoLogoutUrl || null
-    } catch {}
+    } catch (err) {
+      console.warn('[MiniService] Logout request failed:', err)
+    }
     setSession(prev => ({ ...prev, authenticated: false, name: null, email: null, tenant: null, roles: [] }))
     if (ssoLogoutUrl) window.location.assign(ssoLogoutUrl)
     else loggingOut.current = false
@@ -587,7 +591,11 @@ export default function App() {
   // Mọi route SPA đều yêu cầu MiniSSO (không có route công khai)
   useEffect(() => {
     if (session.authenticated) {
-      try { sessionStorage.removeItem('vc_sso_retried') } catch {}
+      try {
+        sessionStorage.removeItem('vc_sso_retried')
+      } catch (err) {
+        console.warn('[MiniService] sessionStorage unavailable:', err)
+      }
       return
     }
     if (!session.checked || loggingOut.current) return
@@ -598,12 +606,18 @@ export default function App() {
     try {
       if (sessionStorage.getItem('vc_sso_retried') !== '1') {
         const t = setTimeout(() => {
-          try { sessionStorage.setItem('vc_sso_retried', '1') } catch {}
+          try {
+            sessionStorage.setItem('vc_sso_retried', '1')
+          } catch (err) {
+            console.warn('[MiniService] sessionStorage unavailable:', err)
+          }
           startSsoLogin()
         }, 1200)
         return () => clearTimeout(t)
       }
-    } catch {}
+    } catch (err) {
+      console.warn('[MiniService] sessionStorage unavailable:', err)
+    }
   }, [session.checked, session.authenticated, ssoError, startSsoLogin])
 
   if (!session.checked || (!session.authenticated && (!ssoError || ssoRetrying))) {

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniService.Services;
 
@@ -7,6 +8,7 @@ namespace MiniService.Controllers;
 /// Port 1:1 SupportNPPController.cs (GetByQUATATIONNOHQ, UpdateModel, UpdateWarrantyForRO, GetWarrantyForCar) — Nghiệp vụ hỗ trợ NPP/HQ.
 /// Nguồn canonical: 2023.H.CarServices/13.ClientGate/V10/idn.CarSv/idn.CarService.WebAPI/Controllers/SupportNPPController.cs
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/v1/support-npp")]
 [Produces("application/json")]

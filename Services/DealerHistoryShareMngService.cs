@@ -48,7 +48,7 @@ public class DealerHistoryShareMngService(AppDbContext db) : IDealerHistoryShare
         var ros = await q.OrderBy(r => r.IntakeAt ?? r.CreatedAt)
             .Include(r => r.Car)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var plates = ros.Select(r => r.PlateNo ?? r.Car?.Plate ?? "").Where(s => s != "").Distinct().ToList();
         var claimPlates = plates.Count > 0
@@ -142,7 +142,7 @@ public class DealerHistoryShareMngService(AppDbContext db) : IDealerHistoryShare
             .Include(r => r.Lines)
             .OrderBy(r => r.IntakeAt ?? r.CreatedAt)
             .Take(200)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var sb = new StringBuilder();
         sb.AppendLine("RONo,DealerCode,PlateNo,FrameNo,ModelName,CheckInDate,ActualDeliveryDate,CusRequest,LineType,ItemCode,ItemName,Qty,UnitPrice");

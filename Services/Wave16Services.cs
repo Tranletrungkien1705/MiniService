@@ -592,7 +592,7 @@ public class SerROWarrantyReportHTCRLUService(AppDbContext db) : ISerROWarrantyR
         var q = BuildQuery(dealerCode, frameNo, fromDate.Value, toDate);
         var total = await q.CountAsync();
         var rows = await q.OrderByDescending(x => x.CreatedDate).ThenByDescending(x => x.Id)
-            .Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+            .Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var dealerNames = await WarrantyReportHtcQueryHelper.LoadDealerNamesAsync(db);
 
         var items = rows.Select(r => WarrantyReportHtcQueryHelper.ProjectHeader(r, dealerNames)).ToList();
@@ -608,7 +608,7 @@ public class SerROWarrantyReportHTCRLUService(AppDbContext db) : ISerROWarrantyR
             return new(false, 400, "ErrCarSv.Ser_ROWarrantyReportHTCRLU_ExportHQ_InvalidToDate", "Đến ngày không được nhỏ hơn Từ ngày.", null);
 
         var rows = await BuildQuery(dealerCode, frameNo, fromDate.Value, toDate)
-            .OrderByDescending(x => x.CreatedDate).ThenByDescending(x => x.Id).ToListAsync();
+            .OrderByDescending(x => x.CreatedDate).ThenByDescending(x => x.Id).AsNoTracking().ToListAsync();
         var dealerNames = await WarrantyReportHtcQueryHelper.LoadDealerNamesAsync(db);
         return new(true, 200, "0", "OK", WarrantyReportHtcQueryHelper.BuildWarrantyCsv(rows, dealerNames));
     }
@@ -677,7 +677,7 @@ public class SerROWarrantyReportHTCRLUUService(AppDbContext db) : ISerROWarranty
                 ? q.Include(x => x.ServiceItems).Include(x => x.PartItems).Include(x => x.Transactions)
                 : q)
             .OrderByDescending(x => x.CreatedDate).ThenByDescending(x => x.Id)
-            .Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+            .Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
 
         var dealerNames = await WarrantyReportHtcQueryHelper.LoadDealerNamesAsync(db);
         var sysUsers = await db.SysUsers.AsNoTracking()
@@ -718,7 +718,7 @@ public class SerROWarrantyReportHTCRLUUService(AppDbContext db) : ISerROWarranty
             return new(false, 400, "ErrCarSv.Ser_InvReportPartTopVariationPrice_ExportSearchDL_InvalidToDate", "Đến ngày không được nhỏ hơn Từ ngày.", null);
 
         var rows = await BuildQuery(dealerCode, rowId, roId, fromDate.Value, toDate, frameNo, plateNo)
-            .OrderByDescending(x => x.CreatedDate).ThenByDescending(x => x.Id).ToListAsync();
+            .OrderByDescending(x => x.CreatedDate).ThenByDescending(x => x.Id).AsNoTracking().ToListAsync();
         var dealerNames = await WarrantyReportHtcQueryHelper.LoadDealerNamesAsync(db);
         return new(true, 200, "0", "OK", WarrantyReportHtcQueryHelper.BuildWarrantyCsv(rows, dealerNames));
     }
@@ -778,7 +778,7 @@ public class SerROWarrantyReportHTMVService(AppDbContext db) : ISerROWarrantyRep
         var q = BuildQuery(dealerCode, frameNo, null, fromDate.Value, toDate);
         var total = await q.CountAsync();
         var rows = await q.OrderByDescending(x => x.CreatedDate).ThenByDescending(x => x.Id)
-            .Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+            .Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var dealerNames = await WarrantyReportHtcQueryHelper.LoadDealerNamesAsync(db);
 
         var items = rows.Select(r => WarrantyReportHtcQueryHelper.ProjectHeader(r, dealerNames)).ToList();
@@ -794,7 +794,7 @@ public class SerROWarrantyReportHTMVService(AppDbContext db) : ISerROWarrantyRep
             return new(false, 400, "ErrCarSv.Ser_ROWarrantyReportHTMV_ExportHQ_Fromdatecannotbelessthanarrivaldate", "Đến ngày không được nhỏ hơn Từ ngày.", null);
 
         var rows = await BuildQuery(dealerCode, null, plateNo, fromDate.Value, toDate)
-            .OrderByDescending(x => x.CreatedDate).ThenByDescending(x => x.Id).ToListAsync();
+            .OrderByDescending(x => x.CreatedDate).ThenByDescending(x => x.Id).AsNoTracking().ToListAsync();
         var dealerNames = await WarrantyReportHtcQueryHelper.LoadDealerNamesAsync(db);
         return new(true, 200, "0", "OK", WarrantyReportHtcQueryHelper.BuildWarrantyCsv(rows, dealerNames));
     }

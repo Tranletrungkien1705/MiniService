@@ -72,7 +72,7 @@ public class MstProvinceService(AppDbContext db) : IMstProvinceService
             q = q.Where(x => x.AreaCode == ac);
         }
 
-        var rowsAll = await q.OrderBy(x => x.ProvinceCode).ToListAsync();
+        var rowsAll = await q.OrderBy(x => x.ProvinceCode).AsNoTracking().ToListAsync();
         if (!string.IsNullOrWhiteSpace(createdDate))
         {
             var cd = createdDate.Trim();

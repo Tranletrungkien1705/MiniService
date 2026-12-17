@@ -65,7 +65,7 @@ public class SerMstModelService(AppDbContext db) : ISerMstModelService
         if (pageSize <= 0) pageSize = 10;
         if (pageIndex < 0) pageIndex = 0;
         var total = await q.CountAsync();
-        var rows = await q.OrderBy(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderBy(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var stdMap = await db.MstCarModelStds.AsNoTracking()
             .ToDictionaryAsync(s => s.ModelCode, StringComparer.OrdinalIgnoreCase);
         var items = rows.Select(x => Project(x, stdMap.GetValueOrDefault(x.ModelCode))).ToList();

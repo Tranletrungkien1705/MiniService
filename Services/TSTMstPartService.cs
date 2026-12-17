@@ -121,7 +121,7 @@ public class TSTMstPartService(AppDbContext db) : ITSTMstPartService
 
         var q = BuildQuery(tstPartCode, tstPartName, groupCode, typeCode);
         var total = await q.CountAsync();
-        var rows = await q.OrderBy(x => x.TSTPartCode).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderBy(x => x.TSTPartCode).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var typeMap = await db.TSTMstPartTypes.AsNoTracking().ToDictionaryAsync(t => t.TypeCode, t => t.TypeName, StringComparer.OrdinalIgnoreCase);
         var groupMap = await db.TSTMstPartGroups.AsNoTracking().ToDictionaryAsync(g => g.GroupCode, g => g.GroupName, StringComparer.OrdinalIgnoreCase);
         foreach (var r in rows)
@@ -366,7 +366,7 @@ public class TSTMstPartService(AppDbContext db) : ITSTMstPartService
 
     public async Task<byte[]> ExportCsvAsync(string? tstPartCode, string? tstPartName, string? groupCode, string? typeCode)
     {
-        var rows = await BuildQuery(tstPartCode, tstPartName, groupCode, typeCode).OrderBy(x => x.TSTPartCode).ToListAsync();
+        var rows = await BuildQuery(tstPartCode, tstPartName, groupCode, typeCode).OrderBy(x => x.TSTPartCode).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("TSTPartCode,VieName,VieNameHTC,EngName,Unit,TSTUnit,TSTPrice,TSTPriceBefore,TSTCost,TSTWarrantyPrice,VAT,TypeCode,GroupCode,MinOrderQuantity,Remark");
         foreach (var r in rows)

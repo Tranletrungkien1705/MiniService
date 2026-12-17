@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniService.Services;
 
@@ -7,6 +8,7 @@ namespace MiniService.Controllers;
 /// Port 1:1 SupportDealerController.cs (NPPUpdateModelDL, NPPUpdateWarrantyForRODL) — Đại lý cập nhật Model / Bảo hành cho RO.
 /// Nguồn canonical: 2023.H.CarServices/13.ClientGate/V10/idn.CarSv/idn.CarService.WebAPI/Controllers/SupportDealerController.cs
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/v1/support-dealer")]
 [Produces("application/json")]

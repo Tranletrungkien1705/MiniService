@@ -107,7 +107,7 @@ public class SerMstFilePathVideoService(AppDbContext db) : ISerMstFilePathVideoS
         if (pageIndex < 0) pageIndex = 0;
         var q = BuildQuery(code, name, flagActive);
         var total = await q.CountAsync();
-        var rows = await q.OrderBy(x => x.IdxView).ThenBy(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderBy(x => x.IdxView).ThenBy(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }
 
@@ -255,7 +255,7 @@ public class SerMstFilePathVideoService(AppDbContext db) : ISerMstFilePathVideoS
 
     public async Task<byte[]> ExportCsvAsync(string? code, string? name, string? flagActive)
     {
-        var rows = await BuildQuery(code, name, flagActive).OrderBy(x => x.IdxView).ToListAsync();
+        var rows = await BuildQuery(code, name, flagActive).OrderBy(x => x.IdxView).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("FilePathVideoCode,FilePathVideoName,IdxView,FlagActive,FilePathVideo,FilePathAvatar,Remark");
         foreach (var r in rows)
@@ -309,7 +309,7 @@ public class SerMstModelAudImageService(AppDbContext db) : ISerMstModelAudImageS
         if (pageIndex < 0) pageIndex = 0;
         var q = BuildQuery(receptionFAudType, modelCode);
         var total = await q.CountAsync();
-        var rows = await q.OrderBy(x => x.ModelCode).ThenBy(x => x.ReceptionFAudType).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderBy(x => x.ModelCode).ThenBy(x => x.ReceptionFAudType).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }
 
@@ -443,7 +443,7 @@ public class SerMstModelAudImageService(AppDbContext db) : ISerMstModelAudImageS
 
     public async Task<byte[]> ExportCsvAsync(string? receptionFAudType, string? modelCode)
     {
-        var rows = await BuildQuery(receptionFAudType, modelCode).OrderBy(x => x.ModelCode).ToListAsync();
+        var rows = await BuildQuery(receptionFAudType, modelCode).OrderBy(x => x.ModelCode).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("ReceptionFAudType,ModelCode,FilePath,FlagActive,Remark");
         foreach (var r in rows)
@@ -521,7 +521,7 @@ public class SerReceptionFService(AppDbContext db) : ISerReceptionFService
         if (pageIndex < 0) pageIndex = 0;
         var q = BuildQuery(receptionFNo, dealerCode, plateNo, cusName, status, dealerExact, createdDateTimeFrom, createdDateTimeTo);
         var total = await q.CountAsync();
-        var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }
 
@@ -687,7 +687,7 @@ public class SerReceptionFService(AppDbContext db) : ISerReceptionFService
 
     public async Task<byte[]> ExportCsvAsync(string? receptionFNo, string? dealerCode, string? plateNo, string? cusName, string? status, bool dealerExact, DateTime? createdDateTimeFrom = null, DateTime? createdDateTimeTo = null)
     {
-        var rows = await BuildQuery(receptionFNo, dealerCode, plateNo, cusName, status, dealerExact, createdDateTimeFrom, createdDateTimeTo).OrderByDescending(x => x.Id).ToListAsync();
+        var rows = await BuildQuery(receptionFNo, dealerCode, plateNo, cusName, status, dealerExact, createdDateTimeFrom, createdDateTimeTo).OrderByDescending(x => x.Id).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("ReceptionFNo,DealerCode,ReceptionFStatus,PlateNo,CusName,Km,RONo,CreatedDateTime,CusRequest");
         foreach (var r in rows)

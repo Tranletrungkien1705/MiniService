@@ -881,6 +881,9 @@ function PartFormModal({ mode, initial, onClose, onSaved }) {
             <select value={f.partTypeID || 'PT01'} onChange={e => setF({ ...f, partTypeID: e.target.value })}>
               {(meta.partTypes || []).map(t => <option key={t.partTypeID} value={t.partTypeID}>{t.partTypeID} — {t.typeName}</option>)}
               {(!meta.partTypes || meta.partTypes.length === 0) && <option value="PT01">PT01 — Phụ tùng bảo dưỡng</option>}
+              {meta.partTypes && meta.partTypes.length > 0 && (f.partTypeID || 'PT01') && !meta.partTypes.some(t => t.partTypeID === (f.partTypeID || 'PT01')) && (
+                <option value={f.partTypeID || 'PT01'}>{f.partTypeID || 'PT01'}</option>
+              )}
             </select>
           </div>
           <div>
@@ -888,6 +891,9 @@ function PartFormModal({ mode, initial, onClose, onSaved }) {
             <select value={f.partGroupID || 'PG01'} onChange={e => setF({ ...f, partGroupID: e.target.value })}>
               {(meta.partGroups || []).map(g => <option key={g.partGroupID} value={g.partGroupID}>{g.partGroupID} — {g.groupName}</option>)}
               {(!meta.partGroups || meta.partGroups.length === 0) && <option value="PG01">PG01 — Phụ tùng chính hãng</option>}
+              {meta.partGroups && meta.partGroups.length > 0 && (f.partGroupID || 'PG01') && !meta.partGroups.some(g => g.partGroupID === (f.partGroupID || 'PG01')) && (
+                <option value={f.partGroupID || 'PG01'}>{f.partGroupID || 'PG01'}</option>
+              )}
             </select>
           </div>
           <div>

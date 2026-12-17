@@ -22,6 +22,30 @@ namespace MiniService.Tests;
 /// </summary>
 public class GapClosureParityAndTabletTests
 {
+    private sealed class TestAuthHandler : Microsoft.AspNetCore.Authentication.AuthenticationHandler<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions>
+    {
+        public TestAuthHandler(
+            Microsoft.Extensions.Options.IOptionsMonitor<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions> options,
+            Microsoft.Extensions.Logging.ILoggerFactory logger,
+            System.Text.Encodings.Web.UrlEncoder encoder)
+            : base(options, logger, encoder) { }
+
+        protected override Task<Microsoft.AspNetCore.Authentication.AuthenticateResult> HandleAuthenticateAsync()
+        {
+            var claims = new[]
+            {
+                new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier, "test-user"),
+                new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Name, "test-user"),
+                new System.Security.Claims.Claim("DealerCode", "VNN054"),
+                new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Role, "Advisor"),
+                new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Role, "Admin"),
+            };
+            var principal = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(claims, "Test"));
+            return Task.FromResult(Microsoft.AspNetCore.Authentication.AuthenticateResult.Success(
+                new Microsoft.AspNetCore.Authentication.AuthenticationTicket(principal, "Test")));
+        }
+    }
+
     private sealed class TestHost : IAsyncDisposable
     {
         public SqliteConnection Connection { get; }
@@ -68,8 +92,13 @@ public class GapClosureParityAndTabletTests
             builder.Services.AddScoped<ISerMstROComplaintDiagnosticErrorService, SerMstROComplaintDiagnosticErrorService>();
             builder.Services.AddScoped<ISupportDealerService, SupportDealerService>();
             builder.Services.AddControllers().AddApplicationPart(typeof(WsParityAndTabletRoController).Assembly);
+            builder.Services.AddAuthentication("Test")
+                .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, TestAuthHandler>("Test", _ => { });
+            builder.Services.AddAuthorization();
 
             var app = builder.Build();
+            app.UseAuthentication();
+            app.UseAuthorization();
             app.MapControllers();
             await app.StartAsync();
 

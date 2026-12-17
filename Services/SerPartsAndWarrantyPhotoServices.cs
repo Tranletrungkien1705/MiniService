@@ -89,7 +89,7 @@ public class SerPartOOService(AppDbContext db) : ISerPartOOService
         if (pageIndex < 0) pageIndex = 0;
         var q = BuildQuery(dealerCode, partCode, plateNo, cvdv, isWarehouse);
         var total = await q.CountAsync();
-        var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }
 
@@ -315,7 +315,7 @@ public class SerPartOOService(AppDbContext db) : ISerPartOOService
 
     public async Task<byte[]> ExportCsvAsync(string? dealerCode, string? partCode, string? plateNo, string? cvdv, bool isWarehouse)
     {
-        var rows = await BuildQuery(dealerCode, partCode, plateNo, cvdv, isWarehouse).OrderByDescending(x => x.Id).ToListAsync();
+        var rows = await BuildQuery(dealerCode, partCode, plateNo, cvdv, isWarehouse).OrderByDescending(x => x.Id).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("DealerCode,OOPlateNo,PartCode,VieName,SoLuongNo,SoLuongTra,CVDV,LoaiXe,NgayDatHang,NgayVeDuKien,NgayHenTra,GhiChu");
         foreach (var r in rows)
@@ -383,7 +383,7 @@ public class SerMstPartSPService(AppDbContext db) : ISerMstPartSPService
         if (pageIndex < 0) pageIndex = 0;
         var q = BuildQuery(dealerCode, partCode, vieName, notRotateFrom, isWarehouse, notRotateTo);
         var total = await q.CountAsync();
-        var rows = await q.OrderByDescending(x => x.KLuanChuyen).ThenBy(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderByDescending(x => x.KLuanChuyen).ThenBy(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }
 
@@ -487,7 +487,7 @@ public class SerMstPartSPService(AppDbContext db) : ISerMstPartSPService
 
     public async Task<byte[]> ExportCsvAsync(string? dealerCode, string? partCode, string? vieName, int? notRotateFrom, bool isWarehouse, int? notRotateTo = null)
     {
-        var rows = await BuildQuery(dealerCode, partCode, vieName, notRotateFrom, isWarehouse, notRotateTo).OrderByDescending(x => x.KLuanChuyen).ToListAsync();
+        var rows = await BuildQuery(dealerCode, partCode, vieName, notRotateFrom, isWarehouse, notRotateTo).OrderByDescending(x => x.KLuanChuyen).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("DealerCode,PartID,PartCode,VieName,InStockQuantity,MinQuantity,KLuanChuyen,SSPDQuantityShare,QuantityShare,Unit,Remark");
         foreach (var r in rows)
@@ -546,7 +546,7 @@ public class SPSharePartService(AppDbContext db) : ISPSharePartService
         if (pageIndex < 0) pageIndex = 0;
         var q = BuildQuery(partCode, partName, dealerCode, isWarehouse);
         var total = await q.CountAsync();
-        var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }
 

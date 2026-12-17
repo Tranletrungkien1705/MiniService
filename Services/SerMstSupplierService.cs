@@ -75,7 +75,7 @@ public class SerMstSupplierService(AppDbContext db) : ISerMstSupplierService
 
         var q = BuildQuery(supplierCode, supplierName, dealerCode, isActive, address);
         var total = await q.CountAsync();
-        var items = await q.OrderBy(x => x.SupplierCode).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.OrderBy(x => x.SupplierCode).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(items.Select(Project).ToList(), pageIndex, pageSize, total, pageCount);
     }
@@ -242,7 +242,7 @@ public class SerMstSupplierService(AppDbContext db) : ISerMstSupplierService
 
     public async Task<string> BuildExportCsvAsync(string? supplierCode, string? supplierName, string? dealerCode, string? isActive, string? address = null)
     {
-        var list = await BuildQuery(supplierCode, supplierName, dealerCode, isActive, address).OrderBy(x => x.SupplierCode).ToListAsync();
+        var list = await BuildQuery(supplierCode, supplierName, dealerCode, isActive, address).OrderBy(x => x.SupplierCode).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("SupplierID,SupplierCode,SupplierName,DealerCode,Address,Phone,Fax,ContactName,ContactPhone,IsActive");
         foreach (var s in list)

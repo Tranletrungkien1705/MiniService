@@ -181,7 +181,7 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
         q = q.Where(x => statuses.Contains(x.Status));
 
         var total = await q.CountAsync();
-        var items = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(items.Select(x => ProjectHeader(x, includeDetails: false)).ToList(), pageIndex, pageSize, total, pageCount);
     }

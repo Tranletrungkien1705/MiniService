@@ -82,7 +82,7 @@ public class ROSearchInfoService(AppDbContext db) : IROSearchInfoService
         var total = await q.CountAsync();
         var ros = await q.OrderByDescending(r => r.Id)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var roIds = ros.Select(r => r.Id).ToList();
         var paidMap = roIds.Count > 0

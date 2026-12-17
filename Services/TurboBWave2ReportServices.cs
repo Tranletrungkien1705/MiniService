@@ -2041,7 +2041,7 @@ public class TurboBWave2SerCountCustomerOnlyHTCService(AppDbContext db) : ITurbo
                           || EF.Functions.Like(r.Car.Model, pat, "\\"));
         }
 
-        var ros = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).ToListAsync();
+        var ros = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).AsNoTracking().ToListAsync();
         var rows = ros.Select(r =>
         {
             var tmName = r.TradeMarkName ?? r.Car.TradeMarkName ?? r.Car.TradeMarkCode ?? "";

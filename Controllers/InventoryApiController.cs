@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniService.Models;
 using MiniService.Services;
@@ -5,6 +6,7 @@ using MiniService.Services;
 namespace MiniService.Controllers;
 
 /// <summary>API tồn kho / xuất kho / quyết toán (JSON) — module bổ sung để đồng bộ với hệ CarService thật.</summary>
+[Authorize]
 [ApiController]
 [Route("api/v1/inventory")]
 [Produces("application/json")]

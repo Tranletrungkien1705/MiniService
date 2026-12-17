@@ -87,7 +87,7 @@ public partial class SerGroupRepairService(AppDbContext db) : ISerGroupRepairSer
         if (pageSize <= 0) pageSize = 10;
         if (pageIndex < 0) pageIndex = 0;
         var total = await q.CountAsync();
-        var rows = await q.OrderBy(x => x.GroupRNo).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderBy(x => x.GroupRNo).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1);
     }
 
@@ -298,7 +298,7 @@ public partial class SerGroupRepairService(AppDbContext db) : ISerGroupRepairSer
 
     public async Task<string> BuildExportCsvAsync(string? dealerCode, string? keyWord, string? isActive)
     {
-        var rows = await BuildKeywordQuery(dealerCode, keyWord, isActive).OrderBy(x => x.GroupRNo).ToListAsync();
+        var rows = await BuildKeywordQuery(dealerCode, keyWord, isActive).OrderBy(x => x.GroupRNo).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("GroupRID,DealerCode,GroupRNo,GroupRName,Note,IsActive,LogLUBy");
         foreach (var r in rows)

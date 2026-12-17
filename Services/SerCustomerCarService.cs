@@ -243,7 +243,7 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
             q = q.Where(c => c.TaxCode == exactTax);
         }
 
-        var list = await q.OrderByDescending(c => c.Id).ToListAsync();
+        var list = await q.OrderByDescending(c => c.Id).AsNoTracking().ToListAsync();
         var normPlate = NormPlate(plateNo);
         var rows = new List<object>();
 
@@ -346,7 +346,7 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
         }
 
         var total = await q.CountAsync();
-        var items = await q.OrderByDescending(c => c.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.OrderByDescending(c => c.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pageCount = (int)Math.Ceiling(total / (double)pageSize);
         return new SerPagedData<object>(items.Select(ProjectCustomer).ToList(), pageIndex, pageSize, total, pageCount);
     }
@@ -757,7 +757,7 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
             q = q.Where(r => r.Code == clean);
         }
 
-        var list = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).ToListAsync();
+        var list = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).AsNoTracking().ToListAsync();
         if (!string.IsNullOrWhiteSpace(status))
         {
             var codes = status.Split([',', '|', ';'], StringSplitOptions.RemoveEmptyEntries)
@@ -805,7 +805,7 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
 
         var dq = db.SerCusDebits.Where(d => d.CusId == cusId);
         if (!string.IsNullOrWhiteSpace(dealerCode)) dq = dq.Where(d => d.DealerCode == dealerCode.Trim());
-        var debits = await dq.OrderByDescending(d => d.DebitDate).ToListAsync();
+        var debits = await dq.OrderByDescending(d => d.DebitDate).AsNoTracking().ToListAsync();
 
         var roIds = await db.ROs.Where(r => r.CustomerId == cusId).Select(r => r.Id).ToListAsync();
         var payments = await db.Payments.Where(p => roIds.Contains(p.ROId)).OrderByDescending(p => p.PaidAt).ToListAsync();

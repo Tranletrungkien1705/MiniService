@@ -113,7 +113,7 @@ public class SerROWarrantyReportNPPService(AppDbContext db) : ISerROWarrantyRepo
         var total = await q.CountAsync();
         var items = await q.OrderByDescending(x => x.Id)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var dataList = items.Select(r => (object)new
         {
@@ -605,7 +605,7 @@ public class SerROWarrantyReportNPPService(AppDbContext db) : ISerROWarrantyRepo
         var list = await BuildSearchQuery(dealerCode, rowNo, htcRowNo, frameNo, plateNo,
             createdDateFrom, createdDateTo, approvedDateFrom, approvedDateTo,
             rowTypeCode, rowTypeDtlCode, warrantyStatus, hmcApiStatus)
-            .OrderByDescending(x => x.Id).ToListAsync();
+            .OrderByDescending(x => x.Id).AsNoTracking().ToListAsync();
 
         var sb = new StringBuilder();
         sb.AppendLine("ROWID,ROWNo,HTCROWNo,DealerCode,RONo,FrameNo,PlateNo,ModelName,Km,ROWTypeCode,ROWTypeDtlCode,WarrantyStatus,HMCApiStatus,ClmRcptNo,ApprovedDate,TotalAmount");

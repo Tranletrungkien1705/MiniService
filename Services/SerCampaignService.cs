@@ -84,7 +84,7 @@ public class SerCampaignService(AppDbContext db) : ISerCampaignService
 
         var q = BuildQuery(camNo, camName, dealerCode, isActive);
         var total = await q.CountAsync();
-        var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var ids = rows.Select(x => x.Id).ToList();
         var counts = await db.SerCamContacts.AsNoTracking()
             .Where(c => ids.Contains(c.CamId))
@@ -159,7 +159,7 @@ public class SerCampaignService(AppDbContext db) : ISerCampaignService
 
         var q = BuildQuery(camNo, camName, dealerCode, null);
         var total = await q.CountAsync();
-        var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var ids = rows.Select(x => x.Id).ToList();
         var contacts = await db.SerCamContacts.AsNoTracking().Where(c => ids.Contains(c.CamId)).ToListAsync();
 
@@ -352,7 +352,7 @@ public class SerCampaignService(AppDbContext db) : ISerCampaignService
 
     public async Task<string> BuildExportCsvAsync(string? camNo, string? camName, string? dealerCode, string? isActive)
     {
-        var list = await BuildQuery(camNo, camName, dealerCode, isActive).OrderByDescending(x => x.Id).ToListAsync();
+        var list = await BuildQuery(camNo, camName, dealerCode, isActive).OrderByDescending(x => x.Id).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("CamID,CamNo,CamName,StartDate,FinishedDate,DealerCode,IsActive,Note");
         foreach (var c in list)

@@ -177,7 +177,7 @@ public class SerInvQuoteService(AppDbContext db) : ISerInvQuoteService
             q = q.Where(x => statusSet.Contains(x.Status));
 
         var total = await q.CountAsync();
-        var list = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var list = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pageCount = (int)Math.Ceiling(total / (double)pageSize);
         return new SerPagedData<object>(list.Select(x => ProjectQuote(x, includeItems: false)).ToList(), pageIndex, pageSize, total, pageCount);
     }

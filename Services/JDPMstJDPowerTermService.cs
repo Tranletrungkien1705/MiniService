@@ -70,7 +70,7 @@ public class JDPMstJDPowerTermService(AppDbContext db) : IJDPMstJDPowerTermServi
             .ThenBy(x => x.JDPTermCode)
             .Include(x => x.Details)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var items = rows.Select(t => (object)new
         {
@@ -306,7 +306,7 @@ public class JDPMstJDPowerTermService(AppDbContext db) : IJDPMstJDPowerTermServi
         var rows = await BuildQuery(jdpTermCode, flagActive)
             .Include(x => x.Details)
             .OrderByDescending(x => x.CreatedDate)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var sb = new StringBuilder();
         sb.AppendLine("JDPTermCode,JDPTermName,JDPStartDate,JPDEndDate,FlagActive,VIN");

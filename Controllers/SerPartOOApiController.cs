@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniService.Services;
 
@@ -7,6 +8,7 @@ namespace MiniService.Controllers;
 /// Port 1:1 SerPartOOController.cs (10 actions) — Phụ tùng nợ khách hàng (Ser_Part_OO).
 /// Nguồn canonical: 2023.H.CarServices/13.ClientGate/V10/idn.CarSv/idn.CarService.WebAPI/Controllers/SerPartOOController.cs
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/v1/ser-part-oo")]
 [Produces("application/json")]

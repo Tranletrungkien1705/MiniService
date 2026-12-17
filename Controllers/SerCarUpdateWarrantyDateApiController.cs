@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniService.Services;
 
@@ -7,6 +8,7 @@ namespace MiniService.Controllers;
 /// Port 1:1 SerCarUpdateWarrantyDateController.cs (4 actions + Search) — Cập nhật ngày bảo hành xe (Ser_Car).
 /// Nguồn canonical: 2023.H.CarServices/13.ClientGate/V10/idn.CarSv/idn.CarService.WebAPI/Controllers/SerCarUpdateWarrantyDateController.cs
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/v1/ser-car-update-warranty-date")]
 [Produces("application/json")]

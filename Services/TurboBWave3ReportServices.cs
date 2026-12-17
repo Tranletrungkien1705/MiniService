@@ -1148,7 +1148,7 @@ public class TurboBWave3SerInvReportPartTopProfitService(AppDbContext db) : ITur
 
         var outs = await outQ.OrderBy(d => d.StockOut.StockOutTime).ThenBy(d => d.Id).ToListAsync();
         var priorOuts = await priorOutQ.ToListAsync();
-        var ins = await inQ.OrderBy(d => d.StockIn.StockInDate).ThenBy(d => d.Id).ToListAsync();
+        var ins = await inQ.OrderBy(d => d.StockIn.StockInDate).ThenBy(d => d.Id).AsNoTracking().ToListAsync();
         var partMap = (await partQ.ToListAsync()).ToDictionary(p => p.Id, p => p);
 
         var inBatches = ins.GroupBy(d => d.PartID).ToDictionary(

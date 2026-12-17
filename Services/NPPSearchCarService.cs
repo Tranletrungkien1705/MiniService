@@ -54,7 +54,7 @@ public class NPPSearchCarService(AppDbContext db) : INPPSearchCarService
         var total = await q.CountAsync();
         var cars = await q.OrderBy(c => c.Id)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var dealers = await db.MstDealers.AsNoTracking()
             .ToDictionaryAsync(d => d.DealerCode, d => d.DealerName);
@@ -101,7 +101,7 @@ public class NPPSearchCarService(AppDbContext db) : INPPSearchCarService
     public async Task<string> BuildExportCsvAsync(string? dealerCode, string? plateNo, string? frameNo, string? isHyundai, bool isWh = false)
     {
         var cars = await BuildQuery(dealerCode, plateNo, frameNo, isHyundai)
-            .OrderBy(c => c.Id).Take(5000).ToListAsync();
+            .OrderBy(c => c.Id).Take(5000).AsNoTracking().ToListAsync();
         var dealers = await db.MstDealers.AsNoTracking()
             .ToDictionaryAsync(d => d.DealerCode, d => d.DealerName);
 

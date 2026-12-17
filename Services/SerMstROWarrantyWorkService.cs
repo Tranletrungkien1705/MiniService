@@ -100,7 +100,7 @@ public partial class SerMstROWarrantyWorkService(AppDbContext db) : ISerMstROWar
         if (pageIndex < 0) pageIndex = 0;
         var q = BuildQuery(rowWorkCode, rowWorkName, modelCode, flagActive);
         var total = await q.CountAsync();
-        var rows = await q.OrderBy(x => x.ROWWorkCode).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderBy(x => x.ROWWorkCode).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pageCount);
     }
@@ -481,7 +481,7 @@ public partial class SerMstROWarrantyWorkService(AppDbContext db) : ISerMstROWar
 
     public async Task<byte[]> ExportCsvAsync(string? rowWorkCode, string? rowWorkName, string? modelCode, string? flagActive)
     {
-        var rows = await BuildQuery(rowWorkCode, rowWorkName, modelCode, flagActive).OrderBy(x => x.ROWWorkCode).ToListAsync();
+        var rows = await BuildQuery(rowWorkCode, rowWorkName, modelCode, flagActive).OrderBy(x => x.ROWWorkCode).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("STT,ROWWorkCode,ROWWorkName,Model,AppTypeCode,Price,RatePrice,RateHour,VAT,Remark,FlagActive");
         foreach (var x in rows)

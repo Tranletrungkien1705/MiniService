@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniService.Services;
 
@@ -6,6 +7,7 @@ namespace MiniService.Controllers;
 /// <summary>
 /// Port 1:1 SerInvStockBalanceController.cs (GetByPartID, GetStockBalance) + Search/CRUD/Export XLSX &amp; PDF.
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/v1/ser-inv-stock-balance")]
 [Produces("application/json")]

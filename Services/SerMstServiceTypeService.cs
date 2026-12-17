@@ -68,7 +68,7 @@ public class SerMstServiceTypeService(AppDbContext db) : ISerMstServiceTypeServi
         if (pageSize <= 0) pageSize = 10;
         if (pageIndex < 0) pageIndex = 0;
         var total = await q.CountAsync();
-        var rows = await q.OrderBy(x => x.TypeID).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderBy(x => x.TypeID).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1);
     }
 
@@ -228,7 +228,7 @@ public class SerMstServiceTypeService(AppDbContext db) : ISerMstServiceTypeServi
 
     public async Task<string> BuildExportCsvAsync(string? typeId, string? dealerCode, string? typeName)
     {
-        var rows = await BuildQuery(typeId, dealerCode, typeName).OrderBy(x => x.TypeID).ToListAsync();
+        var rows = await BuildQuery(typeId, dealerCode, typeName).OrderBy(x => x.TypeID).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("TypeID,DealerCode,TypeName,CreatedBy,LogLuBy");
         foreach (var r in rows)

@@ -96,7 +96,7 @@ public partial class SerMstLocationService(AppDbContext db) : ISerMstLocationSer
         if (pageSize <= 0) pageSize = 10;
         if (pageIndex < 0) pageIndex = 0;
         var total = await q.CountAsync();
-        var rows = await q.OrderBy(x => x.LocationCode).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderBy(x => x.LocationCode).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1);
     }
 
@@ -353,7 +353,7 @@ public partial class SerMstLocationService(AppDbContext db) : ISerMstLocationSer
 
     public async Task<string> BuildExportCsvAsync(string? locationCode, string? dealerCode, string? locationName, string? locationType, string? isActive)
     {
-        var rows = await BuildQuery(null, locationCode, dealerCode, locationName, locationType, isActive).OrderBy(x => x.LocationCode).ToListAsync();
+        var rows = await BuildQuery(null, locationCode, dealerCode, locationName, locationType, isActive).OrderBy(x => x.LocationCode).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("LocationID,LocationCode,LocationName,LocationType,LocationSurface,LocationHight,StockNo,DealerCode,IsActive");
         foreach (var r in rows)

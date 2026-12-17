@@ -608,6 +608,9 @@ export default function WarrantyDetailPage() {
                         <option key={i} value={`${w.rowTypeCode}|${w.rowTypeDtlCode}`}>{w.rowTypeName} ({w.rowTypeDtlName})</option>
                       ))}
                       {(!meta.warrantyTypes || meta.warrantyTypes.length === 0) && <option value="XM|A">Bảo hành xe mới (AVN)</option>}
+                      {meta.warrantyTypes && meta.warrantyTypes.length > 0 && form.rowType && !meta.warrantyTypes.some(w => `${w.rowTypeCode}|${w.rowTypeDtlCode}` === form.rowType) && (
+                        <option value={form.rowType}>{form.rowType}</option>
+                      )}
                     </select>
                   </div>
                   <div>
@@ -617,6 +620,9 @@ export default function WarrantyDetailPage() {
                         <option key={x.errorCode} value={x.errorCode}>{x.errorCode} — {x.errorName}</option>
                       ))}
                       {(!meta.errorCodesPN || meta.errorCodesPN.length === 0) && <option value="PN01">PN01</option>}
+                      {meta.errorCodesPN && meta.errorCodesPN.length > 0 && form.errorCodePN && !meta.errorCodesPN.some(x => x.errorCode === form.errorCodePN) && (
+                        <option value={form.errorCodePN}>{form.errorCodePN}</option>
+                      )}
                     </select>
                   </div>
                   <div>
@@ -626,6 +632,9 @@ export default function WarrantyDetailPage() {
                         <option key={x.errorCode} value={x.errorCode}>{x.errorCode} — {x.errorName}</option>
                       ))}
                       {(!meta.errorCodesCD || meta.errorCodesCD.length === 0) && <option value="CD01">CD01</option>}
+                      {meta.errorCodesCD && meta.errorCodesCD.length > 0 && form.errorCodeCD && !meta.errorCodesCD.some(x => x.errorCode === form.errorCodeCD) && (
+                        <option value={form.errorCodeCD}>{form.errorCodeCD}</option>
+                      )}
                     </select>
                   </div>
                   <PickerField

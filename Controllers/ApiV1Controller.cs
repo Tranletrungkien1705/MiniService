@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniService.Data;
 using MiniService.Models;
@@ -9,6 +10,7 @@ namespace MiniService.Controllers;
 /// API v1 (JSON) cho SPA client-side + tích hợp. Mọi màn UI đọc/ghi qua đây → dễ soi API (Swagger).
 /// Tenant xác định qua header X-Api-Key (middleware).
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/v1")]
 [Produces("application/json")]

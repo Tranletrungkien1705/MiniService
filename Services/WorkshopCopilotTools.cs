@@ -387,7 +387,7 @@ public sealed class CreateRoDraftTool(IServiceScopeFactory scopeFactory) : IVina
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var roSvc = scope.ServiceProvider.GetRequiredService<IRoService>();
 
-        var cars = await db.Cars.Include(c => c.Customer).OrderBy(c => c.Id).ToListAsync(ct);
+        var cars = await db.Cars.Include(c => c.Customer).OrderBy(c => c.Id).AsNoTracking().ToListAsync(ct);
         var car = !string.IsNullOrWhiteSpace(plate)
             ? cars.FirstOrDefault(c => c.Plate.Equals(plate, StringComparison.OrdinalIgnoreCase)
                 || c.Plate.Contains(plate, StringComparison.OrdinalIgnoreCase))

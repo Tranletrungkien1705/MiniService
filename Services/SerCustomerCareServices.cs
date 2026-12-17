@@ -125,7 +125,7 @@ public class SerCustomerCare24hService(AppDbContext db) : ISerCustomerCare24hSer
         if (pageIndex < 0) pageIndex = 0;
         var q = BuildQuery(dealerCode, cusName, plateNo, frameNo, status, isWarehouse);
         var total = await q.CountAsync();
-        var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pages = (int)Math.Ceiling(total / (double)pageSize);
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pages);
     }
@@ -193,7 +193,7 @@ public class SerCustomerCare24hService(AppDbContext db) : ISerCustomerCare24hSer
 
     public async Task<byte[]> ExportCsvAsync(string? dealerCode, string? cusName, string? plateNo, string? frameNo, string? status, bool isWarehouse)
     {
-        var rows = await BuildQuery(dealerCode, cusName, plateNo, frameNo, status, isWarehouse).OrderByDescending(x => x.Id).ToListAsync();
+        var rows = await BuildQuery(dealerCode, cusName, plateNo, frameNo, status, isWarehouse).OrderByDescending(x => x.Id).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("CusCareID,DealerCode,RONO,CusName,Mobile,PlateNo,FrameNo,ModelName,Status,StatusText,ContactDate,C24Note");
         foreach (var r in rows)
@@ -313,7 +313,7 @@ public class SerCustomerCare72hService(AppDbContext db) : ISerCustomerCare72hSer
         if (pageIndex < 0) pageIndex = 0;
         var q = BuildQuery(dealerCode, cusName, plateNo, frameNo, status, isWarehouse, address, checkInDateFrom, checkInDateTo, actualDeliveryDateFrom, actualDeliveryDateTo, sex, tradeMarkCode, modelName);
         var total = await q.CountAsync();
-        var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pages = (int)Math.Ceiling(total / (double)pageSize);
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pages);
     }
@@ -384,7 +384,7 @@ public class SerCustomerCare72hService(AppDbContext db) : ISerCustomerCare72hSer
         DateTime? actualDeliveryDateFrom = null, DateTime? actualDeliveryDateTo = null,
         string? sex = null, string? tradeMarkCode = null, string? modelName = null)
     {
-        var rows = await BuildQuery(dealerCode, cusName, plateNo, frameNo, status, isWarehouse, address, checkInDateFrom, checkInDateTo, actualDeliveryDateFrom, actualDeliveryDateTo, sex, tradeMarkCode, modelName).OrderByDescending(x => x.Id).ToListAsync();
+        var rows = await BuildQuery(dealerCode, cusName, plateNo, frameNo, status, isWarehouse, address, checkInDateFrom, checkInDateTo, actualDeliveryDateFrom, actualDeliveryDateTo, sex, tradeMarkCode, modelName).OrderByDescending(x => x.Id).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("CusCareID,DealerCode,RONo,CusName,Mobile,PlateNo,FrameNo,ModelName,Status,StatusText,ContactDate,DanhGiaCuaKH,YKienCuaKH");
         foreach (var r in rows)
@@ -461,7 +461,7 @@ public class SerCustomerCareBthService(AppDbContext db) : ISerCustomerCareBthSer
         if (pageIndex < 0) pageIndex = 0;
         var q = BuildQuery(dealerCode, cusName, plateNo, status, isWarehouse, dobFrom, dobTo, frameNo);
         var total = await q.CountAsync();
-        var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pages = (int)Math.Ceiling(total / (double)pageSize);
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pages);
     }
@@ -527,7 +527,7 @@ public class SerCustomerCareBthService(AppDbContext db) : ISerCustomerCareBthSer
 
     public async Task<byte[]> ExportCsvAsync(string? dealerCode, string? cusName, string? plateNo, string? status, bool isWarehouse, DateTime? dobFrom = null, DateTime? dobTo = null, string? frameNo = null)
     {
-        var rows = await BuildQuery(dealerCode, cusName, plateNo, status, isWarehouse, dobFrom, dobTo, frameNo).OrderByDescending(x => x.Id).ToListAsync();
+        var rows = await BuildQuery(dealerCode, cusName, plateNo, status, isWarehouse, dobFrom, dobTo, frameNo).OrderByDescending(x => x.Id).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("CareBthId,DealerCode,CusName,DateBth,Mobile,PlateNo,ModelName,Status,StatusText,ContactDate,Remark");
         foreach (var r in rows)
@@ -606,7 +606,7 @@ public class SerCustomerCareMaceService(AppDbContext db) : ISerCustomerCareMaceS
         if (pageIndex < 0) pageIndex = 0;
         var q = BuildQuery(dealerCode, cusName, plateNo, frameNo, status, isWarehouse, maceRecomentDateFrom, maceRecomentDateTo);
         var total = await q.CountAsync();
-        var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pages = (int)Math.Ceiling(total / (double)pageSize);
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pages);
     }
@@ -670,7 +670,7 @@ public class SerCustomerCareMaceService(AppDbContext db) : ISerCustomerCareMaceS
 
     public async Task<byte[]> ExportCsvAsync(string? dealerCode, string? cusName, string? plateNo, string? frameNo, string? status, bool isWarehouse, DateTime? maceRecomentDateFrom = null, DateTime? maceRecomentDateTo = null)
     {
-        var rows = await BuildQuery(dealerCode, cusName, plateNo, frameNo, status, isWarehouse, maceRecomentDateFrom, maceRecomentDateTo).OrderByDescending(x => x.Id).ToListAsync();
+        var rows = await BuildQuery(dealerCode, cusName, plateNo, frameNo, status, isWarehouse, maceRecomentDateFrom, maceRecomentDateTo).OrderByDescending(x => x.Id).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("MaceId,DealerCode,MaceType,MaceTypeText,Km,MaceRecomentDate,ApointDate,CusName,Mobile,PlateNo,Status,ContactDate,Remark");
         foreach (var r in rows)
