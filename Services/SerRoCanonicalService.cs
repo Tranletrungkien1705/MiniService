@@ -453,7 +453,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         pageIndex = Math.Max(0, pageIndex);
         pageSize = pageSize <= 0 ? 10 : Math.Min(pageSize, 500);
 
-        var q = db.ROs.Include(r => r.Car).Include(r => r.Customer).Include(r => r.Lines).AsQueryable();
+        var q = db.ROs.AsNoTracking().Include(r => r.Car).Include(r => r.Customer).Include(r => r.Lines).AsQueryable();
         if (!string.IsNullOrWhiteSpace(dealerCode)) q = q.Where(r => r.DealerCode == dealerCode.Trim());
         if (checkInFrom.HasValue) q = q.Where(r => (r.IntakeAt ?? r.CreatedAt) >= checkInFrom.Value.Date);
         if (checkInTo.HasValue) q = q.Where(r => (r.IntakeAt ?? r.CreatedAt) < checkInTo.Value.Date.AddDays(1));
@@ -496,7 +496,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
     public async Task<SerApiResult<object>> GetByRoIdAsync(int roId, string? callerDealerCode = null)
     {
         if (roId <= 0) return Fail(400, "SerRO_GetByROIDDL_ROIDEmpty", "Thiếu mã báo giá/lệnh SC (ROID).");
-        var ro = await db.ROs.Include(r => r.Car).Include(r => r.Customer).Include(r => r.Lines)
+        var ro = await db.ROs.AsNoTracking().Include(r => r.Car).Include(r => r.Customer).Include(r => r.Lines)
             .FirstOrDefaultAsync(r => r.Id == roId);
         if (ro == null) return Fail(404, "SerRO_ROIDNotFound", "Không tìm thấy RO.");
         // Chặn đọc chéo đại lý: caller có DealerCode khác RO → coi như không tồn tại (không lộ dữ liệu).
@@ -515,7 +515,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
 
         var st = searchType.Trim().ToUpperInvariant();
         var k = keyNo.Trim();
-        var q = db.ROs.Include(r => r.Car).Include(r => r.Customer).Include(r => r.Lines).AsQueryable();
+        var q = db.ROs.AsNoTracking().Include(r => r.Car).Include(r => r.Customer).Include(r => r.Lines).AsQueryable();
 
         RepairOrder? ro = st switch
         {

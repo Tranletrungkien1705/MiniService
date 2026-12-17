@@ -4157,6 +4157,10 @@ public static class Seeder
         foreach (var (tbl, col, typ) in pgAlters)
             sql.Add($"ALTER TABLE miniservice.\"{tbl}\" ADD COLUMN IF NOT EXISTS \"{col}\" {typ}");
 
-        foreach (var s in sql) try { await db.Database.ExecuteSqlRawAsync(s); } catch { }
+        foreach (var s in sql)
+        {
+            try { await db.Database.ExecuteSqlRawAsync(s); }
+            catch (Exception ex) { Serilog.Log.Debug(ex, "Seeder: bỏ qua câu lệnh ALTER/DDL tương thích đã tồn tại."); }
+        }
     }
 }

@@ -349,7 +349,7 @@ app.Use(async (ctx, next) =>
         {
             using var lookup = app.Services.CreateScope();
             var ldb = lookup.ServiceProvider.GetRequiredService<AppDbContext>();
-            var org = await ldb.Orgs.FirstOrDefaultAsync(o => o.ApiKey == key);
+            var org = await ldb.Orgs.AsNoTracking().FirstOrDefaultAsync(o => o.ApiKey == key);
             if (org != null) ctx.RequestServices.GetRequiredService<ITenantContext>().OrgId = org.Id;
         }
     }
@@ -375,7 +375,7 @@ app.MapPost("/api/import/customers", async (List<ImportCustomerDto> items, AppDb
 {
     if (items == null || items.Count == 0) return Results.BadRequest(new { error = "Danh sĂ¡ch rá»—ng." });
     int added = 0, skipped = 0;
-    var existing = await db.Customers.Select(c => c.Phone).ToListAsync();
+    var existing = await db.Customers.AsNoTracking().Select(c => c.Phone).ToListAsync();
     var seen = new HashSet<string>(existing.Where(p => p != null)!);
     foreach (var it in items)
     {
@@ -406,9 +406,9 @@ app.MapPost("/api/import/ros", async (List<ImportRoDto> items, AppDbContext db) 
 {
     if (items == null || items.Count == 0) return Results.BadRequest(new { error = "Danh sĂ¡ch rá»—ng." });
     int ros = 0, skipped = 0;
-    var carByPlate = await db.Cars.ToDictionaryAsync(c => c.Plate, c => c);
-    var custByPhone = (await db.Customers.Where(c => c.Phone != null).ToListAsync()).GroupBy(c => c.Phone!).ToDictionary(g => g.Key, g => g.First().Id);
-    var existingCodes = (await db.ROs.Select(r => r.Code).ToListAsync()).ToHashSet();
+    var carByPlate = await db.Cars.AsNoTracking().ToDictionaryAsync(c => c.Plate, c => c);
+    var custByPhone = (await db.Customers.AsNoTracking().Where(c => c.Phone != null).ToListAsync()).GroupBy(c => c.Phone!).ToDictionary(g => g.Key, g => g.First().Id);
+    var existingCodes = (await db.ROs.AsNoTracking().Select(r => r.Code).ToListAsync()).ToHashSet();
     foreach (var it in items)
     {
         if (string.IsNullOrWhiteSpace(it.RoNo) || string.IsNullOrWhiteSpace(it.Plate)) { skipped++; continue; }
@@ -509,6 +509,8 @@ app.MapPost("/api/v1/auth/logout", (HttpContext http) =>
 
 app.MapControllers();   // API v1 ([ApiController]) cho SPA â€” khĂ³a bá»Ÿi FallbackPolicy + AuthorizeFilter
 app.MapExportEndpoints();
+app.MapRecallCampaignEndpoints();
+app.MapBayGanttWarrantyEndpoints();
 app.UseVinaCorePlatform();
 app.MapFallbackToFile("index.html").AllowAnonymous();   // SPA shell cĂ´ng khai
 

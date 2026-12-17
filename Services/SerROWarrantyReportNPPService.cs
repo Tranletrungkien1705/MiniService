@@ -334,7 +334,7 @@ public class SerROWarrantyReportNPPService(AppDbContext db) : ISerROWarrantyRepo
                         if (string.Equals(prop.Name, "clmRcptNo", StringComparison.OrdinalIgnoreCase) && prop.Value.ValueKind == System.Text.Json.JsonValueKind.String)
                             clm = prop.Value.GetString();
                 }
-                catch { /* phản hồi không phải JSON */ }
+                catch (Exception ex) { Serilog.Log.Debug(ex, "SerROWarrantyReportNPPService: phản hồi HMC không phải JSON chuẩn."); }
 
                 r.HMCApiStatus = "1";
                 r.SyncHMCDateTime = now;

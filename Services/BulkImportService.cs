@@ -23,10 +23,10 @@ public static class BulkImportService
     public static async Task<ImportCarsResult> ImportCarsAsync(List<ImportCarDto> items, AppDbContext db)
     {
         int cars = 0, custAdded = 0, skipped = 0;
-        var custByPhone = (await db.Customers.Where(c => c.Phone != null).ToListAsync())
+        var custByPhone = (await db.Customers.AsNoTracking().Where(c => c.Phone != null).ToListAsync())
             .GroupBy(c => c.Phone!)
             .ToDictionary(g => g.Key, g => g.First().Id);
-        var existingPlates = (await db.Cars.Select(c => c.Plate).ToListAsync()).ToHashSet();
+        var existingPlates = (await db.Cars.AsNoTracking().Select(c => c.Plate).ToListAsync()).ToHashSet();
         foreach (var it in items)
         {
             if (string.IsNullOrWhiteSpace(it.Plate)) { skipped++; continue; }

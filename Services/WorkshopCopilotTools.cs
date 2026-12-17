@@ -98,9 +98,9 @@ public static partial class WorkshopCopilotPlatformExtensions
                         IpAddress: http.Connection.RemoteIpAddress?.ToString());
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                // Ignore invalid/tampered cookie and fall back to Guest
+                Serilog.Log.Debug(ex, "WorkshopCopilotTools: bỏ qua cookie phiên không hợp lệ và chuyển về vai trò Guest.");
             }
         }
 

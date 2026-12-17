@@ -99,7 +99,6 @@ body {
 .kpi-val { font-size: 23px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
 .kpi-sub { font-size: 11.5px; color: var(--text-muted); display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .delta-up { color: var(--ok); background: var(--ok-bg); padding: 1px 6px; border-radius: 99px; font-weight: 700; font-size: 11px; }
-.delta-down { color: var(--err); background: var(--err-bg); padding: 1px 6px; border-radius: 99px; font-weight: 700; font-size: 11px; }
 .charts-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; margin-bottom: 18px; }
 @media (max-width: 1024px) { .charts-grid { grid-template-columns: 1fr; } }
 
@@ -180,17 +179,6 @@ tbody tr.clickable { cursor: pointer; }
 .summary-bar .sb-k { font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; }
 .summary-bar .sb-v { font-size: 14.5px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
 
-.login-shell {
-  min-height: 100vh; display: flex; align-items: center; justify-content: center;
-  background: radial-gradient(circle at 20% 20%, #00703c 0%, #0f172a 58%, #020617 100%);
-  padding: 20px;
-}
-.login-card {
-  width: 100%; max-width: 460px; background: #fff; border-radius: 16px;
-  padding: 28px; box-shadow: var(--shadow-lg); border: 1px solid var(--border);
-}
-.login-card h2 { margin: 4px 0 6px; font-size: 20px; font-weight: 800; color: var(--text); letter-spacing: -0.02em; }
-
 .stepper { display: flex; align-items: center; margin: 12px 0 18px; overflow-x: auto; }
 .step-node { display: flex; align-items: center; flex: 1; min-width: 110px; }
 .step-dot { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 700; flex-shrink: 0; background: #e2e8f0; color: #64748b; }
@@ -230,8 +218,6 @@ tbody tr.clickable { cursor: pointer; }
 .kpi-mini .v { display: block; font-size: 17px; font-weight: 800; color: var(--text); margin-top: 3px; font-variant-numeric: tabular-nums; }
 tbody tr.clickable { cursor: pointer; transition: background .12s; }
 tbody tr.clickable:hover { background: #ecfdf5; }
-
-.print-only { display: none; }
 
 @media (max-width: 900px) {
   .rpt-hub-grid { grid-template-columns: 1fr !important; }

@@ -77,7 +77,7 @@ public class RoService(AppDbContext db, IIntegrationService integ) : IRoService
     {
         var dealer = string.IsNullOrWhiteSpace(dealerCode) ? "" : dealerCode.Trim().ToUpperInvariant();
         var prefix = dealer.Length > 0 ? $"RO-{dealer}-{DateTime.Now:yyMMdd}-" : $"RO{DateTime.Now:yyMMdd}-";
-        var existing = await db.ROs.IgnoreQueryFilters().Where(r => r.Code.StartsWith(prefix)).Select(r => r.Code).ToListAsync();
+        var existing = await db.ROs.AsNoTracking().IgnoreQueryFilters().Where(r => r.Code.StartsWith(prefix)).Select(r => r.Code).ToListAsync();
         int max = 0;
         foreach (var c in existing)
         {
@@ -97,7 +97,7 @@ public class RoService(AppDbContext db, IIntegrationService integ) : IRoService
 
     public Task<List<Customer>> CustomersAsync(string? q)
     {
-        var query = db.Customers.Include(c => c.Cars).AsQueryable();
+        var query = db.Customers.AsNoTracking().Include(c => c.Cars).AsQueryable();
         if (!string.IsNullOrWhiteSpace(q))
         {
             var pat = LikePat(q);
@@ -118,7 +118,7 @@ public class RoService(AppDbContext db, IIntegrationService integ) : IRoService
 
     public Task<List<Car>> CarsAsync(string? q)
     {
-        var query = db.Cars.Include(c => c.Customer).AsQueryable();
+        var query = db.Cars.AsNoTracking().Include(c => c.Customer).AsQueryable();
         if (!string.IsNullOrWhiteSpace(q))
         {
             var pat = LikePat(q);
@@ -128,12 +128,12 @@ public class RoService(AppDbContext db, IIntegrationService integ) : IRoService
         }
         return query.OrderBy(c => c.Plate).ToListAsync();
     }
-    public Task<List<Car>> CarsForSelectAsync() => db.Cars.Include(c => c.Customer).OrderBy(c => c.Plate).ToListAsync();
+    public Task<List<Car>> CarsForSelectAsync() => db.Cars.AsNoTracking().Include(c => c.Customer).OrderBy(c => c.Plate).ToListAsync();
     public async Task<int> CreateCarAsync(Car car) { db.Cars.Add(car); await db.SaveChangesAsync(); return car.Id; }
 
     public async Task<List<RepairOrder>> ROsAsync(ROStatus? status, string? q)
     {
-        var query = db.ROs.Include(r => r.Car).Include(r => r.Customer).Include(r => r.Lines).AsQueryable();
+        var query = db.ROs.AsNoTracking().Include(r => r.Car).Include(r => r.Customer).Include(r => r.Lines).AsQueryable();
         if (status.HasValue) query = query.Where(r => r.Status == status.Value);
         if (!string.IsNullOrWhiteSpace(q))
         {
@@ -147,7 +147,7 @@ public class RoService(AppDbContext db, IIntegrationService integ) : IRoService
     }
 
     public Task<RepairOrder?> GetROAsync(int id) =>
-        db.ROs.Include(r => r.Car).ThenInclude(c => c.Customer).Include(r => r.Customer).Include(r => r.Lines)
+        db.ROs.AsNoTracking().Include(r => r.Car).ThenInclude(c => c.Customer).Include(r => r.Customer).Include(r => r.Lines)
           .FirstOrDefaultAsync(r => r.Id == id);
 
     public async Task<int> CreateROAsync(RepairOrder ro)
@@ -262,7 +262,7 @@ public class RoService(AppDbContext db, IIntegrationService integ) : IRoService
 
     public async Task<SvcDash> DashboardAsync()
     {
-        var ros = await db.ROs.Include(r => r.Lines).ToListAsync();
+        var ros = await db.ROs.AsNoTracking().Include(r => r.Lines).ToListAsync();
         var today = DateTime.Today;
         var monthStart = new DateTime(today.Year, today.Month, 1);
         var byStatus = ros.GroupBy(r => r.Status).Select(g => (g.Key, g.Count())).OrderBy(x => (int)x.Key).ToList();

@@ -22,7 +22,7 @@ public class InventoryService(AppDbContext db, ILogger<InventoryService> log) : 
 {
     public Task<List<Part>> PartsAsync(string? q)
     {
-        var query = db.Parts.AsQueryable();
+        var query = db.Parts.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(q))
         {
             var pat = SerCustomerCarService.LikePat(q);
@@ -73,7 +73,7 @@ public class InventoryService(AppDbContext db, ILogger<InventoryService> log) : 
 
     public Task<List<StockOut>> StockOutsAsync(int? roId)
     {
-        var q = db.StockOuts.AsQueryable();
+        var q = db.StockOuts.AsNoTracking().AsQueryable();
         if (roId.HasValue) q = q.Where(s => s.ROId == roId.Value);
         return q.OrderByDescending(s => s.Id).Take(300).ToListAsync();
     }
@@ -131,11 +131,11 @@ public class InventoryService(AppDbContext db, ILogger<InventoryService> log) : 
     }
 
     public Task<List<Payment>> PaymentsAsync(int roId) =>
-        db.Payments.Where(p => p.ROId == roId).OrderByDescending(p => p.Id).ToListAsync();
+        db.Payments.AsNoTracking().Where(p => p.ROId == roId).OrderByDescending(p => p.Id).ToListAsync();
 
     public async Task<InvDash> DashboardAsync()
     {
-        var parts = await db.Parts.ToListAsync();
+        var parts = await db.Parts.AsNoTracking().ToListAsync();
         var today = DateTime.Today;
         return new InvDash(
             parts.Count,

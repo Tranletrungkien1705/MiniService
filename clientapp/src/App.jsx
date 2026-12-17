@@ -40,6 +40,8 @@ import GenericModulePage from './pages/GenericModulePage'
 import ReportsHubPage from './pages/ReportsHubPage'
 import WorkshopBiPage from './pages/WorkshopBiPage'
 import WorkshopTabletStockPage from './pages/WorkshopTabletStockPage'
+import RecallCampaignPage from './pages/RecallCampaignPage'
+import BayGanttWarrantyPage from './pages/BayGanttWarrantyPage'
 import './vinacore-ui/styles/vinacore-responsive.css'
 import {
   VinaNotifBell,
@@ -95,6 +97,7 @@ const OVERVIEW_TIERS = [
     id: 'workshop',
     tier: 'Khoang & Phụ tùng',
     items: [
+      { to: '/bay-warranty', label: 'Điều độ Khoang & Bảo hành Hãng' },
       { to: '/workshop-tablet-stock?section=tablet', label: 'Phân công khoang sửa chữa' },
       { to: '/catalog/ser-assignment-work', label: 'Giao việc cho kỹ thuật viên' },
       { to: '/inventory-stock', label: 'Nhập / xuất / tồn kho phụ tùng' },
@@ -107,6 +110,7 @@ const OVERVIEW_TIERS = [
     tier: 'Bảo hành & Thu ngân',
     items: [
       { to: '/warranty', label: 'Kiểm tra chất lượng & Bảo hành' },
+      { to: '/recalls', label: 'Chiến dịch Triệu hồi (Recall)' },
       { to: '/catalog/ser-payment', label: 'Quyết toán & Thu ngân' },
       { to: '/catalog/ser-cus-debit-payment', label: 'Công nợ & Thanh toán khách hàng' },
     ],
@@ -185,9 +189,11 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
       { label: 'Đặt hẹn dịch vụ', group: 'Xưởng & Lệnh sửa chữa', path: '/appointments' },
       { label: 'Khách hàng & Xe', group: 'Xưởng & Lệnh sửa chữa', path: '/customers-cars' },
       { label: 'Nhập/Xuất kho phụ tùng', group: 'Kho phụ tùng & Bảo hành', path: '/inventory-stock' },
+      { label: 'Điều độ Khoang & Bảo hành Hãng', group: 'Kho phụ tùng & Bảo hành', path: '/bay-warranty' },
       { label: 'Phân công khoang & Tồn kho khả dụng', group: 'Kho phụ tùng & Bảo hành', path: '/workshop-tablet-stock' },
       { label: 'Danh mục phụ tùng', group: 'Kho phụ tùng & Bảo hành', path: '/catalog/ser-mst-part' },
       { label: 'Báo cáo bảo hành', group: 'Kho phụ tùng & Bảo hành', path: '/warranty' },
+      { label: 'Chiến dịch Triệu hồi (Recall) & Khóa RO', group: 'Kho phụ tùng & Bảo hành', path: '/recalls' },
       { label: 'Thống kê công suất xưởng & hiệu suất kỹ thuật viên', group: 'Báo cáo', path: '/workshop-bi' },
       { label: `Trung tâm Báo cáo (${REPORTS_CATALOG.length})`, group: 'Báo cáo', path: '/reports' },
     ]
@@ -209,6 +215,8 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
     if (p === '/warranty') return { group: 'Kho phụ tùng & Bảo hành', title: 'Báo cáo bảo hành' }
     if (p === '/warranty/new') return { group: 'Kho phụ tùng & Bảo hành', title: 'Lập Báo cáo bảo hành mới' }
     if (p.startsWith('/warranty/')) return { group: 'Kho phụ tùng & Bảo hành', title: `Chi tiết BCBH #${p.replace('/warranty/', '')}` }
+    if (p === '/bay-warranty') return { group: 'Khoang & Phụ tùng', title: 'Điều độ Khoang & Bảo hành Hãng' }
+    if (p === '/recalls') return { group: 'Bảo hành & Thu ngân', title: 'Chiến dịch Triệu hồi (Recall) & Khóa RO' }
     if (p === '/workshop-bi') return { group: 'Báo cáo', title: 'Thống kê công suất xưởng & hiệu suất kỹ thuật viên' }
     if (p === '/reports') {
       const sp = new URLSearchParams(loc.search)
@@ -646,6 +654,8 @@ export default function App() {
           <Route path="/warranty" element={<WarrantyPage />} />
           <Route path="/warranty/new" element={<WarrantyDetailPage />} />
           <Route path="/warranty/:rowId" element={<WarrantyDetailPage />} />
+          <Route path="/recalls" element={<RecallCampaignPage />} />
+          <Route path="/bay-warranty" element={<BayGanttWarrantyPage />} />
           <Route path="/workshop-bi" element={<WorkshopBiPage />} />
           <Route path="/reports" element={<ReportsHubPage />} />
           <Route path="/catalog/:moduleId" element={<GenericModulePage />} />

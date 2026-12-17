@@ -400,6 +400,26 @@ export const api = {
   tabExchangeUnits: (f = {}) => apiFetch('/tablet-ro/exchange-units' + qs(f)),
   tabPdiWarehouse: (f = {}) => apiFetch('/tablet-ro/pdi-warehouse' + qs(f)),
 
+  // Chiến dịch Triệu hồi Hãng (OEM Recall) & Báo cáo Cục Đăng kiểm (TT 25/2019/TT-BGTVT)
+  recallSummary: () => apiFetch('/recalls/summary'),
+  recallCampaigns: (f = {}) => apiFetch('/recalls/campaigns' + qs(f)),
+  recallCampaignCreate: (b) => apiFetch('/recalls/campaigns', { method: 'POST', body: b }),
+  recallCheckVin: (vin, f = {}) => apiFetch(`/recalls/check-vin/${encodeURIComponent(vin)}` + qs(f)),
+  recallVins: (f = {}) => apiFetch('/recalls/vins' + qs(f)),
+  recallVinLockRo: (id, b = {}) => apiFetch(`/recalls/vins/${id}/lock-ro`, { method: 'POST', body: b }),
+  recallVinComplete: (id, b = {}) => apiFetch(`/recalls/vins/${id}/complete`, { method: 'POST', body: b }),
+  recallVinsBatchReportVr: (b) => apiFetch('/recalls/vins/batch-report-vr', { method: 'POST', body: b }),
+
+  // Điều độ Khoang Gantt (FRT Clock-In/Out) & Vòng kín Bảo hành Hãng (OEM Warranty)
+  bayWarrantySummary: () => apiFetch('/bay-warranty/summary'),
+  bayWarrantyBays: (f = {}) => apiFetch('/bay-warranty/bays' + qs(f)),
+  bayWarrantyClockAction: (id, b) => apiFetch(`/bay-warranty/bays/${id}/clock-action`, { method: 'POST', body: b }),
+  bayWarrantyClaims: (f = {}) => apiFetch('/bay-warranty/warranty-claims' + qs(f)),
+  bayWarrantyClaimCreate: (b) => apiFetch('/bay-warranty/warranty-claims', { method: 'POST', body: b }),
+  bayWarrantyClaimTransition: (id, b) => apiFetch(`/bay-warranty/warranty-claims/${id}/transition`, { method: 'POST', body: b }),
+  bayWarrantyClaimsBatchSubmit: (b) => apiFetch('/bay-warranty/warranty-claims/batch-submit', { method: 'POST', body: b }),
+  bayWarrantyAudit: (f = {}) => apiFetch('/bay-warranty/audit' + qs(f)),
+
   // Generic & Reports
   listUrl: (listPath, f) => apiFetch(listPath + qs(f)).then(extractList),
   createUrl: (createPath, b) => apiFetch(createPath, { method: 'POST', body: b }),

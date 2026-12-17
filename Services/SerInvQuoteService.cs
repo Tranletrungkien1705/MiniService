@@ -142,7 +142,7 @@ public class SerInvQuoteService(AppDbContext db) : ISerInvQuoteService
         pageIndex = Math.Max(0, pageIndex);
         pageSize = pageSize <= 0 ? 10 : Math.Min(pageSize, 500);
 
-        var q = db.SerInvQuotes.AsQueryable();
+        var q = db.SerInvQuotes.AsNoTracking().AsQueryable();
 
         // Exact match DealerCode
         if (scopeDealer && !string.IsNullOrWhiteSpace(dealerCode))
@@ -185,7 +185,7 @@ public class SerInvQuoteService(AppDbContext db) : ISerInvQuoteService
     public async Task<SerApiResult<object>> GetByQuoteIdAsync(int quoteId)
     {
         if (quoteId <= 0) return Fail(400, "ErridNCarService.SerInvQuote_GetByQuoteID_InvalidQuoteID", "Thiếu QuoteID.");
-        var quote = await db.SerInvQuotes.Include(q => q.Items).FirstOrDefaultAsync(q => q.Id == quoteId);
+        var quote = await db.SerInvQuotes.AsNoTracking().Include(q => q.Items).FirstOrDefaultAsync(q => q.Id == quoteId);
         if (quote == null) return Fail(404, "ErridNCarService.SerInvQuote_UpdateDL_QuoteIDNotFound", "Không tìm thấy báo giá phụ tùng.");
         return Ok(ProjectQuote(quote, includeItems: true));
     }

@@ -143,9 +143,10 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
             {
                 GlobalFontSettings.FontResolver = new UnicodePdfFontResolver();
             }
-            catch (InvalidOperationException)
+            catch (InvalidOperationException ex)
             {
                 // FontResolver already settled in process
+                Serilog.Log.Debug(ex, "ServiceExportService: FontResolver đã được khóa trước đó, giữ nguyên cấu hình hiện hành.");
             }
             _fontResolverInitialized = true;
         }

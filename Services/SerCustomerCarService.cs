@@ -205,7 +205,7 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
         pageIndex = Math.Max(0, pageIndex);
         pageSize = pageSize <= 0 ? 10 : Math.Min(pageSize, 500);
 
-        var q = db.Customers.Include(c => c.Cars).AsQueryable();
+        var q = db.Customers.AsNoTracking().Include(c => c.Cars).AsQueryable();
         if (!includeInactive && string.IsNullOrWhiteSpace(isActive))
             q = q.Where(c => c.IsActive == "1");
         else if (!string.IsNullOrWhiteSpace(isActive))
@@ -359,7 +359,7 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
         pageIndex = Math.Max(0, pageIndex);
         pageSize = pageSize <= 0 ? 10 : Math.Min(pageSize, 500);
 
-        var q = db.Cars.Include(x => x.Customer).AsQueryable();
+        var q = db.Cars.AsNoTracking().Include(x => x.Customer).AsQueryable();
         if (!string.IsNullOrWhiteSpace(carId) && int.TryParse(carId.Trim(), out var id)) q = q.Where(x => x.Id == id);
         if (!string.IsNullOrWhiteSpace(cusId) && int.TryParse(cusId.Trim(), out var cid)) q = q.Where(x => x.CustomerId == cid);
         if (!string.IsNullOrWhiteSpace(frameNo))
@@ -731,7 +731,7 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
         pageIndex = Math.Max(0, pageIndex);
         pageSize = pageSize <= 0 ? 10 : Math.Min(pageSize, 500);
 
-        var q = db.ROs.Include(r => r.Car).Include(r => r.Customer).Include(r => r.Lines).AsQueryable();
+        var q = db.ROs.AsNoTracking().Include(r => r.Car).Include(r => r.Customer).Include(r => r.Lines).AsQueryable();
         if (!string.IsNullOrWhiteSpace(dealerCode)) q = q.Where(r => r.DealerCode == dealerCode.Trim());
         if (!string.IsNullOrWhiteSpace(checkInDate) && DateTime.TryParse(checkInDate, out var dt))
         {

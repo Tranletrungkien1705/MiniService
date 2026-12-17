@@ -121,7 +121,7 @@ public class IntegrationService(IHttpClientFactory http, IConfiguration cfg) : I
                     insEnd = Str(r, "endDate");
                 }
             }
-            catch { /* best-effort */ }
+            catch (Exception ex) { Serilog.Log.Debug(ex, "IntegrationService: tra cứu bảo hiểm thất bại (best-effort) cho biển số {Plate}.", plate); }
 
         // Bảo hành theo VIN
         if (!string.IsNullOrWhiteSpace(vin) && stpUrl.Length > 0)
@@ -138,7 +138,7 @@ public class IntegrationService(IHttpClientFactory http, IConfiguration cfg) : I
                     if (r.TryGetProperty("daysLeft", out var d) && d.ValueKind == JsonValueKind.Number) wDays = d.GetInt32();
                 }
             }
-            catch { /* best-effort */ }
+            catch (Exception ex) { Serilog.Log.Debug(ex, "IntegrationService: tra cứu bảo hành thất bại (best-effort) cho VIN {Vin}.", vin); }
 
         return new VehicleStatus(insFound, insured, policy, insurer, insEnd, wFound, wActive, wEnd, wDays, product);
     }
@@ -186,7 +186,7 @@ public class IntegrationService(IHttpClientFactory http, IConfiguration cfg) : I
             var newbie = r.TryGetProperty("enrolled", out var en) && en.ValueKind == JsonValueKind.True;
             return mc == null ? null : $"{mc} +{earned:N0}đ → {bal:N0}đ ({rank}){(newbie ? " • hội viên mới" : "")}";
         }
-        catch { return null; }
+        catch (Exception ex) { Serilog.Log.Debug(ex, "IntegrationService: tích điểm MiniLoyalty thất bại cho {RefNo}.", refNo); return null; }
     }
 
     private static string? Str(JsonElement e, string prop)
@@ -216,6 +216,6 @@ public class IntegrationService(IHttpClientFactory http, IConfiguration cfg) : I
             req.Headers.Add("X-Api-Key", apiKey);
             await c.SendAsync(req);
         }
-        catch { /* thông báo là best-effort, không chặn nghiệp vụ */ }
+        catch (Exception ex) { Serilog.Log.Debug(ex, "IntegrationService: gửi thông báo MiniNotify thất bại (best-effort) cho RO {RoCode}.", ro.Code); }
     }
 }

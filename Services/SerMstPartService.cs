@@ -168,7 +168,7 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
         pageIndex = Math.Max(0, pageIndex);
         pageSize = pageSize <= 0 ? 10 : Math.Min(pageSize, 500);
 
-        var q = db.Parts.AsQueryable();
+        var q = db.Parts.AsNoTracking().AsQueryable();
 
         // Exact match cho mã khóa & cờ trạng thái (chống lỗi bẫy #18/#31 SQLite)
         if (!string.IsNullOrWhiteSpace(partId) && int.TryParse(partId.Trim(), out var pid))

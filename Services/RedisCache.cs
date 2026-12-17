@@ -51,19 +51,21 @@ public sealed class RedisCache : ICache
     {
         if (!Enabled) return default;
         try { var v = await _mux!.GetDatabase().StringGetAsync(key); return v.HasValue ? JsonSerializer.Deserialize<T>(v!) : default; }
-        catch { return default; }
+        catch (Exception ex) { _log.LogDebug(ex, "RedisCache.GetAsync thất bại cho khóa {Key}.", key); return default; }
     }
 
     public async Task SetAsync<T>(string key, T value, TimeSpan ttl)
     {
         if (!Enabled) return;
-        try { await _mux!.GetDatabase().StringSetAsync(key, JsonSerializer.Serialize(value), ttl); } catch { }
+        try { await _mux!.GetDatabase().StringSetAsync(key, JsonSerializer.Serialize(value), ttl); }
+        catch (Exception ex) { _log.LogDebug(ex, "RedisCache.SetAsync thất bại cho khóa {Key}.", key); }
     }
 
     public async Task RemoveAsync(string key)
     {
         if (!Enabled) return;
-        try { await _mux!.GetDatabase().KeyDeleteAsync(key); } catch { }
+        try { await _mux!.GetDatabase().KeyDeleteAsync(key); }
+        catch (Exception ex) { _log.LogDebug(ex, "RedisCache.RemoveAsync thất bại cho khóa {Key}.", key); }
     }
 
     public async Task RemoveByPrefixAsync(string prefix)
@@ -75,6 +77,6 @@ public sealed class RedisCache : ICache
                 foreach (var k in _mux.GetServer(ep).Keys(pattern: prefix + "*"))
                     await _mux.GetDatabase().KeyDeleteAsync(k);
         }
-        catch { }
+        catch (Exception ex) { _log.LogDebug(ex, "RedisCache.RemoveByPrefixAsync thất bại cho tiền tố {Prefix}.", prefix); }
     }
 }

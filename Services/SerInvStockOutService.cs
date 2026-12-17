@@ -175,7 +175,7 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
         var dealer = string.IsNullOrWhiteSpace(dealerCode) ? "VNN054" : dealerCode.Trim();
         var todayStr = DateTime.Now.ToString("yyMMdd");
         var prefix = $"XK-{dealer}-{todayStr}-";
-        var existing = await db.SerInvStockOuts
+        var existing = await db.SerInvStockOuts.AsNoTracking()
             .Where(x => x.StockOutNo.StartsWith(prefix))
             .Select(x => x.StockOutNo)
             .ToListAsync();
@@ -198,7 +198,7 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
         pageIndex = Math.Max(0, pageIndex);
         pageSize = pageSize <= 0 ? 10 : Math.Min(pageSize, 500);
 
-        var q = db.SerInvStockOuts.AsQueryable();
+        var q = db.SerInvStockOuts.AsNoTracking().AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(dealerCode))
             q = q.Where(x => x.DealerCode == dealerCode.Trim());
