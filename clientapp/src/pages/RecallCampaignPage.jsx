@@ -894,7 +894,7 @@ export default function RecallCampaignPage() {
                                 type="button"
                                 className="btn ghost xs"
                                 onClick={() => openAuditDrawer(row)}
-                                title="Xem lịch sử thay đổi Before/After (Audit Trail)"
+                                title="Xem lịch sử thay đổi trước/sau (Nhật ký theo dõi thay đổi)"
                               >
                                 <History size={12} /> Audit ({row.auditHistory?.length || 1})
                               </button>
