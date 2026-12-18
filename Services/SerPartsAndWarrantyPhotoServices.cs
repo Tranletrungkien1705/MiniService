@@ -559,7 +559,7 @@ public class SPSharePartService(AppDbContext db) : ISPSharePartService
 
     public async Task<byte[]> ExportCsvAsync(string? partCode, string? partName, string? dealerCode, bool isWarehouse)
     {
-        var rows = await BuildQuery(partCode, partName, dealerCode, isWarehouse).OrderByDescending(x => x.Id).ToListAsync();
+        var rows = await BuildQuery(partCode, partName, dealerCode, isWarehouse).AsNoTracking().OrderByDescending(x => x.Id).ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("SharePartIDDtl,SharePartID,DealerCode,DealerName,PartCode,VieName,Unit,QuantityShare,InStockQuantity,MinQuantity,SOPrice,Remark");
         foreach (var r in rows)

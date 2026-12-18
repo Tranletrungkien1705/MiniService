@@ -145,6 +145,8 @@ export default function GenericModulePage() {
     return fMeta?.label || c
   }
 
+  const displayCols = useMemo(() => cols.slice(0, 6), [cols])
+
   const modExport = useMemo(() => ({
     title: mod ? `${mod.title} (${mod.code})` : 'Danh mục Master',
     fileNameBase: mod?.code || 'MiniService-DanhMuc',
@@ -251,13 +253,13 @@ export default function GenericModulePage() {
           <thead>
             <tr>
               {isMediaModule && <th style={{ width: 62 }}>Ảnh</th>}
-              {cols.map(c => <th key={c}>{getColLabel(c)}</th>)}
+              {displayCols.map(c => <th key={c}>{getColLabel(c)}</th>)}
               {(canEdit || canDelete || mod.actions.length > 0) && <th>Thao tác</th>}
             </tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={cols.length + (isMediaModule ? 2 : 1)} className="center muted" style={{ padding: 20 }}>Đang tải...</td></tr>}
-            {!loading && rows.length === 0 && <tr><td colSpan={cols.length + (isMediaModule ? 2 : 1)} className="center muted" style={{ padding: 20 }}>Chưa có dữ liệu.</td></tr>}
+            {loading && <tr><td colSpan={displayCols.length + (isMediaModule ? 2 : 1)} className="center muted" style={{ padding: 20 }}>Đang tải...</td></tr>}
+            {!loading && rows.length === 0 && <tr><td colSpan={displayCols.length + (isMediaModule ? 2 : 1)} className="center muted" style={{ padding: 20 }}>Chưa có dữ liệu.</td></tr>}
             {!loading && rows.map((row, idx) => {
               const rKey = getRowKey(row)
               const mediaInfo = isMediaModule ? extractRowMedia(mod, row, rKey) : null
@@ -276,7 +278,7 @@ export default function GenericModulePage() {
                     />
                   </td>
                 )}
-                {cols.map(c => {
+                {displayCols.map(c => {
                   const val = row[c]
                   if (c.toLowerCase().includes('status') || c.toLowerCase() === 'flagactive' || c.toLowerCase() === 'isactive') {
                     return <td key={c}><StatusBadge value={val} /></td>

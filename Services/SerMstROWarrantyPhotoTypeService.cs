@@ -51,7 +51,7 @@ public class SerMstROWarrantyPhotoTypeService(AppDbContext db) : ISerMstROWarran
 
     public async Task<byte[]> ExportExcelCsvAsync(string? rowptCode)
     {
-        var rows = await BuildQuery(rowptCode).OrderBy(x => x.Id).ToListAsync();
+        var rows = await BuildQuery(rowptCode).AsNoTracking().OrderBy(x => x.Id).ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("ROWPTCode,ROWPTName,FlagActive,LogLUDateTime,LogLUBy");
         foreach (var x in rows)

@@ -107,7 +107,7 @@ public class SerMstServiceService(AppDbContext db) : ISerMstServiceService
 
     public async Task<List<object>> GetAllActiveAsync(string? dealerCode)
     {
-        var items = await BuildQuery(null, null, dealerCode, null, "1", null).OrderBy(x => x.SerCode).ToListAsync();
+        var items = await BuildQuery(null, null, dealerCode, null, "1", null).AsNoTracking().OrderBy(x => x.SerCode).ToListAsync();
         return items.Select(Project).ToList();
     }
 
