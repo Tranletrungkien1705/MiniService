@@ -85,7 +85,7 @@ public class SerSupplierPaymentService(AppDbContext db) : ISerSupplierPaymentSer
         if (!string.IsNullOrWhiteSpace(supplierId)) { var sid = supplierId.Trim(); q = q.Where(x => x.si.SupplierID == sid); }
         if (!string.IsNullOrWhiteSpace(partCode)) { var pc = partCode.Trim(); q = q.Where(x => x.d.PartCode == pc); }
 
-        var rows = await q.OrderByDescending(x => x.si.Id).ToListAsync();
+        var rows = await q.OrderByDescending(x => x.si.Id).AsNoTracking().ToListAsync();
         return rows.Select(x => (object)new
         {
             x.d.PartID,

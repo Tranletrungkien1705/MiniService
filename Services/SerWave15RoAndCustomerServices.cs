@@ -328,7 +328,7 @@ public class ServiceStatusService(AppDbContext db) : IServiceStatusService
 
         var total = await q.CountAsync();
         var rows = await q.OrderBy(r => r.IntakeAt ?? r.CreatedAt).ThenBy(r => r.Id)
-            .Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+            .Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
 
         var items = rows.Select(r => (object)new
         {
@@ -387,7 +387,7 @@ public class StatusServiceAdminService(AppDbContext db) : IStatusServiceAdminSer
 
         var total = await q.CountAsync();
         var rows = await q.OrderBy(r => r.ExpectedDelivery ?? r.CreatedAt).ThenBy(r => r.Id)
-            .Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+            .Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
 
         var items = rows.Select(r =>
         {
@@ -628,7 +628,7 @@ public class SerCustomerCarCanonicalService(AppDbContext db) : ISerCustomerCarCa
         }
 
         var total = await q.CountAsync();
-        var rows = await q.OrderByDescending(c => c.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderByDescending(c => c.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new(true, 200, "0", null, new SerPagedData<object>(rows.Select(ProjectCustomerCar).ToList(), pageIndex, pageSize, total, pageCount));
     }
@@ -667,7 +667,7 @@ public class SerCustomerCarCanonicalService(AppDbContext db) : ISerCustomerCarCa
         }
 
         var total = await q.CountAsync();
-        var rows = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var items = rows.Select(r => (object)new
         {
             ROID = r.Id,
@@ -826,7 +826,7 @@ public class SerCustomerCarCanonicalService(AppDbContext db) : ISerCustomerCarCa
             q = q.Where(r => r.FrameNo == f || (r.Car != null && r.Car.Vin == f));
         }
 
-        var rows = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).ToListAsync();
+        var rows = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("ROID,RONo,DealerCode,CusName,PlateNo,FrameNo,CheckInDate,ActualDeliveryDate,Km,StatusName,CusRequest");
         foreach (var r in rows)

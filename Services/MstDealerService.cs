@@ -124,7 +124,7 @@ public class MstDealerService(AppDbContext db) : IMstDealerService
         var total = await q.CountAsync();
         var rows = await q.OrderBy(x => x.DealerCode)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var items = rows.Select(Project).ToList();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
@@ -161,7 +161,7 @@ public class MstDealerService(AppDbContext db) : IMstDealerService
                         && x.DealerCode != "FL001"
                         && x.FlagDealerHTC != "0")
             .OrderBy(x => x.DealerCode)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
         var items = rows.Select(Project).ToList();
         return new SerPagedData<object>(items, 0, items.Count, items.Count, items.Count > 0 ? 1 : 0);
     }

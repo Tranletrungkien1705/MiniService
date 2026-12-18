@@ -164,10 +164,10 @@ public class TurboBWave3SerInventoryReportInOutBalanceService(AppDbContext db) :
             supQ = supQ.Where(d => d.Payment!.DealerCode == dc);
         }
 
-        var parts = await partQ.ToListAsync();
-        var ins = await inQ.ToListAsync();
-        var outs = await outQ.ToListAsync();
-        var sups = await supQ.ToListAsync();
+        var parts = await partQ.AsNoTracking().ToListAsync();
+        var ins = await inQ.AsNoTracking().ToListAsync();
+        var outs = await outQ.AsNoTracking().ToListAsync();
+        var sups = await supQ.AsNoTracking().ToListAsync();
 
         var inByPart = ins.GroupBy(d => d.PartID).ToDictionary(g => g.Key, g => g.ToList());
         var outByPart = outs.GroupBy(d => d.PartId).ToDictionary(g => g.Key, g => g.ToList());
@@ -373,7 +373,7 @@ public class TurboBWave3SerInvReportBalanceRptService(AppDbContext db) : ITurboB
             partQ = partQ.Where(p => EF.Functions.Like(p.Code, pat, "\\"));
         }
 
-        var parts = await partQ.ToListAsync();
+        var parts = await partQ.AsNoTracking().ToListAsync();
         var inQ = db.SerInvStockInDetails.AsNoTracking().Include(d => d.StockIn)
             .Where(d => d.StockIn.Status == SerInvStockInStatusCode.Finished && d.StockIn.StockInDate <= toEnd);
         var outQ = db.SerInvStockOutDetails.AsNoTracking().Include(d => d.StockOut)
@@ -385,8 +385,8 @@ public class TurboBWave3SerInvReportBalanceRptService(AppDbContext db) : ITurboB
             outQ = outQ.Where(d => d.StockOut.DealerCode == dc);
         }
 
-        var ins = await inQ.ToListAsync();
-        var outs = await outQ.ToListAsync();
+        var ins = await inQ.AsNoTracking().ToListAsync();
+        var outs = await outQ.AsNoTracking().ToListAsync();
         var inByPart = ins.GroupBy(d => d.PartID).ToDictionary(g => g.Key, g => g.ToList());
         var outByPart = outs.GroupBy(d => d.PartId).ToDictionary(g => g.Key, g => g.ToList());
 
@@ -725,9 +725,9 @@ public class TurboBWave3SerInvReportInsuranceDebitRptService(AppDbContext db) : 
             insQ = insQ.Where(i => i.DealerCode == dc);
         }
 
-        var debits = await debitQ.Where(d => d.DebitDate <= toEnd).ToListAsync();
-        var pays = await payQ.Where(p => p.PayDate <= toEnd).ToListAsync();
-        var insList = await insQ.ToListAsync();
+        var debits = await debitQ.Where(d => d.DebitDate <= toEnd).AsNoTracking().ToListAsync();
+        var pays = await payQ.Where(p => p.PayDate <= toEnd).AsNoTracking().ToListAsync();
+        var insList = await insQ.AsNoTracking().ToListAsync();
 
         var insMap = insList.GroupBy(i => i.InsNo.ToUpperInvariant()).ToDictionary(g => g.Key, g => g.First());
         var keys = debits.Select(d => d.InsNo!.Trim().ToUpperInvariant())
@@ -862,10 +862,10 @@ public class TurboBWave3SerInvReportPartService(AppDbContext db) : ITurboBWave3S
             boQ = boQ.Where(b => b.DealerCode == dc);
         }
 
-        var parts = await partQ.ToListAsync();
-        var outs = await outQ.ToListAsync();
-        var ords = await ordQ.ToListAsync();
-        var bos = await boQ.ToListAsync();
+        var parts = await partQ.AsNoTracking().ToListAsync();
+        var outs = await outQ.AsNoTracking().ToListAsync();
+        var ords = await ordQ.AsNoTracking().ToListAsync();
+        var bos = await boQ.AsNoTracking().ToListAsync();
 
         var outByPart = outs.GroupBy(d => d.PartId).ToDictionary(g => g.Key, g => g.ToList());
         var ordByPart = ords.GroupBy(d => d.PartId).ToDictionary(g => g.Key, g => g.Sum(x => Math.Max(0, x.QtyOrd - x.TotalQuantityIn)));
@@ -1029,9 +1029,9 @@ public class TurboBWave3SerInvReportPartMinQuantityService(AppDbContext db) : IT
             outQ = outQ.Where(d => d.StockOut.DealerCode == dc);
         }
 
-        var parts = await partQ.ToListAsync();
-        var ins = await inQ.ToListAsync();
-        var outs = await outQ.ToListAsync();
+        var parts = await partQ.AsNoTracking().ToListAsync();
+        var ins = await inQ.AsNoTracking().ToListAsync();
+        var outs = await outQ.AsNoTracking().ToListAsync();
         var inByPart = ins.GroupBy(d => d.PartID).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
         var outByPart = outs.GroupBy(d => d.PartId).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
 
@@ -1146,8 +1146,8 @@ public class TurboBWave3SerInvReportPartTopProfitService(AppDbContext db) : ITur
             inQ = inQ.Where(d => d.StockIn.StockInDate <= tDt.Value);
         }
 
-        var outs = await outQ.OrderBy(d => d.StockOut.StockOutTime).ThenBy(d => d.Id).ToListAsync();
-        var priorOuts = await priorOutQ.ToListAsync();
+        var outs = await outQ.OrderBy(d => d.StockOut.StockOutTime).ThenBy(d => d.Id).AsNoTracking().ToListAsync();
+        var priorOuts = await priorOutQ.AsNoTracking().ToListAsync();
         var ins = await inQ.OrderBy(d => d.StockIn.StockInDate).ThenBy(d => d.Id).AsNoTracking().ToListAsync();
         var partMap = (await partQ.ToListAsync()).ToDictionary(p => p.Id, p => p);
 
@@ -1275,8 +1275,8 @@ public class TurboBWave3SerInvReportPartTopRevenueService(AppDbContext db) : ITu
         if (fDt.HasValue) outQ = outQ.Where(d => d.StockOut.StockOutTime >= fDt.Value);
         if (tDt.HasValue) outQ = outQ.Where(d => d.StockOut.StockOutTime <= tDt.Value);
 
-        var outs = await outQ.ToListAsync();
-        var partMap = (await partQ.ToListAsync()).ToDictionary(p => p.Id, p => p);
+        var outs = await outQ.AsNoTracking().ToListAsync();
+        var partMap = (await partQ.AsNoTracking().ToListAsync()).ToDictionary(p => p.Id, p => p);
 
         var grouped = outs.GroupBy(d => d.PartId).Select(g =>
         {
@@ -1388,9 +1388,9 @@ public class TurboBWave3SerInvReportPartTopRotateService(AppDbContext db) : ITur
             outQ = outQ.Where(d => d.StockOut.StockOutTime <= tDt.Value);
         }
 
-        var ins = await inQ.ToListAsync();
-        var outs = await outQ.ToListAsync();
-        var partMap = (await partQ.ToListAsync()).ToDictionary(p => p.Id, p => p);
+        var ins = await inQ.AsNoTracking().ToListAsync();
+        var outs = await outQ.AsNoTracking().ToListAsync();
+        var partMap = (await partQ.AsNoTracking().ToListAsync()).ToDictionary(p => p.Id, p => p);
 
         var inByPart = ins.GroupBy(d => d.PartID).ToDictionary(g => g.Key, g => (Qty: g.Sum(x => x.Quantity), Cnt: g.Select(x => x.StockInID).Distinct().Count(), First: g.First()));
         var outByPart = outs.GroupBy(d => d.PartId).ToDictionary(g => g.Key, g => (Qty: g.Sum(x => x.Quantity), Cnt: g.Select(x => x.StockOutId).Distinct().Count(), First: g.First()));
@@ -1489,9 +1489,9 @@ public class TurboBWave3SerInvReportPartTopVariationPriceService(AppDbContext db
             partQ = partQ.Where(p => p.DealerCode == dc);
         }
 
-        var prices = await ppQ.ToListAsync();
-        var ins = await inQ.ToListAsync();
-        var partMap = (await partQ.ToListAsync()).ToDictionary(p => p.Id, p => p);
+        var prices = await ppQ.AsNoTracking().ToListAsync();
+        var ins = await inQ.AsNoTracking().ToListAsync();
+        var partMap = (await partQ.AsNoTracking().ToListAsync()).ToDictionary(p => p.Id, p => p);
 
         var points = new Dictionary<int, List<(decimal Price, string Code, string Name, string Unit)>>();
         foreach (var pp in prices)
@@ -1612,7 +1612,7 @@ public class TurboBWave3SerInvReportRevenueRptService(AppDbContext db) : ITurboB
             roQ = roQ.Where(r => EF.Functions.Like(r.CreatedBy, pat, "\\"));
         }
 
-        var ros = await roQ.ToListAsync();
+        var ros = await roQ.AsNoTracking().ToListAsync();
         ros = ros.Where(r =>
         {
             var d = r.PaidCreatedDate ?? r.FinishedAt ?? r.CreatedAt;
@@ -1774,7 +1774,7 @@ public class TurboBWave3SerInvReportTotalStockInDetailRptService(AppDbContext db
         if (TurboBWave3Helper.IsSpecificDealer(dc))
             q = q.Where(d => d.StockIn.DealerCode == dc);
 
-        var details = await q.ToListAsync();
+        var details = await q.AsNoTracking().ToListAsync();
         var partIds = details.Select(d => d.PartID).Distinct().ToList();
         var partMap = partIds.Count == 0
             ? new Dictionary<int, Part>()
@@ -1916,7 +1916,7 @@ public class TurboBWave3SerInvReportTotalStockInRptService(AppDbContext db) : IT
         if (TurboBWave3Helper.IsSpecificDealer(dc))
             q = q.Where(s => s.DealerCode == dc);
 
-        var list = await q.OrderBy(s => s.StockInDate).ThenBy(s => s.StockInNo).ToListAsync();
+        var list = await q.OrderBy(s => s.StockInDate).ThenBy(s => s.StockInNo).AsNoTracking().ToListAsync();
         var rows = list.Select(s =>
         {
             var amt = s.Details.Sum(d => d.BeforeTax > 0 ? d.BeforeTax : d.Quantity * d.Price);
@@ -2035,8 +2035,8 @@ public class TurboBWave3SerInvReportTotalStockOutDetailRptService(AppDbContext d
             supQ = supQ.Where(d => d.Payment!.DealerCode == dc);
         }
 
-        var details = await q.ToListAsync();
-        var supDetails = await supQ.ToListAsync();
+        var details = await q.AsNoTracking().ToListAsync();
+        var supDetails = await supQ.AsNoTracking().ToListAsync();
         var partIds = details.Select(d => d.PartId).Concat(supDetails.Select(s => s.PartID)).Distinct().ToList();
         var partMap = partIds.Count == 0
             ? new Dictionary<int, Part>()
@@ -2198,8 +2198,8 @@ public class TurboBWave3SerInvReportTotalStockOutRptService(AppDbContext db) : I
             supQ = supQ.Where(s => s.DealerCode == dc);
         }
 
-        var list = await q.OrderBy(s => s.StockOutTime).ThenBy(s => s.StockOutNo).ToListAsync();
-        var supList = await supQ.OrderBy(s => s.ApprDTime).ThenBy(s => s.SupplierPaymentNo).ToListAsync();
+        var list = await q.OrderBy(s => s.StockOutTime).ThenBy(s => s.StockOutNo).AsNoTracking().ToListAsync();
+        var supList = await supQ.OrderBy(s => s.ApprDTime).ThenBy(s => s.SupplierPaymentNo).AsNoTracking().ToListAsync();
         var rows = list.Select(s =>
         {
             var amt = s.TotalAmount > 0

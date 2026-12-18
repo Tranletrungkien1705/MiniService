@@ -139,7 +139,7 @@ public class SerMstModelService(AppDbContext db) : ISerMstModelService
             var tm = tradeMarkCode.Trim().ToUpperInvariant();
             q = q.Where(x => x.TradeMarkCode == tm);
         }
-        var rows = await q.OrderBy(x => x.ModelName).ToListAsync();
+        var rows = await q.OrderBy(x => x.ModelName).AsNoTracking().ToListAsync();
         var stdMap = await db.MstCarModelStds.AsNoTracking()
             .ToDictionaryAsync(s => s.ModelCode, StringComparer.OrdinalIgnoreCase);
         return new(true, 200, "0", "OK", new { Lst_Ser_Mst_Model = rows.Select(x => Project(x, stdMap.GetValueOrDefault(x.ModelCode))).ToList() });
@@ -382,7 +382,7 @@ public class SerMstModelService(AppDbContext db) : ISerMstModelService
             var pat = $"%{modelName.Trim()}%";
             q = q.Where(x => EF.Functions.Like(x.ModelName, pat));
         }
-        var rows = await q.OrderBy(x => x.Id).ToListAsync();
+        var rows = await q.OrderBy(x => x.Id).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("ModelID,DealerCode,TradeMarkCode,ModelName,ModelCode,ProductionCode,IsActive");
         foreach (var x in rows)

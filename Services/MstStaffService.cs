@@ -61,7 +61,7 @@ public class MstStaffService(AppDbContext db) : IMstStaffService
         // BizCarSv.Master.cs L32648: order by ms.StaffName asc
         var rows = await q.OrderBy(x => x.StaffName).ThenBy(x => x.StaffCode)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pageCount);

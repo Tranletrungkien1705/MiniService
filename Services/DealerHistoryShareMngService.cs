@@ -111,7 +111,7 @@ public class DealerHistoryShareMngService(AppDbContext db) : IDealerHistoryShare
             var pl = plateNo.Trim();
             q = q.Where(c => c.PlateNo == pl);
         }
-        var list = await q.OrderByDescending(c => c.CreatDate).Take(100).ToListAsync();
+        var list = await q.OrderByDescending(c => c.CreatDate).Take(100).AsNoTracking().ToListAsync();
         var items = list.Select(c => new
         {
             c.ClaimNo,
@@ -172,7 +172,7 @@ public class DealerHistoryShareMngService(AppDbContext db) : IDealerHistoryShare
             var pl = plateNo.Trim();
             q = q.Where(c => c.PlateNo == pl);
         }
-        var rows = await q.OrderByDescending(c => c.CreatDate).Take(200).ToListAsync();
+        var rows = await q.OrderByDescending(c => c.CreatDate).Take(200).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("ClaimNo,PlateNo,CreatDate,ReceiveDate,DealerCode,CusRequest,ProcessDetail");
         foreach (var r in rows)

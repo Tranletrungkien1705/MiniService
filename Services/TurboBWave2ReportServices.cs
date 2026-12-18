@@ -195,7 +195,7 @@ public class TurboBWave2RptDMSSerWarrantyMainPartService(AppDbContext db) : ITur
         if (toDt.HasValue)
             warrQuery = warrQuery.Where(w => w.CreatedDate <= toDt.Value);
 
-        var reports = await warrQuery.OrderByDescending(w => w.CreatedDate).ToListAsync();
+        var reports = await warrQuery.OrderByDescending(w => w.CreatedDate).AsNoTracking().ToListAsync();
         var dealers = await db.MstDealers.AsNoTracking()
             .Where(d => d.FlagDealerHTC == "1")
             .ToDictionaryAsync(d => d.DealerCode.ToUpperInvariant(), d => d.DealerName);
@@ -386,7 +386,7 @@ public class TurboBWave2RptDMSSerXeConHanBaoHanhService(AppDbContext db) : ITurb
             q = q.Where(c => c.Vin != null && EF.Functions.Like(c.Vin, pat, "\\"));
         }
 
-        var cars = await q.OrderBy(c => c.DealerCode).ThenBy(c => c.Vin).ToListAsync();
+        var cars = await q.OrderBy(c => c.DealerCode).ThenBy(c => c.Vin).AsNoTracking().ToListAsync();
         var dealers = await db.MstDealers.AsNoTracking().ToDictionaryAsync(d => d.DealerCode.ToUpperInvariant(), d => d.DealerName);
         var vinOrginals = await db.MstVINModelOrginals.AsNoTracking()
             .Where(v => v.FlagActive == "1")
@@ -547,7 +547,7 @@ public class TurboBWave2RptDMSSerXeLuuKhoService(AppDbContext db) : ITurboBWave2
             q = q.Where(c => c.Vin != null && EF.Functions.Like(c.Vin, pat, "\\"));
         }
 
-        var cars = await q.OrderBy(c => c.DealerCode).ThenBy(c => c.CreatedDate).ToListAsync();
+        var cars = await q.OrderBy(c => c.DealerCode).ThenBy(c => c.CreatedDate).AsNoTracking().ToListAsync();
         var dealers = await db.MstDealers.AsNoTracking().ToDictionaryAsync(d => d.DealerCode.ToUpperInvariant(), d => d.DealerName);
         var vinOrginals = await db.MstVINModelOrginals.AsNoTracking()
             .Where(v => v.FlagActive == "1")
@@ -648,7 +648,7 @@ public class TurboBWave2RptInventoryBalanceGroupByPartService(AppDbContext db) :
             q = q.Where(p => p.DealerCode == dc);
         }
 
-        var parts = await q.ToListAsync();
+        var parts = await q.AsNoTracking().ToListAsync();
         var dealers = await db.MstDealers.AsNoTracking().ToDictionaryAsync(d => d.DealerCode.ToUpperInvariant());
 
         var rows = parts
@@ -889,7 +889,7 @@ public class TurboBWave2RptSerCamMarketingHTCSummaryService(AppDbContext db) : I
         if (fromDt.HasValue) q = q.Where(r => (r.IntakeAt ?? r.CreatedAt) >= fromDt.Value);
         if (toDt.HasValue) q = q.Where(r => (r.IntakeAt ?? r.CreatedAt) <= toDt.Value);
 
-        var ros = await q.ToListAsync();
+        var ros = await q.AsNoTracking().ToListAsync();
         var partsById = await db.Parts.AsNoTracking().ToDictionaryAsync(p => p.Id);
 
         var rows = ros
@@ -1079,7 +1079,7 @@ public class TurboBWave2RptSerRODetailService(AppDbContext db) : ITurboBWave2Rpt
         if (adFrom.HasValue) q = q.Where(r => r.FinishedAt != null && r.FinishedAt >= adFrom.Value);
         if (adTo.HasValue) q = q.Where(r => r.FinishedAt != null && r.FinishedAt <= adTo.Value);
 
-        var ros = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).ToListAsync();
+        var ros = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).AsNoTracking().ToListAsync();
         var rows = new List<RptSerRODetailRow>();
 
         foreach (var ro in ros)
@@ -1263,7 +1263,7 @@ public class TurboBWave2RptSlowRotationPartsService(AppDbContext db) : ITurboBWa
             q = q.Where(p => EF.Functions.Like(p.Name, pat, "\\"));
         }
 
-        var parts = await q.ToListAsync();
+        var parts = await q.AsNoTracking().ToListAsync();
         var stockInDates = await db.SerInvStockInDetails.AsNoTracking()
             .Include(d => d.StockIn)
             .Where(d => d.StockIn.Status == SerInvStockInStatusCode.Finished)
@@ -1424,7 +1424,7 @@ public class TurboBWave2RptVehicleServiceFrequencyService(AppDbContext db) : ITu
             .Where(r => (r.IntakeAt ?? r.CreatedAt) >= fDt.Date && (r.IntakeAt ?? r.CreatedAt) <= tDt);
 
         if (TurboBWave2Helper.IsSpecificDealer(dc)) q = q.Where(r => r.DealerCode == dc);
-        var ros = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).ToListAsync();
+        var ros = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).AsNoTracking().ToListAsync();
 
         var groups = ros
             .GroupBy(r => new { Dealer = TurboBWave2Helper.NormalizeDealer(r.DealerCode), Plate = (r.PlateNo ?? r.Car.Plate).Trim().ToUpperInvariant() })
@@ -1547,8 +1547,8 @@ public class TurboBWave2SerInvReportCusDebitRptService(AppDbContext db) : ITurbo
             cusQ = cusQ.Where(c => c.DealerCode == dc);
         }
 
-        var debits = await debitQ.Where(d => d.DebitDate <= toEnd).ToListAsync();
-        var payments = await payQ.Where(p => p.PayDate <= toEnd).ToListAsync();
+        var debits = await debitQ.Where(d => d.DebitDate <= toEnd).AsNoTracking().ToListAsync();
+        var payments = await payQ.Where(p => p.PayDate <= toEnd).AsNoTracking().ToListAsync();
         var customers = await cusQ.ToDictionaryAsync(c => c.Id);
 
         var groupLinks = await db.SerCustomerGroupCustomers.AsNoTracking().ToListAsync();
@@ -1874,7 +1874,7 @@ public class TurboBWave2SerCountCustomerService(AppDbContext db) : ITurboBWave2S
                           || (r.Car.TradeMarkCode != null && EF.Functions.Like(r.Car.TradeMarkCode, pat, "\\")));
         }
 
-        var ros = await q.ToListAsync();
+        var ros = await q.AsNoTracking().ToListAsync();
         var rows = ros
             .GroupBy(r => r.CarId)
             .Select(g =>
@@ -2175,7 +2175,7 @@ public class TurboBWave2SerCountCustomerToHTCService(AppDbContext db) : ITurboBW
                           || (r.Car.TradeMarkCode != null && EF.Functions.Like(r.Car.TradeMarkCode, pat, "\\")));
         }
 
-        var ros = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).ToListAsync();
+        var ros = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).AsNoTracking().ToListAsync();
         var rows = ros.Select(r =>
         {
             var tmName = r.TradeMarkName ?? r.Car.TradeMarkName ?? r.Car.TradeMarkCode ?? "";

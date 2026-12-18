@@ -114,7 +114,7 @@ public partial class SerMstLocationService(AppDbContext db) : ISerMstLocationSer
             var dc = dealerCode.Trim();
             q = q.Where(x => x.DealerCode == dc);
         }
-        var rows = await q.OrderBy(x => x.LocationCode).ToListAsync();
+        var rows = await q.OrderBy(x => x.LocationCode).AsNoTracking().ToListAsync();
         return new(true, 200, "0", "OK", new { Lst_Ser_Mst_Location = rows.Select(Project).ToList() });
     }
 
@@ -126,7 +126,7 @@ public partial class SerMstLocationService(AppDbContext db) : ISerMstLocationSer
             var dc = dealerCode.Trim();
             q = q.Where(x => x.DealerCode == dc);
         }
-        var rows = await q.OrderBy(x => x.LocationCode).ToListAsync();
+        var rows = await q.OrderBy(x => x.LocationCode).AsNoTracking().ToListAsync();
         return new(true, 200, "0", "OK", new { Lst_Ser_Mst_Location = rows.Select(Project).ToList() });
     }
 

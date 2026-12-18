@@ -109,7 +109,7 @@ public class SerAppService(AppDbContext db) : ISerAppService
                         && x.Id != excludeAppId
                         && x.AppDateTimeFrom <= toDate
                         && x.AppDateTime >= fromDate)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         foreach (var o in candidates)
         {
@@ -206,7 +206,7 @@ public class SerAppService(AppDbContext db) : ISerAppService
             var d = date.Value.Date;
             q = q.Where(x => x.AppDateTimeFrom >= d && x.AppDateTimeFrom < d.AddDays(1));
         }
-        var items = await q.OrderBy(x => x.AppDateTimeFrom).ThenBy(x => x.AppTimeFrom).ToListAsync();
+        var items = await q.OrderBy(x => x.AppDateTimeFrom).ThenBy(x => x.AppTimeFrom).AsNoTracking().ToListAsync();
         return Ok(new { items = items.Select(x => ProjectApp(x, false)).ToList() });
     }
 

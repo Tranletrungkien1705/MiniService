@@ -146,9 +146,9 @@ public class TurboBWave1DashboardService(AppDbContext db) : ITurboBWave1Dashboar
             targetQuery = targetQuery.Where(x => x.DealerCode == dc);
         }
 
-        var ros = await roQuery.ToListAsync();
-        var quotes = await quoteQuery.ToListAsync();
-        var finishedStockOuts = await soQuery.Where(so => so.Status == SerInvStockOutStatusCode.Finished).ToListAsync();
+        var ros = await roQuery.AsNoTracking().ToListAsync();
+        var quotes = await quoteQuery.AsNoTracking().ToListAsync();
+        var finishedStockOuts = await soQuery.Where(so => so.Status == SerInvStockOutStatusCode.Finished).AsNoTracking().ToListAsync();
         var finishedQuotes = quotes.Where(q =>
             q.SOStatus == SerInvStockOutStatusCode.Finished
             || finishedStockOuts.Any(so =>
@@ -157,7 +157,7 @@ public class TurboBWave1DashboardService(AppDbContext db) : ITurboBWave1Dashboar
                 || (so.QuoteId.HasValue && so.QuoteId == q.Id)
                 || (!string.IsNullOrEmpty(q.QuoteNo) && string.Equals(so.QuoteNo, q.QuoteNo, StringComparison.OrdinalIgnoreCase))))
             .ToList();
-        var targets = await targetQuery.Where(t => t.TargetYear == now.Year.ToString(CultureInfo.InvariantCulture)).ToListAsync();
+        var targets = await targetQuery.Where(t => t.TargetYear == now.Year.ToString(CultureInfo.InvariantCulture)).AsNoTracking().ToListAsync();
 
         var periods = new (string Type, DateTime From, DateTime To, int Months)[]
         {
@@ -728,7 +728,7 @@ public class TurboBWave1ReportROByDateService(AppDbContext db) : ITurboBWave1Rep
         if (!string.IsNullOrEmpty(dc)) q = q.Where(r => r.DealerCode == dc);
         if (allowedStatuses.Count > 0) q = q.Where(r => allowedStatuses.Contains(r.Status));
 
-        var ros = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).ToListAsync();
+        var ros = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).AsNoTracking().ToListAsync();
         var roIds = ros.Select(r => r.Id).ToList();
         var payments = await db.SerPayments.AsNoTracking()
             .Where(p => p.PaymentType == "CUS" || p.PaymentType == "1")
@@ -878,7 +878,7 @@ public class TurboBWave1RptAbilitySupplyPartsService(AppDbContext db) : ITurboBW
         if (!string.IsNullOrEmpty(dc) && !string.Equals(dc, "ALL", StringComparison.OrdinalIgnoreCase))
             roQ = roQ.Where(r => r.DealerCode == dc);
 
-        var ros = await roQ.OrderByDescending(r => r.CreatedAt).ToListAsync();
+        var ros = await roQ.OrderByDescending(r => r.CreatedAt).AsNoTracking().ToListAsync();
         var roIds = ros.Select(r => r.Id).ToHashSet();
 
         var partsByCode = await db.Parts.AsNoTracking()
@@ -1086,7 +1086,7 @@ public class TurboBWave1RptCorrectRepairRateService(AppDbContext db) : ITurboBWa
         if (dtToBound.HasValue) q = q.Where(r => (r.IntakeAt ?? r.CreatedAt) < dtToBound.Value);
         if (!string.Equals(dc, "ALL", StringComparison.OrdinalIgnoreCase)) q = q.Where(r => r.DealerCode == dc);
 
-        var ros = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).ToListAsync();
+        var ros = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).AsNoTracking().ToListAsync();
         var backRecNos = await db.SerReceptionFs.AsNoTracking()
             .Where(rf => rf.BackRepairStatus == "1")
             .Select(rf => new { rf.DealerCode, rf.ReceptionFNo })
@@ -1517,7 +1517,7 @@ public class TurboBWave1RptChiTieuDaiLyService(AppDbContext db) : ITurboBWave1Rp
             var tc = targetTypeCode.Trim().ToUpperInvariant();
             tq = tq.Where(x => x.TargetTypeCode == tc);
         }
-        var details = await tq.ToListAsync();
+        var details = await tq.AsNoTracking().ToListAsync();
         var types = await db.MstDealerTargetTypes.AsNoTracking().ToListAsync();
         var dealers = await db.MstDealers.AsNoTracking().ToListAsync();
         var ros = await db.ROs.AsNoTracking().Include(r => r.Lines).ToListAsync();
@@ -1850,7 +1850,7 @@ public class TurboBWave1RptPartsOrderDetailService(AppDbContext db) : ITurboBWav
                         && (o.SupplierStatus == "2" || o.SupplierStatus == "4"));
         if (dtToBound.HasValue) q = q.Where(o => o.ApprDTime < dtToBound.Value);
 
-        var orders = await q.OrderByDescending(o => o.ApprDTime).ToListAsync();
+        var orders = await q.OrderByDescending(o => o.ApprDTime).AsNoTracking().ToListAsync();
         var parts = await db.Parts.AsNoTracking().ToDictionaryAsync(p => p.Id);
 
         var rows = new List<TurboBWave1PartsOrderDetailRow>();
@@ -2132,7 +2132,7 @@ public class TurboBWave1RptThongKeBaoHanhTheoModelService(AppDbContext db) : ITu
                                 || EF.Functions.Like(c.Model, patM, "\\"));
         }
 
-        var cars = await carQ.ToListAsync();
+        var cars = await carQ.AsNoTracking().ToListAsync();
         cars = cars.Where(c =>
         {
             var dReg = c.WarrantyRegistrationDate ?? c.DateBuyCar ?? c.CreatedDate;

@@ -41,7 +41,7 @@ public class DashboardCanonicalService(AppDbContext db) : IDashboardCanonicalSer
             targetsQ = targetsQ.Where(t => t.DealerCode == dc);
         }
 
-        var ros = await rosQ.ToListAsync();
+        var ros = await rosQ.AsNoTracking().ToListAsync();
         var finishedQuoteIds = (await stockOutsQ.Select(so => so.QuoteId!.Value).ToListAsync()).ToHashSet();
         var quotes = (await quotesQ.ToListAsync()).Where(q => finishedQuoteIds.Contains(q.Id)).ToList();
         var targets = await targetsQ.ToListAsync();
@@ -467,7 +467,7 @@ public class SupportDealerService(AppDbContext db) : ISupportDealerService
         }
 
         var total = await q.CountAsync();
-        var rows = await q.OrderByDescending(r => r.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderByDescending(r => r.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var items = rows.Select(r => (object)new
         {
             roID = r.Id,

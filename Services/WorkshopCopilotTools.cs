@@ -210,7 +210,7 @@ public sealed class SearchRoByPlateVinTool(IServiceScopeFactory scopeFactory) : 
             .OrderByDescending(r => r.CreatedAt)
             .AsQueryable();
 
-        var items = await query.Take(100).ToListAsync(ct);
+        var items = await query.Take(100).AsNoTracking().ToListAsync(ct);
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             var tokens = new[] { searchTerm, plateHint, roHint }

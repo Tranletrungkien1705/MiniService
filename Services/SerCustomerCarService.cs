@@ -379,7 +379,7 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
         if (!string.IsNullOrWhiteSpace(insNo)) q = q.Where(x => x.InsNo == insNo.Trim());
         if (!string.IsNullOrWhiteSpace(isActive)) q = q.Where(x => x.IsActive == isActive.Trim());
 
-        var list = await q.OrderByDescending(x => x.Id).ToListAsync();
+        var list = await q.OrderByDescending(x => x.Id).AsNoTracking().ToListAsync();
         var normPlate = NormPlate(plateNo);
         if (!string.IsNullOrWhiteSpace(normPlate))
             list = list.Where(x => NormPlate(x.Plate).Contains(normPlate, StringComparison.OrdinalIgnoreCase)).ToList();

@@ -90,7 +90,7 @@ public class OSHCCService(AppDbContext db) : IOSHCCService
             q = q.Where(r => (r.PlateNo != null && EF.Functions.Like(r.PlateNo, pat)) || EF.Functions.Like(r.Car.Plate, pat));
         }
 
-        var ros = await q.OrderByDescending(r => r.Id).Take(100).ToListAsync();
+        var ros = await q.OrderByDescending(r => r.Id).Take(100).AsNoTracking().ToListAsync();
         var dealers = await db.MstDealers.AsNoTracking().ToDictionaryAsync(d => d.DealerCode, d => d.DealerName);
 
         var list = ros.Select(r => new
@@ -275,7 +275,7 @@ public class OSHCCService(AppDbContext db) : IOSHCCService
         }
 
         var total = await q.CountAsync();
-        var rows = await q.OrderBy(c => c.Id).Skip(start).Take(count).ToListAsync();
+        var rows = await q.OrderBy(c => c.Id).Skip(start).Take(count).AsNoTracking().ToListAsync();
         var dealers = await db.MstDealers.AsNoTracking().ToDictionaryAsync(d => d.DealerCode, d => d.DealerName);
 
         var list = rows.Select(c => new
@@ -324,7 +324,7 @@ public class OSHCCService(AppDbContext db) : IOSHCCService
             q = q.Where(x => x.IsActive == ia);
         }
 
-        var rows = await q.OrderBy(x => x.GroupRID).ThenBy(x => x.EngineerNo).ToListAsync();
+        var rows = await q.OrderBy(x => x.GroupRID).ThenBy(x => x.EngineerNo).AsNoTracking().ToListAsync();
         var list = rows.Select(x => new
         {
             x.Id,

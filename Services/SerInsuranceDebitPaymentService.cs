@@ -49,7 +49,7 @@ public class SerInsuranceDebitPaymentService(AppDbContext db) : ISerInsuranceDeb
             var pat = SerDebitPaymentCore.LikePattern(insName);
             insQ = insQ.Where(i => EF.Functions.Like(i.InsVieName, pat, "\\") || EF.Functions.Like(i.InsNo, pat, "\\"));
         }
-        var insList = await insQ.ToListAsync();
+        var insList = await insQ.AsNoTracking().ToListAsync();
 
         var rows = new List<(string SortKey, object Row)>();
         foreach (var (ino, dcode) in keySet)
@@ -103,8 +103,8 @@ public class SerInsuranceDebitPaymentService(AppDbContext db) : ISerInsuranceDeb
         }
 
         var ins = await insQ.FirstOrDefaultAsync();
-        var debits = await debitQ.OrderByDescending(d => d.Id).ToListAsync();
-        var payments = await payQ.OrderByDescending(p => p.Id).ToListAsync();
+        var debits = await debitQ.OrderByDescending(d => d.Id).AsNoTracking().ToListAsync();
+        var payments = await payQ.OrderByDescending(p => p.Id).AsNoTracking().ToListAsync();
         if (ins == null && debits.Count == 0 && payments.Count == 0)
             return new(false, 404, "ErrCarSv.Ser_CusDebit_NotFound", $"Không tìm thấy công nợ bảo hiểm {code}.", null);
 

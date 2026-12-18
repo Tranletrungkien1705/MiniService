@@ -28,7 +28,7 @@ public class InventoryService(AppDbContext db, ILogger<InventoryService> log) : 
             var pat = SerCustomerCarService.LikePat(q);
             query = query.Where(p => EF.Functions.Like(p.Name, pat, "\\") || EF.Functions.Like(p.Code, pat, "\\"));
         }
-        return query.OrderBy(p => p.Code).ToListAsync();
+        return query.OrderBy(p => p.Code).AsNoTracking().ToListAsync();
     }
 
     public async Task<(bool ok, string msg, int id)> CreatePartAsync(Part p)

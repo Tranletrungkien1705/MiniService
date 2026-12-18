@@ -76,7 +76,7 @@ public class MstDealerTargetTypeService(AppDbContext db) : IMstDealerTargetTypeS
         var total = await q.CountAsync();
         var rows = await q.OrderBy(x => x.Idx).ThenBy(x => x.TargetTypeCode)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
         var items = rows.Select(Project).ToList();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(items, pageIndex, pageSize, total, pageCount);

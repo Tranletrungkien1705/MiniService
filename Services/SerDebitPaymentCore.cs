@@ -195,7 +195,7 @@ internal static class SerDebitPaymentCore
         else if (paymentType == "3" && supplierId.HasValue) debitQuery = debitQuery.Where(d => d.SupplierID == supplierId.Value);
         else return [];
 
-        var debits = await debitQuery.OrderBy(d => d.DebitDate).ThenBy(d => d.Id).ToListAsync();
+        var debits = await debitQuery.OrderBy(d => d.DebitDate).ThenBy(d => d.Id).AsNoTracking().ToListAsync();
         var debitIds = debits.Select(d => d.Id).ToList();
         var allocatedQ = db.SerPaymentDetails.AsNoTracking()
             .Where(pd => pd.DealerCode == dc && debitIds.Contains(pd.CusDebitID));

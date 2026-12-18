@@ -91,7 +91,7 @@ public class DlrMstDealerContractFormPrintService(AppDbContext db) : IDlrMstDeal
         var rows = await q.OrderByDescending(x => x.LogLUDTimeUTC ?? x.CreateDTimeUTC)
             .ThenBy(x => x.TempPrint)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var items = rows.Select(x => (object)new
         {

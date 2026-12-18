@@ -64,7 +64,7 @@ public class SerMstROWarrantyTypeService(AppDbContext db) : ISerMstROWarrantyTyp
         }
 
         var total = await q.CountAsync();
-        var rows = await q.OrderBy(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderBy(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var maps = await db.SerMstROWarrantyTypePhotoTypes.AsNoTracking().OrderBy(m => m.Id).ToListAsync();
         var mapLookup = maps.GroupBy(m => m.ROWTID).ToDictionary(g => g.Key, g => g.Select(m => m.ROWPTCode).ToList());
 

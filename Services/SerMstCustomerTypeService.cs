@@ -89,7 +89,7 @@ public class SerMstCustomerTypeService(AppDbContext db) : ISerMstCustomerTypeSer
             var dc = dealerCode.Trim();
             q = q.Where(x => x.DealerCode == dc);
         }
-        var rows = await q.OrderBy(x => x.Id).ToListAsync();
+        var rows = await q.OrderBy(x => x.Id).AsNoTracking().ToListAsync();
         return new(true, 200, "0", "OK", new { Lst_Ser_MST_CustomerType = rows.Select(Project).ToList() });
     }
 

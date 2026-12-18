@@ -494,7 +494,7 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
             q = q.Where(x => x.SupplierIDCode == sup);
         }
         if (cusDebitId.HasValue && cusDebitId.Value > 0) q = q.Where(x => x.Id == cusDebitId.Value);
-        return Ok(new { lst_Ser_CusDebit = await q.OrderByDescending(x => x.Id).ToListAsync() });
+        return Ok(new { lst_Ser_CusDebit = await q.OrderByDescending(x => x.Id).AsNoTracking().ToListAsync() });
     }
 
     public async Task<SerApiResult<object>> CreateCusDebitAsync(SerStockInCusDebitDto? dto, string actor)

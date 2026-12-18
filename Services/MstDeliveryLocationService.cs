@@ -80,7 +80,7 @@ public partial class MstDeliveryLocationService(AppDbContext db) : IMstDeliveryL
         var total = await q.CountAsync();
         var rows = await q.OrderBy(x => x.DeliveryLocationCode)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1);
     }
@@ -116,7 +116,7 @@ public partial class MstDeliveryLocationService(AppDbContext db) : IMstDeliveryL
         var total = await q.CountAsync();
         var rows = await q.OrderBy(x => x.DeliveryLocationCode)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1);
     }
@@ -129,7 +129,7 @@ public partial class MstDeliveryLocationService(AppDbContext db) : IMstDeliveryL
             var dc = dealerCode.Trim();
             q = q.Where(x => x.DealerCode == dc);
         }
-        var rows = await q.OrderBy(x => x.DeliveryLocationCode).ToListAsync();
+        var rows = await q.OrderBy(x => x.DeliveryLocationCode).AsNoTracking().ToListAsync();
         return new(true, 200, "0", "OK", new { Lst_Mst_DeliveryLocation = rows.Select(Project).ToList() });
     }
 
@@ -308,7 +308,7 @@ public partial class MstDeliveryLocationService(AppDbContext db) : IMstDeliveryL
             var fa = flagActive.Trim();
             q = q.Where(x => x.FlagActive == fa);
         }
-        var rows = await q.OrderBy(x => x.DeliveryLocationCode).Take(5000).ToListAsync();
+        var rows = await q.OrderBy(x => x.DeliveryLocationCode).Take(5000).AsNoTracking().ToListAsync();
         var sb = new StringBuilder();
         sb.AppendLine("DeliveryLocationCode,DeliveryLocationName,DealerCode,DealerName,FlagActive");
         foreach (var item in rows)

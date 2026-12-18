@@ -134,7 +134,7 @@ public class SerInsuranceService(AppDbContext db) : ISerInsuranceService
             var d = dealerCode.Trim();
             q = q.Where(x => x.DealerCode == d);
         }
-        var items = await q.OrderBy(x => x.InsNo).ToListAsync();
+        var items = await q.OrderBy(x => x.InsNo).AsNoTracking().ToListAsync();
         return new SerPagedData<object>(items.Select(ProjectInsurance).ToList(), 0, items.Count == 0 ? 10 : items.Count, items.Count, items.Count == 0 ? 0 : 1);
     }
 

@@ -119,7 +119,7 @@ public class SerInvStockService(AppDbContext db) : ISerInvStockService
             var dc = dealerCode.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
-        var rows = await q.OrderBy(x => x.StockNo).ToListAsync();
+        var rows = await q.OrderBy(x => x.StockNo).AsNoTracking().ToListAsync();
         return new(true, 200, "0", "OK", new { Lst_Ser_Inv_Stock = rows.Select(Project).ToList() });
     }
 

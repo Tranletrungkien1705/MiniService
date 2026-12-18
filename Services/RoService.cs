@@ -106,7 +106,7 @@ public class RoService(AppDbContext db, IIntegrationService integ) : IRoService
                 || EF.Functions.Like(c.Phone ?? "", pat, "\\")
                 || EF.Functions.Like(c.Mobile ?? "", pat, "\\"));
         }
-        return query.OrderBy(c => c.Name).ToListAsync();
+        return query.OrderBy(c => c.Name).AsNoTracking().ToListAsync();
     }
     public async Task<int> CreateCustomerAsync(Customer c)
     {
@@ -126,7 +126,7 @@ public class RoService(AppDbContext db, IIntegrationService integ) : IRoService
                 || EF.Functions.Like(c.Model, pat, "\\")
                 || EF.Functions.Like(c.Vin ?? "", pat, "\\"));
         }
-        return query.OrderBy(c => c.Plate).ToListAsync();
+        return query.OrderBy(c => c.Plate).AsNoTracking().ToListAsync();
     }
     public Task<List<Car>> CarsForSelectAsync() => db.Cars.AsNoTracking().Include(c => c.Customer).OrderBy(c => c.Plate).ToListAsync();
     public async Task<int> CreateCarAsync(Car car) { db.Cars.Add(car); await db.SaveChangesAsync(); return car.Id; }
@@ -142,7 +142,7 @@ public class RoService(AppDbContext db, IIntegrationService integ) : IRoService
                 || EF.Functions.Like(r.Car.Plate, pat, "\\")
                 || EF.Functions.Like(r.Customer.Name, pat, "\\"));
         }
-        var list = await query.ToListAsync();
+        var list = await query.AsNoTracking().ToListAsync();
         return list.OrderByDescending(r => r.CreatedAt).ToList();
     }
 

@@ -173,7 +173,7 @@ public class SerAssignmentWorkService(AppDbContext db) : ISerAssignmentWorkServi
         }
 
         var total = await q.CountAsync();
-        var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderByDescending(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(rows.Select(ProjectWork).ToList(), pageIndex, pageSize, total, pageCount);
     }

@@ -47,7 +47,7 @@ public class BtlBulletinDealerService(AppDbContext db) : IBtlBulletinDealerServi
             .Include(b => b.Details)
             .Include(b => b.VINs)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var items = rows.Select(b => (object)new
         {
@@ -97,7 +97,7 @@ public class BtlBulletinDealerService(AppDbContext db) : IBtlBulletinDealerServi
             .Where(b => b.IsActive == "1"
                 && b.VINs.Any(v => v.VinNo == vn && (!onlyPending || v.Status == "P")))
             .OrderByDescending(b => b.Id)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         // Lọc bản tin còn hạn (DateExpired >= today) khớp logic DateExpiredCal - DatenowCal >= 0
         var activeDetails = bulletins
@@ -153,7 +153,7 @@ public class BtlBulletinDealerService(AppDbContext db) : IBtlBulletinDealerServi
             .Where(b => b.IsActive == "1"
                 && b.VINs.Any(v => v.VinNo == vn && v.Status == "P"))
             .OrderByDescending(b => b.Id)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var validByDate = candidates
             .Where(b => !b.DateExpired.HasValue || b.DateExpired.Value.Date >= refDate)

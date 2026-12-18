@@ -58,7 +58,7 @@ public class MstCalendarService(AppDbContext db) : IMstCalendarService
         var total = await q.CountAsync();
         var rows = await q.OrderBy(x => x.Date).ThenBy(x => x.CalendarType)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var items = rows.Select(c => (object)new
         {

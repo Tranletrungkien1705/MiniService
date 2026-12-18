@@ -58,7 +58,7 @@ public class TSTMstPartGroupService(AppDbContext db) : ITSTMstPartGroupService
         }
 
         var total = await q.CountAsync();
-        var rows = await q.OrderBy(x => x.GroupCode).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var rows = await q.OrderBy(x => x.GroupCode).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pageCount);
     }

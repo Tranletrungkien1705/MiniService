@@ -116,7 +116,7 @@ public partial class SerMstTradeMarkService(AppDbContext db) : ISerMstTradeMarkS
             var dc = dealerCode.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
-        var rows = await q.OrderBy(x => x.TradeMarkCode).ToListAsync();
+        var rows = await q.OrderBy(x => x.TradeMarkCode).AsNoTracking().ToListAsync();
         return new(true, 200, "0", "OK", new { Lst_Ser_Mst_TradeMark = rows.Select(Project).ToList() });
     }
 

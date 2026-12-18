@@ -470,7 +470,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
             q = q.Where(r => (r.CusName ?? r.Customer.Name) == exactCus);
         }
 
-        var list = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).ToListAsync();
+        var list = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).AsNoTracking().ToListAsync();
         var normPlate = SerCustomerCarService.NormPlate(plateNo);
         if (!string.IsNullOrWhiteSpace(normPlate))
             list = list.Where(r => string.Equals(SerCustomerCarService.NormPlate(r.PlateNo ?? r.Car.Plate), normPlate, StringComparison.OrdinalIgnoreCase)).ToList();

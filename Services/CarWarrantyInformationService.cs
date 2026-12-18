@@ -37,7 +37,7 @@ public class CarWarrantyInformationService(AppDbContext db) : ICarWarrantyInform
             carQuery = carQuery.Where(c => c.Vin == v || c.Vin == vUp);
         }
 
-        var cars = await carQuery.OrderBy(c => c.Id).Take(50).ToListAsync();
+        var cars = await carQuery.OrderBy(c => c.Id).Take(50).AsNoTracking().ToListAsync();
 
         var lstInfo = cars.Select(c => new
         {
@@ -79,7 +79,7 @@ public class CarWarrantyInformationService(AppDbContext db) : ICarWarrantyInform
                 renewalQuery = renewalQuery.Where(_ => false);
         }
 
-        var renewals = await renewalQuery.OrderByDescending(r => r.WrtReneDate).Take(50).ToListAsync();
+        var renewals = await renewalQuery.OrderByDescending(r => r.WrtReneDate).Take(50).AsNoTracking().ToListAsync();
         var lstDtl = renewals.Select(r => new
         {
             r.VIN,

@@ -108,7 +108,7 @@ public class SerMstPartGroupService(AppDbContext db) : ISerMstPartGroupService
             var dc = dealerCode.Trim();
             q = q.Where(x => x.DealerCode == dc);
         }
-        var rows = await q.OrderBy(x => x.PartGroupID).ToListAsync();
+        var rows = await q.OrderBy(x => x.PartGroupID).AsNoTracking().ToListAsync();
         return new(true, 200, "0", "OK", new { Lst_Ser_MST_PartGroup = rows.Select(Project).ToList() });
     }
 
@@ -125,7 +125,7 @@ public class SerMstPartGroupService(AppDbContext db) : ISerMstPartGroupService
             var allowed = new[] { "1", "2", "3", "4", "5", "6" };
             q = q.Where(x => x.TypeCodeTST != null && allowed.Contains(x.TypeCodeTST));
         }
-        var rows = await q.OrderBy(x => x.TypeCodeTST).ThenBy(x => x.PartTypeID).ToListAsync();
+        var rows = await q.OrderBy(x => x.TypeCodeTST).ThenBy(x => x.PartTypeID).AsNoTracking().ToListAsync();
         var mapped = rows.Select(x => (object)new
         {
             PartGroupID = x.PartTypeID,

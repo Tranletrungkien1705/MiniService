@@ -60,7 +60,7 @@ public class MapSGSOService(AppDbContext db) : IMapSGSOService
         var total = await q.CountAsync();
         var rows = await q.OrderBy(x => x.GroupCode).ThenBy(x => x.ObjectCode)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var items = rows.Select(x => (object)new
         {

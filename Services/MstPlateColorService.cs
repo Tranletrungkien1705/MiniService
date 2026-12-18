@@ -61,7 +61,7 @@ public class MstPlateColorService(AppDbContext db) : IMstPlateColorService
         var total = await q.CountAsync();
         var rows = await q.OrderBy(x => x.PlateColorCode)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;
         return new SerPagedData<object>(rows.Select(Project).ToList(), pageIndex, pageSize, total, pageCount);
     }

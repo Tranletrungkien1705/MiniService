@@ -96,7 +96,7 @@ public class BtlBulletinService(AppDbContext db) : IBtlBulletinService
             .Include(x => x.Details)
             .Include(x => x.VINs)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var dataList = rows.Select(b => (object)new
         {

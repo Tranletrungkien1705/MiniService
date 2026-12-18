@@ -112,8 +112,8 @@ public class SerSupplierDebitPaymentService(AppDbContext db) : ISerSupplierDebit
             payQ = payQ.Where(p => p.DealerCode == dc);
         }
 
-        var debits = await debitQ.OrderByDescending(d => d.Id).ToListAsync();
-        var payments = await payQ.OrderByDescending(p => p.Id).ToListAsync();
+        var debits = await debitQ.OrderByDescending(d => d.Id).AsNoTracking().ToListAsync();
+        var payments = await payQ.OrderByDescending(p => p.Id).AsNoTracking().ToListAsync();
 
         return new(true, 200, "0", "OK", new
         {

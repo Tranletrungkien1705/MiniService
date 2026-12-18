@@ -56,7 +56,7 @@ public class MstDealerBankAccountService(AppDbContext db) : IMstDealerBankAccoun
             q = q.Where(x => x.DealerCode == dc);
         }
 
-        var rows = await q.OrderBy(x => x.Idx).ThenBy(x => x.AccountNo).ToListAsync();
+        var rows = await q.OrderBy(x => x.Idx).ThenBy(x => x.AccountNo).AsNoTracking().ToListAsync();
         var items = rows.Select(Project).ToList();
         return new SerPagedData<object>(items, 0, items.Count, items.Count, items.Count > 0 ? 1 : 0);
     }
@@ -91,7 +91,7 @@ public class MstDealerBankAccountService(AppDbContext db) : IMstDealerBankAccoun
         var total = await q.CountAsync();
         var rows = await q.OrderBy(x => x.Idx).ThenBy(x => x.AccountNo)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var items = rows.Select(Project).ToList();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;

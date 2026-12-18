@@ -59,7 +59,7 @@ public class MapSGSUService(AppDbContext db) : IMapSGSUService
         var total = await q.CountAsync();
         var rows = await q.OrderBy(x => x.GroupCode).ThenBy(x => x.UserCode)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var items = rows.Select(x => (object)new
         {

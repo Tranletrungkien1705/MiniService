@@ -341,7 +341,7 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
             var rn = roNo.Trim().ToLowerInvariant();
             warQuery = warQuery.Where(w => w.RONo != null && w.RONo.ToLower().Contains(rn));
         }
-        var warranties = await warQuery.OrderByDescending(w => w.Id).Take(MaxRows).ToListAsync(ct);
+        var warranties = await warQuery.OrderByDescending(w => w.Id).Take(MaxRows).AsNoTracking().ToListAsync(ct);
 
         using var wb = new XLWorkbook();
 
@@ -624,7 +624,7 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
             query = query.Where(w => w.FrameNo != null && w.FrameNo.ToLower().Contains(fn));
         }
 
-        var list = await query.OrderByDescending(w => w.Id).Take(MaxRows).ToListAsync(ct);
+        var list = await query.OrderByDescending(w => w.Id).Take(MaxRows).AsNoTracking().ToListAsync(ct);
 
         using var wb = new XLWorkbook();
 

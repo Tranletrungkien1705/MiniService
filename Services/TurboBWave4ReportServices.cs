@@ -321,7 +321,7 @@ public class TurboBWave4SerReportHistoryCostService(AppDbContext db) : ITurboBWa
         if (hasFrom) siQ = siQ.Where(d => d.StockIn.StockInDate >= dtFrom.Date);
         if (hasTo) siQ = siQ.Where(d => d.StockIn.StockInDate <= dtTo);
 
-        var details = await siQ.OrderBy(d => d.StockIn.StockInDate).ThenBy(d => d.StockInID).ToListAsync();
+        var details = await siQ.OrderBy(d => d.StockIn.StockInDate).ThenBy(d => d.StockInID).AsNoTracking().ToListAsync();
 
         var rows = details
             .GroupBy(d => new
@@ -437,9 +437,9 @@ public class TurboBWave4SerReportReceivableDebitRptService(AppDbContext db) : IT
             cusQ = cusQ.Where(c => c.DealerCode == dc);
         }
 
-        var debits = await debQ.ToListAsync();
-        var payments = await payQ.ToListAsync();
-        var insList = await insQ.ToListAsync();
+        var debits = await debQ.AsNoTracking().ToListAsync();
+        var payments = await payQ.AsNoTracking().ToListAsync();
+        var insList = await insQ.AsNoTracking().ToListAsync();
         var insurances = insList.GroupBy(i => i.InsNo).ToDictionary(g => g.Key, g => g.First());
         var customers = await cusQ.ToDictionaryAsync(c => c.Id, c => c);
 
@@ -611,7 +611,7 @@ public class TurboBWave4SerReportRoVarianceCostService(AppDbContext db) : ITurbo
                             && d.StockOut.StockOutTime <= rangeEnd);
             if (TurboBWave4Helper.IsSpecificDealer(dc))
                 soQ = soQ.Where(d => d.StockOut.DealerCode == dc);
-            var details = await soQ.OrderBy(d => d.StockOut.StockOutNo).ToListAsync();
+            var details = await soQ.OrderBy(d => d.StockOut.StockOutNo).AsNoTracking().ToListAsync();
             var partIds = details.Select(d => d.PartId).Distinct().ToList();
             var parts = await db.Parts.AsNoTracking().Where(p => partIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p);
 
@@ -668,7 +668,7 @@ public class TurboBWave4SerReportRoVarianceCostService(AppDbContext db) : ITurbo
             roQ = roQ.Where(r => EF.Functions.Like(r.Code, pat, "\\"));
         }
 
-        var ros = await roQ.OrderBy(r => r.Code).ToListAsync();
+        var ros = await roQ.OrderBy(r => r.Code).AsNoTracking().ToListAsync();
         var mstSvcList = await db.SerMstServices.AsNoTracking().ToListAsync();
         var mstServices = mstSvcList
             .GroupBy(s => s.SerId)
@@ -873,7 +873,7 @@ public class TurboBWave4SerROReportResultRevenueService(AppDbContext db) : ITurb
         if (TurboBWave4Helper.IsSpecificDealer(dc))
             roQ = roQ.Where(r => r.DealerCode == dc);
 
-        var ros = await roQ.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).ToListAsync();
+        var ros = await roQ.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).AsNoTracking().ToListAsync();
         var roIds = ros.Select(r => r.Id).ToList();
 
         var stockOuts = await db.SerInvStockOuts.AsNoTracking()
@@ -1038,7 +1038,7 @@ public class TurboBWave4SerROStatisticServiceByGroupService(AppDbContext db) : I
         if (TurboBWave4Helper.IsSpecificDealer(dc)) roQ = roQ.Where(r => r.DealerCode == dc);
         if (allowed.Count > 0) roQ = roQ.Where(r => allowed.Contains(r.Status));
 
-        var ros = await roQ.OrderBy(r => r.IntakeAt ?? r.CreatedAt).ThenBy(r => r.Code).ToListAsync();
+        var ros = await roQ.OrderBy(r => r.IntakeAt ?? r.CreatedAt).ThenBy(r => r.Code).AsNoTracking().ToListAsync();
         var roIds = ros.Select(r => r.Id).ToList();
 
         var assignments = await db.SerROServiceItemEngineers.AsNoTracking()
@@ -1197,7 +1197,7 @@ public class TurboBWave4SerROStatisticServiceService(AppDbContext db) : ITurboBW
         if (TurboBWave4Helper.IsSpecificDealer(dc)) roQ = roQ.Where(r => r.DealerCode == dc);
         if (allowed.Count > 0) roQ = roQ.Where(r => allowed.Contains(r.Status));
 
-        var ros = await roQ.OrderBy(r => r.Code).ToListAsync();
+        var ros = await roQ.OrderBy(r => r.Code).AsNoTracking().ToListAsync();
         var rows = new List<SerROStatisticServiceRow>();
         foreach (var ro in ros)
         {
@@ -1348,7 +1348,7 @@ public class TurboBWave4SerWarrantyAcceptRptService(AppDbContext db) : ITurboBWa
                         && w.ApprovedDate <= dtTo);
         if (TurboBWave4Helper.IsSpecificDealer(dc)) q = q.Where(w => w.DealerCode == dc);
 
-        return new(true, 200, "0", null, await q.OrderBy(w => w.RONo).ThenBy(w => w.Id).ToListAsync());
+        return new(true, 200, "0", null, await q.OrderBy(w => w.RONo).ThenBy(w => w.Id).AsNoTracking().ToListAsync());
     }
 
     private async Task<List<SerWarrantyAcceptRptRow>> MapSummaryAsync(List<SerROWarrantyReport> reports)
@@ -1581,7 +1581,7 @@ public class TurboBWave4TotalStockRepairOrderService(AppDbContext db) : ITurboBW
             .ThenByDescending(r => r.Id)
             .Skip(pageIndex * pageSize)
             .Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var rows = ros.Select(ro =>
         {

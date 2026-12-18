@@ -1344,7 +1344,7 @@ public class ServiceWsParityService(
         }
 
         var total = await q.CountAsync();
-        var list = await q.OrderByDescending(r => r.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+        var list = await q.OrderByDescending(r => r.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
         var items = list.Select(r => new
         {
             roID = r.Id,

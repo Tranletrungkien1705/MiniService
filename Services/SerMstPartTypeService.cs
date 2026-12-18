@@ -96,7 +96,7 @@ public class SerMstPartTypeService(AppDbContext db) : ISerMstPartTypeService
             var dc = dealerCode.Trim();
             q = q.Where(x => x.DealerCode == dc);
         }
-        var rows = await q.OrderBy(x => x.PartTypeID).ToListAsync();
+        var rows = await q.OrderBy(x => x.PartTypeID).AsNoTracking().ToListAsync();
         return new(true, 200, "0", "OK", new { Lst_Ser_MST_PartType = rows.Select(Project).ToList() });
     }
 

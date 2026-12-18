@@ -315,7 +315,7 @@ public class SerOrderPartService(AppDbContext db) : ISerOrderPartService
 
         var count = await q.CountAsync();
         var items = await q.OrderByDescending(x => x.CreateDTime).ThenBy(x => x.OrderPartNo)
-            .Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
+            .Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
 
         var projected = new List<object>(items.Count);
         foreach (var o in items)

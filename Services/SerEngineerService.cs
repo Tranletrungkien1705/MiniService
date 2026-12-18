@@ -141,7 +141,7 @@ public class SerEngineerService(AppDbContext db) : ISerEngineerService
             var dc = dealerCode.Trim();
             q = q.Where(x => x.DealerCode == dc);
         }
-        var rows = await q.OrderBy(x => x.EngineerNo).ToListAsync();
+        var rows = await q.OrderBy(x => x.EngineerNo).AsNoTracking().ToListAsync();
         return new(true, 200, "0", "OK", new { Lst_Ser_Engineer = rows.Select(Project).ToList() });
     }
 
@@ -180,7 +180,7 @@ public class SerEngineerService(AppDbContext db) : ISerEngineerService
             var dc = dealerCode.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
-        var rows = await q.OrderBy(x => x.EngineerNo).ToListAsync();
+        var rows = await q.OrderBy(x => x.EngineerNo).AsNoTracking().ToListAsync();
         return new(true, 200, "0", "OK", new { Lst_Ser_Engineer = rows.Select(Project).ToList() });
     }
 
@@ -202,7 +202,7 @@ public class SerEngineerService(AppDbContext db) : ISerEngineerService
             var dc = dealerCode.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
-        var rows = await q.OrderBy(x => x.EngineerNo).ToListAsync();
+        var rows = await q.OrderBy(x => x.EngineerNo).AsNoTracking().ToListAsync();
         return new(true, 200, "0", "OK", new { Lst_Ser_Engineer = rows.Select(Project).ToList() });
     }
 

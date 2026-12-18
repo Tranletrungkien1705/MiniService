@@ -119,8 +119,8 @@ public class SerCusDebitPaymentService(AppDbContext db) : ISerCusDebitPaymentSer
             payQ = payQ.Where(p => p.DealerCode == dc);
         }
 
-        var debits = await debitQ.OrderByDescending(d => d.Id).ToListAsync();
-        var payments = await payQ.OrderByDescending(p => p.Id).ToListAsync();
+        var debits = await debitQ.OrderByDescending(d => d.Id).AsNoTracking().ToListAsync();
+        var payments = await payQ.OrderByDescending(p => p.Id).AsNoTracking().ToListAsync();
         var carQ = db.Cars.AsNoTracking().Where(c => c.CustomerId == cusId);
         if (!string.IsNullOrWhiteSpace(dc))
             carQ = carQ.Where(c => c.DealerCode == dc);

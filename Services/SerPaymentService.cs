@@ -38,7 +38,7 @@ public class SerPaymentService(AppDbContext db) : ISerPaymentService
             if (types.Length > 0) q = q.Where(p => types.Contains(p.PaymentType));
         }
 
-        var payments = await q.OrderByDescending(p => p.PayDate).ThenByDescending(p => p.Id).ToListAsync();
+        var payments = await q.OrderByDescending(p => p.PayDate).ThenByDescending(p => p.Id).AsNoTracking().ToListAsync();
         var cusIds = payments.Where(p => p.CusID.HasValue).Select(p => p.CusID!.Value).Distinct().ToList();
         var supIds = payments.Where(p => p.SupplierID.HasValue).Select(p => p.SupplierID!.Value).Distinct().ToList();
         var insNos = payments.Where(p => !string.IsNullOrWhiteSpace(p.InsNo)).Select(p => p.InsNo!).Distinct().ToList();

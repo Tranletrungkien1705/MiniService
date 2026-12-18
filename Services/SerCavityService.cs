@@ -136,7 +136,7 @@ public partial class SerCavityService(AppDbContext db) : ISerCavityService
             var dc = dealerCode.Trim();
             q = q.Where(x => x.DealerCode == dc);
         }
-        var rows = await q.OrderBy(x => x.CavityNo).ToListAsync();
+        var rows = await q.OrderBy(x => x.CavityNo).AsNoTracking().ToListAsync();
         return new(true, 200, "0", "OK", new { Lst_Ser_Cavity = rows.Select(Project).ToList() });
     }
 
@@ -179,7 +179,7 @@ public partial class SerCavityService(AppDbContext db) : ISerCavityService
             var dc = dealerCode.Trim().ToUpperInvariant();
             q = q.Where(x => x.DealerCode == dc);
         }
-        var rows = await q.OrderBy(x => x.CavityNo).ToListAsync();
+        var rows = await q.OrderBy(x => x.CavityNo).AsNoTracking().ToListAsync();
         return new(true, 200, "0", "OK", new { Lst_Ser_Cavity = rows.Select(Project).ToList() });
     }
 

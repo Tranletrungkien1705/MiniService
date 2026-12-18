@@ -99,7 +99,7 @@ public class MstDealerTargetService(AppDbContext db) : IMstDealerTargetService
         var total = await q.CountAsync();
         var rows = await q.OrderBy(x => x.TargetYear)
             .Skip(pageIndex * pageSize).Take(pageSize)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var items = rows.Select(ProjectHeader).ToList();
         var pageCount = pageSize > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 1;

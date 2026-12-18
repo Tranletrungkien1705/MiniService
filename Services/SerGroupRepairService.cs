@@ -132,7 +132,7 @@ public partial class SerGroupRepairService(AppDbContext db) : ISerGroupRepairSer
             var dc = dealerCode.Trim();
             q = q.Where(x => x.DealerCode == dc);
         }
-        var rows = await q.OrderBy(x => x.GroupRNo).ToListAsync();
+        var rows = await q.OrderBy(x => x.GroupRNo).AsNoTracking().ToListAsync();
         return new(true, 200, "0", "OK", new { Lst_Ser_GroupRepair = rows.Select(Project).ToList() });
     }
 
