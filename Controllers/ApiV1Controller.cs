@@ -36,7 +36,7 @@ public class ApiV1Controller(IRoService svc, ICache cache, ITenantContext tenant
         return Ok(new
         {
             cached.OpenRO, cached.InGarage, cached.DoneToday, cached.RevenueMonth, cached.Cars,
-            byStatus = cached.ByStatus.Select(s => new { status = (int)s.Status, statusText = Ui.Status(s.Status).text, count = s.Count })
+            byStatus = cached.ByStatus.Select(s => new { status = (int)s.Status, statusCode = SerRoStageCode.ToCode(s.Status), statusText = Ui.Status(s.Status).text, count = s.Count })
         });
     }
 

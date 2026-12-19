@@ -1,7 +1,7 @@
 /**
  * GenericModulePage.jsx — Trang quản trị động chuẩn hóa cho 110 phân hệ danh mục & nghiệp vụ mở rộng.
  */
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api, exportTablePdf, exportTableXlsx } from '../api'
 import { CATALOG_REGISTRY } from '../data/catalogRegistry'
@@ -107,11 +107,9 @@ export default function GenericModulePage() {
   const [detailRow, setDetailRow] = useState(null)
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
-
-  useEffect(() => {
-    const initF = defaultFiltersFor(mod)
-    setPage(1); setFilters(initF); setMsg(null); setEditModal(null); setDetailRow(null)
-  }, [mod?.id])
+  const prevModIdRef = useRef(null)
+  const mountedPagerRef = useRef(false)
+  const skipNextPageLoadRef = useRef(false)
 
   const load = async (p = page, f = filters, ps = pageSize) => {
     if (!mod || !mod.listPath) return
@@ -124,7 +122,28 @@ export default function GenericModulePage() {
     finally { setLoading(false) }
   }
 
-  useEffect(() => { load(page, filters, pageSize) }, [mod?.id, page, pageSize])
+  useEffect(() => {
+    const isInitial = prevModIdRef.current === null
+    prevModIdRef.current = mod?.id
+    const initF = defaultFiltersFor(mod)
+    if (!isInitial) {
+      if (page !== 1) skipNextPageLoadRef.current = true
+      setPage(1); setFilters(initF); setMsg(null); setEditModal(null); setDetailRow(null)
+    }
+    load(1, initF, pageSize)
+  }, [mod?.id])
+
+  useEffect(() => {
+    if (!mountedPagerRef.current) {
+      mountedPagerRef.current = true
+      return
+    }
+    if (skipNextPageLoadRef.current) {
+      skipNextPageLoadRef.current = false
+      return
+    }
+    load(page, filters, pageSize)
+  }, [page, pageSize])
 
   const isMediaModule = useMemo(() => detectMediaModule(mod), [mod])
   const [mediaVersion, setMediaVersion] = useState(0)

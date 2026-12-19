@@ -24,6 +24,7 @@ import {
   Wrench
 } from 'lucide-react'
 import { CommandPalette } from './components/EnterprisePrimitives'
+import { setSession as persistApiSession } from './api'
 import { setSsoOrigin, ssoUrl } from './vinacore-ui/config/ssoOrigin'
 import { Flash, Modal } from './components/UiKit'
 import { CATALOG_REGISTRY } from './data/catalogRegistry'
@@ -538,6 +539,11 @@ export default function App() {
       if (r.ok) {
         const data = await r.json()
         if (data?.ssoAuthority) setSsoOrigin(data.ssoAuthority)
+        if (data?.authenticated) {
+          persistApiSession({ ...data, dealerCode: data.dealerCode || data.tenant || null })
+        } else {
+          persistApiSession(null)
+        }
         setSession(prev => ({ ...prev, ...data }))
       }
     } catch (err) {
@@ -572,6 +578,7 @@ export default function App() {
     } catch (err) {
       console.warn('[MiniService] Logout request failed:', err)
     }
+    persistApiSession(null)
     setSession(prev => ({ ...prev, authenticated: false, name: null, email: null, tenant: null, roles: [] }))
     if (ssoLogoutUrl) window.location.assign(ssoLogoutUrl)
     else loggingOut.current = false
