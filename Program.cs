@@ -221,6 +221,11 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
             if (string.IsNullOrEmpty(ctx.Token) && ctx.Request.Cookies.TryGetValue("vc_access_token", out var cookieToken))
                 ctx.Token = cookieToken;
             return Task.CompletedTask;
+        },
+        OnTokenValidated = ctx =>
+        {
+            MiniService.Services.DealerClaim.AddFromTenant(ctx.Principal);
+            return Task.CompletedTask;
         }
     };
 });

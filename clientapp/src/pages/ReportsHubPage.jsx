@@ -97,13 +97,18 @@ export default function ReportsHubPage() {
 
   const active = useMemo(() => REPORTS_CATALOG.find(r => r.id === selectedId) || filteredList[0], [selectedId, filteredList])
 
+  // Backend trả 403 cho đại lý ở endpoint Hãng (HQ) nên không mời chọn chế độ đó.
+  const isDealer = Boolean(sess?.dealerCode) && sess.dealerCode.toUpperCase() !== 'HTC'
+  const modes = useMemo(() => {
+    const all = active?.searchModes || []
+    const allowed = isDealer ? all.filter(m => !/-hq$/.test(m.path)) : all
+    return allowed.length > 0 ? allowed : all
+  }, [active, isDealer])
+
   const activePath = useMemo(() => {
     if (!active) return ''
-    if (active.searchModes?.length > 0) {
-      return (active.searchModes[modeIdx] || active.searchModes[0]).path
-    }
-    return active.path
-  }, [active, modeIdx])
+    return (modes[modeIdx] || modes[0])?.path || active.path
+  }, [active, modes, modeIdx])
 
   const runReport = async (rpt = active, flt = filters, p = activePath) => {
     if (!rpt || !p) return
@@ -120,7 +125,7 @@ export default function ReportsHubPage() {
     const def = buildDefaultFilters(active, defaultDealer)
     setFilters(def); setResult(null); setErr('')
     if (active) {
-      const p0 = active.searchModes?.[0]?.path || active.path
+      const p0 = modes[0]?.path || active.path
       runReport(active, def, p0)
     }
   }, [active?.id])
@@ -202,9 +207,9 @@ export default function ReportsHubPage() {
                 <div className="muted">Mã báo cáo: <span className="mono">{active.code}</span> · Bấm dòng để xem chi tiết chỉ số</div>
               </div>
               <div className="row">
-                {active.searchModes?.length > 1 && (
-                  <select value={modeIdx} onChange={e => { const idx = Number(e.target.value); setModeIdx(idx); runReport(active, filters, active.searchModes[idx].path) }}>
-                    {active.searchModes.map((m, i) => <option key={m.path} value={i}>{m.label}</option>)}
+                {modes.length > 1 && (
+                  <select value={modeIdx} onChange={e => { const idx = Number(e.target.value); setModeIdx(idx); runReport(active, filters, modes[idx].path) }}>
+                    {modes.map((m, i) => <option key={m.path} value={i}>{m.label}</option>)}
                   </select>
                 )}
                 <button type="button" className="btn sm" onClick={() => runReport(active, filters, activePath)}>Chạy báo cáo</button>

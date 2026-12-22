@@ -540,7 +540,9 @@ export default function App() {
         const data = await r.json()
         if (data?.ssoAuthority) setSsoOrigin(data.ssoAuthority)
         if (data?.authenticated) {
-          persistApiSession({ ...data, dealerCode: data.dealerCode || data.tenant || null })
+          // Tenant "VinaCore" là tổ chức mẹ, không phải mã đại lý: Admin xem phạm vi Hãng.
+          const isHqAdmin = data.tenant === 'VinaCore' && (data.roles || []).includes('Admin')
+          persistApiSession({ ...data, dealerCode: data.dealerCode || (isHqAdmin ? null : data.tenant) || null })
         } else {
           persistApiSession(null)
         }
