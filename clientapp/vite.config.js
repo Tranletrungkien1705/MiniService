@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-// Build ra ../wwwroot (Ä‘Æ°á»£c ASP.NET serve tÄ©nh); base '/' Ä‘á»ƒ asset load Ä‘Ăºng.
+// Build ra ../wwwroot (được ASP.NET serve tĩnh); base '/' để asset load đúng.
 export default defineConfig({
   plugins: [react()],
   base: '/',

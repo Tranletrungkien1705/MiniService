@@ -8,7 +8,7 @@ internal static class TurboBWave2ControllerSupport
 {
     internal static string? ResolveDealerScope(ControllerBase c, string? queryDealerCode)
     {
-        var claimDealer = c.User?.FindFirst("dealerCode")?.Value ?? c.Request?.Headers["X-Dealer-Code"].FirstOrDefault();
+        var claimDealer = c.User?.FindFirst("dealerCode")?.Value;
         if (!string.IsNullOrWhiteSpace(claimDealer) && !string.Equals(claimDealer.Trim(), "HTC", StringComparison.OrdinalIgnoreCase))
             return claimDealer.Trim().ToUpperInvariant();
         return string.IsNullOrWhiteSpace(queryDealerCode) ? null : queryDealerCode.Trim().ToUpperInvariant();

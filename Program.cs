@@ -16,10 +16,10 @@ using VinaCore.Core;
 using VinaCore.Core.Auth;
 using VinaCore.Core.Consent;
 
-JwtSecurityTokenHandler.DefaultMapInboundClaims = false;   // giá»¯ claim gá»‘c tá»« MiniSSO
+JwtSecurityTokenHandler.DefaultMapInboundClaims = false;   // giữ claim gốc từ MiniSSO
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
-// ---- Logging xuyĂªn suá»‘t: Serilog structured, Ä‘áº©y Elasticsearch (ELK) khi cĂ³ ELASTIC_URL, kĂ¨m CorrelationId ----
+// ---- Logging xuyên suốt: Serilog structured, đẩy Elasticsearch (ELK) khi có ELASTIC_URL, kèm CorrelationId ----
 var elasticUrl = Environment.GetEnvironmentVariable("ELASTIC_URL");
 var logCfg = new LoggerConfiguration()
     .MinimumLevel.Information()
@@ -31,7 +31,7 @@ var logCfg = new LoggerConfiguration()
 if (!string.IsNullOrWhiteSpace(elasticUrl))
     logCfg = logCfg.WriteTo.OpenSearch(new OpenSearchSinkOptions(new Uri(elasticUrl))
     {
-        AutoRegisterTemplate = false,   // Bonsai cháº·n PUT template; index tá»± táº¡o (tĂªn khá»›p whitelist *events*)
+        AutoRegisterTemplate = false,   // Bonsai chặn PUT template; index tự tạo (tên khớp whitelist *events*)
         IndexFormat = "fleet-events-{0:yyyy.MM.dd}",
         BatchPostingLimit = 20,
         Period = TimeSpan.FromSeconds(3),
@@ -57,10 +57,11 @@ builder.Services.AddDbContext<AppDbContext>(o =>
     if (usePostgres) o.UseNpgsql(DbUtil.ToNpgsql(conn));
     else o.UseSqlite(conn);
 });
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITenantContext, TenantContext>();
 builder.Services.AddScoped<IServiceExportService, ServiceExportService>();
 builder.Services.AddHttpClient();
-builder.Services.AddSingleton<ICache, RedisCache>();          // Redis cache (má»m, fallback no-op)
+builder.Services.AddSingleton<ICache, RedisCache>();          // Redis cache (mềm, fallback no-op)
 builder.Services.AddScoped<IIntegrationService, IntegrationService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IRoService, RoService>();
@@ -201,9 +202,9 @@ var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY")
 var ssoClientSecret = Environment.GetEnvironmentVariable("SSO_CLIENT_SECRET");
 if (string.IsNullOrWhiteSpace(ssoClientSecret))
 {
-    // KhĂ´ng cĂ²n secret cá»©ng: thiáº¿u SSO_CLIENT_SECRET thĂ¬ dĂ¹ng secret ngáº«u nhiĂªn theo tiáº¿n trĂ¬nh (luá»“ng password-legacy sáº½ khĂ´ng khá»›p).
+    // Không còn secret cứng: thiếu SSO_CLIENT_SECRET thì dùng secret ngẫu nhiên theo tiến trình (luồng password-legacy sẽ không khớp).
     ssoClientSecret = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
-    Log.Warning("SSO_CLIENT_SECRET chÆ°a Ä‘Æ°á»£c cáº¥u hĂ¬nh â€” dĂ¹ng secret ngáº«u nhiĂªn táº¡m thá»i.");
+    Log.Warning("SSO_CLIENT_SECRET chưa được cấu hình — dùng secret ngẫu nhiên tạm thời.");
 }
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
@@ -229,8 +230,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         }
     };
 });
-// P0-1: máº·c Ä‘á»‹nh KHĂ“A má»i endpoint (controller + minimal API + platform). Chá»‰ má»Ÿ: health, /api/v1/auth/*, /api/auth/*,
-// vĂ  má»i Ä‘Æ°á»ng dáº«n ngoĂ i /api (static files / SPA fallback). Endpoint cĂ³ [AllowAnonymous] váº«n Ä‘Æ°á»£c tĂ´n trá»ng.
+// P0-1: mặc định KHÓA mọi endpoint (controller + minimal API + platform). Chỉ mở: health, /api/v1/auth/*, /api/auth/*,
+// và mọi đường dẫn ngoài /api (static files / SPA fallback). Endpoint có [AllowAnonymous] vẫn được tôn trọng.
 static bool IsPublicPath(PathString p) =>
     !p.StartsWithSegments("/api")
     || p.StartsWithSegments("/api/v1/auth") || p.StartsWithSegments("/api/auth")
@@ -260,7 +261,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
     o.KnownProxies.Clear();
 });
 builder.Services.AddEndpointsApiExplorer();                  // Swagger/OpenAPI
-builder.Services.AddSwaggerGen(c => c.SwaggerDoc("v1", new() { Title = "MiniService API", Version = "v1", Description = "Car Service (RO) â€” API-first cho SPA + tĂ­ch há»£p HÄÄT" }));
+builder.Services.AddSwaggerGen(c => c.SwaggerDoc("v1", new() { Title = "MiniService API", Version = "v1", Description = "Car Service (RO) — API-first cho SPA + tích hợp HĐĐT" }));
 
 var app = builder.Build();
 
@@ -268,7 +269,7 @@ static async Task InitializeDatabaseAsync(IServiceProvider services, Microsoft.E
 {
     using var scope = services.CreateScope();
     await Seeder.SeedAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
-    logger.LogInformation("Khá»Ÿi táº¡o cÆ¡ sá»Ÿ dá»¯ liá»‡u MiniService hoĂ n táº¥t.");
+    logger.LogInformation("Khởi tạo cơ sở dữ liệu MiniService hoàn tất.");
 }
 
 if (usePostgres && !app.Environment.IsEnvironment("Testing"))
@@ -286,7 +287,7 @@ if (usePostgres && !app.Environment.IsEnvironment("Testing"))
                 }
                 catch (Exception ex)
                 {
-                    app.Logger.LogError(ex, "Lá»—i khi seed dá»¯ liá»‡u PostgreSQL trĂªn ná»n (láº§n {Attempt}/2).", attempt);
+                    app.Logger.LogError(ex, "Lỗi khi seed dữ liệu PostgreSQL trên nền (lần {Attempt}/2).", attempt);
                     if (attempt < 2)
                     {
                         await Task.Delay(TimeSpan.FromSeconds(3));
@@ -302,8 +303,8 @@ else
 }
 
 app.UseForwardedHeaders();
-app.UseMiddleware<CorrelationMiddleware>();   // gĂ¡n/Ä‘á»c X-Correlation-Id trÆ°á»›c tiĂªn
-app.UseSerilogRequestLogging(o => o.GetLevel = (ctx, _, ex) =>   // bá» log /healthz (Render health-check spam Bonsai)
+app.UseMiddleware<CorrelationMiddleware>();   // gán/đọc X-Correlation-Id trước tiên
+app.UseSerilogRequestLogging(o => o.GetLevel = (ctx, _, ex) =>   // bỏ log /healthz (Render health-check spam Bonsai)
     ex != null || ctx.Response.StatusCode >= 500 ? Serilog.Events.LogEventLevel.Error
     : ctx.Request.Path.StartsWithSegments("/healthz") ? Serilog.Events.LogEventLevel.Verbose
     : Serilog.Events.LogEventLevel.Information);
@@ -317,7 +318,7 @@ app.Use(async (ctx, next) =>
     }
     await next();
 });
-app.UseDefaultFiles();   // wwwroot/index.html = SPA client-side lĂ  trang chĂ­nh "/"
+app.UseDefaultFiles();   // wwwroot/index.html = SPA client-side là trang chính "/"
 app.UseStaticFiles();
 
 app.UseSwagger();
@@ -326,6 +327,22 @@ app.UseSwaggerUI(c => { c.SwaggerEndpoint("/swagger/v1/swagger.json", "MiniServi
 app.UseVinaSsoSilentRefresh();
 app.UseAuthentication();
 app.UseAuthorization();
+app.Use(async (ctx, next) =>
+{
+    if (DealerClaim.Scope(ctx.User) != null && DealerClaim.IsHqOnly(ctx.Request.Method, ctx.Request.Path.Value ?? ""))
+    {
+        ctx.Response.StatusCode = 403;
+        await ctx.Response.WriteAsJsonAsync(new { ok = false, error = "HQ_ONLY", message = "Chức năng này chỉ dành cho Hãng." });
+        return;
+    }
+    try { await next(); }
+    catch (DealerScopeException ex) when (!ctx.Response.HasStarted)
+    {
+        ctx.Response.Clear();
+        ctx.Response.StatusCode = 403;
+        await ctx.Response.WriteAsJsonAsync(new { ok = false, error = "DEALER_FORBIDDEN", message = ex.Message });
+    }
+});
 
 app.MapVinaSsoAuthEndpoints(o =>
 {
@@ -335,7 +352,7 @@ app.MapVinaSsoAuthEndpoints(o =>
 
 _ = ReportLicenseAsync(ssoAuthority, "miniservice");
 
-// SSO chung: endpoint xĂ¡c thá»±c báº±ng token MiniSSO.
+// SSO chung: endpoint xác thực bằng token MiniSSO.
 app.MapGet("/api/whoami", (ClaimsPrincipal u) => Results.Ok(new
 {
     app = "miniservice",
@@ -355,7 +372,13 @@ app.Use(async (ctx, next) =>
             using var lookup = app.Services.CreateScope();
             var ldb = lookup.ServiceProvider.GetRequiredService<AppDbContext>();
             var org = await ldb.Orgs.AsNoTracking().FirstOrDefaultAsync(o => o.ApiKey == key);
-            if (org != null) ctx.RequestServices.GetRequiredService<ITenantContext>().OrgId = org.Id;
+            if (org == null)
+            {
+                ctx.Response.StatusCode = 401;
+                await ctx.Response.WriteAsJsonAsync(new { error = "INVALID_API_KEY", message = "Khóa tổ chức không hợp lệ." });
+                return;
+            }
+            ctx.RequestServices.GetRequiredService<ITenantContext>().OrgId = org.Id;
         }
     }
     await next();
@@ -364,7 +387,7 @@ app.Use(async (ctx, next) =>
 app.MapGet("/healthz", () => "ok").AllowAnonymous();
 app.MapGet("/health", () => "ok").AllowAnonymous();
 
-// API tra cá»©u tráº¡ng thĂ¡i RO (KH/Ä‘áº¡i lĂ½ tra qua biá»ƒn sá»‘)
+// API tra cứu trạng thái RO (KH/đại lý tra qua biển số)
 app.MapGet("/api/ro", async (string? plate, IRoService svc) =>
 {
     var ros = await svc.ROsAsync(null, plate);
@@ -375,10 +398,10 @@ app.MapGet("/api/ro", async (string? plate, IRoService svc) =>
     }));
 }).RequireAuthorization();
 
-// Nháº­p KH tháº­t tá»« DB dá»± Ă¡n chĂ­nh (CarService.Ser_Customer). Cáº§n X-Api-Key (tenant).
+// Nhập KH thật từ DB dự án chính (CarService.Ser_Customer). Cần X-Api-Key (tenant).
 app.MapPost("/api/import/customers", async (List<ImportCustomerDto> items, AppDbContext db) =>
 {
-    if (items == null || items.Count == 0) return Results.BadRequest(new { error = "Danh sĂ¡ch rá»—ng." });
+    if (items == null || items.Count == 0) return Results.BadRequest(new { error = "Danh sách rỗng." });
     int added = 0, skipped = 0;
     var existing = await db.Customers.AsNoTracking().Select(c => c.Phone).ToListAsync();
     var seen = new HashSet<string>(existing.Where(p => p != null)!);
@@ -398,18 +421,18 @@ app.MapPost("/api/import/customers", async (List<ImportCustomerDto> items, AppDb
     return Results.Ok(new { added, skipped, total = items.Count });
 }).RequireAuthorization();
 
-// Nháº­p xe + chá»§ xe tháº­t tá»« CarService.Ser_Car (kĂ¨m táº¡o/khá»›p khĂ¡ch theo SÄT).
+// Nhập xe + chủ xe thật từ CarService.Ser_Car (kèm tạo/khớp khách theo SĐT).
 app.MapPost("/api/import/cars", async (List<ImportCarDto> items, AppDbContext db) =>
 {
-    if (items == null || items.Count == 0) return Results.BadRequest(new { error = "Danh sĂ¡ch rá»—ng." });
+    if (items == null || items.Count == 0) return Results.BadRequest(new { error = "Danh sách rỗng." });
     var res = await BulkImportService.ImportCarsAsync(items, db);
     return Results.Ok(new { cars = res.Cars, customersAdded = res.CustomersAdded, skipped = res.Skipped, total = res.Total });
 }).RequireAuthorization();
 
-// Nháº­p RO tháº­t tá»« Ser_RO (khá»›p/ táº¡o xe+khĂ¡ch theo biá»ƒn sá»‘; 1 dĂ²ng tá»•ng chi phĂ­; tráº¡ng thĂ¡i = ÄĂ£ giao).
+// Nhập RO thật từ Ser_RO (khớp/ tạo xe+khách theo biển số; 1 dòng tổng chi phí; trạng thái = Đã giao).
 app.MapPost("/api/import/ros", async (List<ImportRoDto> items, AppDbContext db) =>
 {
-    if (items == null || items.Count == 0) return Results.BadRequest(new { error = "Danh sĂ¡ch rá»—ng." });
+    if (items == null || items.Count == 0) return Results.BadRequest(new { error = "Danh sách rỗng." });
     int ros = 0, skipped = 0;
     var carByPlate = await db.Cars.AsNoTracking().ToDictionaryAsync(c => c.Plate, c => c);
     var custByPhone = (await db.Customers.AsNoTracking().Where(c => c.Phone != null).ToListAsync()).GroupBy(c => c.Phone!).ToDictionary(g => g.Key, g => g.First().Id);
@@ -418,10 +441,10 @@ app.MapPost("/api/import/ros", async (List<ImportRoDto> items, AppDbContext db) 
     {
         if (string.IsNullOrWhiteSpace(it.RoNo) || string.IsNullOrWhiteSpace(it.Plate)) { skipped++; continue; }
         if (!existingCodes.Add(it.RoNo)) { skipped++; continue; }
-        // khĂ¡ch
+        // khách
         int custId;
         if (!string.IsNullOrWhiteSpace(it.OwnerPhone) && custByPhone.TryGetValue(it.OwnerPhone, out var cid)) custId = cid;
-        else { var cus = new Customer { Code = "KH-" + (it.OwnerPhone ?? Guid.NewGuid().ToString("N")[..6]), Name = it.OwnerName ?? "KhĂ¡ch", Phone = it.OwnerPhone }; db.Customers.Add(cus); await db.SaveChangesAsync(); custId = cus.Id; if (it.OwnerPhone != null) custByPhone[it.OwnerPhone] = custId; }
+        else { var cus = new Customer { Code = "KH-" + (it.OwnerPhone ?? Guid.NewGuid().ToString("N")[..6]), Name = it.OwnerName ?? "Khách", Phone = it.OwnerPhone }; db.Customers.Add(cus); await db.SaveChangesAsync(); custId = cus.Id; if (it.OwnerPhone != null) custByPhone[it.OwnerPhone] = custId; }
         // xe
         if (!carByPlate.TryGetValue(it.Plate.Trim(), out var car))
         { car = new Car { Plate = it.Plate.Trim(), Model = it.Model ?? "", CustomerId = custId }; db.Cars.Add(car); await db.SaveChangesAsync(); carByPlate[car.Plate] = car; }
@@ -429,7 +452,7 @@ app.MapPost("/api/import/ros", async (List<ImportRoDto> items, AppDbContext db) 
         {
             Code = it.RoNo.Trim(), CarId = car.Id, CustomerId = car.CustomerId, Status = ROStatus.Finished,
             CreatedBy = "import", CreatedAt = it.CreatedAt == default ? DateTime.Now : it.CreatedAt, FinishedAt = it.CreatedAt,
-            Lines = it.Total > 0 ? new() { new RepairLine { Type = LineType.Labor, Name = "Chi phĂ­ dá»‹ch vá»¥ (nháº­p tá»« CarService)", Quantity = 1, UnitPrice = it.Total } } : new()
+            Lines = it.Total > 0 ? new() { new RepairLine { Type = LineType.Labor, Name = "Chi phí dịch vụ (nhập từ CarService)", Quantity = 1, UnitPrice = it.Total } } : new()
         };
         db.ROs.Add(ro); ros++;
     }
@@ -439,11 +462,11 @@ app.MapPost("/api/import/ros", async (List<ImportRoDto> items, AppDbContext db) 
 
 app.MapPost("/api/orgs/register", async (RegisterOrgDto dto, AppDbContext db) =>
 {
-    if (string.IsNullOrWhiteSpace(dto.Name)) return Results.BadRequest(new { error = "Cáº§n Name." });
+    if (string.IsNullOrWhiteSpace(dto.Name)) return Results.BadRequest(new { error = "Cần Name." });
     var org = new Org { Name = dto.Name.Trim(), ApiKey = "svc_" + Guid.NewGuid().ToString("N") };
     db.Orgs.Add(org); await db.SaveChangesAsync();
     return Results.Ok(new { orgId = org.Id, apiKey = org.ApiKey });
-}).RequireAuthorization();
+}).RequireAuthorization(p => p.RequireRole("Admin", "SuperAdmin"));
 
 app.MapPost("/api/v1/auth/session", async (
     WorkshopSessionReq req,
@@ -458,7 +481,7 @@ app.MapPost("/api/v1/auth/session", async (
         return Results.BadRequest(new { error = check.ErrorCode, message = check.Message });
     }
 
-    // P0-2: KHĂ”NG tin req.Role / req.DealerCode tá»« client. Role & dealer chá»‰ láº¥y tá»« claims Ä‘Ă£ xĂ¡c thá»±c; máº·c Ä‘á»‹nh Advisor (dealer).
+    // P0-2: KHÔNG tin req.Role / req.DealerCode từ client. Role & dealer chỉ lấy từ claims đã xác thực; mặc định Advisor (dealer).
     var principal = http.User;
     var authed = principal.Identity?.IsAuthenticated == true;
     var user = authed
@@ -466,7 +489,7 @@ app.MapPost("/api/v1/auth/session", async (
         : (string.IsNullOrWhiteSpace(req.UserName) ? "user" : req.UserName.Trim());
     var dealer = (authed ? (principal.FindFirst("DealerCode")?.Value ?? principal.FindFirst("dealer_code")?.Value) : null) is { Length: > 0 } dc
         ? dc.Trim() : "VNN054";
-    var role = "dealer";   // quyá»n thá»±c (Admin/HQ...) do JWT/MiniSSO cáº¥p, khĂ´ng bao giá» do cookie phiĂªn tá»± khai
+    var role = "dealer";   // quyền thực (Admin/HQ...) do JWT/MiniSSO cấp, không bao giờ do cookie phiên tự khai
     var email = authed && !string.IsNullOrWhiteSpace(principal.FindFirst("email")?.Value)
         ? principal.FindFirst("email")!.Value
         : string.IsNullOrWhiteSpace(req.Email)
@@ -512,14 +535,14 @@ app.MapPost("/api/v1/auth/logout", (HttpContext http) =>
     return Results.Ok(new { ok = true });
 }).AllowAnonymous();
 
-app.MapControllers();   // API v1 ([ApiController]) cho SPA â€” khĂ³a bá»Ÿi FallbackPolicy + AuthorizeFilter
+app.MapControllers();   // API v1 ([ApiController]) cho SPA — khóa bởi FallbackPolicy + AuthorizeFilter
 app.MapExportEndpoints();
 app.MapRecallCampaignEndpoints();
 app.MapBayGanttWarrantyEndpoints();
 app.UseVinaCorePlatform();
-app.MapFallbackToFile("index.html").AllowAnonymous();   // SPA shell cĂ´ng khai
+app.MapFallbackToFile("index.html").AllowAnonymous();   // SPA shell công khai
 
-// Báº£n quyá»n: tá»± bĂ¡o cĂ¡o vá» MiniSSO khi khá»Ÿi Ä‘á»™ng (cĂ´ng khai, fire-and-forget, khĂ´ng cháº·n app náº¿u MiniSSO offline).
+// Bản quyền: tự báo cáo về MiniSSO khi khởi động (công khai, fire-and-forget, không chặn app nếu MiniSSO offline).
 async Task ReportLicenseAsync(string ssoAuthority, string appSlug)
 {
     try
@@ -532,10 +555,10 @@ async Task ReportLicenseAsync(string ssoAuthority, string appSlug)
         var body = await resp.Content.ReadAsStringAsync();
         Log.Information("License check {App}: {Body}", appSlug, body);
     }
-    catch (Exception ex) { Log.Warning("License check {App} tháº¥t báº¡i (bá» qua, khĂ´ng cháº·n app): {Msg}", appSlug, ex.Message); }
+    catch (Exception ex) { Log.Warning("License check {App} thất bại (bỏ qua, không chặn app): {Msg}", appSlug, ex.Message); }
 }
 
-try { Log.Information("MiniService khá»Ÿi Ä‘á»™ng (Redis={Redis}, Elastic={Elastic})", !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("REDIS_URL")), !string.IsNullOrEmpty(elasticUrl)); app.Run(); }
+try { Log.Information("MiniService khởi động (Redis={Redis}, Elastic={Elastic})", !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("REDIS_URL")), !string.IsNullOrEmpty(elasticUrl)); app.Run(); }
 finally { Log.CloseAndFlush(); }
 
 record RegisterOrgDto(string Name);

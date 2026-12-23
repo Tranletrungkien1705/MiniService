@@ -114,7 +114,7 @@ public static class ExportEndpoints
 
     private static string? ResolveDealer(HttpContext http, string? queryDealer)
     {
-        // P0-3: user thuộc đại lý cụ thể → luôn ép theo claim, bỏ qua query/header X-Dealer-Code.
+        // P0-3: user thuộc đại lý cụ thể → luôn ép theo claim, bỏ qua tham số trên URL.
         var claimDealer = (http.User.FindFirst("DealerCode")?.Value ?? http.User.FindFirst("dealer_code")?.Value)?.Trim();
         if (!string.IsNullOrWhiteSpace(claimDealer))
             return claimDealer.Equals("HTC", StringComparison.OrdinalIgnoreCase) ? ResolveRequested(http, queryDealer) : claimDealer;
@@ -128,9 +128,6 @@ public static class ExportEndpoints
         if (!string.IsNullOrWhiteSpace(queryDealer))
             return queryDealer.Trim().Equals("HTC", StringComparison.OrdinalIgnoreCase) ? null : queryDealer.Trim();
 
-        var hdr = http.Request.Headers["X-Dealer-Code"].FirstOrDefault();
-        if (!string.IsNullOrWhiteSpace(hdr) && !hdr.Trim().Equals("HTC", StringComparison.OrdinalIgnoreCase))
-            return hdr.Trim();
 
         return null;
     }

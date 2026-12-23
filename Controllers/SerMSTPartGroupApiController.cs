@@ -17,7 +17,7 @@ public class SerMSTPartGroupApiController(ISerMstPartGroupService svc) : Control
 
     private string? ResolveDealerScope(string? queryDealerCode)
     {
-        var claimDealer = User?.FindFirst("dealerCode")?.Value ?? Request?.Headers["X-Dealer-Code"].FirstOrDefault();
+        var claimDealer = User?.FindFirst("dealerCode")?.Value;
         return !string.IsNullOrWhiteSpace(claimDealer) && !string.Equals(claimDealer, "HTC", StringComparison.OrdinalIgnoreCase)
             ? claimDealer.Trim()
             : queryDealerCode;

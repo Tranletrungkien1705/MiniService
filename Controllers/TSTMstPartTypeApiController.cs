@@ -16,7 +16,7 @@ public class TSTMstPartTypeApiController(ITSTMstPartTypeService svc) : Controlle
 
     private string? ResolveDealerScope()
     {
-        var claimDealer = User?.FindFirst("dealerCode")?.Value ?? Request?.Headers["X-Dealer-Code"].FirstOrDefault();
+        var claimDealer = User?.FindFirst("dealerCode")?.Value;
         return !string.IsNullOrWhiteSpace(claimDealer) && !string.Equals(claimDealer, "HTC", StringComparison.OrdinalIgnoreCase)
             ? claimDealer.Trim().ToUpperInvariant()
             : null;

@@ -702,17 +702,17 @@ public static class VinaScreenRbacEndpoints
                 return (false, "Vai trò hiện tại không có quyền truy cập nhóm Danh mục dùng chung.");
         }
 
-        // 6. Chặn hành động ghi/xóa nếu vai trò là chỉ xem (Viewer không có create/edit/delete)
+        // 6. Vai trò chỉ xem: chặn mọi lệnh ghi, trừ POST chỉ để tìm, xuất, in
         var method = ctx.Request.Method;
-        if (HttpMethods.IsDelete(method) && !eff.Actions.Contains("delete", StringComparer.OrdinalIgnoreCase) && !eff.Actions.Contains("edit", StringComparer.OrdinalIgnoreCase))
-        {
-            // Chỉ chặn DELETE khi vai trò rõ ràng là Read-Only (chỉ có "view")
-            if (eff.Actions.Count == 1 && eff.Actions[0].Equals("view", StringComparison.OrdinalIgnoreCase))
-                return (false, "Tài khoản ở chế độ Chỉ xem (Read-only), không được phép xóa dữ liệu.");
-        }
+        var readsOnly = HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method) ||
+                        (HttpMethods.IsPost(method) && ReadOnlyPost.IsMatch(path));
+        if (!readsOnly && eff.Actions.Count == 1 && eff.Actions[0].Equals("view", StringComparison.OrdinalIgnoreCase))
+            return (false, "Tài khoản ở chế độ Chỉ xem (Read-only), không được phép thay đổi dữ liệu.");
 
         return (true, null);
     }
+
+    private static readonly System.Text.RegularExpressions.Regex ReadOnlyPost = new(@"/(search|query|get|export|print|preview|validate|calculate)[^/]*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     public static bool IsScreenAllowed(EffectiveScreenPermissions eff, string? groupId, string? groupLabel, string? path, string? screenLabel)
     {

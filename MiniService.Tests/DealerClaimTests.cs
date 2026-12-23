@@ -7,9 +7,10 @@ namespace MiniService.Tests;
 public class DealerClaimTests
 {
     [Theory]
-    [InlineData("DongDo", null, "DongDo")]
+    [InlineData("DongDo", null, "VNN054")]
+    [InlineData("DaiLyMoi", null, "DaiLyMoi")]
     [InlineData("DongDo", "VNN001", "VNN001")]
-    [InlineData("VinaCore", null, null)]
+    [InlineData("VinaCore", null, "VinaCore")]
     [InlineData(null, null, null)]
     public void DealerCode_ComesFromSignedTenant(string? tenant, string? existing, string? expected)
     {

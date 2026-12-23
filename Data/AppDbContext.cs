@@ -3,10 +3,11 @@ using MiniService.Models;
 
 namespace MiniService.Data;
 
-public class AppDbContext : DbContext
+public partial class AppDbContext : DbContext
 {
     private readonly Guid _orgId;
-    public AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant) : base(options) => _orgId = tenant.OrgId;
+    private readonly ITenantContext _tenant;
+    public AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant) : base(options) { _tenant = tenant; _orgId = tenant.OrgId; }
 
     public DbSet<Org> Orgs => Set<Org>();
     public DbSet<Customer> Customers => Set<Customer>();
@@ -1117,13 +1118,15 @@ public class AppDbContext : DbContext
             e.Property(x => x.TPAfterVAT).HasPrecision(18, 2);
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
+        ApplyDealerScope(b);   // cuối cùng: gộp vào bộ lọc tổ chức đã đặt ở trên
     }
 
-    public override int SaveChanges() { StampOrg(); return base.SaveChanges(); }
-    public override Task<int> SaveChangesAsync(CancellationToken ct = default) { StampOrg(); return base.SaveChangesAsync(ct); }
+    public override int SaveChanges() { StampOrg(); GuardDealerWrites(); return base.SaveChanges(); }
+    public override Task<int> SaveChangesAsync(CancellationToken ct = default) { StampOrg(); GuardDealerWrites(); return base.SaveChangesAsync(ct); }
     private void StampOrg()
     {
         foreach (var e in ChangeTracker.Entries<IOrgOwned>())
-            if (e.State == EntityState.Added && e.Entity.OrgId == Guid.Empty) e.Entity.OrgId = _orgId;
+            if (e.State == EntityState.Added) e.Entity.OrgId = _orgId;   // không nhận mã tổ chức từ thân yêu cầu
+            else if (e.State == EntityState.Modified && e.Property(x => x.OrgId).IsModified) e.Entity.OrgId = e.Property(x => x.OrgId).OriginalValue;
     }
 }

@@ -1233,7 +1233,6 @@ public static class VinaEventMeshEndpoints
                 targetApp,
                 correlationId,
                 timestamp = timestampUnix,
-                signature,
                 payloadHash,
                 status,
                 deliveryHttpStatus,
@@ -1244,8 +1243,7 @@ public static class VinaEventMeshEndpoints
                 {
                     [VinaEventMeshHeaders.Source] = sourceApp,
                     [VinaEventMeshHeaders.EventId] = eventId,
-                    [VinaEventMeshHeaders.Timestamp] = timestampUnix.ToString(CultureInfo.InvariantCulture),
-                    [VinaEventMeshHeaders.Signature] = signature
+                    [VinaEventMeshHeaders.Timestamp] = timestampUnix.ToString(CultureInfo.InvariantCulture)
                 },
                 rawBody = envelopeRawBody,
                 deliveryResponse

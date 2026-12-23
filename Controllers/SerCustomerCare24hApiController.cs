@@ -9,7 +9,7 @@ public abstract class SerWave14ControllerBase : ControllerBase
 
     protected string? ResolveDealerScope(string? queryDealerCode = null)
     {
-        var claimDealer = User?.FindFirst("dealerCode")?.Value ?? Request?.Headers["X-Dealer-Code"].FirstOrDefault();
+        var claimDealer = User?.FindFirst("dealerCode")?.Value;
         return !string.IsNullOrWhiteSpace(claimDealer) && !string.Equals(claimDealer, "HTC", StringComparison.OrdinalIgnoreCase)
             ? claimDealer.Trim().ToUpperInvariant()
             : queryDealerCode;

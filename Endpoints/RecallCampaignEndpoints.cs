@@ -640,7 +640,6 @@ public static class RecallCampaignEndpoints
     private static string ResolveDealer(HttpContext http) =>
         (http.User.FindFirst("DealerCode")?.Value
          ?? http.User.FindFirst("dealer_code")?.Value
-         ?? http.Request.Headers["X-Dealer-Code"].FirstOrDefault()
          ?? "VNN054").Trim();
 
     private static bool IsPostgres(AppDbContext db, DbConnection conn) =>
