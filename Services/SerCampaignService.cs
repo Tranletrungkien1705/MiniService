@@ -189,18 +189,18 @@ public class SerCampaignService(AppDbContext db) : ISerCampaignService
             return new(false, 400, "ErrCarSv.Ser_Campaign_Update_CamIDEmpty", "CamID không được trống.", null);
 
         if (string.IsNullOrWhiteSpace(h.CamNo))
-            return new(false, 400, $"ErrCarSv.{p}_CamNoEmty", "Mã chiến dịch (CamNo) không được trống.", null);
+            return new(false, 400, $"ErrCarSv.{p}_CamNoEmty", "Mã chiến dịch không được trống.", null);
         var camNo = h.CamNo.Trim();
         if (!SafeCamNo.IsMatch(camNo))
             return new(false, 400, $"ErrCarSv.{p}_InvalidCamNo", "Mã chiến dịch không được chứa ký tự đặc biệt.", null);
         if (camNo.Length > 20)
             return new(false, 400, $"ErrCarSv.{p}_InvalidCamNoLength", "Mã chiến dịch tối đa 20 ký tự.", null);
         if (string.IsNullOrWhiteSpace(h.CamName))
-            return new(false, 400, $"ErrCarSv.{p}_InvalidCamName", "Tên chiến dịch (CamName) không được trống.", null);
+            return new(false, 400, $"ErrCarSv.{p}_InvalidCamName", "Tên chiến dịch không được trống.", null);
         if (!h.StartDate.HasValue)
-            return new(false, 400, $"ErrCarSv.{p}_InvalidStartDate", "Ngày bắt đầu (StartDate) không hợp lệ.", null);
+            return new(false, 400, $"ErrCarSv.{p}_InvalidStartDate", "Ngày bắt đầu không hợp lệ.", null);
         if (!h.FinishedDate.HasValue)
-            return new(false, 400, $"ErrCarSv.{p}_InvalidFinishedDate", "Ngày kết thúc (FinishedDate) không hợp lệ.", null);
+            return new(false, 400, $"ErrCarSv.{p}_InvalidFinishedDate", "Ngày kết thúc không hợp lệ.", null);
         if (h.FinishedDate.Value.Date < h.StartDate.Value.Date)
             return new(false, 400, $"ErrCarSv.{p}_FinishDateSmallthanStartDate", "Ngày kết thúc không được nhỏ hơn ngày bắt đầu.", null);
         if (!string.IsNullOrEmpty(h.Note) && h.Note.Length > 500)
@@ -213,7 +213,7 @@ public class SerCampaignService(AppDbContext db) : ISerCampaignService
                 if (ct.CarID <= 0)
                     return new(false, 400, $"ErrCarSv.{p}_CarIDIsNotEmpty", "CarID trong danh sách liên hệ không được trống.", null);
                 if (ct.Status == "1" && !ct.ContactDate.HasValue)
-                    return new(false, 400, $"ErrCarSv.{p}_InvalidContactDate", "Ngày liên hệ (ContactDate) bắt buộc khi Status = 1.", null);
+                    return new(false, 400, $"ErrCarSv.{p}_InvalidContactDate", "Ngày liên hệ bắt buộc khi Status = 1.", null);
             }
         }
         return null;

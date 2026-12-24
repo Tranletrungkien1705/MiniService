@@ -79,7 +79,7 @@ public class MstDeliveryFormService(AppDbContext db) : IMstDeliveryFormService
     public async Task<SerApiResult<object>> GetByCodeAsync(string? deliveryFormCode)
     {
         if (string.IsNullOrWhiteSpace(deliveryFormCode))
-            return new(false, 400, "ErrCarSv.Mst_DeliveryForm_Get", "Mã hình thức đặt hàng (DeliveryFormCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_DeliveryForm_Get", "Mã hình thức đặt hàng không được trống.", null);
 
         var code = deliveryFormCode.Trim().ToUpperInvariant();
         var item = await db.MstDeliveryForms.AsNoTracking().FirstOrDefaultAsync(x => x.DeliveryFormCode == code);
@@ -92,7 +92,7 @@ public class MstDeliveryFormService(AppDbContext db) : IMstDeliveryFormService
     public async Task<SerApiResult<object>> SaveAsync(MstDeliveryFormDto? rq, string actor)
     {
         if (rq == null || string.IsNullOrWhiteSpace(rq.DeliveryFormCode))
-            return new(false, 400, "ErrCarSv.Mst_DeliveryForm_Get", "Mã hình thức đặt hàng (DeliveryFormCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_DeliveryForm_Get", "Mã hình thức đặt hàng không được trống.", null);
 
         var code = rq.DeliveryFormCode.Trim().ToUpperInvariant();
         var now = DateTime.Now;
@@ -100,7 +100,7 @@ public class MstDeliveryFormService(AppDbContext db) : IMstDeliveryFormService
         if (entity == null)
         {
             if (string.IsNullOrWhiteSpace(rq.DeliveryFormName))
-                return new(false, 400, "ErrCarSv.Mst_DeliveryForm_Get", "Tên hình thức đặt hàng (DeliveryFormName) không được trống.", null);
+                return new(false, 400, "ErrCarSv.Mst_DeliveryForm_Get", "Tên hình thức đặt hàng không được trống.", null);
 
             entity = new MstDeliveryForm
             {

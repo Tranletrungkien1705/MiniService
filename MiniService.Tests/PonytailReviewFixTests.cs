@@ -44,7 +44,7 @@ public class PonytailReviewFixTests
         }
     }
 
-    private sealed class StubRoService : IRoService
+    internal sealed class StubRoService : IRoService
     {
         private int _nextId = 1;
         public Func<SvcDash>? DashFactory { get; set; }
@@ -130,7 +130,7 @@ public class PonytailReviewFixTests
     {
         using var db = NewSqliteDb(out var cn);
         using var _ = cn;
-        var inv = new InventoryService(db, NullLogger<InventoryService>.Instance);
+        var inv = new InventoryService(db, NullLogger<InventoryService>.Instance, new StubRoService());
 
         var p1 = new Part { Code = "PT-01", Name = "Lọc dầu", OnHand = 10, Price = 100_000m };
         var p2 = new Part { Code = "PT-02", Name = "Bugi", OnHand = 10, Price = 50_000m };

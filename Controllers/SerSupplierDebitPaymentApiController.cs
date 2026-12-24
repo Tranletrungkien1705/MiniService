@@ -62,7 +62,7 @@ public class SerSupplierDebitPaymentApiController(ISerSupplierDebitPaymentServic
 
     [HttpDelete("{paymentId:int}")]
     public async Task<IActionResult> DeleteDL(int paymentId, [FromQuery] string? dealerCode)
-        => ToActionResult(await svc.DeleteDLAsync(paymentId, ResolveDealerScope(dealerCode)));
+        => ToActionResult(await svc.DeleteDLAsync(paymentId, ResolveDealerScope(dealerCode), Actor));
 
     [HttpDelete("debit/{cusDebitId:int}")]
     public async Task<IActionResult> DeleteDebitDL(int cusDebitId, [FromQuery] string? dealerCode)

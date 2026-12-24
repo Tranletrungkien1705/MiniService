@@ -164,7 +164,9 @@ public class SerOrderPartService(AppDbContext db) : ISerOrderPartService
             finishDTime = o.FinishDTime,
             finishBy = o.FinishBy,
             orderPartStatus = o.OrderPartStatus,
-            orderPartStatusName = SerOrderPartStatusCode.ToTextVi(o.OrderPartStatus),
+            orderPartStatusName = o.OrderPartStatus == SerOrderPartStatusCode.Finished && o.Details.Any(d => d.TotalQuantityIn < d.QtyAppr)
+                ? (o.Details.Any(d => d.TotalQuantityIn > 0) ? "Đã duyệt, nhập một phần" : "Đã duyệt, chờ nhập kho")
+                : SerOrderPartStatusCode.ToTextVi(o.OrderPartStatus),
             supplierStatus = o.SupplierStatus,
             supplierStatusName = SerOrderPartSupplierStatusCode.ToTextVi(o.SupplierStatus),
             remark = o.Remark,
@@ -339,6 +341,12 @@ public class SerOrderPartService(AppDbContext db) : ISerOrderPartService
         return Ok(await ProjectOrderAsync(order, includeDetails: true));
     }
 
+    private static SerApiResult<object>? CheckMoney(SerOrderPartDtlDto d)
+        => d.Price is < 0 or > PartStock.MaxPrice || d.UPBeforeDc is < 0 or > PartStock.MaxPrice || d.VAT is < 0 or > 100 || d.DiscountRate is < 0 or > 100
+            || d.QtyOrd > PartStock.MaxQty
+            ? Fail(400, "ErridNCarService.Ser_Order_Part_Save_Input_InvalidPrice", "Số lượng hoặc giá vượt giới hạn: giá từ 0 trở lên, VAT và giảm giá từ 0 đến 100.")
+            : null;
+
     private async Task<SerApiResult<object>?> ValidateCreateOrUpdateAsync(SerOrderPartRqDto? rq, bool isUpdate)
     {
         var prefix = isUpdate ? "SerOrderPart_UpdateDL" : "SerOrderPart_CreateDL";
@@ -379,7 +387,8 @@ public class SerOrderPartService(AppDbContext db) : ISerOrderPartService
             if (!existingPartIds.Contains(d.PartID))
                 return Fail(400, "ErridNCarService.Ser_Order_Part_Save_Input_Ser_Order_PartDtlTblInvalid", $"Phụ tùng PartID={d.PartID} không tồn tại.");
             if ((d.QtyOrd ?? 0) <= 0)
-                return Fail(400, "ErridNCarService.Ser_Order_Part_Save_Input_InvalidQtyOrd", "Số lượng đặt (QtyOrd) phải lớn hơn 0.");
+                return Fail(400, "ErridNCarService.Ser_Order_Part_Save_Input_InvalidQtyOrd", "Số lượng đặt phải lớn hơn 0.");
+            if (CheckMoney(d) is { } moneyErr) return moneyErr;
         }
 
         return null;
@@ -413,6 +422,7 @@ public class SerOrderPartService(AppDbContext db) : ISerOrderPartService
             DeliveryFormCode = h.DeliveryFormCode!.Trim(),
             DeliveryLocationCode = h.DeliveryLocationCode!.Trim(),
             EstimatedDeliverDate = h.EstimatedDeliverDate,
+            RequestSuppierDate = h.RequestSuppierDate,
             VIN = h.VIN?.Trim(),
             Remark = h.Remark?.Trim(),
             TSTID = h.TSTID?.Trim(),
@@ -489,6 +499,7 @@ public class SerOrderPartService(AppDbContext db) : ISerOrderPartService
         // Anti-wipe: giữ nguyên giá trị cũ nếu optional field null
         if (h.DealerCode != null) order.DealerCode = h.DealerCode.Trim();
         if (h.EstimatedDeliverDate.HasValue) order.EstimatedDeliverDate = h.EstimatedDeliverDate;
+        if (h.RequestSuppierDate.HasValue) order.RequestSuppierDate = h.RequestSuppierDate;
         if (h.VIN != null) order.VIN = h.VIN.Trim();
         if (h.Remark != null) order.Remark = h.Remark.Trim();
         if (h.TSTID != null) order.TSTID = h.TSTID.Trim();
@@ -574,6 +585,9 @@ public class SerOrderPartService(AppDbContext db) : ISerOrderPartService
         if (order.Details.Count == 0)
             return Fail(400, "ErridNCarService.SerOrderPart_ApproveTSTDL_TableDetailNotFound", "Không tìm thấy chi tiết phụ tùng của đơn đặt hàng.");
 
+        if (order.FlagTST != "1")
+            return Fail(400, "ErridNCarService.SerOrderPart_ApproveTSTDL_NotTST", $"Đơn {no} không phải đơn đặt TST. Hãy dùng Duyệt đơn.");
+
         var now = DateTime.Now;
         order.OrderPartStatus = SerOrderPartStatusCode.Approved;
         order.SupplierStatus = SerOrderPartSupplierStatusCode.Waiting;
@@ -587,7 +601,7 @@ public class SerOrderPartService(AppDbContext db) : ISerOrderPartService
         order.LogLUBy = actor;
 
         await db.SaveChangesAsync();
-        return Ok(await ProjectOrderAsync(order, includeDetails: true), "Đã gửi đơn đặt hàng TST thành công.");
+        return Ok(await ProjectOrderAsync(order, includeDetails: true), "Đã duyệt đơn TST, đang chờ gửi. Hệ thống chưa nối với TST nên cần gửi đơn cho TST bên ngoài.");
     }
 
     public async Task<SerApiResult<object>> ApproveAsync(SerOrderPartRqDto? rq, string actor)
@@ -630,6 +644,7 @@ public class SerOrderPartService(AppDbContext db) : ISerOrderPartService
             var qtyAppr = d.QtyAppr ?? 0m;
             if (qtyAppr <= 0m || qtyOrd < qtyAppr)
                 return Fail(400, "ErridNCarService.Ser_Order_Part_Appr_Input_InvalidQtyAppr", "Số lượng duyệt phải > 0 và <= số lượng đặt.");
+            if (CheckMoney(d) is { } moneyErr) return moneyErr;
         }
 
         var now = DateTime.Now;
@@ -685,7 +700,7 @@ public class SerOrderPartService(AppDbContext db) : ISerOrderPartService
         RecalculateHeaderTotals(order);
 
         await db.SaveChangesAsync();
-        return Ok(await ProjectOrderAsync(order, includeDetails: true), "Duyệt & hoàn thành đơn đặt hàng NCC thành công.");
+        return Ok(await ProjectOrderAsync(order, includeDetails: true), "Đã duyệt đơn đặt hàng, chờ nhập kho.");
     }
 
     public async Task<SerApiResult<object>> CreateStockInAsync(SerOrderPartRqDto? rq)

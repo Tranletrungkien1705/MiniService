@@ -80,7 +80,7 @@ public class MstStaffService(AppDbContext db) : IMstStaffService
     public async Task<SerApiResult<object>> GetByCodeAsync(string? staffCode)
     {
         if (string.IsNullOrWhiteSpace(staffCode))
-            return new(false, 400, "ErrCarSv.Mst_Staff_Get", "Mã nhân viên (StaffCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_Staff_Get", "Mã nhân viên không được trống.", null);
 
         var code = staffCode.Trim();
         var item = await db.MstStaffs.AsNoTracking().FirstOrDefaultAsync(x => x.StaffCode == code);
@@ -93,7 +93,7 @@ public class MstStaffService(AppDbContext db) : IMstStaffService
     public async Task<SerApiResult<object>> SaveAsync(MstStaffDto? rq, string actor)
     {
         if (rq == null || string.IsNullOrWhiteSpace(rq.StaffCode))
-            return new(false, 400, "ErrCarSv.Mst_Staff_Get", "Mã nhân viên (StaffCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_Staff_Get", "Mã nhân viên không được trống.", null);
 
         var code = rq.StaffCode.Trim().ToUpperInvariant();
         var now = DateTime.Now;
@@ -101,7 +101,7 @@ public class MstStaffService(AppDbContext db) : IMstStaffService
         if (entity == null)
         {
             if (string.IsNullOrWhiteSpace(rq.StaffName))
-                return new(false, 400, "ErrCarSv.Mst_Staff_Get", "Tên nhân viên (StaffName) không được trống.", null);
+                return new(false, 400, "ErrCarSv.Mst_Staff_Get", "Tên nhân viên không được trống.", null);
 
             entity = new MstStaff
             {

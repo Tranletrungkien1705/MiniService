@@ -134,17 +134,17 @@ public partial class SerMstROComplaintDiagnosticErrorService(AppDbContext db) : 
             if (string.IsNullOrWhiteSpace(item.ErrorCode))
             {
                 await tx.RollbackAsync();
-                return new(false, 400, "ErrCarSv.Ser_MST_ROComplaintDiagnosticError_Save_ErrorCodeNotEmpty", "Mã lỗi (ErrorCode) không được trống.", null);
+                return new(false, 400, "ErrCarSv.Ser_MST_ROComplaintDiagnosticError_Save_ErrorCodeNotEmpty", "Mã lỗi không được trống.", null);
             }
             if (string.IsNullOrWhiteSpace(item.ErrorName))
             {
                 await tx.RollbackAsync();
-                return new(false, 400, "ErrCarSv.Ser_MST_ROComplaintDiagnosticError_Save_ErrorNameNotEmpty", "Tên lỗi (ErrorName) không được trống.", null);
+                return new(false, 400, "ErrCarSv.Ser_MST_ROComplaintDiagnosticError_Save_ErrorNameNotEmpty", "Tên lỗi không được trống.", null);
             }
             if (string.IsNullOrWhiteSpace(item.ErrorTypeCode))
             {
                 await tx.RollbackAsync();
-                return new(false, 400, "ErrCarSv.Ser_MST_ROComplaintDiagnosticError_Save_ErrorTypeCodeNotEmpty", "Loại lỗi (ErrorTypeCode) không được trống.", null);
+                return new(false, 400, "ErrCarSv.Ser_MST_ROComplaintDiagnosticError_Save_ErrorTypeCodeNotEmpty", "Loại lỗi không được trống.", null);
             }
             var typeCode = item.ErrorTypeCode.Trim().ToUpperInvariant();
             if (typeCode != "PN" && typeCode != "CD")
@@ -210,7 +210,7 @@ public partial class SerMstROComplaintDiagnosticErrorService(AppDbContext db) : 
             if (string.IsNullOrWhiteSpace(item.ErrorCode))
             {
                 await tx.RollbackAsync();
-                return new(false, 400, "ErrCarSv.Ser_MST_ROComplaintDiagnosticErrorSave_ErrorCodeEmpty", "Mã lỗi (ErrorCode) không được trống.", null);
+                return new(false, 400, "ErrCarSv.Ser_MST_ROComplaintDiagnosticErrorSave_ErrorCodeEmpty", "Mã lỗi không được trống.", null);
             }
             var code = item.ErrorCode.Trim().ToUpperInvariant();
             var entity = await db.SerMstROComplaintDiagnosticErrors.FirstOrDefaultAsync(x => x.ErrorCode == code);
@@ -250,7 +250,7 @@ public partial class SerMstROComplaintDiagnosticErrorService(AppDbContext db) : 
             if (string.IsNullOrWhiteSpace(r.ErrorCode))
             {
                 await tx.RollbackAsync();
-                return new(false, 400, "ErrCarSv.Ser_MST_ROComplaintDiagnosticError_Import_InvalidErrorCode", "Mã lỗi (ErrorCode) không được trống.", null);
+                return new(false, 400, "ErrCarSv.Ser_MST_ROComplaintDiagnosticError_Import_InvalidErrorCode", "Mã lỗi không được trống.", null);
             }
             var code = r.ErrorCode.Trim().ToUpperInvariant();
             if (!ValidCodeRegex().IsMatch(code))

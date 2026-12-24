@@ -153,8 +153,8 @@ public class SerAppService(AppDbContext db) : ISerAppService
         }
         if (!string.IsNullOrWhiteSpace(plateNo))
         {
-            var pl = plateNo.Trim();
-            q = q.Where(x => x.PlateNo != null && EF.Functions.Like(x.PlateNo, $"%{pl}%"));
+            var pl = "%" + OrgUnique.PlateKey(plateNo).Replace("-", "") + "%";
+            q = q.Where(x => x.PlateNo != null && EF.Functions.Like(x.PlateNo.ToUpper().Replace("-", "").Replace(".", "").Replace(" ", ""), pl));
         }
         if (!string.IsNullOrWhiteSpace(cusName))
         {
@@ -204,7 +204,7 @@ public class SerAppService(AppDbContext db) : ISerAppService
         if (date.HasValue)
         {
             var d = date.Value.Date;
-            q = q.Where(x => x.AppDateTimeFrom >= d && x.AppDateTimeFrom < d.AddDays(1));
+            q = q.Where(x => x.AppDateTimeFrom < d.AddDays(1) && x.AppDateTime >= d);
         }
         var items = await q.OrderBy(x => x.AppDateTimeFrom).ThenBy(x => x.AppTimeFrom).AsNoTracking().ToListAsync();
         return Ok(new { items = items.Select(x => ProjectApp(x, false)).ToList() });
@@ -233,46 +233,57 @@ public class SerAppService(AppDbContext db) : ISerAppService
         }
 
         if (!dto.CusID.HasValue || dto.CusID.Value <= 0)
-            return Fail(400, "ErrCarSv.SerAppCreateDL_CusIDNotEmpty", "Khách hàng (CusID) chưa được chọn.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_CusIDNotEmpty", "Khách hàng chưa được chọn.");
         if (!dto.CarID.HasValue || dto.CarID.Value <= 0)
-            return Fail(400, "ErrCarSv.SerAppCreateDL_CarIDNotEmpty", "Xe (CarID) chưa được chọn.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_CarIDNotEmpty", "Xe chưa được chọn.");
         if (string.IsNullOrWhiteSpace(dto.CavityID))
-            return Fail(400, "ErrCarSv.SerAppCreateDL_CavityIDNotEmpty", "Khoang sửa chữa (CavityID) chưa được chọn.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_CavityIDNotEmpty", "Khoang sửa chữa chưa được chọn.");
         if (string.IsNullOrWhiteSpace(dto.AppTypeCode))
-            return Fail(400, "ErrCarSv.SerAppCreateDL_AppTypeCodeNotEmpty", "Loại cuộc hẹn (AppTypeCode) chưa được chọn.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_AppTypeCodeNotEmpty", "Loại cuộc hẹn chưa được chọn.");
         if (!dto.AppDateTime.HasValue)
-            return Fail(400, "ErrCarSv.SerAppCreateDL_AppDateTimeNotEmpty", "Ngày dự kiến giao xe (AppDateTime) không được trống.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_AppDateTimeNotEmpty", "Ngày dự kiến giao xe không được trống.");
         if (dto.AppDateTime.Value < MinDate)
             return Fail(400, "ErrCarSv.SerAppCreateDL_AppDateTime_IsOutOfRange", "Ngày dự kiến giao xe nằm ngoài phạm vi hợp lệ.");
         if (!dto.AppDateTimeFrom.HasValue)
-            return Fail(400, "ErrCarSv.SerAppCreateDL_AppDateTimeFromNotEmpty", "Ngày hẹn (AppDateTimeFrom) không được trống.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_AppDateTimeFromNotEmpty", "Ngày hẹn không được trống.");
         if (dto.AppDateTimeFrom.Value < MinDate)
             return Fail(400, "ErrCarSv.SerAppCreateDL_AppDateTimeFrom_IsOutOfRange", "Ngày hẹn nằm ngoài phạm vi hợp lệ.");
         if (string.IsNullOrWhiteSpace(dto.AppTime))
-            return Fail(400, "ErrCarSv.SerAppCreateDL_AppTimeNotEmpty", "Giờ dự kiến giao xe (AppTime) không được trống.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_AppTimeNotEmpty", "Giờ dự kiến giao xe không được trống.");
         if (!TimeSpan.TryParse(dto.AppTime.Trim(), CultureInfo.InvariantCulture, out var tsTo))
-            return Fail(400, "ErrCarSv.SerAppCreateDL_InvalidAppTime", "Giờ dự kiến giao xe (AppTime) không hợp lệ.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_InvalidAppTime", "Giờ dự kiến giao xe không hợp lệ.");
         if (string.IsNullOrWhiteSpace(dto.AppTimeFrom))
-            return Fail(400, "ErrCarSv.SerAppCreateDL_AppTimeFromNotEmpty", "Giờ hẹn (AppTimeFrom) không được trống.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_AppTimeFromNotEmpty", "Giờ hẹn không được trống.");
         if (!TimeSpan.TryParse(dto.AppTimeFrom.Trim(), CultureInfo.InvariantCulture, out var tsFrom))
-            return Fail(400, "ErrCarSv.SerAppCreateDL_InvalidAppTimeFrom", "Giờ hẹn (AppTimeFrom) không hợp lệ.");
+            return Fail(400, "ErrCarSv.SerAppCreateDL_InvalidAppTimeFrom", "Giờ hẹn không hợp lệ.");
 
         var dtFrom = dto.AppDateTimeFrom.Value.Date.Add(tsFrom);
         var dtTo = dto.AppDateTime.Value.Date.Add(tsTo);
         if (dtFrom < DateTime.Now.AddMinutes(-5))
             return Fail(400, "ErrCarSv.SerAppCreateDL_InvaliddtDateTimeFrom", "Thời gian hẹn bắt đầu phải >= thời điểm hiện tại.");
-        if (dtFrom > dtTo)
-            return Fail(400, "ErrCarSv.SerAppCreateDL_InvaliddtDateTimeTo", "Thời gian hẹn bắt đầu không được lớn hơn thời gian dự kiến giao xe.");
+        if (dtFrom >= dtTo)
+            return Fail(400, "ErrCarSv.SerAppCreateDL_InvaliddtDateTimeTo", "Thời gian hẹn bắt đầu phải trước thời gian dự kiến giao xe.");
+        if (dtFrom > DateTime.Now.AddYears(1))
+            return Fail(400, "ErrCarSv.SerAppCreateDL_AppDateTimeFrom_IsOutOfRange", "Chỉ đặt lịch trong vòng một năm.");
 
         var cus = await db.Customers.AsNoTracking().FirstOrDefaultAsync(c => c.Id == dto.CusID.Value);
         if (cus == null) return Fail(400, "ErrCarSv.SerAppCreateDL_CusIDNotEmpty", "Không tìm thấy khách hàng.");
+        if (cus.IsActive == "0") return Fail(400, "ErrCarSv.SerAppCreateDL_CusInactive", "Khách hàng đang bị khóa.");
         var car = await db.Cars.AsNoTracking().FirstOrDefaultAsync(c => c.Id == dto.CarID.Value);
         if (car == null) return Fail(400, "ErrCarSv.SerAppCreateDL_CarIDNotEmpty", "Không tìm thấy xe.");
+        if (car.CustomerId != cus.Id) return Fail(400, "ErrCarSv.SerAppCreateDL_CarIDNotMatchCusID", "Xe không thuộc khách hàng đã chọn.");
+        var type = dto.AppTypeCode.Trim();
+        if (!await db.MstSerAppTypes.AnyAsync(x => x.AppTypeCode == type))
+            return Fail(400, "ErrCarSv.SerAppCreateDL_AppTypeCodeNotFound", $"Loại cuộc hẹn '{type}' không có trong danh mục.");
+        var badPart = await CheckPartItemsAsync(rq?.Lst_Ser_AppPartItems, "SerAppCreateDL");
+        if (badPart != null) return badPart;
         var cav = await db.SerCavities.AsNoTracking().FirstOrDefaultAsync(c => c.Id.ToString() == dto.CavityID.Trim() || c.CavityNo == dto.CavityID.Trim());
         if (cav == null)
             return Fail(400, "ErrCarSv.SerAppCreateDL_CavityNotFound", $"Khoang sửa chữa '{dto.CavityID.Trim()}' không tồn tại.");
         if (cav.IsActive != "1")
             return Fail(400, "ErrCarSv.SerAppCreateDL_CavityInactive", $"Khoang sửa chữa '{cav.CavityNo}' đã ngưng hoạt động.");
+        await using var tx = await db.Database.BeginTransactionAsync();
+        if (db.Database.IsNpgsql()) await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({"app-cavity:" + cav.Id}))");
         var conflictCreate = await CheckCavityConflictAsync(cav.Id.ToString(), cav.CavityNo, dtFrom, dtTo, 0, "SerAppCreateDL");
         if (conflictCreate != null) return conflictCreate;
 
@@ -346,6 +357,7 @@ public class SerAppService(AppDbContext db) : ISerAppService
             ro.AppId = entity.Id.ToString();
             await db.SaveChangesAsync();
         }
+        await tx.CommitAsync();
         return Ok(ProjectApp(entity, true), "Tạo cuộc hẹn dịch vụ thành công.");
     }
 
@@ -370,6 +382,12 @@ public class SerAppService(AppDbContext db) : ISerAppService
             entity.CavityID = cav.Id.ToString();
             entity.CavityName = cav.CavityName; entity.sc_CavityNo = cav.CavityNo; entity.sc_CavityName = cav.CavityName;
         }
+        foreach (var t in new[] { dto.AppTimeFrom, dto.AppTime })
+            if (!string.IsNullOrWhiteSpace(t) && !TimeSpan.TryParse(t.Trim(), CultureInfo.InvariantCulture, out _))
+                return Fail(400, "ErrCarSv.SerAppUpdateDL_InvalidAppTime", $"Giờ '{t}' không hợp lệ.");
+        var badPart = await CheckPartItemsAsync(rq?.Lst_Ser_AppPartItems, "SerAppUpdateDL");
+        if (badPart != null) return badPart;
+        var oldFrom = (entity.AppDateTimeFrom.Date, entity.AppTimeFrom);
         if (!string.IsNullOrWhiteSpace(dto.AppTypeCode)) entity.AppTypeCode = dto.AppTypeCode.Trim();
         if (dto.AppDateTimeFrom.HasValue) entity.AppDateTimeFrom = dto.AppDateTimeFrom.Value.Date;
         if (dto.AppDateTime.HasValue) entity.AppDateTime = dto.AppDateTime.Value.Date;
@@ -380,8 +398,10 @@ public class SerAppService(AppDbContext db) : ISerAppService
 
         if (TimeSpan.TryParse(entity.AppTimeFrom, out var fTs) && TimeSpan.TryParse(entity.AppTime, out var tTs))
         {
-            if (entity.AppDateTimeFrom.Date.Add(fTs) > entity.AppDateTime.Date.Add(tTs))
-                return Fail(400, "ErrCarSv.SerAppUpdateDL_InvaliddtDateTimeTo", "Thời gian hẹn bắt đầu không được lớn hơn thời gian dự kiến giao xe.");
+            if (entity.AppDateTimeFrom.Date.Add(fTs) >= entity.AppDateTime.Date.Add(tTs))
+                return Fail(400, "ErrCarSv.SerAppUpdateDL_InvaliddtDateTimeTo", "Thời gian hẹn bắt đầu phải trước thời gian dự kiến giao xe.");
+            if (oldFrom != (entity.AppDateTimeFrom.Date, entity.AppTimeFrom) && entity.AppDateTimeFrom.Date.Add(fTs) < DateTime.Now.AddMinutes(-5))
+                return Fail(400, "ErrCarSv.SerAppUpdateDL_InvaliddtDateTimeFrom", "Không dời lịch hẹn về quá khứ.");
 
             if (!string.IsNullOrWhiteSpace(entity.CavityID))
             {
@@ -479,6 +499,18 @@ public class SerAppService(AppDbContext db) : ISerAppService
             });
         }
         return result;
+    }
+
+    private async Task<SerApiResult<object>?> CheckPartItemsAsync(List<SerAppPartItemDto>? items, string pfx)
+    {
+        foreach (var it in items ?? [])
+        {
+            var code = it.PartCode?.Trim().ToUpper();
+            if (!await db.Parts.AnyAsync(x => x.Id == it.PartID || (code != null && x.Code.ToUpper() == code)))
+                return Fail(400, $"ErrCarSv.{pfx}_PartNotFound", $"Không tìm thấy phụ tùng '{it.PartCode ?? it.PartID.ToString()}'.");
+            if (it.Quantity is <= 0) return Fail(400, $"ErrCarSv.{pfx}_InvalidQuantity", "Số lượng phụ tùng phải lớn hơn 0.");
+        }
+        return null;
     }
 
     private async Task<List<SerAppPartItem>> BuildPartItemsAsync(List<SerAppPartItemDto>? items)

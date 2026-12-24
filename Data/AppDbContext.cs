@@ -17,6 +17,8 @@ public partial class AppDbContext : DbContext
     public DbSet<Part> Parts => Set<Part>();
     public DbSet<StockOut> StockOuts => Set<StockOut>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<StockMove> StockMoves => Set<StockMove>();   // sổ kho, chỉ thêm
+    public Guid OrgId => _orgId;
     // Bảng con 1:1 từ SerROController.cs & SerCustomerController.cs
     public DbSet<SerROAttachment> SerROAttachments => Set<SerROAttachment>();
     public DbSet<SerInsuranceAttachment> SerInsuranceAttachments => Set<SerInsuranceAttachment>();
@@ -180,6 +182,7 @@ public partial class AppDbContext : DbContext
         b.Entity<RepairOrder>(e =>
         {
             e.HasIndex(x => new { x.OrgId, x.Code }).IsUnique();
+            e.Property(x => x.Status).IsConcurrencyToken();   // hai người cùng đổi trạng thái: người sau bị từ chối
             e.Ignore(x => x.Total); e.Ignore(x => x.LaborTotal); e.Ignore(x => x.PartTotal); e.Ignore(x => x.TotalAfterVat);
             e.Property(x => x.PlanedDuration).HasPrecision(18, 2);
             e.Property(x => x.TotalActHours).HasPrecision(18, 2);
@@ -241,10 +244,18 @@ public partial class AppDbContext : DbContext
             e.HasIndex(x => new { x.OrgId, x.PartId });
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
+        b.Entity<StockMove>(e =>
+        {
+            foreach (var c in new[] { nameof(StockMove.Delta), nameof(StockMove.Balance), nameof(StockMove.UnitCost), nameof(StockMove.CostBefore) }) e.Property(c).HasPrecision(18, 2);
+            e.HasIndex(x => new { x.OrgId, x.PartId });
+            e.HasIndex(x => new { x.OrgId, x.ROId });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
         b.Entity<Payment>(e =>
         {
             e.Property(x => x.Amount).HasPrecision(18, 2);
             e.HasIndex(x => new { x.OrgId, x.ROId });
+            e.HasIndex(x => new { x.OrgId, x.ROId, x.SettleNo }).IsUnique();
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
         b.Entity<SerROAttachment>(e =>
@@ -403,6 +414,9 @@ public partial class AppDbContext : DbContext
             e.HasIndex(x => new { x.OrgId, x.ROId }).IsUnique();
             e.Property(x => x.TotalAmount).HasPrecision(18, 2);
             e.Ignore(x => x.WarrantyStatusText);
+            // Hai người xử lý cùng lúc: người lưu sau bị DbUpdateConcurrencyException (HTTP 409) thay vì ghi đè.
+            e.Property(x => x.WarrantyStatus).IsConcurrencyToken();
+            e.Property(x => x.HMCApiStatus).IsConcurrencyToken();
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
         b.Entity<SerROWarrantyReportServiceItem>(e =>
@@ -964,7 +978,7 @@ public partial class AppDbContext : DbContext
             e.HasIndex(x => new { x.OrgId, x.DealerCode, x.PaymentNo }).IsUnique();
             e.HasIndex(x => new { x.OrgId, x.DealerCode, x.PaymentType });
             e.Property(x => x.PaymentAmount).HasPrecision(18, 2);
-            e.HasQueryFilter(x => x.OrgId == _orgId);
+            e.HasQueryFilter(x => x.OrgId == _orgId && x.CancelledAt == null);
         });
         b.Entity<SerPaymentDetail>(e =>
         {

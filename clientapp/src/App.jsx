@@ -311,6 +311,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
         groups={topbarGroups}
         onNavigate={(item) => { if (item?.to) navigate(item.to) }}
         showAppSwitcher={true}
+        showMediaHub
         rightSlot={
           <>
             <button
@@ -525,10 +526,11 @@ export default function App() {
   const [flashMsg, setFlashMsg] = useState(null)
 
   const flash = useCallback((ok, text) => {
-    setFlashMsg({ ok, text })
+    const m = { ok, text }
+    setFlashMsg(m)
     if (ok) {
       setTimeout(() => {
-        setFlashMsg(cur => (cur?.text === text ? null : cur))
+        setFlashMsg(cur => (cur === m ? null : cur))
       }, 4500)
     }
   }, [])

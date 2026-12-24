@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { api, exportTablePdf, exportTableXlsx, fmtDateTime, fmtMoney } from '../api'
 import { Flash, Modal } from '../components/UiKit'
+import { ConfirmModal } from './GenericModulePage'
 import {
   VinaAuditDiffDrawer,
   VinaEmptyState,
@@ -93,6 +94,11 @@ function FrtEfficiencyBadge({ pct, actualHours }) {
   )
 }
 
+const EMPTY_CLAIM = {
+  roCode: '', vin: '', defectCode: '', defectDescription: '', failedPartCode: '', failedPartName: '', failedPartSerial: '',
+  laborFrtHours: '', laborFrtClaimedVnd: '', partsClaimedVnd: '', failedPartReturned: false, partReturnTrackingNo: ''
+}
+
 export default function BayGanttWarrantyPage() {
   const [activeTab, setActiveTab] = useState('gantt')
   const [summary, setSummary] = useState(null)
@@ -115,21 +121,7 @@ export default function BayGanttWarrantyPage() {
   const [createOpen, setCreateOpen] = useState(false)
   const [createBusy, setCreateBusy] = useState(false)
   const [createForm, setCreateForm] = useState({
-    roCode: 'RO-2026-0812',
-    plateNo: '30K-556.18',
-    vin: 'RLUAB81C5RN004910',
-    modelName: 'Santa Fe 2024',
-    customerName: 'Nguyễn Hữu Thắng',
-    defectCode: 'P0401-EG',
-    defectDescription: 'Van tuần hoàn khí thải EGR kẹt mở, báo đèn kiểm tra động cơ',
-    failedPartCode: '28410-2F600',
-    failedPartName: 'Cụm van EGR chính hãng',
-    failedPartSerial: 'SN-EGR-2026-4410',
-    laborFrtHours: '1.8',
-    laborFrtClaimedVnd: '1260000',
-    partsClaimedVnd: '6850000',
-    failedPartReturned: false,
-    partReturnTrackingNo: ''
+    ...EMPTY_CLAIM
   })
 
   // Decision Modal (Approve / Reject / Submit with Waiver)
@@ -146,10 +138,11 @@ export default function BayGanttWarrantyPage() {
   })
 
   const flash = useCallback((ok, text) => {
-    setMsg({ ok, text })
+    const m = { ok, text }
+    setMsg(m)
     if (ok) {
       setTimeout(() => {
-        setMsg(cur => (cur?.text === text ? null : cur))
+        setMsg(cur => (cur === m ? null : cur))
       }, 5500)
     }
   }, [])
@@ -301,13 +294,15 @@ export default function BayGanttWarrantyPage() {
   }
 
   // Tab 1: Clock-In / Pause / Complete handler
-  const handleClockAction = async (job, action) => {
+  const [hoursAsk, setHoursAsk] = useState(null)
+  const handleClockAction = async (job, action, actualHours) => {
     setBusyId(`bay-${job.id}`)
     try {
-      const res = await api.bayWarrantyClockAction(job.id, { action })
+      const res = await api.bayWarrantyClockAction(job.id, { action, actualHours })
       flash(true, res?.message || 'Đã cập nhật chấm công FRT.')
       await loadAll(bayFilters, claimFilters)
     } catch (e) {
+      if (/quá 24 tiếng/.test(e?.message || '')) return setHoursAsk({ job, action, text: e.message })
       flash(false, e?.message || 'Cập nhật chấm công khoang thất bại.')
     } finally {
       setBusyId('')
@@ -354,15 +349,12 @@ export default function BayGanttWarrantyPage() {
   }
 
   const openDecision = (claim, mode) => {
+    setMsg(null)
     setDecisionModal({ claim, mode })
     setDecisionForm({
       approvedAmountVnd: String(claim.totalClaimedVnd || 0),
       waiverReason: claim.waiverReason || '',
-      note: mode === 'approve'
-        ? 'Hãng đã đối chiếu phụ tùng hoàn trả và phê duyệt bồi hoàn theo định mức FRT.'
-        : mode === 'reject'
-          ? 'Yêu cầu đại lý bổ sung ảnh chụp cận cảnh mã lỗi và thông số đo kiểm GDS.'
-          : ''
+      note: ''
     })
   }
 
@@ -376,13 +368,13 @@ export default function BayGanttWarrantyPage() {
       if (mode === 'approve') {
         payload = {
           targetStatus: 'ApprovedReimbursed',
-          approvedAmountVnd: Number(decisionForm.approvedAmountVnd) || claim.totalClaimedVnd,
+          approvedAmountVnd: Number(decisionForm.approvedAmountVnd),
           note: decisionForm.note.trim() || undefined
         }
       } else if (mode === 'reject') {
         payload = {
           targetStatus: 'RejectedNeedsEvidence',
-          note: decisionForm.note.trim() || 'Yêu cầu bổ sung chứng cứ kỹ thuật.'
+          note: decisionForm.note.trim()
         }
       } else {
         // submit_waiver
@@ -417,22 +409,20 @@ export default function BayGanttWarrantyPage() {
     try {
       const res = await api.bayWarrantyClaimCreate({
         roCode: createForm.roCode.trim(),
-        plateNo: createForm.plateNo.trim(),
         vin: createForm.vin.trim(),
-        modelName: createForm.modelName.trim(),
-        customerName: createForm.customerName.trim(),
         defectCode: createForm.defectCode.trim(),
         defectDescription: createForm.defectDescription.trim(),
         failedPartCode: createForm.failedPartCode.trim(),
         failedPartName: createForm.failedPartName.trim(),
         failedPartSerial: createForm.failedPartSerial.trim(),
-        laborFrtHours: Number(createForm.laborFrtHours) || 1.0,
+        laborFrtHours: Number(createForm.laborFrtHours) || 0,
         laborFrtClaimedVnd: Number(createForm.laborFrtClaimedVnd) || 0,
         partsClaimedVnd: Number(createForm.partsClaimedVnd) || 0,
         failedPartReturned: Boolean(createForm.failedPartReturned),
         partReturnTrackingNo: createForm.partReturnTrackingNo.trim()
       })
       setCreateOpen(false)
+      setCreateForm({ ...EMPTY_CLAIM })
       setActiveTab('warranty')
       flash(true, res?.message || 'Đã lập hồ sơ bảo hành Hãng mới.')
       await loadAll(bayFilters, claimFilters)
@@ -589,6 +579,16 @@ export default function BayGanttWarrantyPage() {
   return (
     <div style={{ display: 'grid', gap: 14, minWidth: 0, maxWidth: '100%' }}>
       <Flash msg={msg} onClose={() => setMsg(null)} />
+      {hoursAsk && (
+        <ConfirmModal
+          title="Nhập giờ làm thực tế"
+          target={hoursAsk.text}
+          okLabel="Ghi giờ"
+          inputs={[{ name: 'hours', label: 'Số giờ thực tế', required: true, type: 'number' }]}
+          onClose={() => setHoursAsk(null)}
+          onOk={body => { const q = hoursAsk; setHoursAsk(null); handleClockAction(q.job, q.action, Number(body.hours)) }}
+        />
+      )}
 
       {/* 1. SHARED KPI STRIP (5 KPIs) */}
       <VinaKpiStrip
@@ -605,7 +605,7 @@ export default function BayGanttWarrantyPage() {
               Điều độ Khoang Xưởng Gantt (FRT) &amp; Vòng kín Bảo hành Hãng (OEM)
             </h2>
             <div className="muted">
-              Theo dõi tải 6 khoang sửa chữa theo khung giờ 08:00–17:00, bấm giờ KTV chuẩn Flat-Rate Time và kiểm soát hoàn trả phụ tùng hỏng bắt buộc trước khi gửi Hãng.
+              Theo dõi tải khoang sửa chữa theo khung giờ 08:00–17:00, bấm giờ KTV chuẩn Flat-Rate Time và kiểm soát hoàn trả phụ tùng hỏng bắt buộc trước khi gửi Hãng.
             </div>
           </div>
 
@@ -667,7 +667,7 @@ export default function BayGanttWarrantyPage() {
                   onChange={(e) => setBayFilters(f => ({ ...f, bayCode: e.target.value }))}
                   style={{ height: 34, padding: '0 10px', borderRadius: 8, border: '1px solid var(--border-strong)', background: '#fff', fontSize: 12.5, maxWidth: '100%' }}
                 >
-                  <option value="all">Tất cả 6 khoang sửa chữa</option>
+                  <option value="all">Tất cả {bays.length} khoang sửa chữa</option>
                   {bays.map(b => (
                     <option key={b.bayCode} value={b.bayCode}>{b.bayName}</option>
                   ))}
@@ -676,7 +676,7 @@ export default function BayGanttWarrantyPage() {
               primaryAction={{
                 label: 'Lập yêu cầu Bảo hành Hãng',
                 icon: <Plus size={15} />,
-                onClick: () => setCreateOpen(true)
+                onClick: () => { setMsg(null); setCreateOpen(true) }
               }}
             />
 
@@ -693,7 +693,7 @@ export default function BayGanttWarrantyPage() {
                     borderRadius: 12,
                     background: '#fff'
                   }}
-                  aria-label="Bảng Gantt điều độ 6 khoang xưởng từ 08:00 đến 17:00"
+                  aria-label="Bảng Gantt điều độ khoang xưởng từ 08:00 đến 17:00"
                 >
                   <div style={{ minWidth: 920 }}>
                     {/* Gantt Time Header */}
@@ -709,7 +709,7 @@ export default function BayGanttWarrantyPage() {
                       }}
                     >
                       <div style={{ padding: '10px 12px', borderRight: '1px solid var(--border)' }}>
-                        Khoang sửa chữa (6 Bay)
+                        Khoang sửa chữa ({bays.length})
                       </div>
                       {TIME_SLOTS.map(hr => (
                         <div
@@ -725,7 +725,7 @@ export default function BayGanttWarrantyPage() {
                       ))}
                     </div>
 
-                    {/* 6 Bay Rows */}
+                    {/* Bay Rows */}
                     {(bays.length > 0 ? bays : []).map((bay, bayIdx) => {
                       const rowJobs = jobsByBay.get(bay.bayCode) || []
                       return (
@@ -807,8 +807,8 @@ export default function BayGanttWarrantyPage() {
                                       minWidth: 0
                                     }}
                                   >
-                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                                      <span className="mono" style={{ fontWeight: 800, fontSize: 12, color: st.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, minWidth: 0, overflow: 'hidden' }}>
+                                      <span className="mono" title={`${job.roCode} · ${job.plateNo}`} style={{ minWidth: 0, fontWeight: 800, fontSize: 12, color: st.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                         {job.roCode} · {job.plateNo}
                                       </span>
                                       <span
@@ -1020,7 +1020,7 @@ export default function BayGanttWarrantyPage() {
               primaryAction={{
                 label: 'Lập yêu cầu Bảo hành Hãng',
                 icon: <Plus size={15} />,
-                onClick: () => setCreateOpen(true)
+                onClick: () => { setMsg(null); setCreateOpen(true) }
               }}
             />
 
@@ -1031,7 +1031,7 @@ export default function BayGanttWarrantyPage() {
                 title="Không có hồ sơ bảo hành Hãng nào khớp bộ lọc"
                 description="Đặt lại bộ lọc hoặc lập hồ sơ Yêu cầu Bảo hành mới liên kết với Lệnh sửa chữa (RO)."
                 action={{ label: 'Đặt lại bộ lọc', onClick: () => setClaimFilters({ q: '', oemStatus: 'all', missingReturnPart: 'all' }) }}
-                secondaryAction={{ label: '+ Lập yêu cầu Bảo hành Hãng', onClick: () => setCreateOpen(true) }}
+                secondaryAction={{ label: '+ Lập yêu cầu Bảo hành Hãng', onClick: () => { setMsg(null); setCreateOpen(true) } }}
               />
             ) : (
               <div className="table-wrap" data-no-row-detail="true" style={{ overflowX: 'auto', maxWidth: '100%' }}>
@@ -1059,8 +1059,8 @@ export default function BayGanttWarrantyPage() {
                       const isSelected = selectedClaimIds.includes(c.id)
                       const isBusy = busyId === `clm-${c.id}`
                       const canSubmit = ['Draft', 'RejectedNeedsEvidence'].includes(c.oemStatus)
-                      const canReview = c.oemStatus === 'SubmittedToOem'
-                      const canDecide = ['SubmittedToOem', 'UnderReview'].includes(c.oemStatus)
+                      const canReview = summary?.canDecideClaims && c.oemStatus === 'SubmittedToOem'
+                      const canDecide = summary?.canDecideClaims && ['SubmittedToOem', 'UnderReview'].includes(c.oemStatus)
                       return (
                         <tr key={c.id} style={isSelected ? { background: '#f0fdf4' } : undefined}>
                           <td style={{ textAlign: 'center' }}>
@@ -1119,7 +1119,7 @@ export default function BayGanttWarrantyPage() {
                             <div style={{ fontWeight: 700, borderTop: '1px dashed var(--border)', marginTop: 3, paddingTop: 3 }}>
                               Đề nghị: {fmtMoney(c.totalClaimedVnd)}
                             </div>
-                            {c.approvedAmountVnd > 0 && (
+                            {c.oemStatus === 'ApprovedReimbursed' && (
                               <div style={{ color: '#047857', fontWeight: 800 }}>
                                 Hãng duyệt: {fmtMoney(c.approvedAmountVnd)}
                               </div>
@@ -1161,7 +1161,7 @@ export default function BayGanttWarrantyPage() {
                                   type="button"
                                   className="btn ghost xs"
                                   disabled={isBusy}
-                                  onClick={() => handleDirectTransition(c, 'UnderReview', { note: 'Hãng đã tiếp nhận hồ sơ và chuyển tổ thẩm định kỹ thuật.' })}
+                                  onClick={() => handleDirectTransition(c, 'UnderReview', {})}
                                 >
                                   <Clock size={12} /> Thẩm định
                                 </button>
@@ -1263,12 +1263,8 @@ export default function BayGanttWarrantyPage() {
                 <input required className="mono" value={createForm.vin} onChange={e => setCreateForm(f => ({ ...f, vin: e.target.value }))} />
               </label>
               <label className="field">
-                <span>Biển số xe</span>
-                <input value={createForm.plateNo} onChange={e => setCreateForm(f => ({ ...f, plateNo: e.target.value }))} />
-              </label>
-              <label className="field">
-                <span>Dòng xe</span>
-                <input value={createForm.modelName} onChange={e => setCreateForm(f => ({ ...f, modelName: e.target.value }))} />
+                <span>Mã phụ tùng hỏng</span>
+                <input className="mono" value={createForm.failedPartCode} onChange={e => setCreateForm(f => ({ ...f, failedPartCode: e.target.value }))} />
               </label>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
@@ -1278,15 +1274,11 @@ export default function BayGanttWarrantyPage() {
               </label>
               <label className="field">
                 <span>Serial phụ tùng hỏng *</span>
-                <input className="mono" value={createForm.failedPartSerial} onChange={e => setCreateForm(f => ({ ...f, failedPartSerial: e.target.value }))} />
+                <input required className="mono" value={createForm.failedPartSerial} onChange={e => setCreateForm(f => ({ ...f, failedPartSerial: e.target.value }))} />
               </label>
               <label className="field">
                 <span>Tên phụ tùng hỏng</span>
                 <input value={createForm.failedPartName} onChange={e => setCreateForm(f => ({ ...f, failedPartName: e.target.value }))} />
-              </label>
-              <label className="field">
-                <span>Khách hàng</span>
-                <input value={createForm.customerName} onChange={e => setCreateForm(f => ({ ...f, customerName: e.target.value }))} />
               </label>
             </div>
             <label className="field">
@@ -1296,7 +1288,7 @@ export default function BayGanttWarrantyPage() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
               <label className="field">
                 <span>Giờ công FRT</span>
-                <input type="number" step="0.1" min="0.1" value={createForm.laborFrtHours} onChange={e => setCreateForm(f => ({ ...f, laborFrtHours: e.target.value }))} />
+                <input type="number" step="0.1" min="0" value={createForm.laborFrtHours} onChange={e => setCreateForm(f => ({ ...f, laborFrtHours: e.target.value }))} />
               </label>
               <label className="field">
                 <span>Tiền công FRT đề nghị (VND)</span>
@@ -1385,6 +1377,7 @@ export default function BayGanttWarrantyPage() {
                 <input
                   type="number"
                   min="0"
+                  max={decisionModal.claim.totalClaimedVnd}
                   required
                   value={decisionForm.approvedAmountVnd}
                   onChange={e => setDecisionForm(f => ({ ...f, approvedAmountVnd: e.target.value }))}
@@ -1407,9 +1400,10 @@ export default function BayGanttWarrantyPage() {
             )}
 
             <label className="field">
-              <span>Ghi chú kiểm toán (Audit Note)</span>
+              <span>{decisionModal.mode === 'reject' ? 'Lý do từ chối, nội dung cần bổ sung *' : 'Ghi chú'}</span>
               <textarea
                 rows={3}
+                required={decisionModal.mode === 'reject'}
                 value={decisionForm.note}
                 onChange={e => setDecisionForm(f => ({ ...f, note: e.target.value }))}
               />

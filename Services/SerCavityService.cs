@@ -149,7 +149,7 @@ public partial class SerCavityService(AppDbContext db) : ISerCavityService
     private async Task<SerApiResult<object>> GetByCavityNoInternalAsync(string? cavityNo, string? dealerCode)
     {
         if (string.IsNullOrWhiteSpace(cavityNo))
-            return new(false, 400, "ErrCarSv.Ser_Cavity_CavityNoEmpty", "Mã khoang sửa chữa (CavityNo) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Cavity_CavityNoEmpty", "Mã khoang sửa chữa không được trống.", null);
         var no = cavityNo.Trim().ToUpperInvariant();
         var q = db.SerCavities.AsNoTracking().Where(x => x.CavityNo == no);
         if (!string.IsNullOrWhiteSpace(dealerCode))
@@ -191,20 +191,20 @@ public partial class SerCavityService(AppDbContext db) : ISerCavityService
         if (rq == null)
             return new(false, 400, "ErrCarSv.Ser_Cavity_Create_InvalidInput", "Dữ liệu khoang sửa chữa không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.CavityNo))
-            return new(false, 400, "ErrCarSv.Ser_Cavity_Create_InvalidCavityNo", "Mã khoang (CavityNo) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Cavity_Create_InvalidCavityNo", "Mã khoang không được trống.", null);
         var cavityNo = rq.CavityNo.Trim().ToUpperInvariant();
         if (!ValidCodeRegex().IsMatch(cavityNo))
-            return new(false, 400, "ErrCarSv.Ser_Cavity_Create_CavityNoInvalidCharacters", "Mã khoang (CavityNo) chứa ký tự không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.Ser_Cavity_Create_CavityNoInvalidCharacters", "Mã khoang chứa ký tự không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.CavityName))
-            return new(false, 400, "ErrCarSv.Ser_Cavity_Create_InvalidCavityName", "Tên khoang (CavityName) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Cavity_Create_InvalidCavityName", "Tên khoang không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.CavityType))
-            return new(false, 400, "ErrCarSv.Ser_Cavity_Create_InvalidCavityType", "Loại khoang (CavityType) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Cavity_Create_InvalidCavityType", "Loại khoang không được trống.", null);
         if (rq.StartUseDate == null)
-            return new(false, 400, "ErrCarSv.Ser_Cavity_Create_StartUseDateNotEmpty", "Ngày bắt đầu sử dụng (StartUseDate) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Cavity_Create_StartUseDateNotEmpty", "Ngày bắt đầu sử dụng không được trống.", null);
         if (rq.FinishUseDate != null && rq.StartUseDate > rq.FinishUseDate)
             return new(false, 400, "ErrCarSv.Ser_Cavity_Create_FinishUseDateMustGreaterThanStartUseDate", "Ngày ngừng sử dụng phải lớn hơn hoặc bằng ngày bắt đầu sử dụng.", null);
         if (string.IsNullOrWhiteSpace(rq.DealerCode))
-            return new(false, 400, "ErrCarSv.Ser_Cavity_Create_InvalidDealerCode", "Mã đại lý (DealerCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Cavity_Create_InvalidDealerCode", "Mã đại lý không được trống.", null);
 
         var dealerCode = rq.DealerCode.Trim().ToUpperInvariant();
         if (await db.SerCavities.AnyAsync(x => x.CavityNo == cavityNo))
@@ -242,7 +242,7 @@ public partial class SerCavityService(AppDbContext db) : ISerCavityService
         if (rq == null)
             return new(false, 400, "ErrCarSv.Ser_Cavity_Update_InvalidInput", "Dữ liệu cập nhật khoang không hợp lệ.", null);
         if (rq.CavityID == null || rq.CavityID <= 0)
-            return new(false, 400, "ErrCarSv.Ser_Cavity_Update_InvalidCavityID", "ID khoang (CavityID) không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.Ser_Cavity_Update_InvalidCavityID", "ID khoang không hợp lệ.", null);
 
         var q = db.SerCavities.Where(x => x.Id == rq.CavityID.Value);
         if (!string.IsNullOrWhiteSpace(scopedDealer))
@@ -256,11 +256,11 @@ public partial class SerCavityService(AppDbContext db) : ISerCavityService
 
         var newNo = string.IsNullOrWhiteSpace(rq.CavityNo) ? entity.CavityNo : rq.CavityNo.Trim().ToUpperInvariant();
         if (!ValidCodeRegex().IsMatch(newNo))
-            return new(false, 400, "ErrCarSv.Ser_Cavity_Update_CavityNoInvalidCharacters", "Mã khoang (CavityNo) chứa ký tự không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.Ser_Cavity_Update_CavityNoInvalidCharacters", "Mã khoang chứa ký tự không hợp lệ.", null);
 
         var newDealer = string.IsNullOrWhiteSpace(rq.DealerCode) ? (entity.DealerCode ?? "") : rq.DealerCode.Trim().ToUpperInvariant();
         if (string.IsNullOrWhiteSpace(newDealer))
-            return new(false, 400, "ErrCarSv.Ser_Cavity_Update_InvalidDealerCode", "Mã đại lý (DealerCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Cavity_Update_InvalidDealerCode", "Mã đại lý không được trống.", null);
 
         var newStart = rq.StartUseDate ?? entity.StartUseDate;
         var newFinish = rq.FinishUseDate ?? entity.FinishUseDate;
@@ -291,7 +291,7 @@ public partial class SerCavityService(AppDbContext db) : ISerCavityService
     public async Task<SerApiResult<object>> DeleteAsync(int cavityId, string? dealerCode, string actor)
     {
         if (cavityId <= 0)
-            return new(false, 400, "ErrCarSv.Ser_Cavity_Delete_InvalidCavityID", "ID khoang (CavityID) không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.Ser_Cavity_Delete_InvalidCavityID", "ID khoang không hợp lệ.", null);
 
         var q = db.SerCavities.Where(x => x.Id == cavityId && x.IsActive == "1");
         if (!string.IsNullOrWhiteSpace(dealerCode))

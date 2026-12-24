@@ -17,4 +17,9 @@ public class DashboardApiController(IDashboardCanonicalService svc) : SerWave14C
     [HttpGet("dl")]
     public async Task<IActionResult> GetDL([FromQuery] string? dealerCode)
         => ToActionResult(await svc.GetDLAsync(ResolveDealerScope(dealerCode)));
+
+    /// <summary>Tình trạng xưởng lúc này cho bảng điều hành: số xe theo khâu, lệnh trễ hẹn, chờ phụ tùng, phụ tùng sắp hết, số khoang.</summary>
+    [HttpGet("workshop")]
+    public async Task<IActionResult> GetWorkshop([FromQuery] string? dealerCode)
+        => ToActionResult(await svc.GetWorkshopAsync(ResolveDealerScope(dealerCode)));
 }

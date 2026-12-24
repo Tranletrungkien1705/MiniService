@@ -547,6 +547,13 @@ public class Wave3CanonicalTests
 
         // Chuyển RO sang Finished (FNS) nhưng truyền 0 CVC => bị chặn ROWSerTypeInvalid
         ro.Status = ROStatus.Finished;
+        // BCBH chỉ nhận dòng bảo hành có thật trên lệnh và phải có ảnh khi gửi hãng
+        ro.Lines =
+        [
+            new RepairLine { Type = LineType.Labor, Name = "Công BH", SerId = svc.SerId, ItemCode = svc.SerCode, Quantity = 1, Factor = 1, UnitPrice = 250000, VAT = 10, ExpenseType = "ROWARRANTY" },
+            new RepairLine { Type = LineType.Part, Name = tstPart.Name, PartId = tstPart.Id, ItemCode = tstPart.Code, Quantity = 1, Need = 1, Factor = 1, UnitPrice = tstPart.Price, VAT = 10, ExpenseType = "ROWARRANTY" }
+        ];
+        env.Db.SerROAttachments.Add(new SerROAttachment { ROId = ro.Id, RONo = ro.Code, ImageName = "loi.jpg" });
         await env.Db.SaveChangesAsync();
 
         var noCvc = await env.WrSvc.CreateAsync(new SerROWarrantyReportRqDto
@@ -597,7 +604,7 @@ public class Wave3CanonicalTests
         var supplierOrderNo = JsonDocument.Parse(JsonSerializer.Serialize(ordAppr.Data!)).RootElement.GetProperty("header").GetProperty("orderSuppierNo").GetString()!;
 
         // Tạo BCBH hợp lệ với 1 CVC + 1 PTC từ đơn TST
-        var crOk = await env.WrSvc.CreateAsync(new SerROWarrantyReportRqDto
+        SerROWarrantyReportRqDto NewReport() => new()
         {
             Ser_ROWarrantyReport = new SerROWarrantyReportHeaderDto
             {
@@ -612,7 +619,8 @@ public class Wave3CanonicalTests
             },
             Lst_Ser_ROWarrantyReportServiceItems = [new SerROWarrantyServiceItemDto { SerID = svc.SerId, ROWSerType = "CVC", Factor = 1, Price = 250000, VAT = 10 }],
             Lst_Ser_ROWarrantyReportPartItems = [new SerROWarrantyPartItemDto { PartID = tstPart.Id, Need = 1, Quantity = 1, Factor = 1, Price = tstPart.Price, VAT = 10, ROWPartType = "PTC", PartOrderType = "TST", PartOrderNo = supplierOrderNo }]
-        }, "tester");
+        };
+        var crOk = await env.WrSvc.CreateAsync(NewReport(), "tester");
         Assert.True(crOk.Ok, crOk.Message);
         var rowId = JsonDocument.Parse(JsonSerializer.Serialize(crOk.Data!)).RootElement.GetProperty("header").GetProperty("rowID").GetInt32();
 
@@ -649,7 +657,7 @@ public class Wave3CanonicalTests
         Assert.True(sentRes.Ok, sentRes.Message);
 
         // Delete bị chặn khi đang SENT
-        var delBlocked = await env.WrSvc.DeleteAsync(rowId);
+        var delBlocked = await env.WrSvc.DeleteAsync(rowId, "tester");
         Assert.False(delBlocked.Ok);
 
         // NPPAcceptRevertDL từ SENT với REVERT => BCBH -> REVERT VÀ RO chuyển từ Finished -> CheckEnd (ProcessBackROFNSToCEND)
@@ -662,8 +670,22 @@ public class Wave3CanonicalTests
         var roAfterRevert = await env.Db.ROs.AsNoTracking().FirstAsync(x => x.Id == ro.Id);
         Assert.Equal(ROStatus.CheckEnd, roAfterRevert.Status);
 
-        // Sau khi REVERT thì đại lý có thể Delete hoặc gửi lại rồi Confirm
-        var delOk = await env.WrSvc.DeleteAsync(rowId);
+        // Sau khi REVERT thì đại lý hủy được, nhưng hồ sơ và nhật ký còn nguyên
+        var delOk = await env.WrSvc.DeleteAsync(rowId, "tester");
         Assert.True(delOk.Ok, delOk.Message);
+        var kept = await env.Db.SerROWarrantyReports.AsNoTracking().Include(x => x.PartItems).Include(x => x.Transactions).SingleAsync(x => x.Id == rowId);
+        Assert.Equal(SerWarrantyStatusCode.Cancelled, kept.WarrantyStatus);
+        Assert.Single(kept.PartItems);
+        Assert.Equal(["SENT", "REVERT", "CANC"], kept.Transactions.OrderBy(x => x.Id).Select(x => x.CurrentStatus));
+        Assert.False((await env.WrSvc.DeleteAsync(rowId, "tester")).Ok);
+        Assert.Contains(await env.Db.SerROHistories.Where(x => x.ROID == ro.Id).ToListAsync(), x => x.Status == "CEND" && x.Note!.Contains("hoàn trả"));
+
+        // Lập lại trên cùng lệnh: mở lại đúng hồ sơ đó, nhật ký cũ còn; xóa tiếp cũng chỉ là hủy
+        var redo = await env.WrSvc.CreateAsync(NewReport(), "tester");
+        Assert.True(redo.Ok, redo.Message);
+        var again = await env.Db.SerROWarrantyReports.AsNoTracking().Include(x => x.Transactions).SingleAsync(x => x.ROId == ro.Id);
+        Assert.Equal((rowId, SerWarrantyStatusCode.Pending, 4), (again.Id, again.WarrantyStatus, again.Transactions.Count));
+        Assert.True((await env.WrSvc.DeleteAsync(rowId, "tester")).Ok);
+        Assert.Equal(1, await env.Db.SerROWarrantyReports.CountAsync(x => x.ROId == ro.Id));
     }
 }

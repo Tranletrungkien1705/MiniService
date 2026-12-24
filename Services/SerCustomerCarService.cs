@@ -405,15 +405,15 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
     {
         string pfx = isUpdate ? "Ser_Customer_Update" : "Ser_Customer_Create";
         if (dto == null) return Fail(400, $"{pfx}_InvalidInput", "Dữ liệu đầu vào rỗng.");
-        if (isUpdate && (dto.CusID is null or <= 0)) return Fail(400, $"{pfx}_CusIDEmpty", "Thiếu mã khách hàng (CusID).");
-        if (string.IsNullOrWhiteSpace(dto.CusName)) return Fail(400, $"{pfx}_CusNameEmpty", "Cần tên khách hàng (CusName).");
+        if (isUpdate && (dto.CusID is null or <= 0)) return Fail(400, $"{pfx}_CusIDEmpty", "Thiếu mã khách hàng.");
+        if (string.IsNullOrWhiteSpace(dto.CusName)) return Fail(400, $"{pfx}_CusNameEmpty", "Cần tên khách hàng.");
         if (SpecialCharRegex.IsMatch(dto.CusName)) return Fail(400, $"{pfx}_InvalidSpecialCharacter", "Tên khách hàng chứa ký tự đặc biệt không hợp lệ.");
         if (string.IsNullOrWhiteSpace(dto.Sex)) return Fail(400, $"{pfx}_SexEmpty", "Cần giới tính (Sex).");
         if (string.IsNullOrWhiteSpace(dto.Address)) return Fail(400, $"{pfx}_AddressEmpty", "Cần địa chỉ (Address).");
         if (SpecialCharRegex.IsMatch(dto.Address)) return Fail(400, $"{pfx}_InvalidSpecialCharacter", "Địa chỉ chứa ký tự đặc biệt không hợp lệ.");
         if (string.IsNullOrWhiteSpace(dto.Mobile)) return Fail(400, $"{pfx}_MobileEmpty", "Cần số di động (Mobile).");
-        if (string.IsNullOrWhiteSpace(dto.ProvinceCode)) return Fail(400, $"{pfx}_ProvinceCodeEmpty", "Cần mã Tỉnh/TP (ProvinceCode).");
-        if (string.IsNullOrWhiteSpace(dto.DistrictCode)) return Fail(400, $"{pfx}_DistrictCodeEmpty", "Cần mã Quận/Huyện (DistrictCode).");
+        if (string.IsNullOrWhiteSpace(dto.ProvinceCode)) return Fail(400, $"{pfx}_ProvinceCodeEmpty", "Cần mã Tỉnh/TP.");
+        if (string.IsNullOrWhiteSpace(dto.DistrictCode)) return Fail(400, $"{pfx}_DistrictCodeEmpty", "Cần mã Quận/Huyện.");
         if (dto.DOB.HasValue && (dto.DOB.Value < new DateTime(1900, 1, 1) || dto.DOB.Value.Date > DateTime.Today))
             return Fail(400, $"{pfx}_DOB_IsOutOfRange", "Ngày sinh (DOB) không nằm trong khoảng hợp lệ (1900 đến hôm nay).");
         return null;
@@ -424,29 +424,29 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
         flagPlate = string.IsNullOrWhiteSpace(dto?.FlagPlateNo) ? "1" : dto!.FlagPlateNo!.Trim();
         string pfx = isUpdate ? "Ser_Car_Update" : "Ser_Car_Create";
         if (dto == null) return Fail(400, $"{pfx}_InvalidInput", "Dữ liệu xe rỗng.");
-        if (isUpdate && (dto.CarID is null or <= 0)) return Fail(400, $"{pfx}_CarIDEmpty", "Thiếu mã xe (CarID).");
-        if (dto.CusID is null or <= 0) return Fail(400, $"{pfx}_CusIDEmpty", "Thiếu mã khách hàng (CusID).");
-        if (string.IsNullOrWhiteSpace(dto.TradeMarkCode)) return Fail(400, $"{pfx}_TradeMarkCodeEmpty", "Thiếu mã hiệu xe (TradeMarkCode).");
-        if (string.IsNullOrWhiteSpace(dto.ModelID)) return Fail(400, $"{pfx}_ModelIDEmpty", "Thiếu mã model (ModelID).");
-        if (string.IsNullOrWhiteSpace(dto.FrameNo)) return Fail(400, $"{pfx}_FrameNoEmpty", "Thiếu số khung VIN (FrameNo).");
+        if (isUpdate && (dto.CarID is null or <= 0)) return Fail(400, $"{pfx}_CarIDEmpty", "Thiếu mã xe.");
+        if (dto.CusID is null or <= 0) return Fail(400, $"{pfx}_CusIDEmpty", "Thiếu mã khách hàng.");
+        if (string.IsNullOrWhiteSpace(dto.TradeMarkCode)) return Fail(400, $"{pfx}_TradeMarkCodeEmpty", "Thiếu mã hiệu xe.");
+        if (string.IsNullOrWhiteSpace(dto.ModelID)) return Fail(400, $"{pfx}_ModelIDEmpty", "Thiếu mã model.");
+        if (string.IsNullOrWhiteSpace(dto.FrameNo)) return Fail(400, $"{pfx}_FrameNoEmpty", "Thiếu số khung VIN.");
         if (!string.IsNullOrWhiteSpace(dto.ColorCode) && dto.ColorCode.Trim().Length > 50)
             return Fail(400, $"{pfx}_ColorCodeMaxLength", "Mã màu vượt quá 50 ký tự.");
         if (!string.IsNullOrWhiteSpace(dto.EngineNo) && dto.EngineNo.Trim().Length > 50)
-            return Fail(400, $"{pfx}_EngineNoMaxLength", "Số máy (EngineNo) vượt quá 50 ký tự.");
+            return Fail(400, $"{pfx}_EngineNoMaxLength", "Số máy vượt quá 50 ký tự.");
         if (dto.ProductYear is < 0)
-            return Fail(400, $"{pfx}_InvalidProductYear", "Năm sản xuất (ProductYear) phải >= 0.");
+            return Fail(400, $"{pfx}_InvalidProductYear", "Năm sản xuất phải >= 0.");
         if (dto.CurrentKm is < 0)
-            return Fail(400, $"{pfx}_InvalidCurrentKm", "Số Km hiện tại (CurrentKm) phải >= 0.");
+            return Fail(400, $"{pfx}_InvalidCurrentKm", "Số Km hiện tại phải >= 0.");
         if (dto.DateBuyCar.HasValue && dto.WarrantyRegistrationDate.HasValue && dto.WarrantyRegistrationDate.Value.Date < dto.DateBuyCar.Value.Date)
-            return Fail(400, $"{pfx}_InvalidWarrantyRegistrationDate", "Ngày đăng ký bảo hành phải >= ngày mua xe (DateBuyCar).");
+            return Fail(400, $"{pfx}_InvalidWarrantyRegistrationDate", "Ngày đăng ký bảo hành phải >= ngày mua xe.");
         if (dto.InsStartDate.HasValue && dto.InsFinishedDate.HasValue && dto.InsFinishedDate.Value.Date < dto.InsStartDate.Value.Date)
             return Fail(400, $"{pfx}_InvalidInsFinishedDate", "Ngày hết hạn bảo hiểm phải >= ngày bắt đầu bảo hiểm.");
         if (!string.IsNullOrWhiteSpace(dto.InsContractNo) && !NumericOnlyRegex.IsMatch(dto.InsContractNo.Trim()))
-            return Fail(400, $"{pfx}_InvalidInsContractNo", "Số hợp đồng bảo hiểm (InsContractNo) chỉ được chứa ký tự số.");
+            return Fail(400, $"{pfx}_InvalidInsContractNo", "Số hợp đồng bảo hiểm chỉ được chứa ký tự số.");
         if (flagPlate == "1")
         {
             if (string.IsNullOrWhiteSpace(dto.PlateNo))
-                return Fail(400, $"{pfx}_PlateNoEmpty", "Xe có biển số (FlagPlateNo=1) bắt buộc nhập biển số (PlateNo).");
+                return Fail(400, $"{pfx}_PlateNoEmpty", "Xe có biển số (FlagPlateNo=1) bắt buộc nhập biển số.");
             if (!PlateNoRegex.IsMatch(dto.PlateNo.Trim()))
                 return Fail(400, $"{pfx}_PlateNoInvalidCharacters", "Biển số xe chứa ký tự không hợp lệ.");
         }
@@ -455,7 +455,7 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
 
     public async Task<SerApiResult<object>> GetByCusIdAsync(string? dealerCode, int cusId)
     {
-        if (cusId <= 0) return Fail(400, "Ser_Customer_GetByCusIDDL_InvalidCusID", "Thiếu mã khách hàng (CusID).");
+        if (cusId <= 0) return Fail(400, "Ser_Customer_GetByCusIDDL_InvalidCusID", "Thiếu mã khách hàng.");
         var q = db.Customers.Include(c => c.Cars).Where(c => c.Id == cusId);
         if (!string.IsNullOrWhiteSpace(dealerCode)) q = q.Where(c => c.DealerCode == dealerCode.Trim());
         var c = await q.FirstOrDefaultAsync();
@@ -466,13 +466,13 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
     public async Task<SerApiResult<object>> SaveForCusNormalAsync(SerCustomerDto dto, string actor)
     {
         if (dto == null) return Fail(400, "Ser_Customer_SaveForCusNormal_InvalidInput", "Dữ liệu đầu vào rỗng.");
-        if (string.IsNullOrWhiteSpace(dto.CusName)) return Fail(400, "Ser_Customer_SaveForCusNormal_CusNameEmpty", "Cần tên khách hàng (CusName).");
+        if (string.IsNullOrWhiteSpace(dto.CusName)) return Fail(400, "Ser_Customer_SaveForCusNormal_CusNameEmpty", "Cần tên khách hàng.");
         if (SpecialCharRegex.IsMatch(dto.CusName)) return Fail(400, "Ser_Customer_SaveForCusNormal_InvalidSpecialCharacter", "Tên khách hàng chứa ký tự đặc biệt.");
         if (string.IsNullOrWhiteSpace(dto.Sex)) return Fail(400, "Ser_Customer_SaveForCusNormal_SexEmpty", "Cần giới tính (Sex).");
         if (string.IsNullOrWhiteSpace(dto.Address)) return Fail(400, "Ser_Customer_SaveForCusNormal_AddressEmpty", "Cần địa chỉ (Address).");
         if (SpecialCharRegex.IsMatch(dto.Address)) return Fail(400, "Ser_Customer_SaveForCusNormal_InvalidSpecialCharacter", "Địa chỉ chứa ký tự đặc biệt.");
         if (string.IsNullOrWhiteSpace(dto.Mobile)) return Fail(400, "Ser_Customer_SaveForCusNormal_MobileEmpty", "Cần số di động (Mobile).");
-        if (string.IsNullOrWhiteSpace(dto.IDCardNo)) return Fail(400, "Ser_Customer_SaveForCusNormal_IDCardNoEmpty", "Cần số CMND/CCCD (IDCardNo).");
+        if (string.IsNullOrWhiteSpace(dto.IDCardNo)) return Fail(400, "Ser_Customer_SaveForCusNormal_IDCardNoEmpty", "Cần số CMND/CCCD.");
 
         dto.IsContact = "1";
         dto.IsActive = "1";
@@ -488,7 +488,7 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
         }
         else
         {
-            var c = new Customer { Code = $"KH{await db.Customers.CountAsync() + 1:D5}" };
+            var c = new Customer { Code = await OrgUnique.NextCustomerCodeAsync(db) };
             ApplyCustomerFields(c, dto, actor, isUpdate: false);
             db.Customers.Add(c);
             await db.SaveChangesAsync();
@@ -501,7 +501,7 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
         var err = ValidateCustomerInput(dto, isUpdate: false);
         if (err != null) return err;
 
-        var c = new Customer { Code = $"KH{await db.Customers.CountAsync() + 1:D5}" };
+        var c = new Customer { Code = await OrgUnique.NextCustomerCodeAsync(db) };
         ApplyCustomerFields(c, dto, actor, isUpdate: false);
         db.Customers.Add(c);
         await db.SaveChangesAsync();
@@ -522,9 +522,11 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
 
     public async Task<SerApiResult<object>> SetCustomerActiveAsync(int cusId, string isActive, string actor)
     {
-        if (cusId <= 0) return Fail(400, "Ser_Customer_InvalidCusID", "Thiếu mã khách hàng (CusID).");
+        if (cusId <= 0) return Fail(400, "Ser_Customer_InvalidCusID", "Thiếu mã khách hàng.");
         var c = await db.Customers.FirstOrDefaultAsync(x => x.Id == cusId);
         if (c == null) return Fail(404, "Ser_Customer_NotFound", "Không tìm thấy khách hàng.");
+        if (isActive != "1" && await db.ROs.AnyAsync(r => r.CustomerId == cusId && r.Status != ROStatus.Finished && r.Status != ROStatus.Rejected && r.Status != ROStatus.NotResponding))
+            return Fail(400, "Ser_Customer_Inactive_ExistOpenRO", "Khách còn lệnh sửa chữa chưa kết thúc, không khóa được.");
         c.IsActive = isActive == "1" ? "1" : "0";
         c.LogLUDateTime = DateTime.Now;
         c.LogLUBy = actor;
@@ -546,8 +548,12 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
             ? $"{dealer}{dto.FrameNo!.Trim().ToUpperInvariant()}"
             : dto.PlateNo!.Trim();
 
-        if (await db.Cars.AnyAsync(x => x.Plate == plate))
+        if (dealer != cus.DealerCode && cus.DealerCode != null)
+            return Fail(400, "Ser_Car_Create_DealerNotMatch", "Xe phải thuộc cùng đại lý với khách hàng.");
+        if (await OrgUnique.PlateTakenAsync(db, plate))
             return Fail(400, "Ser_Car_Create_DuplicatePlateNo", $"Biển số {plate} đã tồn tại.");
+        if (await OrgUnique.VinTakenAsync(db, dto.FrameNo!))
+            return Fail(400, "Ser_Car_Create_DuplicateFrameNo", $"Số khung {dto.FrameNo!.Trim()} đã thuộc xe khác.");
 
         var car = new Car
         {
@@ -565,7 +571,7 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
     public async Task<SerApiResult<object>> UpdateCarAsync(SerCarDto dto, string actor)
     {
         if (dto == null || dto.CarID is null or <= 0)
-            return Fail(400, "Ser_Car_Update_InvalidCarID", "Thiếu mã xe (CarID).");
+            return Fail(400, "Ser_Car_Update_InvalidCarID", "Thiếu mã xe.");
 
         var car = await db.Cars.FirstOrDefaultAsync(x => x.Id == dto.CarID.Value);
         if (car == null) return Fail(404, "Ser_Car_Update_NotFound", "Không tìm thấy xe.");
@@ -579,9 +585,18 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
             ? $"{dealer}{dto.FrameNo!.Trim().ToUpperInvariant()}"
             : dto.PlateNo!.Trim();
 
-        if (await db.Cars.AnyAsync(x => x.Plate == plate && x.Id != car.Id))
+        // Chỉ chuyển xe sang khách có thật, cùng tổ chức (bộ lọc sẵn) và cùng đại lý.
+        var owner = await db.Customers.AsNoTracking().FirstOrDefaultAsync(x => x.Id == dto.CusID!.Value);
+        if (owner == null) return Fail(404, "Ser_Car_Update_CusNotFound", "Không tìm thấy khách hàng.");
+        if (owner.DealerCode != null && owner.DealerCode != dealer)
+            return Fail(400, "Ser_Car_Update_DealerNotMatch", "Xe phải thuộc cùng đại lý với khách hàng.");
+        if (await OrgUnique.PlateTakenAsync(db, plate, car.Id))
             return Fail(400, "Ser_Car_Update_DuplicatePlateNo", $"Biển số {plate} đã thuộc xe khác.");
+        if (!string.Equals(car.Vin, dto.FrameNo!.Trim(), StringComparison.OrdinalIgnoreCase) && await OrgUnique.VinTakenAsync(db, dto.FrameNo, car.Id))
+            return Fail(400, "Ser_Car_Update_DuplicateFrameNo", $"Số khung {dto.FrameNo.Trim()} đã thuộc xe khác.");
 
+        if (dto.CurrentKm < car.CurrentKm)
+            return Fail(400, "Ser_Car_Update_InvalidCurrentKm", $"Số km không được nhỏ hơn số đang ghi nhận ({car.CurrentKm:N0}).");
         car.CustomerId = dto.CusID!.Value;
         car.Plate = plate;
         car.FlagPlateNo = flagPlate;
@@ -593,12 +608,14 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
 
     public async Task<SerApiResult<object>> DeleteCarAsync(int carId, int? cusId, string actor)
     {
-        if (carId <= 0) return Fail(400, "Ser_Car_Delete_InvalidCarID", "Thiếu mã xe (CarID).");
+        if (carId <= 0) return Fail(400, "Ser_Car_Delete_InvalidCarID", "Thiếu mã xe.");
         var car = await db.Cars.FirstOrDefaultAsync(x => x.Id == carId);
         if (car == null) return Fail(404, "Ser_Car_Delete_NotFound", "Không tìm thấy xe.");
         if (cusId is > 0 && car.CustomerId != cusId.Value)
             return Fail(400, "Ser_Car_Delete_CusIDNotMatch", "Xe không thuộc khách hàng này.");
 
+        if (await db.ROs.AnyAsync(r => r.CarId == carId && r.Status != ROStatus.Finished && r.Status != ROStatus.Rejected && r.Status != ROStatus.NotResponding))
+            return Fail(400, "Ser_Car_Delete_ExistOpenRO", "Xe còn lệnh sửa chữa chưa kết thúc, không xóa được.");
         var hasRo = await db.ROs.AnyAsync(r => r.CarId == carId);
         if (hasRo)
         {
@@ -617,11 +634,12 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
         string? cusId, string? cusName, string? dealerCode, string? address, string? phone,
         string? plateNo, string? frameNo, string? engineNo, string? tradeMarkCode, string? modelId)
     {
-        var data = await SearchCustomerCarAsync(cusId, cusName, dealerCode, address, phone, plateNo, frameNo, engineNo, tradeMarkCode, modelId, null, null, null, false, 0, 500);
         var sb = new StringBuilder();
         sb.AppendLine("CusID,DealerCode,CusName,Sex,Address,Mobile,Email,TaxCode,IDCardNo,ProvinceCode,DistrictCode,PlateNo,FrameNo,EngineNo,TradeMarkCode,ModelID,ModelName,ProductYear,ColorCode,CurrentKm,IsActive");
-        foreach (dynamic r in data.Items)
+        for (var page = 0; ; page++)
         {
+            var data = await SearchCustomerCarAsync(cusId, cusName, dealerCode, address, phone, plateNo, frameNo, engineNo, tradeMarkCode, modelId, null, null, null, false, page, 500);
+            foreach (dynamic r in data.Items)
             sb.AppendLine(string.Join(",", new[]
             {
                 Csv(r.cusID), Csv(r.dealerCode), Csv(r.cusName), Csv(r.sex), Csv(r.address), Csv(r.mobile),
@@ -629,6 +647,7 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
                 Csv(r.plateNo), Csv(r.frameNo), Csv(r.engineNo), Csv(r.tradeMarkCode), Csv(r.modelID),
                 Csv(r.modelName), Csv(r.productYear), Csv(r.colorCode), Csv(r.currentKm), Csv(r.isActive)
             }));
+            if (data.Items.Count < 500) break;
         }
         return sb.ToString();
     }
@@ -669,7 +688,7 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
             {
                 cus = new Customer
                 {
-                    Code = $"KH{await db.Customers.CountAsync() + 1:D5}",
+                    Code = await OrgUnique.NextCustomerCodeAsync(db),
                     Name = r.CusName.Trim(),
                     Sex = r.Sex.Trim(),
                     IsContact = isContact,
@@ -697,7 +716,11 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
                 addedCus++;
             }
 
-            if (!await db.Cars.AnyAsync(x => x.Plate == r.PlateNo.Trim()))
+            if (await OrgUnique.PlateTakenAsync(db, r.PlateNo))
+                errors.Add(new { row = rowNo, errorCode = "Ser_Customer_Import_DuplicatePlateNo", error = $"Biển số {r.PlateNo.Trim()} đã có, không thêm xe." });
+            else if (await OrgUnique.VinTakenAsync(db, r.FrameNo))
+                errors.Add(new { row = rowNo, errorCode = "Ser_Customer_Import_DuplicateFrameNo", error = $"Số khung {r.FrameNo.Trim()} đã có, không thêm xe." });
+            else
             {
                 db.Cars.Add(new Car
                 {
@@ -731,7 +754,7 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
         pageIndex = Math.Max(0, pageIndex);
         pageSize = pageSize <= 0 ? 10 : Math.Min(pageSize, 500);
 
-        var q = db.ROs.AsNoTracking().Include(r => r.Car).Include(r => r.Customer).Include(r => r.Lines).AsQueryable();
+        var q = db.ROs.AsNoTracking().Include(r => r.Car).Include(r => r.Customer).Include(r => r.Lines.OrderBy(l => l.Id)).AsQueryable();
         if (!string.IsNullOrWhiteSpace(dealerCode)) q = q.Where(r => r.DealerCode == dealerCode.Trim());
         if (!string.IsNullOrWhiteSpace(checkInDate) && DateTime.TryParse(checkInDate, out var dt))
         {
@@ -757,20 +780,17 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
             q = q.Where(r => r.Code == clean);
         }
 
-        var list = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).AsNoTracking().ToListAsync();
         if (!string.IsNullOrWhiteSpace(status))
         {
             var codes = status.Split([',', '|', ';'], StringSplitOptions.RemoveEmptyEntries)
-                .Select(SerRoStageCode.FromCode).Where(s => s.HasValue).Select(s => s!.Value).ToHashSet();
-            list = codes.Count == 0 ? [] : list.Where(r => codes.Contains(r.Status)).ToList();
+                .Select(SerRoStageCode.FromCode).Where(s => s.HasValue).Select(s => s!.Value).ToList();
+            q = q.Where(r => codes.Contains(r.Status));
         }
         var normPlate = NormPlate(plateNo);
-        if (!string.IsNullOrWhiteSpace(normPlate))
-            list = list.Where(r => NormPlate(r.PlateNo ?? r.Car.Plate).Contains(normPlate, StringComparison.OrdinalIgnoreCase)).ToList();
-
-        var total = list.Count;
+        var (list, total) = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).ThenBy(r => r.Id)
+            .PageAsync(pageIndex, pageSize, normPlate == "" ? null : p => p.Contains(normPlate, StringComparison.OrdinalIgnoreCase));
         var pageCount = (int)Math.Ceiling(total / (double)pageSize);
-        var paged = list.Skip(pageIndex * pageSize).Take(pageSize).Select(r =>
+        var paged = list.Select(r =>
         {
             bool sameDealer = string.IsNullOrWhiteSpace(callerDealerCode) || string.Equals(r.DealerCode, callerDealerCode.Trim(), StringComparison.OrdinalIgnoreCase);
             return (object)new
@@ -799,36 +819,39 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
 
     public async Task<SerApiResult<object>> GetCusDebitDetailAsync(string? dealerCode, int cusId, int pageIndex, int pageSize)
     {
-        if (cusId <= 0) return Fail(400, "SerCusDebitDetailGet_InvalidCusID", "Thiếu mã khách hàng (CusID).");
+        if (cusId <= 0) return Fail(400, "SerCusDebitDetailGet_InvalidCusID", "Thiếu mã khách hàng.");
         var cus = await db.Customers.Include(c => c.Cars).FirstOrDefaultAsync(c => c.Id == cusId);
         if (cus == null) return Fail(404, "SerCusDebitDetailGet_CusNotFound", "Không tìm thấy khách hàng.");
 
-        var dq = db.SerCusDebits.Where(d => d.CusId == cusId);
+        var dq = db.SerCusDebits.Where(d => d.CusId == cusId && d.DebitType == "1");
         if (!string.IsNullOrWhiteSpace(dealerCode)) dq = dq.Where(d => d.DealerCode == dealerCode.Trim());
         var debits = await dq.OrderByDescending(d => d.DebitDate).AsNoTracking().ToListAsync();
 
-        var roIds = await db.ROs.Where(r => r.CustomerId == cusId).Select(r => r.Id).ToListAsync();
-        var payments = await db.Payments.Where(p => roIds.Contains(p.ROId)).OrderByDescending(p => p.PaidAt).ToListAsync();
+        // Cùng phép tính với màn thu nợ (SerCusDebitPaymentService): nợ khách trừ phiếu thu nợ. Tiền thu tại quầy khi quyết toán không phải trả nợ.
+        var pq = db.SerPayments.AsNoTracking().Include(p => p.Details).Where(p => p.CusID == cusId && p.PaymentType == "1");
+        if (!string.IsNullOrWhiteSpace(dealerCode)) pq = pq.Where(p => p.DealerCode == dealerCode.Trim());
+        var payments = await pq.OrderByDescending(p => p.PayDate).ToListAsync();
+        var paidByDebit = payments.SelectMany(p => p.Details).GroupBy(d => d.CusDebitID).ToDictionary(g => g.Key, g => g.Sum(d => d.PaymentDetailAmount));
 
         pageIndex = Math.Max(0, pageIndex);
         pageSize = pageSize <= 0 ? 10 : Math.Min(pageSize, 500);
         var pagedDebits = debits.Skip(pageIndex * pageSize).Take(pageSize).Select(d => new
         {
             cusDebitID = d.Id, dealerCode = d.DealerCode, cusID = d.CusId, roID = d.ROId,
-            debitAmount = d.DebitAmount, debitDate = d.DebitDate, note = d.Note,
+            debitAmount = d.DebitAmount, paidAmount = paidByDebit.GetValueOrDefault(d.Id), debitDate = d.DebitDate, note = d.Note,
             insNo = d.InsNo, stockInID = d.StockInID, supplierID = d.SupplierID,
             debitType = d.DebitType, roNo = d.RONo, plateNo = d.PlateNo, stockInNo = d.StockInNo,
             createdDate = d.CreatedDate, createdBy = d.CreatedBy
         }).ToList();
 
         var sumDebit = debits.Sum(d => d.DebitAmount);
-        var sumPaid = payments.Sum(p => p.Amount);
+        var sumPaid = payments.Sum(p => p.PaymentAmount);
         return Ok(new
         {
             customer = new { cusID = cus.Id, cusName = cus.Name, address = cus.Address, contName = cus.ContName, plateNo = cus.Cars.FirstOrDefault()?.Plate },
             summary = new { debitAmount = sumDebit, paymentAmount = sumPaid, balance = sumDebit - sumPaid },
             debits = pagedDebits,
-            payments = payments.Select(p => new { paymentID = p.Id, roID = p.ROId, roCode = p.ROCode, paymentAmount = p.Amount, payDate = p.PaidAt, note = p.Note }).ToList(),
+            payments = payments.Select(p => new { paymentID = p.Id, paymentNo = p.PaymentNo, paymentAmount = p.PaymentAmount, payDate = p.PayDate, note = p.Note }).ToList(),
             pageIndex, pageSize, itemCount = debits.Count, pageCount = (int)Math.Ceiling(debits.Count / (double)pageSize)
         });
     }
@@ -837,7 +860,7 @@ public class SerCustomerCarService(AppDbContext db) : ISerCustomerCarService
     {
         // Partial-safe: khi isUpdate=true, mọi trường null trên DTO sẽ giữ nguyên giá trị cũ trong DB (chống wipe cột)
         c.Name = d.CusName!.Trim();
-        if (!string.IsNullOrWhiteSpace(d.DealerCode)) c.DealerCode = d.DealerCode.Trim();
+        if (!isUpdate && !string.IsNullOrWhiteSpace(d.DealerCode)) c.DealerCode = d.DealerCode.Trim();
         else c.DealerCode ??= "VNN054";
         if (d.Sex != null) c.Sex = d.Sex.Trim();
         if (d.Address != null) c.Address = d.Address.Trim();

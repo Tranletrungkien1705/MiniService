@@ -87,7 +87,7 @@ public class MstOrderComplainImageTypeService(AppDbContext db) : IMstOrderCompla
     public async Task<SerApiResult<object>> GetByCodeAsync(string? orderComplainImageType)
     {
         if (string.IsNullOrWhiteSpace(orderComplainImageType))
-            return new(false, 400, "ErrCarSv.Mst_OrderComplainImageType_Get", "Mã loại ảnh khiếu nại (OrderComplainImageType) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_OrderComplainImageType_Get", "Mã loại ảnh khiếu nại không được trống.", null);
 
         var code = orderComplainImageType.Trim().ToUpperInvariant();
         var item = await db.MstOrderComplainImageTypes.AsNoTracking().FirstOrDefaultAsync(x => x.OrderComplainImageType == code);
@@ -100,7 +100,7 @@ public class MstOrderComplainImageTypeService(AppDbContext db) : IMstOrderCompla
     public async Task<SerApiResult<object>> SaveAsync(MstOrderComplainImageTypeDto? rq, string actor)
     {
         if (rq == null || string.IsNullOrWhiteSpace(rq.OrderComplainImageType))
-            return new(false, 400, "ErrCarSv.Mst_OrderComplainImageType_Get", "Mã loại ảnh khiếu nại (OrderComplainImageType) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_OrderComplainImageType_Get", "Mã loại ảnh khiếu nại không được trống.", null);
 
         var code = rq.OrderComplainImageType.Trim().ToUpperInvariant();
         var now = DateTime.Now;
@@ -108,7 +108,7 @@ public class MstOrderComplainImageTypeService(AppDbContext db) : IMstOrderCompla
         if (entity == null)
         {
             if (string.IsNullOrWhiteSpace(rq.OrderComplainImageName))
-                return new(false, 400, "ErrCarSv.Mst_OrderComplainImageType_Get", "Tên loại ảnh khiếu nại (OrderComplainImageName) không được trống.", null);
+                return new(false, 400, "ErrCarSv.Mst_OrderComplainImageType_Get", "Tên loại ảnh khiếu nại không được trống.", null);
 
             entity = new MstOrderComplainImageType
             {

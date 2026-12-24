@@ -132,7 +132,7 @@ public class DlrPDIRequestService(AppDbContext db) : IDlrPDIRequestService
     public async Task<SerApiResult<object>> GetROForCreateDLAsync(string? dlrPDIReqNo, string? vin, string? dealerCode)
     {
         if (string.IsNullOrWhiteSpace(dlrPDIReqNo))
-            return new(false, 400, "ErrCarSv.DlrPDIRequest_GetROForCreateDL_DlrPDIReqNoEmpty", "Số YC PDI (DlrPDIReqNo) không được trống.", null);
+            return new(false, 400, "ErrCarSv.DlrPDIRequest_GetROForCreateDL_DlrPDIReqNoEmpty", "Số YC PDI không được trống.", null);
         if (string.IsNullOrWhiteSpace(vin))
             return new(false, 400, "ErrCarSv.DlrPDIRequest_GetROForCreateDL_VINEmpty", "Số VIN không được trống.", null);
 

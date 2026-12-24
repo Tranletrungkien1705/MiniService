@@ -135,7 +135,7 @@ public class FileSvFileService(AppDbContext db) : IFileSvFileService
 
         var dto = rq.FileSv_File;
         if (string.IsNullOrWhiteSpace(dto.FileFullName))
-            return new(false, 400, "ErrCarSv.FileSvFile_CreateLocal_InvalidInput", "Tên file (FileFullName) không được trống.", null);
+            return new(false, 400, "ErrCarSv.FileSvFile_CreateLocal_InvalidInput", "Tên file không được trống.", null);
 
         var fid = string.IsNullOrWhiteSpace(dto.FileId)
             ? $"FS-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}"

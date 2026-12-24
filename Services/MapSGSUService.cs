@@ -88,7 +88,7 @@ public class MapSGSUService(AppDbContext db) : IMapSGSUService
     {
         var errCode = isHq ? "ErrCarSv.Ser_SysGetMapSysGroupSysUser_HQ" : "ErrCarSv.Ser_SysGetMapSysGroupSysUser_DL";
         if (string.IsNullOrWhiteSpace(groupCode))
-            return new(false, 400, errCode, "Mã nhóm người dùng (GroupCode) không được trống.", null);
+            return new(false, 400, errCode, "Mã nhóm người dùng không được trống.", null);
 
         var gc = groupCode.Trim();
         var dc = string.IsNullOrWhiteSpace(dealerCode) ? "VNN054" : dealerCode.Trim();

@@ -358,6 +358,8 @@ public class Wave5CanonicalTests
         var part = await env.Db.Parts.AsNoTracking().FirstAsync(p => p.Code == "PT001");
         var stockIn = await env.Db.SerInvStockIns.AsNoTracking().Include(s => s.Details).FirstAsync();
         var siDtl = stockIn.Details.First(d => d.PartID == part.Id);
+        // Chỉ trả hàng được từ phiếu nhập đã kết thúc
+        await env.Db.SerInvStockIns.Where(s => s.Id == stockIn.Id).ExecuteUpdateAsync(u => u.SetProperty(s => s.Status, SerInvStockInStatusCode.Finished));
 
         // Guard vượt tồn kho
         var overInv = await env.SupPaySvc.CreateDLAsync(new SerSupplierPaymentRqDto

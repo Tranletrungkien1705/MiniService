@@ -86,14 +86,16 @@ public class SerMstSupplierService(AppDbContext db) : ISerMstSupplierService
     public async Task<List<object>> GetForSerOrderPartDLAsync(string? dealerCode)
         => (await BuildQuery(null, null, dealerCode, "1").OrderBy(x => x.SupplierCode).ToListAsync()).Select(Project).ToList();
 
-    public async Task<SerApiResult<object>> CreateAsync(SerMstSupplierDto? dto, string actor)
+    public Task<SerApiResult<object>> CreateAsync(SerMstSupplierDto? dto, string actor) => StockTx.RunAsync(db, () => CreateCoreAsync(dto, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> CreateCoreAsync(SerMstSupplierDto? dto, string actor)
     {
         if (dto == null)
             return new(false, 400, "ErrCarSv.Ser_Mst_Supplier_Create", "Dữ liệu nhà cung cấp không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(dto.SupplierCode))
-            return new(false, 400, "ErrCarSv.Ser_Mst_Supplier_Create_InvalidSupplierCode", "Mã nhà cung cấp (SupplierCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_Supplier_Create_InvalidSupplierCode", "Mã nhà cung cấp không được trống.", null);
         if (string.IsNullOrWhiteSpace(dto.SupplierName))
-            return new(false, 400, "ErrCarSv.Ser_Mst_Supplier_Create_InvalidSupplierName", "Tên nhà cung cấp (SupplierName) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_Supplier_Create_InvalidSupplierName", "Tên nhà cung cấp không được trống.", null);
         if (string.IsNullOrWhiteSpace(dto.Address))
             return new(false, 400, "ErrCarSv.Ser_Mst_Supplier_Create_InvalidAddress", "Địa chỉ (Address) không được trống.", null);
 
@@ -104,6 +106,8 @@ public class SerMstSupplierService(AppDbContext db) : ISerMstSupplierService
         var supId = string.IsNullOrWhiteSpace(dto.SupplierID)
             ? $"SUP_{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}"
             : dto.SupplierID.Trim();
+        if (await db.SerMstSuppliers.AnyAsync(x => x.SupplierID == supId))
+            return new(false, 400, "ErrCarSv.Ser_Mst_Supplier_Exist", $"ID nhà cung cấp '{supId}' đã tồn tại.", null);
         var now = DateTime.Now;
 
         var entity = new SerMstSupplier
@@ -129,7 +133,9 @@ public class SerMstSupplierService(AppDbContext db) : ISerMstSupplierService
         return new(true, 200, "0", "Tạo nhà cung cấp thành công.", Project(entity));
     }
 
-    public async Task<SerApiResult<object>> UpdateAsync(SerMstSupplierDto? dto, string actor)
+    public Task<SerApiResult<object>> UpdateAsync(SerMstSupplierDto? dto, string actor) => StockTx.RunAsync(db, () => UpdateCoreAsync(dto, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> UpdateCoreAsync(SerMstSupplierDto? dto, string actor)
     {
         if (dto == null)
             return new(false, 400, "ErrCarSv.Ser_Mst_Supplier_Update", "Dữ liệu nhà cung cấp không hợp lệ.", null);
@@ -147,9 +153,9 @@ public class SerMstSupplierService(AppDbContext db) : ISerMstSupplierService
         var newAddr = (dto.Address ?? entity.Address ?? "").Trim();
 
         if (string.IsNullOrWhiteSpace(newCode))
-            return new(false, 400, "ErrCarSv.Ser_Mst_Supplier_Update_InvalidSupplierCode", "Mã nhà cung cấp (SupplierCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_Supplier_Update_InvalidSupplierCode", "Mã nhà cung cấp không được trống.", null);
         if (string.IsNullOrWhiteSpace(newName))
-            return new(false, 400, "ErrCarSv.Ser_Mst_Supplier_Update_InvalidSupplierName", "Tên nhà cung cấp (SupplierName) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_Supplier_Update_InvalidSupplierName", "Tên nhà cung cấp không được trống.", null);
         if (string.IsNullOrWhiteSpace(newAddr))
             return new(false, 400, "ErrCarSv.Ser_Mst_Supplier_Update_InvalidAddress", "Địa chỉ (Address) không được trống.", null);
         if (await db.SerMstSuppliers.AnyAsync(x => x.SupplierCode == newCode && x.Id != entity.Id))
@@ -163,7 +169,7 @@ public class SerMstSupplierService(AppDbContext db) : ISerMstSupplierService
         if (dto.Fax != null) entity.Fax = dto.Fax;
         if (dto.ContactName != null) entity.ContactName = dto.ContactName;
         if (dto.ContactPhone != null) entity.ContactPhone = dto.ContactPhone;
-        if (dto.IsActive != null) entity.IsActive = dto.IsActive.Trim();
+        if (dto.IsActive?.Trim() is "0" or "1") entity.IsActive = dto.IsActive.Trim();
         entity.LogLUDateTime = DateTime.Now;
         entity.LogLUBy = actor;
 

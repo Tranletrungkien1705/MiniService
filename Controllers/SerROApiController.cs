@@ -27,8 +27,8 @@ public class SerROApiController(ISerRoCanonicalService svc) : ControllerBase
     public async Task<IActionResult> SearchForStockOutOrderDL(
         [FromQuery] string? dealerCode, [FromQuery] DateTime? checkInDateFrom, [FromQuery] DateTime? checkInDateTo,
         [FromQuery] string? plateNo, [FromQuery] string? roNo, [FromQuery] string? cusName,
-        [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
-        => Ok(await svc.SearchForStockOutOrderAsync(dealerCode, checkInDateFrom, checkInDateTo, plateNo, roNo, cusName, ft_PageIndex, ft_PageSize));
+        [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10, [FromQuery] string? status = null)
+        => Ok(await svc.SearchForStockOutOrderAsync(dealerCode, checkInDateFrom, checkInDateTo, plateNo, roNo, cusName, ft_PageIndex, ft_PageSize, status));
 
     // 2. CheckCarExistCard
     [HttpGet("check-car-card")]
@@ -73,7 +73,8 @@ public class SerROApiController(ISerRoCanonicalService svc) : ControllerBase
             return BadRequest(new { ok = false, errorCode = "SerRO_DealUsePromotionSave_InvalidInput", error = "Thiếu thông tin khuyến mãi." });
         if (req.QtyPrChTotal <= 0)
             return BadRequest(new { ok = false, errorCode = "SerRO_DealUsePromotionSave_QtyPrChTotalIsInvalid", error = "Số lượng sử dụng khuyến mãi phải > 0." });
-        return Ok(new { ok = true, errorCode = "0", data = new { dealUsePrmNo = $"PRM-{DateTime.Now:yyMMddHHmmss}", req.MemberNo, req.QtyPrChTotal } });
+        // Chưa nối hệ thống hội viên: nói thật, không trả số phiếu giả.
+        return StatusCode(501, new { ok = false, errorCode = "SerRO_DealUsePromotionSave_NotConnected", error = "Chưa kết nối hệ thống hội viên, chưa trừ khuyến mãi." });
     }
 
     // 9-12. GetByROIDDL / WHDL / HQ / WHHQ
@@ -207,7 +208,11 @@ public class SerROApiController(ISerRoCanonicalService svc) : ControllerBase
 
     [HttpPost("{roId:int}/status/check-end")]
     public async Task<IActionResult> UpdateStatusToCheckEndDL(int roId)
-        => ToActionResult(await svc.UpdateStatusToCheckEndAsync(roId, Actor));
+        => ToActionResult(await svc.CheckEndAsync(roId, Actor));
+
+    [HttpPost("{roId:int}/qc")]
+    public async Task<IActionResult> SaveQc(int roId, [FromBody] List<SerRoQcDto> items)
+        => ToActionResult(await svc.SaveQcAsync(roId, items, Actor));
 
     [HttpPost("{roId:int}/status/reject")]
     public async Task<IActionResult> UpdateStatusToRejectRODL(int roId, [FromBody] RejectRoReq req)
@@ -246,119 +251,62 @@ public class SerROApiController(ISerRoCanonicalService svc) : ControllerBase
 
     // 47-49. Excel/CSV Exports
     [HttpGet("{roId:int}/export")]
-    public async Task<IActionResult> ExportDL(int roId) => await XlsxFileResult(roId, "RO_QUOTATION", $"RO_{roId}.xlsx");
+    public Task<IActionResult> ExportDL(int roId) => FormFile(roId, "QUOTATION", "xlsx");
 
     [HttpGet("{roId:int}/export-invoice")]
-    public async Task<IActionResult> ExportInvoiceDL(int roId) => await XlsxFileResult(roId, "RO_INVOICE", $"RO_Invoice_{roId}.xlsx");
+    public Task<IActionResult> ExportInvoiceDL(int roId) => FormFile(roId, "INVOICE", "xlsx");
 
     [HttpGet("{roId:int}/export-bbnt")]
-    public async Task<IActionResult> ExportExcelROBBNTDL(int roId) => await XlsxFileResult(roId, "RO_BBNT", $"RO_BBNT_{roId}.xlsx");
+    public Task<IActionResult> ExportExcelROBBNTDL(int roId) => FormFile(roId, "BBNT", "xlsx");
 
-    // 50-62 (+ 63-68 data builders). Print & Word Export endpoints
+    // 50-62 (+ 63-68 data builders). Print & Word Export endpoints. Trả tệp PDF; ?format=json giữ dữ liệu thô cho nơi tự dựng mẫu.
     [HttpGet("{roId:int}/print/invoice")]
-    public async Task<IActionResult> PrintInvoiceDL(int roId, [FromQuery] string? printType, [FromQuery] string? accountNo)
-        => ToActionResult(await svc.BuildPrintDataAsync(roId, "Ser_ROInvoice", printType, accountNo));
+    public Task<IActionResult> PrintInvoiceDL(int roId, [FromQuery] string? printType, [FromQuery] string? accountNo, [FromQuery] string? format)
+        => PrintFile(roId, "INVOICE", "Ser_ROInvoice", format, printType, accountNo);
 
     [HttpGet("{roId:int}/print/receipt")]
-    public async Task<IActionResult> PrintInvoiceReceiptDL(int roId)
-        => ToActionResult(await svc.BuildPrintDataAsync(roId, "Ser_ROInvoiceReceipt"));
+    public Task<IActionResult> PrintInvoiceReceiptDL(int roId, [FromQuery] string? format) => PrintFile(roId, "RECEIPT", "Ser_ROInvoiceReceipt", format);
 
     [HttpGet("{roId:int}/print/exit-ticket")]
-    public async Task<IActionResult> PrintInvoiceExitTicketDL(int roId)
-        => ToActionResult(await svc.BuildPrintDataAsync(roId, "Ser_ROInvoiceExitTicket"));
+    public Task<IActionResult> PrintInvoiceExitTicketDL(int roId, [FromQuery] string? format) => PrintFile(roId, "EXIT-TICKET", "Ser_ROInvoiceExitTicket", format);
 
     [HttpGet("{roId:int}/print/general")]
-    public async Task<IActionResult> PrintROGeneralDL(int roId)
-        => ToActionResult(await svc.BuildPrintDataAsync(roId, "Ser_ROGeneral"));
+    public Task<IActionResult> PrintROGeneralDL(int roId, [FromQuery] string? format) => PrintFile(roId, "QUOTATION", "Ser_ROGeneral", format);
 
     [HttpGet("{roId:int}/print/repair")]
-    public async Task<IActionResult> PrintRORepairDL(int roId)
-        => ToActionResult(await svc.BuildPrintDataAsync(roId, "Ser_RORepair"));
+    public Task<IActionResult> PrintRORepairDL(int roId, [FromQuery] string? format) => PrintFile(roId, "SERROPRINT", "Ser_RORepair", format);
 
     [HttpGet("{roId:int}/print/insurance")]
-    public async Task<IActionResult> PrintROInsuranceDL(int roId)
-        => ToActionResult(await svc.BuildPrintDataAsync(roId, "Ser_ROInsurance"));
+    public Task<IActionResult> PrintROInsuranceDL(int roId, [FromQuery] string? format) => PrintFile(roId, "INSURANCE", "Ser_ROInsurance", format);
 
     [HttpGet("{roId:int}/print/local")]
-    public async Task<IActionResult> PrintROLocalDL(int roId)
-        => ToActionResult(await svc.BuildPrintDataAsync(roId, "Ser_ROLocal"));
+    public Task<IActionResult> PrintROLocalDL(int roId, [FromQuery] string? format) => PrintFile(roId, "LOCAL", "Ser_ROLocal", format);
 
     [HttpGet("{roId:int}/print/bbnt")]
-    public async Task<IActionResult> PrintROBBNTDL(int roId)
-        => ToActionResult(await svc.BuildPrintDataAsync(roId, "Ser_ROBBNT"));
+    public Task<IActionResult> PrintROBBNTDL(int roId, [FromQuery] string? format) => PrintFile(roId, "BBNT", "Ser_ROBBNT", format);
 
     [HttpGet("{roId:int}/export-word/general")]
-    public Task<IActionResult> ExportWordROGeneralDL(int roId) => PrintROGeneralDL(roId);
+    public Task<IActionResult> ExportWordROGeneralDL(int roId) => FormFile(roId, "QUOTATION", "doc");
 
     [HttpGet("{roId:int}/export-word/repair")]
-    public Task<IActionResult> ExportWordRORepairDL(int roId) => PrintRORepairDL(roId);
+    public Task<IActionResult> ExportWordRORepairDL(int roId) => FormFile(roId, "SERROPRINT", "doc");
 
     [HttpGet("{roId:int}/export-word/insurance")]
-    public Task<IActionResult> ExportWordROInsuranceDL(int roId) => PrintROInsuranceDL(roId);
+    public Task<IActionResult> ExportWordROInsuranceDL(int roId) => FormFile(roId, "INSURANCE", "doc");
 
     [HttpGet("{roId:int}/export-word/local")]
-    public Task<IActionResult> ExportWordROLocalDL(int roId) => PrintROLocalDL(roId);
+    public Task<IActionResult> ExportWordROLocalDL(int roId) => FormFile(roId, "LOCAL", "doc");
 
     [HttpGet("{roId:int}/export-word/invoice")]
-    public Task<IActionResult> ExportWordInvoiceDL(int roId, [FromQuery] string? printType, [FromQuery] string? accountNo)
-        => PrintInvoiceDL(roId, printType, accountNo);
+    public Task<IActionResult> ExportWordInvoiceDL(int roId, [FromQuery] string? accountNo) => FormFile(roId, "INVOICE", "doc", accountNo);
 
-    // Trả file .xlsx thật (ClosedXML — đã có sẵn trong dự án; EPPlus không được tham chiếu và cần license thương mại).
-    private async Task<IActionResult> XlsxFileResult(int roId, string reportType, string fileName)
+    private async Task<IActionResult> PrintFile(int roId, string form, string reportType, string? format, string? printType = null, string? accountNo = null)
+        => format == "json" ? ToActionResult(await svc.BuildPrintDataAsync(roId, reportType, printType, accountNo)) : await FormFile(roId, form, "pdf", accountNo);
+
+    private async Task<IActionResult> FormFile(int roId, string form, string format, string? accountNo = null)
     {
-        var r = await svc.BuildExportCsvAsync(roId, reportType);
-        if (!r.Ok) return ToActionResult(r);
-
-        using var wb = new ClosedXML.Excel.XLWorkbook();
-        var ws = wb.Worksheets.Add(reportType.Length > 31 ? reportType[..31] : reportType);
-        var rowNo = 1;
-        foreach (var cells in ParseCsv(r.Data ?? ""))
-        {
-            for (var c = 0; c < cells.Count; c++)
-            {
-                var text = cells[c];
-                // Chống CSV/Excel formula injection: ô bắt đầu bằng = + - @ luôn là text (số thuần vẫn giữ số).
-                if (decimal.TryParse(text, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var num))
-                    ws.Cell(rowNo, c + 1).Value = num;
-                else
-                    ws.Cell(rowNo, c + 1).SetValue(text);
-            }
-            rowNo++;
-        }
-        if (rowNo > 1) ws.Row(1).Style.Font.Bold = true;
-        ws.Columns().AdjustToContents();
-
-        using var ms = new MemoryStream();
-        wb.SaveAs(ms);
-        return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
-    }
-
-    private static List<List<string>> ParseCsv(string csv)
-    {
-        var rows = new List<List<string>>();
-        var row = new List<string>();
-        var sb = new StringBuilder();
-        var inQuotes = false;
-        for (var i = 0; i < csv.Length; i++)
-        {
-            var ch = csv[i];
-            if (inQuotes)
-            {
-                if (ch == '"') { if (i + 1 < csv.Length && csv[i + 1] == '"') { sb.Append('"'); i++; } else inQuotes = false; }
-                else sb.Append(ch);
-            }
-            else if (ch == '"') inQuotes = true;
-            else if (ch == ',') { row.Add(sb.ToString()); sb.Clear(); }
-            else if (ch == '\n' || ch == '\r')
-            {
-                if (ch == '\r' && i + 1 < csv.Length && csv[i + 1] == '\n') i++;
-                row.Add(sb.ToString()); sb.Clear();
-                rows.Add(row); row = new List<string>();
-            }
-            else sb.Append(ch);
-        }
-        if (sb.Length > 0 || row.Count > 0) { row.Add(sb.ToString()); rows.Add(row); }
-        return rows;
+        var f = await HttpContext.RequestServices.GetRequiredService<IServiceExportService>().ExportRoFormAsync(roId, form, format, accountNo, HttpContext.RequestAborted);
+        return f.Bytes is null ? StatusCode(f.Status, new { ok = false, errorCode = "SerRO_Print", error = f.Error }) : File(f.Bytes, f.ContentType, f.FileName);
     }
 }
 

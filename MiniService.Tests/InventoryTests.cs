@@ -17,7 +17,7 @@ public class InventoryTests
         var opts = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(cn).Options;
         var db = new AppDbContext(opts, new TenantContext());
         db.Database.EnsureCreated();
-        return (new InventoryService(db, NullLogger<InventoryService>.Instance), db);
+        return (new InventoryService(db, NullLogger<InventoryService>.Instance, new PonytailReviewFixTests.StubRoService()), db);
     }
 
     [Fact]
@@ -79,5 +79,19 @@ public class InventoryTests
         var (ok, msg, _, _) = await inv.SettleAsync(ro.Id, PayMethod.Cash, null);
         Assert.False(ok);
         Assert.Contains("đã được quyết toán", msg);
+        Assert.Equal("PAID", Assert.Single(await db.SerROHistories.Where(h => h.ROID == ro.Id).ToListAsync()).Status);
+    }
+
+    [Fact]
+    public async Task QuyetToan_ChuaKiemTraCuoi_ThiChan()
+    {
+        var (inv, db) = New();
+        var cus = new Customer { Name = "KH", Code = "K1" }; db.Customers.Add(cus);
+        var car = new Car { Plate = "30A-1", Customer = cus }; db.Cars.Add(car); await db.SaveChangesAsync();
+        var ro = new RepairOrder { Code = "RO1", CarId = car.Id, CustomerId = cus.Id, Status = ROStatus.InGarage,
+            Lines = { new RepairLine { Type = LineType.Labor, Name = "Công", Quantity = 1, UnitPrice = 100000 } } };
+        db.ROs.Add(ro); await db.SaveChangesAsync();
+        Assert.False((await inv.SettleAsync(ro.Id, PayMethod.Cash, null)).ok);
+        Assert.Equal(0, await db.Payments.CountAsync());
     }
 }

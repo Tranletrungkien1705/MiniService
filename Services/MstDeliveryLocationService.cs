@@ -141,13 +141,13 @@ public partial class MstDeliveryLocationService(AppDbContext db) : IMstDeliveryL
         if (string.IsNullOrWhiteSpace(rq.DeliveryLocationCode)
             || rq.DeliveryLocationCode.Trim().Length > 50
             || !ValidCodeRegex().IsMatch(rq.DeliveryLocationCode.Trim()))
-            return new(false, 400, "ErrCarSv.Mst_DeliveryLocation_Check_InvalidDeliveryLocationCode", "Mã địa điểm giao hàng (DeliveryLocationCode) không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.Mst_DeliveryLocation_Check_InvalidDeliveryLocationCode", "Mã địa điểm giao hàng không hợp lệ.", null);
 
         if (string.IsNullOrWhiteSpace(rq.DealerCode))
-            return new(false, 400, "ErrCarSv.Mst_DeliveryLocation_Add_InvalidDealerCode", "Mã đại lý (DealerCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_DeliveryLocation_Add_InvalidDealerCode", "Mã đại lý không được trống.", null);
 
         if (string.IsNullOrWhiteSpace(rq.DeliveryLocationName) || rq.DeliveryLocationName.Trim().Length > 200)
-            return new(false, 400, "ErrCarSv.Mst_DeliveryLocation_Add_InvalidDeliveryLocationName", "Tên địa điểm (DeliveryLocationName) không hợp lệ (1..200 ký tự).", null);
+            return new(false, 400, "ErrCarSv.Mst_DeliveryLocation_Add_InvalidDeliveryLocationName", "Tên địa điểm không hợp lệ (1..200 ký tự).", null);
 
         var code = rq.DeliveryLocationCode.Trim().ToUpperInvariant();
         var dc = rq.DealerCode.Trim().ToUpperInvariant();
@@ -183,10 +183,10 @@ public partial class MstDeliveryLocationService(AppDbContext db) : IMstDeliveryL
             return new(false, 400, "ErrCarSv.Mst_DeliveryLocation_Update", "Dữ liệu cập nhật địa điểm giao hàng không hợp lệ.", null);
 
         if (string.IsNullOrWhiteSpace(rq.DeliveryLocationCode))
-            return new(false, 400, "ErrCarSv.Mst_DeliveryLocation_Update_DeliveryLocationCodeNotEmpty", "Mã địa điểm (DeliveryLocationCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_DeliveryLocation_Update_DeliveryLocationCodeNotEmpty", "Mã địa điểm không được trống.", null);
 
         if (string.IsNullOrWhiteSpace(rq.DeliveryLocationName))
-            return new(false, 400, "ErrCarSv.MstDeliveryLocation_Update_DeliveryLocationNameNotEmpty", "Tên địa điểm (DeliveryLocationName) không được trống.", null);
+            return new(false, 400, "ErrCarSv.MstDeliveryLocation_Update_DeliveryLocationNameNotEmpty", "Tên địa điểm không được trống.", null);
 
         if (rq.DeliveryLocationName.Trim().Length > 200)
             return new(false, 400, "ErrCarSv.Mst_DeliveryLocation_Update_InvalidDeliveryLocationName", "Tên địa điểm không được vượt quá 200 ký tự.", null);
@@ -220,7 +220,7 @@ public partial class MstDeliveryLocationService(AppDbContext db) : IMstDeliveryL
     public async Task<SerApiResult<object>> DeleteAsync(string? deliveryLocationCode, string? dealerCode)
     {
         if (string.IsNullOrWhiteSpace(deliveryLocationCode))
-            return new(false, 400, "ErrCarSv.Mst_DeliveryLocation_Delete", "Mã địa điểm (DeliveryLocationCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_DeliveryLocation_Delete", "Mã địa điểm không được trống.", null);
 
         var code = deliveryLocationCode.Trim().ToUpperInvariant();
         var dc = string.IsNullOrWhiteSpace(dealerCode) ? null : dealerCode.Trim().ToUpperInvariant();

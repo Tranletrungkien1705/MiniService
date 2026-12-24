@@ -55,6 +55,15 @@ internal static class TurboBWave4Helper
                || DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.None, out dt);
     }
 
+    /// <summary>Ngày để trống thì không lọc; ngày sai hoặc khoảng ngày ngược phải báo lỗi, không trả bảng trống.</summary>
+    internal static string? DateRangeError(string? from, string? to)
+    {
+        DateTime f = default, t = default;
+        if (!string.IsNullOrWhiteSpace(from) && !TryParseDate(from, out f)) return "Từ ngày không hợp lệ.";
+        if (!string.IsNullOrWhiteSpace(to) && !TryParseDate(to, out t)) return "Đến ngày không hợp lệ.";
+        return f != default && t != default && f.Date > t.Date ? "Từ ngày không được lớn hơn Đến ngày." : null;
+    }
+
     internal static string CsvCell(object? val)
     {
         var s = Convert.ToString(val, CultureInfo.InvariantCulture) ?? "";
@@ -179,7 +188,7 @@ public class TurboBWave4SerReportCustomerNotBackService(AppDbContext db) : ITurb
         if (TurboBWave4Helper.IsSpecificDealer(dc))
             carQ = carQ.Where(c => c.DealerCode == dc || c.Customer.DealerCode == dc);
 
-        var cars = await carQ.OrderBy(c => c.CurrentServiceDate).Take(500).ToListAsync();
+        var cars = await carQ.OrderBy(c => c.CurrentServiceDate).ToListAsync();
 
         var dealersList = await db.MstDealers.AsNoTracking().ToListAsync();
         var dealers = dealersList.GroupBy(d => d.DealerCode.ToUpperInvariant()).ToDictionary(g => g.Key, g => g.First().DealerName);
@@ -306,6 +315,8 @@ public class TurboBWave4SerReportHistoryCostService(AppDbContext db) : ITurboBWa
         if (part == null)
             return new(false, 400, "ErrCarSv.Ser_ReportHistoryCost_PrintDL_SearchDL_NotExistPartCode", $"Không tìm thấy phụ tùng '{partCode}'.", default);
 
+        if (TurboBWave4Helper.DateRangeError(fromDate, toDate) is { } dateErr)
+            return new(false, 400, "ErrCarSv.CommonQueryData_DateQueryNotMatch", dateErr, default);
         var hasFrom = TurboBWave4Helper.TryParseDate(fromDate, out var dtFrom);
         var hasTo = TurboBWave4Helper.TryParseDate(toDate, out var dtTo);
         if (hasTo) dtTo = dtTo.Date.AddDays(1).AddTicks(-1);
@@ -453,17 +464,17 @@ public class TurboBWave4SerReportReceivableDebitRptService(AppDbContext db) : IT
             .GroupBy(p => p.InsNo!)
             .ToDictionary(g => g.Key, g => g.Sum(x => x.PaymentAmount));
 
-        foreach (var kv in insDebitMap)
+        // Gồm cả bên chỉ có phiếu thu: trả trước hoặc trả thừa hiện số âm.
+        foreach (var key in insDebitMap.Keys.Union(insPayMap.Keys))
         {
-            var paid = insPayMap.GetValueOrDefault(kv.Key, 0m);
-            var bal = kv.Value - paid;
+            var bal = insDebitMap.GetValueOrDefault(key) - insPayMap.GetValueOrDefault(key);
             if (bal == 0m) continue;
-            insurances.TryGetValue(kv.Key, out var ins);
+            insurances.TryGetValue(key, out var ins);
             rows.Add(new SerReportReceivableDebitRptRow(
-                ins?.InsVieName ?? kv.Key,
+                ins?.InsVieName ?? key,
                 ins?.Address ?? "",
                 ins?.TelePhone ?? "",
-                "Bảo hiểm nợ",
+                bal > 0m ? "Bảo hiểm nợ" : "Bảo hiểm trả trước",
                 bal));
         }
 
@@ -475,17 +486,16 @@ public class TurboBWave4SerReportReceivableDebitRptService(AppDbContext db) : IT
             .GroupBy(p => p.CusID!.Value)
             .ToDictionary(g => g.Key, g => g.Sum(x => x.PaymentAmount));
 
-        foreach (var kv in cusDebitMap)
+        foreach (var key in cusDebitMap.Keys.Union(cusPayMap.Keys))
         {
-            var paid = cusPayMap.GetValueOrDefault(kv.Key, 0m);
-            var bal = kv.Value - paid;
+            var bal = cusDebitMap.GetValueOrDefault(key) - cusPayMap.GetValueOrDefault(key);
             if (bal == 0m) continue;
-            customers.TryGetValue(kv.Key, out var cus);
+            customers.TryGetValue(key, out var cus);
             rows.Add(new SerReportReceivableDebitRptRow(
-                cus?.Name ?? $"KH-{kv.Key}",
+                cus?.Name ?? $"KH-{key}",
                 cus?.Address ?? "",
                 cus?.Tel ?? cus?.Mobile ?? cus?.Phone ?? "",
-                "Khách hàng nợ",
+                bal > 0m ? "Khách hàng nợ" : "Khách hàng trả trước",
                 bal));
         }
 
@@ -594,6 +604,8 @@ public class TurboBWave4SerReportRoVarianceCostService(AppDbContext db) : ITurbo
             return new(false, 400, $"ErrCarSv.Ser_ReportRoVarianceCost_{actionTag}_InvalidFromDate", "Từ ngày không hợp lệ.", default);
         if (!TurboBWave4Helper.TryParseDate(toDate, out var dtTo))
             return new(false, 400, $"ErrCarSv.Ser_ReportRoVarianceCost_{actionTag}_InvalidToDate", "Đến ngày không hợp lệ.", default);
+        if (TurboBWave4Helper.DateRangeError(fromDate, toDate) is { } dateErr)
+            return new(false, 400, "ErrCarSv.CommonQueryData_DateQueryNotMatch", dateErr, default);
 
         // Khớp controller nguồn: -1 ngày FromDate, +1 ngày ToDate
         var rangeStart = dtFrom.Date.AddDays(-1);
@@ -821,7 +833,6 @@ public record SerROReportResultRevenueRow(
     decimal SerPrice,
     decimal PartOut,
     decimal PartIn,
-    decimal SumCost,
     decimal Profit);
 
 public interface ITurboBWave4SerROReportResultRevenueService
@@ -833,7 +844,17 @@ public interface ITurboBWave4SerROReportResultRevenueService
 
 public class TurboBWave4SerROReportResultRevenueService(AppDbContext db) : ITurboBWave4SerROReportResultRevenueService
 {
-    private async Task<SerApiResult<List<SerROReportResultRevenueRow>>> QueryAsync(
+    /// <summary>Số dòng tối đa của một lần xem hoặc in, bằng mức ReportsHubPage hiện được. Tổng tiền vẫn cộng trên mọi lệnh.</summary>
+    public int MaxRows { get; init; } = 5000;
+    /// <summary>shortcut: tệp CSV dựng trong bộ nhớ nên giới hạn số dòng; cần hơn thì ghi thẳng ra luồng tải về.</summary>
+    public int MaxExportRows { get; init; } = 50_000;
+
+    private record Result(List<SerROReportResultRevenueRow> Rows, int Total, decimal SerPrice, decimal PartOut, decimal PartIn)
+    {
+        public string? Warning => Total > Rows.Count ? $"Có {Total:N0} lệnh khớp điều kiện, chỉ hiện {Rows.Count:N0} lệnh mới nhất. Tổng của cả {Total:N0} lệnh: công {SerPrice:N0} đ, phụ tùng {PartOut:N0} đ. Hãy thu hẹp khoảng ngày để xem đủ." : null;
+    }
+
+    private async Task<SerApiResult<Result>> QueryAsync(
         string? dealerCode, string? fromDatePaid, string? toDatePaid, string? fromDate, string? toDate,
         bool requireDates, string actionTag)
     {
@@ -853,6 +874,9 @@ public class TurboBWave4SerROReportResultRevenueService(AppDbContext db) : ITurb
             if (TurboBWave4Helper.TryParseDate(toDate, out var t)) dtTo = t.Date.AddDays(1).AddTicks(-1);
         }
 
+        if ((TurboBWave4Helper.DateRangeError(fromDate, toDate) ?? TurboBWave4Helper.DateRangeError(fromDatePaid, toDatePaid)) is { } dateErr)
+            return new(false, 400, "ErrCarSv.CommonQueryData_DateQueryNotMatch", dateErr, null);
+
         DateTime dtPaidFrom = new(1900, 1, 1);
         DateTime dtPaidTo = new(2100, 1, 1);
         var hasPaidFilter = !string.IsNullOrWhiteSpace(fromDatePaid) || !string.IsNullOrWhiteSpace(toDatePaid);
@@ -862,50 +886,38 @@ public class TurboBWave4SerROReportResultRevenueService(AppDbContext db) : ITurb
         var dc = TurboBWave4Helper.NormalizeDealer(dealerCode);
 
         var roQ = db.ROs.AsNoTracking()
-            .Include(r => r.Customer)
-            .Include(r => r.Car)
-            .Include(r => r.Lines)
             .Where(r => (r.Status == ROStatus.Finished || r.Status == ROStatus.Paid)
                         && (r.IntakeAt ?? r.CreatedAt) >= dtFrom
                         && (r.IntakeAt ?? r.CreatedAt) <= dtTo);
         if (hasPaidFilter)
-            roQ = roQ.Where(r => r.PaidCreatedDate != null && r.PaidCreatedDate >= dtPaidFrom && r.PaidCreatedDate <= dtPaidTo);
+            roQ = roQ.Where(r => (r.PaidCreatedDate ?? r.FinishedAt ?? r.CreatedAt) >= dtPaidFrom && (r.PaidCreatedDate ?? r.FinishedAt ?? r.CreatedAt) <= dtPaidTo);
         if (TurboBWave4Helper.IsSpecificDealer(dc))
             roQ = roQ.Where(r => r.DealerCode == dc);
 
-        var ros = await roQ.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).AsNoTracking().ToListAsync();
-        var roIds = ros.Select(r => r.Id).ToList();
+        var total = await roQ.CountAsync();
+        if (actionTag == "ExportSearchDL" && total > MaxExportRows)
+            return new(false, 400, "ErrCarSv.Ser_RO_ReportResult_Revenue_ExportSearchDL_TooManyRows", $"Có {total:N0} lệnh khớp điều kiện, một tệp chứa tối đa {MaxExportRows:N0} lệnh. Hãy thu hẹp khoảng ngày rồi xuất lại.", null);
+        var limit = actionTag == "ExportSearchDL" ? total : MaxRows;
+        var partCostMap = await db.Parts.AsNoTracking().Select(p => new { p.Id, p.Cost, p.VAT }).ToDictionaryAsync(p => p.Id);
 
-        var stockOuts = await db.SerInvStockOuts.AsNoTracking()
-            .Include(s => s.Details)
-            .Where(s => s.ROId != null && roIds.Contains(s.ROId.Value) && s.Status == SerInvStockOutStatusCode.Finished)
-            .ToListAsync();
-
-        var partCostMap = await db.Parts.AsNoTracking().ToDictionaryAsync(p => p.Id, p => new { p.Cost, p.VAT });
-
-        var rows = ros.Select(ro =>
+        // Đọc lần lượt từng lệnh, chỉ giữ các dòng được trả về: nạp hết thì vài chục nghìn lệnh đã quá 256 MB.
+        var rows = new List<SerROReportResultRevenueRow>();
+        decimal serSum = 0, partOutSum = 0, partInSum = 0;
+        await foreach (var ro in roQ.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).ThenBy(r => r.Id).Select(BigDataQueries.Slim).AsAsyncEnumerable())
         {
-            var serPrice = ro.Lines.Where(l => l.Type == LineType.Labor)
-                .Sum(l => l.UnitPrice * l.Factor * (1m + l.VAT * 0.01m));
+            var serPrice = Math.Round(RoService.Revenue(ro, l => l.Type == LineType.Labor), 2);
+            var partOut = Math.Round(RoService.Revenue(ro), 2) - serPrice; // công + phụ tùng = đúng doanh thu của lệnh
+            // Giá vốn theo dòng phụ tùng của lệnh (cả dòng nội bộ), đủ cho phụ tùng xuất bằng phiếu lẫn xuất khi quyết toán.
+            var partIn = Math.Round(ro.Lines.Where(l => l.Type == LineType.Part && l.PartId.HasValue)
+                .Sum(l => partCostMap.TryGetValue(l.PartId!.Value, out var pc) ? pc.Cost * l.Quantity * (1m + pc.VAT * 0.01m) : 0m), 2);
+            // Lãi gộp: app chưa ghi chi phí khác nên không có cột chi phí.
+            var profit = serPrice + partOut - partIn;
+            // Tổng cộng từ số chưa làm tròn, để bằng đúng số của bảng điều hành và BI.
+            var labor = RoService.Revenue(ro, l => l.Type == LineType.Labor);
+            serSum += labor; partOutSum += RoService.Revenue(ro) - labor; partInSum += partIn;
+            if (rows.Count >= limit) continue;
 
-            var roStockOuts = stockOuts.Where(s => s.ROId == ro.Id).ToList();
-            decimal partOut = 0m;
-            decimal partIn = 0m;
-            foreach (var so in roStockOuts)
-            {
-                foreach (var d in so.Details)
-                {
-                    var lineFactor = ro.Lines.FirstOrDefault(l => l.Type == LineType.Part && l.PartId == d.PartId)?.Factor ?? 1m;
-                    partOut += d.Price * d.Quantity * lineFactor * (1m + d.VAT * 0.01m);
-                    if (partCostMap.TryGetValue(d.PartId, out var pc))
-                        partIn += pc.Cost * d.Quantity * (1m + pc.VAT * 0.01m);
-                }
-            }
-
-            const decimal sumCost = 0m;
-            var profit = serPrice + partOut - partIn - sumCost;
-
-            return new SerROReportResultRevenueRow(
+            rows.Add(new SerROReportResultRevenueRow(
                 "LS-" + ro.Code,
                 ro.PlateNo ?? ro.Car?.Plate ?? "",
                 ro.CusName ?? ro.Customer?.Name ?? "",
@@ -917,17 +929,16 @@ public class TurboBWave4SerROReportResultRevenueService(AppDbContext db) : ITurb
                 serPrice,
                 partOut,
                 partIn,
-                sumCost,
-                profit);
-        }).ToList();
+                profit));
+        }
 
-        return new(true, 200, "0", null, rows);
+        return new(true, 200, "0", null, new Result(rows, total, Math.Round(serSum, 2), Math.Round(partOutSum, 2), partInSum));
     }
 
     public async Task<SerApiResult<object>> SearchDLAsync(string? dealerCode, string? fromDatePaid, string? toDatePaid, string? fromDate, string? toDate)
     {
         var r = await QueryAsync(dealerCode, fromDatePaid, toDatePaid, fromDate, toDate, false, "SearchDL");
-        return r.Ok ? new(true, 200, "0", null, new { lst_Ser_RO_ReportResult_Revenue = r.Data! }) : new(false, r.HttpStatus, r.ErrorCode, r.Message, null);
+        return r.Ok ? new(true, 200, "0", r.Data!.Warning, new { lst_Ser_RO_ReportResult_Revenue = r.Data.Rows, totalRows = r.Data.Total, serPriceSum = r.Data.SerPrice, partOutSum = r.Data.PartOut, partInSum = r.Data.PartIn, warning = r.Data.Warning }) : new(false, r.HttpStatus, r.ErrorCode, r.Message, null);
     }
 
     public async Task<SerApiResult<string>> ExportSearchDLAsync(string? dealerCode, string? fromDatePaid, string? toDatePaid, string? fromDate, string? toDate)
@@ -945,9 +956,8 @@ public class TurboBWave4SerROReportResultRevenueService(AppDbContext db) : ITurb
             ("TG-DV", x => x.SerPrice),
             ("PT Xuất", x => x.PartOut),
             ("PT Nhập", x => x.PartIn),
-            ("Chi phí", x => x.SumCost),
-            ("Lợi nhuận", x => x.Profit)
-        ], r.Data!);
+            ("Lãi gộp", x => x.Profit)
+        ], r.Data!.Rows);
         return new(true, 200, "0", null, csv);
     }
 
@@ -955,17 +965,19 @@ public class TurboBWave4SerROReportResultRevenueService(AppDbContext db) : ITurb
     {
         var r = await QueryAsync(dealerCode, fromDatePaid, toDatePaid, fromDate, toDate, true, "PrintDL");
         if (!r.Ok) return new(false, r.HttpStatus, r.ErrorCode, r.Message, null);
-        return new(true, 200, "0", null, new
+        return new(true, 200, "0", r.Data!.Warning, new
         {
             reportTitle = "BÁO CÁO KẾT QUẢ KINH DOANH",
             dealerCode = TurboBWave4Helper.NormalizeDealer(dealerCode),
             fromDate,
             toDate,
-            serPriceSum = r.Data!.Sum(x => x.SerPrice),
-            partOutSum = r.Data!.Sum(x => x.PartOut),
-            partInSum = r.Data!.Sum(x => x.PartIn),
-            profitSum = r.Data!.Sum(x => x.Profit),
-            lst_Ser_RO_ReportResult_Revenue = r.Data!
+            serPriceSum = r.Data.SerPrice,
+            partOutSum = r.Data.PartOut,
+            partInSum = r.Data.PartIn,
+            profitSum = r.Data.SerPrice + r.Data.PartOut - r.Data.PartIn,
+            totalRows = r.Data.Total,
+            warning = r.Data.Warning,
+            lst_Ser_RO_ReportResult_Revenue = r.Data.Rows
         });
     }
 }
@@ -1026,6 +1038,8 @@ public class TurboBWave4SerROStatisticServiceByGroupService(AppDbContext db) : I
             if (TurboBWave4Helper.TryParseDate(fromDate, out var f)) dtFrom = f.Date;
             if (TurboBWave4Helper.TryParseDate(toDate, out var t)) dtTo = t.Date.AddDays(1).AddTicks(-1);
         }
+        if (TurboBWave4Helper.DateRangeError(fromDate, toDate) is { } dateErr)
+            return new(false, 400, "ErrCarSv.CommonQueryData_DateQueryNotMatch", dateErr, null);
 
         var dc = TurboBWave4Helper.NormalizeDealer(dealerCode);
         var allowed = TurboBWave4Helper.BuildStatisticAllowedStatuses(
@@ -1184,6 +1198,8 @@ public class TurboBWave4SerROStatisticServiceService(AppDbContext db) : ITurboBW
             return new(false, 400, $"ErrCarSv.Ser_RO_Statistic_Service_{actionTag}_InvalidFromDate", "Từ ngày không hợp lệ.", null);
         if (!TurboBWave4Helper.TryParseDate(toDate, out var dtTo))
             return new(false, 400, $"ErrCarSv.Ser_RO_Statistic_Service_{actionTag}_InvalidToDate", "Đến ngày không hợp lệ.", null);
+        if (TurboBWave4Helper.DateRangeError(fromDate, toDate) is { } dateErr)
+            return new(false, 400, "ErrCarSv.CommonQueryData_DateQueryNotMatch", dateErr, null);
         dtTo = dtTo.Date.AddDays(1).AddTicks(-1);
 
         var dc = TurboBWave4Helper.NormalizeDealer(dealerCode);
@@ -1336,6 +1352,8 @@ public class TurboBWave4SerWarrantyAcceptRptService(AppDbContext db) : ITurboBWa
             return new(false, 400, $"ErrCarSv.SerWarrantyAcceptRpt_{actionTag}_InvalidFromDate", "Từ ngày không hợp lệ.", null);
         if (!TurboBWave4Helper.TryParseDate(toDate, out var dtTo))
             return new(false, 400, $"ErrCarSv.SerWarrantyAcceptRpt_{actionTag}_InvalidToDate", "Đến ngày không hợp lệ.", null);
+        if (TurboBWave4Helper.DateRangeError(fromDate, toDate) is { } dateErr)
+            return new(false, 400, "ErrCarSv.CommonQueryData_DateQueryNotMatch", dateErr, null);
         dtTo = dtTo.Date.AddDays(1).AddTicks(-1);
 
         var dc = TurboBWave4Helper.NormalizeDealer(dealerCode);
@@ -1554,6 +1572,8 @@ public class TurboBWave4TotalStockRepairOrderService(AppDbContext db) : ITurboBW
         string? flagCheckEnd, string? flagFinished, string? flagReject,
         int pageIndex, int pageSize)
     {
+        if (TurboBWave4Helper.DateRangeError(checkInDateFrom, checkInDateTo) is { } dateErr)
+            return new(false, 400, "ErrCarSv.CommonQueryData_DateQueryNotMatch", dateErr, null);
         if (pageIndex < 0) pageIndex = 0;
         if (pageSize <= 0) pageSize = 10;
 

@@ -85,11 +85,29 @@ internal static class TurboBWave3Helper
         return sb.ToString();
     }
 
-    internal static decimal LineBeforeVat(RepairLine l)
-        => l.Type == LineType.Labor ? l.UnitPrice * l.Factor : l.Quantity * l.UnitPrice * l.Factor;
+    /// <summary>Một lần tồn kho thay đổi: Qty dương là nhập, âm là xuất.</summary>
+    internal sealed record StockMove(int PartId, DateTime At, decimal Qty, decimal Price);
 
-    internal static decimal LineVatAmount(RepairLine l)
-        => LineBeforeVat(l) * (l.VAT / 100m);
+    internal static decimal StockNow(Part p) => p.Quantity > 0m || p.OnHand == 0 ? p.Quantity : p.OnHand;
+
+    /// <summary>Mọi phát sinh kho: phiếu nhập, phiếu xuất, trả nhà cung cấp và xuất thẳng khi quyết toán lệnh.</summary>
+    internal static async Task<List<StockMove>> StockMovesAsync(AppDbContext db)
+    {
+        var moves = await db.SerInvStockInDetails.AsNoTracking()
+            .Where(d => d.StockIn.Status == SerInvStockInStatusCode.Finished)
+            .Select(d => new StockMove(d.PartID, d.StockIn.StockInDate, d.Quantity, d.Price)).ToListAsync();
+        moves.AddRange(await db.SerInvStockOutDetails.AsNoTracking()
+            .Where(d => d.StockOut.Status == SerInvStockOutStatusCode.Finished)
+            .Select(d => new StockMove(d.PartId, d.StockOut.StockOutTime, -d.Quantity, d.Price)).ToListAsync());
+        moves.AddRange(await db.SerSupplierPaymentDtls.AsNoTracking()
+            .Where(d => d.Payment != null && d.Payment.SupplierPaymentStatus == "A")
+            .Select(d => new StockMove(d.PartID, d.Payment!.ApprDTime ?? d.Payment.PaymentDTime ?? d.Payment.CreateDTime, -d.QtyPay, d.Price)).ToListAsync());
+        // Phiếu xuất kho cũng ghi một dòng vào StockOuts với cùng số phiếu: chỉ lấy dòng xuất thẳng.
+        moves.AddRange(await db.StockOuts.AsNoTracking()
+            .Where(s => !db.SerInvStockOuts.Any(o => o.StockOutNo == s.Code))
+            .Select(s => new StockMove(s.PartId, s.CreatedAt, -s.Quantity, s.UnitPrice)).ToListAsync());
+        return moves;
+    }
 
     internal static string StockOutTypeText(string? stockOutType) => (stockOutType ?? "").Trim() switch
     {
@@ -148,13 +166,12 @@ public class TurboBWave3SerInventoryReportInOutBalanceService(AppDbContext db) :
 
         var partQ = db.Parts.AsNoTracking().AsQueryable();
         var inQ = db.SerInvStockInDetails.AsNoTracking().Include(d => d.StockIn)
-            .Where(d => d.StockIn.Status == SerInvStockInStatusCode.Finished && d.StockIn.StockInDate <= toEnd);
+            .Where(d => d.StockIn.Status == SerInvStockInStatusCode.Finished);
         var outQ = db.SerInvStockOutDetails.AsNoTracking().Include(d => d.StockOut)
-            .Where(d => d.StockOut.Status == SerInvStockOutStatusCode.Finished && d.StockOut.StockOutTime <= toEnd);
+            .Where(d => d.StockOut.Status == SerInvStockOutStatusCode.Finished);
         var supQ = db.SerSupplierPaymentDtls.AsNoTracking().Include(d => d.Payment)
             .Where(d => d.Payment != null
-                        && d.Payment.SupplierPaymentStatus == "A"
-                        && (d.Payment.ApprDTime ?? d.Payment.PaymentDTime ?? d.Payment.CreateDTime) <= toEnd);
+                        && d.Payment.SupplierPaymentStatus == "A");
 
         if (TurboBWave3Helper.IsSpecificDealer(dc))
         {
@@ -183,9 +200,6 @@ public class TurboBWave3SerInventoryReportInOutBalanceService(AppDbContext db) :
             pOuts ??= [];
             pSups ??= [];
 
-            var inBefore = pIns.Where(x => x.StockIn.StockInDate < fromStart).ToList();
-            var outBefore = pOuts.Where(x => x.StockOut.StockOutTime < fromStart).ToList();
-            var supBefore = pSups.Where(x => (x.Payment!.ApprDTime ?? x.Payment.PaymentDTime ?? x.Payment.CreateDTime) < fromStart).ToList();
             var inPeriod = pIns.Where(x => x.StockIn.StockInDate >= fromStart && x.StockIn.StockInDate <= toEnd).ToList();
             var outPeriod = pOuts.Where(x => x.StockOut.StockOutTime >= fromStart && x.StockOut.StockOutTime <= toEnd).ToList();
             var supPeriod = pSups.Where(x =>
@@ -194,26 +208,19 @@ public class TurboBWave3SerInventoryReportInOutBalanceService(AppDbContext db) :
                 return dt >= fromStart && dt <= toEnd;
             }).ToList();
 
-            var sld = inBefore.Sum(x => x.Quantity) - outBefore.Sum(x => x.Quantity) - supBefore.Sum(x => x.QtyPay);
-            var tgd = inBefore.Sum(x => x.Quantity * x.Price * (1m + x.VAT * 0.01m))
-                      - outBefore.Sum(x => x.Quantity * x.Price * (1m + x.VAT * 0.01m))
-                      - supBefore.Sum(x => x.QtyPay * x.Price * (1m + x.VAT * 0.01m));
             var sln = inPeriod.Sum(x => x.Quantity);
-            var tgn = inPeriod.Sum(x => x.Quantity * x.Price * (1m + x.VAT * 0.01m));
+            var tgn = inPeriod.Sum(x => x.Quantity * x.Price);
             var slx = outPeriod.Sum(x => x.Quantity) + supPeriod.Sum(x => x.QtyPay);
-            var tgx = outPeriod.Sum(x => x.Quantity * x.Price * (1m + x.VAT * 0.01m))
-                      + supPeriod.Sum(x => x.QtyPay * x.Price * (1m + x.VAT * 0.01m));
 
-            if (pIns.Count == 0 && pOuts.Count == 0 && pSups.Count == 0)
-            {
-                var stock = p.InStockQuantity > 0 ? p.InStockQuantity : p.OnHand;
-                if (stock == 0) continue;
-                sld = stock;
-                tgd = stock * (p.Cost > 0 ? p.Cost : p.Price) * (1m + p.VAT * 0.01m);
-            }
-
-            var slc = sld + sln - slx;
-            var tgc = tgd + tgn - tgx;
+            // Tồn thật trong kho là mốc: lùi các phát sinh sau kỳ ra cuối kỳ, rồi lùi trong kỳ ra đầu kỳ. Giá trị theo giá vốn, chưa VAT.
+            var later = pIns.Where(x => x.StockIn.StockInDate > toEnd).Sum(x => x.Quantity)
+                      - pOuts.Where(x => x.StockOut.StockOutTime > toEnd).Sum(x => x.Quantity)
+                      - pSups.Where(x => (x.Payment!.ApprDTime ?? x.Payment.PaymentDTime ?? x.Payment.CreateDTime) > toEnd).Sum(x => x.QtyPay);
+            var slc = PartStock.Qty(p) - later;
+            var sld = slc - sln + slx;
+            var tgx = slx * p.Cost;
+            var tgc = slc * p.Cost;
+            var tgd = tgc - tgn + tgx;
             if (sld == 0 && sln == 0 && slx == 0 && slc == 0) continue;
 
             rows.Add(new SerInventoryReportInOutBalanceRow(
@@ -374,39 +381,18 @@ public class TurboBWave3SerInvReportBalanceRptService(AppDbContext db) : ITurboB
         }
 
         var parts = await partQ.AsNoTracking().ToListAsync();
-        var inQ = db.SerInvStockInDetails.AsNoTracking().Include(d => d.StockIn)
-            .Where(d => d.StockIn.Status == SerInvStockInStatusCode.Finished && d.StockIn.StockInDate <= toEnd);
-        var outQ = db.SerInvStockOutDetails.AsNoTracking().Include(d => d.StockOut)
-            .Where(d => d.StockOut.Status == SerInvStockOutStatusCode.Finished && d.StockOut.StockOutTime <= toEnd);
-
-        if (TurboBWave3Helper.IsSpecificDealer(dc))
-        {
-            inQ = inQ.Where(d => d.StockIn.DealerCode == dc);
-            outQ = outQ.Where(d => d.StockOut.DealerCode == dc);
-        }
-
-        var ins = await inQ.AsNoTracking().ToListAsync();
-        var outs = await outQ.AsNoTracking().ToListAsync();
-        var inByPart = ins.GroupBy(d => d.PartID).ToDictionary(g => g.Key, g => g.ToList());
-        var outByPart = outs.GroupBy(d => d.PartId).ToDictionary(g => g.Key, g => g.ToList());
+        var moves = (await TurboBWave3Helper.StockMovesAsync(db)).ToLookup(m => m.PartId);
 
         var rows = new List<SerInvReportBalanceRptRow>();
         foreach (var p in parts)
         {
-            inByPart.TryGetValue(p.Id, out var pIns);
-            outByPart.TryGetValue(p.Id, out var pOuts);
-            pIns ??= [];
-            pOuts ??= [];
+            // Tồn đến ngày = tồn kho thật hiện nay trừ các phát sinh sau ngày đó.
+            var slc = TurboBWave3Helper.StockNow(p) - moves[p.Id].Where(m => m.At > toEnd).Sum(m => m.Qty);
+            var past = moves[p.Id].Where(m => m.At <= toEnd).ToList();
+            if (slc <= 0 && past.Count == 0) continue;
 
-            decimal slc = (pIns.Count > 0 || pOuts.Count > 0)
-                ? pIns.Sum(x => x.Quantity) - pOuts.Sum(x => x.Quantity)
-                : (p.InStockQuantity > 0 ? p.InStockQuantity : p.OnHand);
-
-            if (slc <= 0 && pIns.Count == 0 && pOuts.Count == 0) continue;
-
-            var lastInDate = pIns.Count > 0 ? pIns.Max(x => x.StockIn.StockInDate) : p.CreatedDate;
-            var unitCost = p.Cost > 0 ? p.Cost : p.Price;
-            var tgc = Math.Round(slc * unitCost, 2);
+            var lastInDate = past.Where(m => m.Qty > 0).Select(m => m.At).DefaultIfEmpty(p.CreatedDate).Max();
+            var tgc = Math.Round(slc * p.Cost, 2);
             var age = Math.Max(0, (toDt.Date - lastInDate.Date).Days);
 
             rows.Add(new SerInvReportBalanceRptRow(
@@ -1283,8 +1269,7 @@ public class TurboBWave3SerInvReportPartTopRevenueService(AppDbContext db) : ITu
             partMap.TryGetValue(g.Key, out var p);
             var first = g.First();
             var ban = g.Sum(x => x.Quantity * x.Price);
-            var unitCost = p != null && p.Cost > 0 ? p.Cost : (first.Price * 0.7m);
-            var nhap = g.Sum(x => x.Quantity * unitCost);
+            var nhap = g.Sum(x => x.Quantity) * (p?.Cost ?? 0m); // chưa có giá vốn thì để 0, không tự suy từ giá bán
             var rev = g.Sum(x => x.Amount > 0 ? x.Amount : x.Quantity * x.Price * (1 + x.VAT / 100m));
             return new SerInvReportPartTopRevenueRow(
                 g.Key,
@@ -1615,7 +1600,7 @@ public class TurboBWave3SerInvReportRevenueRptService(AppDbContext db) : ITurboB
         var ros = await roQ.AsNoTracking().ToListAsync();
         ros = ros.Where(r =>
         {
-            var d = r.PaidCreatedDate ?? r.FinishedAt ?? r.CreatedAt;
+            var d = RoService.RevenueDate(r);
             if (fDt.HasValue && d < fDt.Value) return false;
             return d <= toEnd;
         }).ToList();
@@ -1623,25 +1608,27 @@ public class TurboBWave3SerInvReportRevenueRptService(AppDbContext db) : ITurboB
         var roIds = ros.Select(r => r.Id).ToList();
         var debits = roIds.Count == 0
             ? []
-            : await db.SerCusDebits.AsNoTracking().Where(d => d.ROId != null && roIds.Contains(d.ROId.Value) && d.DebitType == "1").ToListAsync();
+            : await db.SerCusDebits.AsNoTracking().Where(d => d.ROId != null && roIds.Contains(d.ROId.Value) && (d.DebitType == "1" || d.DebitType == "2")).ToListAsync();
         var debitIds = debits.Select(d => d.Id).ToList();
         var payDetails = debitIds.Count == 0
             ? []
             : await db.SerPaymentDetails.AsNoTracking().Where(pd => debitIds.Contains(pd.CusDebitID)).ToListAsync();
         var paidByDebitId = payDetails.GroupBy(pd => pd.CusDebitID).ToDictionary(g => g.Key, g => g.Sum(x => x.PaymentDetailAmount));
+        var deskByRo = (await db.Payments.AsNoTracking().Where(p => roIds.Contains(p.ROId)).Select(p => new { p.ROId, p.Amount }).ToListAsync())
+            .GroupBy(p => p.ROId).ToDictionary(g => g.Key, g => g.Sum(x => x.Amount));
         var debitByRo = debits.GroupBy(d => d.ROId!.Value).ToDictionary(g => g.Key, g => g.ToList());
 
         var rows = ros.Select(r =>
         {
-            var amt = r.Lines.Sum(TurboBWave3Helper.LineBeforeVat);
-            var vat = r.Lines.Sum(TurboBWave3Helper.LineVatAmount);
-            var sum = amt + vat;
-            debitByRo.TryGetValue(r.Id, out var rDebs);
-            var cusDeb = rDebs?.Sum(d => Math.Max(0m, d.DebitAmount - paidByDebitId.GetValueOrDefault(d.Id, 0m))) ?? 0m;
-            var insDeb = r.Lines
-                .Where(l => string.Equals(l.ExpenseType, "ROINSURANCE", StringComparison.OrdinalIgnoreCase))
-                .Sum(l => TurboBWave3Helper.LineBeforeVat(l) * (1m + l.VAT * 0.01m));
-            var cash = sum - cusDeb;
+            var sum = RoService.Revenue(r);
+            var amt = RoService.Revenue(r, beforeVat: true);
+            var vat = sum - amt;
+            var rDebs = debitByRo.GetValueOrDefault(r.Id) ?? [];
+            var cusDeb = rDebs.Where(d => d.DebitType == "1").Sum(d => Math.Max(0m, d.DebitAmount - paidByDebitId.GetValueOrDefault(d.Id, 0m)));
+            var insPaid = rDebs.Where(d => d.DebitType == "2").Sum(d => paidByDebitId.GetValueOrDefault(d.Id, 0m));
+            var insDeb = Math.Max(0m, RoService.InsurancePayable(r) - RoService.Deductible(r) - insPaid);
+            // Thực thu = tiền có phiếu thu (tại quầy + thu nợ), không suy từ doanh thu.
+            var cash = deskByRo.GetValueOrDefault(r.Id) + rDebs.Sum(d => paidByDebitId.GetValueOrDefault(d.Id, 0m));
 
             return new SerInvReportRevenueRptRow(
                 r.Id,

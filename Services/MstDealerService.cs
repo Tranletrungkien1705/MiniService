@@ -192,7 +192,7 @@ public class MstDealerService(AppDbContext db) : IMstDealerService
     public async Task<SerApiResult<object>> GetByDealerCodeAsync(string? dealerCode)
     {
         if (string.IsNullOrWhiteSpace(dealerCode))
-            return new(false, 400, "ErrHTC.Mst_Dealer_Get", "Mã đại lý (DealerCode) không được trống.", null);
+            return new(false, 400, "ErrHTC.Mst_Dealer_Get", "Mã đại lý không được trống.", null);
 
         var dc = dealerCode.Trim();
         var item = await db.MstDealers.AsNoTracking().FirstOrDefaultAsync(x => x.DealerCode == dc);
@@ -205,7 +205,7 @@ public class MstDealerService(AppDbContext db) : IMstDealerService
     public async Task<SerApiResult<object>> SaveAsync(MstDealerDto? rq, string actor)
     {
         if (rq == null || string.IsNullOrWhiteSpace(rq.DealerCode))
-            return new(false, 400, "ErrHTC.Mst_Dealer_Get", "Mã đại lý (DealerCode) không được trống.", null);
+            return new(false, 400, "ErrHTC.Mst_Dealer_Get", "Mã đại lý không được trống.", null);
 
         var dc = rq.DealerCode.Trim().ToUpperInvariant();
         var now = DateTime.Now;
@@ -213,7 +213,7 @@ public class MstDealerService(AppDbContext db) : IMstDealerService
         if (entity == null)
         {
             if (string.IsNullOrWhiteSpace(rq.DealerName))
-                return new(false, 400, "ErrHTC.Mst_Dealer_Get", "Tên đại lý (DealerName) không được trống.", null);
+                return new(false, 400, "ErrHTC.Mst_Dealer_Get", "Tên đại lý không được trống.", null);
 
             entity = new MstDealer
             {

@@ -14,6 +14,7 @@ public static class Seeder
         await VinaCore.Data.VinaEfSchemaHealer.EnsureSchemaAsync(db);
         await MigrateSqliteAsync(db);
         await MigratePostgresAsync(db);
+        await EnsurePaymentUniqueAsync(db);
 
         if (!await db.Orgs.AnyAsync(o => o.Id == TenantContext.DefaultOrgId))
         {
@@ -2240,6 +2241,15 @@ public static class Seeder
         }
     }
 
+    /// <summary>Lớp chặn cuối cho phiếu thu trùng trên DB có sẵn. Phiếu cũ để trống SettleNo nên không vướng; tạo không được thì app vẫn chạy và ghi cảnh báo.</summary>
+    public static async Task EnsurePaymentUniqueAsync(AppDbContext db)
+    {
+        var schema = db.Database.IsNpgsql() ? "miniservice." : "";
+        var sql = $"CREATE UNIQUE INDEX IF NOT EXISTS \"IX_Payments_OrgId_ROId_SettleNo\" ON {schema}\"Payments\" (\"OrgId\", \"ROId\", \"SettleNo\")";
+        try { await db.Database.ExecuteSqlRawAsync(sql); }
+        catch (System.Data.Common.DbException ex) { Serilog.Log.Warning(ex, "Seeder: chưa tạo được ràng buộc chống phiếu thu trùng, kiểm tra bảng Payments."); }
+    }
+
     /// <summary>
     /// Bẫy #28: EnsureCreated() là NO-OP khi DB SQLite cũ đã tồn tại.
     /// Tự động CREATE TABLE IF NOT EXISTS và ALTER TABLE ADD COLUMN idempotent dựa trên pragma_table_info.
@@ -3232,6 +3242,8 @@ public static class Seeder
         foreach (var col in new[] { "YourCarProblem", "YourSatisfyQSv", "FyourCSSH", "YourRIWN", "WFBasicNeeds", "YourHopeOfOur" })
             await AddSqliteColumnIfMissingAsync(db, "SerCustomerCare72hs", col, "TEXT");
         await AddSqliteColumnIfMissingAsync(db, "SerCustomerCareBths", "FrameNo", "TEXT");
+        await AddSqliteColumnIfMissingAsync(db, "SerPayments", "CancelledAt", "TEXT");
+        await AddSqliteColumnIfMissingAsync(db, "SerPayments", "CancelledBy", "TEXT");
     }
 
     private static async Task AddSqliteColumnIfMissingAsync(AppDbContext db, string table, string column, string ddlType)
@@ -4152,7 +4164,8 @@ public static class Seeder
             ("SerCustomerCare72hs","YourCarProblem","text"),("SerCustomerCare72hs","YourSatisfyQSv","text"),
             ("SerCustomerCare72hs","FyourCSSH","text"),("SerCustomerCare72hs","YourRIWN","text"),
             ("SerCustomerCare72hs","WFBasicNeeds","text"),("SerCustomerCare72hs","YourHopeOfOur","text"),
-            ("SerCustomerCareBths","FrameNo","text")
+            ("SerCustomerCareBths","FrameNo","text"),
+            ("SerPayments","CancelledAt","timestamp"),("SerPayments","CancelledBy","text")
         };
         foreach (var (tbl, col, typ) in pgAlters)
             sql.Add($"ALTER TABLE miniservice.\"{tbl}\" ADD COLUMN IF NOT EXISTS \"{col}\" {typ}");

@@ -34,7 +34,7 @@ public class SerMstCusServiceFactorService(AppDbContext db) : ISerMstCusServiceF
         int? serId, string? dealerCode, int? cusTypeId, string? isActive, int pageIndex, int pageSize)
     {
         if (string.IsNullOrWhiteSpace(dealerCode))
-            return new(false, 400, "ErrCarSv.Ser_Mst_CusServiceFactor_Get_WithoutDealerCode", "Mã đại lý (DealerCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_CusServiceFactor_Get_WithoutDealerCode", "Mã đại lý không được trống.", null);
 
         var dc = dealerCode.Trim();
         var svcQuery = db.SerMstServices.AsNoTracking()

@@ -900,11 +900,10 @@ public class TurboBWave2RptSerCamMarketingHTCSummaryService(AppDbContext db) : I
                 var camRos = g.Where(r => r.Lines.Any(l => string.Equals(l.CamMarketingNo?.Trim(), cmNo, StringComparison.OrdinalIgnoreCase))).ToList();
                 var noCamRos = g.Where(r => !r.Lines.Any(l => string.Equals(l.CamMarketingNo?.Trim(), cmNo, StringComparison.OrdinalIgnoreCase))).ToList();
 
-                decimal SumRev(IEnumerable<RepairOrder> list) => list.SelectMany(r => r.Lines).Sum(TurboBWave2Helper.LineAfterVat);
-                decimal SumPart(IEnumerable<RepairOrder> list) => list.SelectMany(r => r.Lines).Where(l => l.Type == LineType.Part).Sum(TurboBWave2Helper.LineAfterVat);
-                decimal SumCamPart(IEnumerable<RepairOrder> list) => list.SelectMany(r => r.Lines)
-                    .Where(l => l.Type == LineType.Part && string.Equals(l.CamMarketingNo?.Trim(), cmNo, StringComparison.OrdinalIgnoreCase))
-                    .Sum(TurboBWave2Helper.LineAfterVat);
+                decimal SumRev(IEnumerable<RepairOrder> list) => list.Sum(r => RoService.Revenue(r));
+                decimal SumPart(IEnumerable<RepairOrder> list) => list.Sum(r => RoService.Revenue(r, l => l.Type == LineType.Part));
+                decimal SumCamPart(IEnumerable<RepairOrder> list) => list.Sum(r => RoService.Revenue(r,
+                    l => l.Type == LineType.Part && string.Equals(l.CamMarketingNo?.Trim(), cmNo, StringComparison.OrdinalIgnoreCase)));
                 bool IsOil(RepairLine l)
                 {
                     if (l.PartId.HasValue && partsById.TryGetValue(l.PartId.Value, out var p))
@@ -915,10 +914,9 @@ public class TurboBWave2RptSerCamMarketingHTCSummaryService(AppDbContext db) : I
                     var n = (l.Name ?? "").ToUpperInvariant();
                     return n.Contains("DẦU") || n.Contains("NHỚT") || n.Contains("OIL");
                 }
-                decimal SumOil(IEnumerable<RepairOrder> list) => list.SelectMany(r => r.Lines).Where(l => l.Type == LineType.Part && IsOil(l)).Sum(TurboBWave2Helper.LineAfterVat);
-                decimal SumCamOil(IEnumerable<RepairOrder> list) => list.SelectMany(r => r.Lines)
-                    .Where(l => l.Type == LineType.Part && IsOil(l) && string.Equals(l.CamMarketingNo?.Trim(), cmNo, StringComparison.OrdinalIgnoreCase))
-                    .Sum(TurboBWave2Helper.LineAfterVat);
+                decimal SumOil(IEnumerable<RepairOrder> list) => list.Sum(r => RoService.Revenue(r, l => l.Type == LineType.Part && IsOil(l)));
+                decimal SumCamOil(IEnumerable<RepairOrder> list) => list.Sum(r => RoService.Revenue(r,
+                    l => l.Type == LineType.Part && IsOil(l) && string.Equals(l.CamMarketingNo?.Trim(), cmNo, StringComparison.OrdinalIgnoreCase)));
                 decimal SumGiftQty(IEnumerable<RepairOrder> list) => list.SelectMany(r => r.Lines)
                     .Where(l => l.Type == LineType.Part
                              && string.Equals(l.CamMarketingNo?.Trim(), cmNo, StringComparison.OrdinalIgnoreCase)
@@ -1263,19 +1261,18 @@ public class TurboBWave2RptSlowRotationPartsService(AppDbContext db) : ITurboBWa
             q = q.Where(p => EF.Functions.Like(p.Name, pat, "\\"));
         }
 
-        var parts = await q.AsNoTracking().ToListAsync();
+        var parts = await q.OrderBy(p => p.Id).Select(p => new { p.Id, p.DealerCode, p.Code, p.Name, p.Unit, p.CreatedDate }).ToListAsync();
+        // Ghép bảng trước rồi mới lấy ngày lớn nhất: để EF tự dịch thì mỗi phụ tùng thành một truy vấn con quét cả bảng.
         var stockInDates = await db.SerInvStockInDetails.AsNoTracking()
-            .Include(d => d.StockIn)
-            .Where(d => d.StockIn.Status == SerInvStockInStatusCode.Finished)
-            .GroupBy(d => d.PartID)
-            .Select(g => new { PartId = g.Key, MaxDate = g.Max(x => x.StockIn.StockInDate) })
+            .Join(db.SerInvStockIns.Where(s => s.Status == SerInvStockInStatusCode.Finished), d => d.StockInID, s => s.Id, (d, s) => new { PartId = d.PartID, Date = s.StockInDate })
+            .GroupBy(x => x.PartId)
+            .Select(g => new { PartId = g.Key, MaxDate = g.Max(x => x.Date) })
             .ToDictionaryAsync(x => x.PartId, x => x.MaxDate);
 
         var stockOutDates = await db.SerInvStockOutDetails.AsNoTracking()
-            .Include(d => d.StockOut)
-            .Where(d => d.StockOut.Status == SerInvStockOutStatusCode.Finished)
-            .GroupBy(d => d.PartId)
-            .Select(g => new { PartId = g.Key, MaxDate = g.Max(x => x.StockOut.StockOutTime) })
+            .Join(db.SerInvStockOuts.Where(s => s.Status == SerInvStockOutStatusCode.Finished), d => d.StockOutId, s => s.Id, (d, s) => new { d.PartId, Date = s.StockOutTime })
+            .GroupBy(x => x.PartId)
+            .Select(g => new { PartId = g.Key, MaxDate = g.Max(x => x.Date) })
             .ToDictionaryAsync(x => x.PartId, x => x.MaxDate);
 
         var legacyOutDates = await db.StockOuts.AsNoTracking()
@@ -1540,7 +1537,7 @@ public class TurboBWave2SerInvReportCusDebitRptService(AppDbContext db) : ITurbo
         var payQ = db.SerPayments.AsNoTracking().Where(p => p.PaymentType == "1" && p.CusID != null);
         var cusQ = db.Customers.AsNoTracking().AsQueryable();
 
-        if (!string.IsNullOrEmpty(dc))
+        if (TurboBWave2Helper.IsSpecificDealer(dc))
         {
             debitQ = debitQ.Where(d => d.DealerCode == dc);
             payQ = payQ.Where(p => p.DealerCode == dc);
@@ -1578,7 +1575,7 @@ public class TurboBWave2SerInvReportCusDebitRptService(AppDbContext db) : ITurbo
             var tgc = tgd + pst - psg;
 
             cusGroupMap.TryGetValue(cid, out var gm);
-            var rowDc = !string.IsNullOrEmpty(dc) ? dc : TurboBWave2Helper.NormalizeDealer(cus?.DealerCode);
+            var rowDc = TurboBWave2Helper.IsSpecificDealer(dc) ? dc : TurboBWave2Helper.NormalizeDealer(cus?.DealerCode);
             rows.Add(new SerInvReportCusDebitRptRow(
                 rowDc,
                 cid,
@@ -1684,7 +1681,7 @@ public class TurboBWave2SerCampaignDealerRptService(AppDbContext db) : ITurboBWa
         if (string.IsNullOrEmpty(dc))
             return new(false, 400, "ErrCarSv.Ser_CampaignDealerRpt_SearchHQ_InvalidDealerCode", "Mã đại lý không được trống.", null);
         if (string.IsNullOrWhiteSpace(camID))
-            return new(false, 400, "ErrCarSv.Ser_CampaignDealerRpt_SearchHQ_InvalidCamID", "Mã chiến dịch (CamID) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_CampaignDealerRpt_SearchHQ_InvalidCamID", "Mã chiến dịch không được trống.", null);
 
         var camKey = camID.Trim();
         var dealer = await db.MstDealers.AsNoTracking().FirstOrDefaultAsync(d => d.DealerCode == dc);
@@ -1728,9 +1725,9 @@ public class TurboBWave2SerCampaignDealerRptService(AppDbContext db) : ITurboBWa
                          || string.Equals(l.CamMarketingNo?.Trim(), camKey, StringComparison.OrdinalIgnoreCase))
                 .ToList();
 
-            var pAmt = matchedLines.Where(l => l.Type == LineType.Part).Sum(TurboBWave2Helper.LineAfterVat);
-            var sAmt = matchedLines.Where(l => l.Type == LineType.Labor).Sum(TurboBWave2Helper.LineAfterVat);
-            var oAmt = matchedLines.Where(l => l.Type == LineType.Part && IsOil(l)).Sum(TurboBWave2Helper.LineAfterVat);
+            var pAmt = RoService.Revenue(ro, l => l.Type == LineType.Part && matchedLines.Contains(l));
+            var sAmt = RoService.Revenue(ro, l => l.Type == LineType.Labor && matchedLines.Contains(l));
+            var oAmt = RoService.Revenue(ro, l => l.Type == LineType.Part && IsOil(l) && matchedLines.Contains(l));
             var tm = (ro.TradeMarkCode ?? ro.Car.TradeMarkCode ?? "").Trim().ToUpperInvariant();
 
             if (tm.Contains("HYUNDAI"))
@@ -1863,7 +1860,7 @@ public class TurboBWave2SerCountCustomerService(AppDbContext db) : ITurboBWave2S
             .Include(r => r.Customer)
             .Where(r => r.Status == ROStatus.Paid || r.Status == ROStatus.Finished);
 
-        if (!string.IsNullOrEmpty(dc)) q = q.Where(r => r.DealerCode == dc);
+        if (TurboBWave2Helper.IsSpecificDealer(dc)) q = q.Where(r => r.DealerCode == dc);
         if (fDt.HasValue) q = q.Where(r => (r.IntakeAt ?? r.CreatedAt) >= fDt.Value);
         if (tDt.HasValue) q = q.Where(r => (r.IntakeAt ?? r.CreatedAt) <= tDt.Value);
 
@@ -2164,7 +2161,7 @@ public class TurboBWave2SerCountCustomerToHTCService(AppDbContext db) : ITurboBW
             .Include(r => r.Customer)
             .Where(r => r.Status == ROStatus.Paid || r.Status == ROStatus.Finished);
 
-        if (!string.IsNullOrEmpty(dc)) q = q.Where(r => r.DealerCode == dc);
+        if (TurboBWave2Helper.IsSpecificDealer(dc)) q = q.Where(r => r.DealerCode == dc);
         if (fDt.HasValue) q = q.Where(r => (r.IntakeAt ?? r.CreatedAt) >= fDt.Value);
         if (tDt.HasValue) q = q.Where(r => (r.IntakeAt ?? r.CreatedAt) <= tDt.Value);
 
@@ -2280,7 +2277,7 @@ public class TurboBWave2SerCustomerCareRptService(AppDbContext db) : ITurboBWave
 
         var qcam = db.SerCamContacts.AsNoTracking().Include(c => c.Campaign).AsQueryable();
 
-        if (!string.IsNullOrEmpty(dc))
+        if (TurboBWave2Helper.IsSpecificDealer(dc))
         {
             q24 = q24.Where(x => x.DealerCode == dc);
             q72 = q72.Where(x => x.DealerCode == dc);

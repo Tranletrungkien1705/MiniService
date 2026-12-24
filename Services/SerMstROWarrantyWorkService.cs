@@ -135,12 +135,12 @@ public partial class SerMstROWarrantyWorkService(AppDbContext db) : ISerMstROWar
                 if (string.IsNullOrWhiteSpace(r.ROWWorkCode))
                 {
                     await tx.RollbackAsync();
-                    return new(false, 400, "ErrCarSv.SerMSTROWarrantyWork_Import_ROWWorkCodeNullOrEmpty", "Mã công việc bảo hành (ROWWorkCode) không được trống.", null);
+                    return new(false, 400, "ErrCarSv.SerMSTROWarrantyWork_Import_ROWWorkCodeNullOrEmpty", "Mã công việc bảo hành không được trống.", null);
                 }
                 if (string.IsNullOrWhiteSpace(r.ROWWorkName))
                 {
                     await tx.RollbackAsync();
-                    return new(false, 400, "ErrCarSv.SerMSTROWarrantyWork_Save_ROWWorkNameIsEmpty", "Tên công việc bảo hành (ROWWorkName) không được trống.", null);
+                    return new(false, 400, "ErrCarSv.SerMSTROWarrantyWork_Save_ROWWorkNameIsEmpty", "Tên công việc bảo hành không được trống.", null);
                 }
                 if (r.Price is < 0)
                 {

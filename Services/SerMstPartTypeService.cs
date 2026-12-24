@@ -105,7 +105,7 @@ public class SerMstPartTypeService(AppDbContext db) : ISerMstPartTypeService
         if (rq == null)
             return new(false, 400, "ErrCarSv.Ser_Mst_PartType_Create", "Dữ liệu loại hàng phụ tùng không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.TypeName))
-            return new(false, 400, "ErrCarSv.Ser_MST_PartType_Create_InvalidTypeName", "Tên loại hàng (TypeName) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_MST_PartType_Create_InvalidTypeName", "Tên loại hàng không được trống.", null);
 
         var name = rq.TypeName.Trim();
         var dc = string.IsNullOrWhiteSpace(rq.DealerCode) ? "VNN054" : rq.DealerCode.Trim().ToUpperInvariant();
@@ -139,7 +139,7 @@ public class SerMstPartTypeService(AppDbContext db) : ISerMstPartTypeService
         if (rq == null || string.IsNullOrWhiteSpace(rq.PartTypeID))
             return new(false, 400, "ErrCarSv.Ser_Mst_PartType_Update", "Mã PartTypeID không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.TypeName))
-            return new(false, 400, "ErrCarSv.Ser_MST_PartType_Update_InvalidTypeName", "Tên loại hàng (TypeName) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_MST_PartType_Update_InvalidTypeName", "Tên loại hàng không được trống.", null);
 
         var pid = rq.PartTypeID.Trim();
         var q = db.SerMstPartTypes.Where(x => x.PartTypeID == pid || x.Id.ToString() == pid);
@@ -184,6 +184,8 @@ public class SerMstPartTypeService(AppDbContext db) : ISerMstPartTypeService
         if (entity == null)
             return new(false, 404, "ErrCarSv.Ser_Mst_PartType_NotFound", $"Không tìm thấy loại hàng '{pid}'.", null);
 
+        if (await db.Parts.AnyAsync(p => p.PartTypeID == entity.PartTypeID))
+            return new(false, 409, "ErrCarSv.Ser_Mst_PartType_InUse", $"Loại hàng '{entity.TypeName}' đang có phụ tùng, không xóa được.", null);
         db.SerMstPartTypes.Remove(entity);
         await db.SaveChangesAsync();
         return new(true, 200, "0", "OK", new { deleted = entity.PartTypeID });
@@ -205,7 +207,7 @@ public class SerMstPartTypeService(AppDbContext db) : ISerMstPartTypeService
             if (string.IsNullOrWhiteSpace(r.TypeName))
             {
                 await tx.RollbackAsync();
-                return new(false, 400, "ErrCarSv.Ser_MST_PartType_Import_InvalidTypeName", "Tên loại hàng (TypeName) trong file import không được trống.", null);
+                return new(false, 400, "ErrCarSv.Ser_MST_PartType_Import_InvalidTypeName", "Tên loại hàng trong file import không được trống.", null);
             }
             var name = r.TypeName.Trim();
             var dc = !string.IsNullOrWhiteSpace(dealerScope)

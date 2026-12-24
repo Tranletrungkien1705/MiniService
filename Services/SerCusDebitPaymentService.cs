@@ -9,7 +9,7 @@ public interface ISerCusDebitPaymentService
     Task<SerApiResult<object>> GetByCusIdDLAsync(int cusId, string? dealerCode);
     Task<SerApiResult<object>> CreateDLAsync(SerDebitPaymentCreateDto? rq, string? scopedDealer, string actor);
     Task<SerApiResult<object>> UpdateDLAsync(SerDebitPaymentCreateDto? rq, string? scopedDealer, string actor);
-    Task<SerApiResult<object>> DeleteDLAsync(int paymentId, string? scopedDealer);
+    Task<SerApiResult<object>> DeleteDLAsync(int paymentId, string? scopedDealer, string? actor = null);
     Task<SerApiResult<object>> DeleteDebitDLAsync(int cusDebitId, string? scopedDealer);
     Task<SerApiResult<object>> PrintDLAsync(int paymentId, string? scopedDealer);
 }
@@ -148,8 +148,8 @@ public class SerCusDebitPaymentService(AppDbContext db) : ISerCusDebitPaymentSer
             "ErrCarSv.SerCusDebitPayment_CreateDL_PayPersonIDCardNo_IsMaxLength",
             actor);
 
-    public Task<SerApiResult<object>> DeleteDLAsync(int paymentId, string? scopedDealer)
-        => SerDebitPaymentCore.DeletePaymentAsync(db, paymentId, scopedDealer, "1");
+    public Task<SerApiResult<object>> DeleteDLAsync(int paymentId, string? scopedDealer, string? actor = null)
+        => SerDebitPaymentCore.DeletePaymentAsync(db, paymentId, scopedDealer, "1", actor);
 
     public Task<SerApiResult<object>> DeleteDebitDLAsync(int cusDebitId, string? scopedDealer)
         => SerDebitPaymentCore.DeleteDebitAsync(db, cusDebitId, scopedDealer, "1");

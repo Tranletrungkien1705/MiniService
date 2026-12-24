@@ -85,23 +85,90 @@ internal static class SerDebitPaymentCore
         d.LogLUBy
     };
 
-    internal static async Task<string> GeneratePaymentNoAsync(AppDbContext db, string dealerCode, DateTime payDate)
+    /// <summary>Phiếu thu PT-, phiếu chi trả nhà cung cấp PC-. Đọc cả phiếu đã hủy để không cấp lại số cũ.</summary>
+    internal static async Task<string> GeneratePaymentNoAsync(AppDbContext db, string dealerCode, DateTime payDate, string paymentType = "1")
     {
-        var prefix = $"PT-{dealerCode}-{payDate:yyMMdd}-";
-        var existing = await db.SerPayments.AsNoTracking()
+        var prefix = $"{(paymentType == "3" ? "PC" : "PT")}-{dealerCode}-{payDate:yyMMdd}-";
+        var existing = await db.SerPayments.IncludeCancelled(db).AsNoTracking()
             .Where(x => x.DealerCode == dealerCode && EF.Functions.Like(x.PaymentNo, prefix + "%", "\\"))
             .Select(x => x.PaymentNo)
             .ToListAsync();
         var maxSeq = 0;
         foreach (var no in existing)
         {
-            if (no.Length >= prefix.Length + 3 && int.TryParse(no.AsSpan(no.Length - 3), out var seq) && seq > maxSeq)
+            if (int.TryParse(no.AsSpan(prefix.Length), out var seq) && seq > maxSeq)
                 maxSeq = seq;
         }
         return $"{prefix}{maxSeq + 1:D3}";
     }
 
+    /// <summary>Phiếu đã hủy chỉ hiện khi cần dấu vết: vẫn giữ đúng tổ chức và đại lý.</summary>
+    internal static IQueryable<SerPayment> IncludeCancelled(this IQueryable<SerPayment> q, AppDbContext db)
+    {
+        var org = db.CurrentOrgId; var mine = db.ScopeDealer;
+        return q.IgnoreQueryFilters().Where(p => p.OrgId == org && (mine == null || p.DealerCode == mine));
+    }
+
+    /// <summary>Các khoản nợ của một bên (khách, hãng bảo hiểm hoặc nhà cung cấp) tại một đại lý.</summary>
+    private static IQueryable<SerCusDebit> PartyDebits(AppDbContext db, string dc, string type, int? cusId, string? insNo, int? supplierId)
+    {
+        var q = db.SerCusDebits.Where(d => d.DealerCode == dc && d.DebitType == type);
+        return type switch
+        {
+            "1" => q.Where(d => d.CusId == cusId),
+            "2" => q.Where(d => d.InsNo == insNo),
+            _ => q.Where(d => d.SupplierID == supplierId)
+        };
+    }
+
+    /// <summary>Khóa các khoản nợ rồi trả số còn phải thu/trả: tổng nợ - tổng phiếu, đúng công thức các màn công nợ đang hiện.</summary>
+    private static async Task<decimal> LockAndGetBalanceAsync(AppDbContext db, string dc, string type, int? cusId, string? insNo, int? supplierId, int? exceptPaymentId)
+    {
+        var debits = PartyDebits(db, dc, type, cusId, insNo, supplierId);
+        await debits.ExecuteUpdateAsync(s => s.SetProperty(d => d.LogLUBy, d => d.LogLUBy));
+        var pays = db.SerPayments.Where(p => p.DealerCode == dc && p.PaymentType == type && p.Id != (exceptPaymentId ?? 0));
+        pays = type switch
+        {
+            "1" => pays.Where(p => p.CusID == cusId),
+            "2" => pays.Where(p => p.InsNo == insNo),
+            _ => pays.Where(p => p.SupplierID == supplierId)
+        };
+        return (await debits.Select(d => d.DebitAmount).ToListAsync()).Sum() - (await pays.Select(p => p.PaymentAmount).ToListAsync()).Sum();
+    }
+
+    private static SerApiResult<object>? CheckAmountAndDate(decimal? amount, DateTime? payDate)
+    {
+        if (amount is { } a && a % 1 != 0)
+            return new(false, 400, "ErrCarSv.Ser_CusDebit_ReceptAmountNotNumber", "Số tiền thanh toán phải là số nguyên đồng.", null);
+        if (payDate is { } d && (d.Date > DateTime.Today || d.Date < DateTime.Today.AddYears(-1)))
+            return new(false, 400, "ErrCarSv.Ser_CusDebit_PayDateInvalid", "Ngày trả tiền phải trong vòng một năm gần đây và không ở tương lai.", null);
+        return null;
+    }
+
+    private static SerApiResult<object> OverBalance(decimal amount, decimal balance) => new(false, 400, "ErrCarSv.Ser_CusDebit_ReceptAmountOver",
+        balance <= 0 ? "Không còn khoản nợ nào để thanh toán." : $"Số tiền ({amount:N0}đ) lớn hơn số còn nợ ({balance:N0}đ).", null);
+
+    /// <summary>Lý do không được xóa một khoản nợ, null là xóa được. Gọi trong giao dịch.</summary>
+    internal static async Task<string?> WhyKeepDebitAsync(AppDbContext db, SerCusDebit debit)
+    {
+        await db.SerCusDebits.Where(d => d.Id == debit.Id).ExecuteUpdateAsync(s => s.SetProperty(d => d.LogLUBy, d => d.LogLUBy));
+        if (await db.SerPaymentDetails.AnyAsync(p => p.CusDebitID == debit.Id))
+            return "Khoản nợ đã có phiếu thanh toán, hãy hủy phiếu đó trước khi xóa nợ.";
+        if (debit.DebitType == "1" && debit.ROId is { } roId && await db.ROs.AnyAsync(r => r.Id == roId && (r.Status == ROStatus.Paid || r.Status == ROStatus.Finished)))
+            return "Lệnh sửa chữa đã quyết toán theo khoản nợ này nên không xóa được.";
+        return null;
+    }
+
     internal static async Task<SerApiResult<object>> CreatePaymentAsync(
+        AppDbContext db, SerDebitPaymentCreateDto? rq, string? scopedDealer, string paymentType, string maxNameErr, string maxCardErr, string actor)
+    {
+        for (var attempt = 1; ; attempt++)
+            try { return await CreatePaymentOnceAsync(db, rq, scopedDealer, paymentType, maxNameErr, maxCardErr, actor); }
+            // Hai bên nợ khác nhau thu cùng lúc có thể lấy trùng số phiếu: cấp số mới rồi ghi lại.
+            catch (DbUpdateException) when (attempt < 3) { }
+    }
+
+    private static async Task<SerApiResult<object>> CreatePaymentOnceAsync(
         AppDbContext db,
         SerDebitPaymentCreateDto? rq,
         string? scopedDealer,
@@ -119,6 +186,7 @@ internal static class SerDebitPaymentCore
             return new(false, 400, "ErrCarSv.Ser_CusDebit_ReceptAmountNotNumber", "Số tiền thanh toán phải lớn hơn 0.", null);
         if (rq.PayDate == null)
             return new(false, 400, "ErrCarSv.Ser_CusDebit_PayDateEmpty", "Ngày trả tiền chưa được nhập.", null);
+        if (CheckAmountAndDate(rq.PaymentAmount, rq.PayDate) is { } bad) return bad;
 
         var payPerson = rq.PayPersonName?.Trim();
         if (!string.IsNullOrEmpty(payPerson) && payPerson.Length > 100)
@@ -138,10 +206,12 @@ internal static class SerDebitPaymentCore
         if (paymentType == "3" && (supplierId == null || supplierId <= 0))
             return new(false, 400, "ErrCarSv.Ser_Inv_StockIn_Ser_CusDebit_Create_SupplierIDEmpty", "Mã nhà cung cấp chưa được nhập.", null);
 
-        await using var tx = await db.Database.BeginTransactionAsync();
+        await using var tx = await StockTx.BeginAsync(db);
         try
         {
-            var paymentNo = await GeneratePaymentNoAsync(db, dc, rq.PayDate.Value);
+            var balance = await LockAndGetBalanceAsync(db, dc, paymentType, cusId, insNo, supplierId, null);
+            if (rq.PaymentAmount.Value > balance) return OverBalance(rq.PaymentAmount.Value, balance);
+            var paymentNo = await GeneratePaymentNoAsync(db, dc, rq.PayDate.Value, paymentType);
             var payment = new SerPayment
             {
                 DealerCode = dc,
@@ -188,12 +258,7 @@ internal static class SerDebitPaymentCore
         int? excludePaymentId,
         string actor)
     {
-        var debitQuery = db.SerCusDebits.AsNoTracking()
-            .Where(d => d.DealerCode == dc && d.DebitType == paymentType);
-        if (paymentType == "1" && cusId.HasValue) debitQuery = debitQuery.Where(d => d.CusId == cusId.Value);
-        else if (paymentType == "2" && !string.IsNullOrWhiteSpace(insNo)) debitQuery = debitQuery.Where(d => d.InsNo == insNo);
-        else if (paymentType == "3" && supplierId.HasValue) debitQuery = debitQuery.Where(d => d.SupplierID == supplierId.Value);
-        else return [];
+        var debitQuery = PartyDebits(db, dc, paymentType, cusId, insNo, supplierId).AsNoTracking();
 
         var debits = await debitQuery.OrderBy(d => d.DebitDate).ThenBy(d => d.Id).AsNoTracking().ToListAsync();
         var debitIds = debits.Select(d => d.Id).ToList();
@@ -243,7 +308,7 @@ internal static class SerDebitPaymentCore
         if (string.IsNullOrWhiteSpace(dc))
             return new(false, 400, "ErrCarSv.Ser_CusDebit_DealerCodeEmpty", "Mã đại lý không được trống.", null);
         if (rq == null || rq.PaymentID == null || rq.PaymentID <= 0)
-            return new(false, 400, "ErrCarSv.Ser_Payment_NotFound", "Thiếu mã phiếu thanh toán (PaymentID).", null);
+            return new(false, 400, "ErrCarSv.Ser_Payment_NotFound", "Thiếu mã phiếu thanh toán.", null);
 
         var payPerson = rq.PayPersonName?.Trim();
         if (!string.IsNullOrEmpty(payPerson) && payPerson.Length > 100)
@@ -253,8 +318,9 @@ internal static class SerDebitPaymentCore
             return new(false, 400, maxCardErr, "CCCD/CMND không hợp lệ (tối đa 50 ký tự).", null);
         if (rq.PaymentAmount != null && rq.PaymentAmount.Value <= 0)
             return new(false, 400, "ErrCarSv.Ser_CusDebit_ReceptAmountNotNumber", "Số tiền thanh toán phải lớn hơn 0.", null);
+        if (CheckAmountAndDate(rq.PaymentAmount, rq.PayDate) is { } bad) return bad;
 
-        await using var tx = await db.Database.BeginTransactionAsync();
+        await using var tx = await StockTx.BeginAsync(db);
         try
         {
             // P1: filter DealerCode INSIDE FirstOrDefaultAsync
@@ -267,6 +333,7 @@ internal static class SerDebitPaymentCore
                 return new(false, 404, "ErrCarSv.Ser_Payment_NotFound", $"Không tìm thấy phiếu thanh toán {rq.PaymentID} thuộc đại lý {dc}.", null);
             }
 
+            var before = (entity.CusID, entity.InsNo, entity.SupplierID, entity.PaymentAmount);
             // Anti-wipe partial update
             if (rq.CusID != null && paymentType == "1") entity.CusID = rq.CusID;
             if (rq.InsNo != null && paymentType == "2") entity.InsNo = rq.InsNo.Trim().ToUpperInvariant();
@@ -279,8 +346,15 @@ internal static class SerDebitPaymentCore
             entity.LogLUDateTime = DateTime.Now;
             entity.LogLUBy = actor;
 
-            if (rq.PaymentAmount != null)
+            // Đổi số tiền hoặc đổi bên nợ đều phải phân bổ lại vào đúng khoản nợ.
+            if (before != (entity.CusID, entity.InsNo, entity.SupplierID, entity.PaymentAmount))
             {
+                var balance = await LockAndGetBalanceAsync(db, dc, paymentType, entity.CusID, entity.InsNo, entity.SupplierID, entity.Id);
+                if (entity.PaymentAmount > balance)
+                {
+                    db.ChangeTracker.Clear();
+                    return OverBalance(entity.PaymentAmount, balance);
+                }
                 if (entity.Details.Count > 0) db.SerPaymentDetails.RemoveRange(entity.Details);
                 var newDetails = await AllocateFifoDetailsAsync(db, dc, paymentType, entity.CusID, entity.InsNo, entity.SupplierID, entity.PaymentAmount, entity.Id, actor);
                 foreach (var d in newDetails) entity.Details.Add(d);
@@ -302,7 +376,8 @@ internal static class SerDebitPaymentCore
         AppDbContext db,
         int paymentId,
         string? scopedDealer,
-        string paymentType)
+        string paymentType,
+        string? actor = null)
     {
         var dc = NormalizeDealer(scopedDealer);
         if (string.IsNullOrWhiteSpace(dc))
@@ -310,7 +385,7 @@ internal static class SerDebitPaymentCore
         if (paymentId <= 0)
             return new(false, 400, "ErrCarSv.Ser_Payment_NotFound", "Mã phiếu thanh toán không hợp lệ.", null);
 
-        await using var tx = await db.Database.BeginTransactionAsync();
+        await using var tx = await StockTx.BeginAsync(db);
         try
         {
             // P1: filter DealerCode INSIDE FirstOrDefaultAsync
@@ -322,7 +397,9 @@ internal static class SerDebitPaymentCore
 
             if (entity.Details.Count > 0)
                 db.SerPaymentDetails.RemoveRange(entity.Details);
-            db.SerPayments.Remove(entity);
+            // Giữ phiếu làm dấu vết: chỉ nhả phần phân bổ và đánh dấu hủy, bộ lọc chung ẩn khỏi mọi màn và báo cáo.
+            entity.CancelledAt = DateTime.Now;
+            entity.CancelledBy = actor;
             await db.SaveChangesAsync();
             await tx.CommitAsync();
             return new(true, 200, "0", "OK", new { deletedPaymentId = paymentId, entity.PaymentNo });
@@ -347,7 +424,7 @@ internal static class SerDebitPaymentCore
         if (cusDebitId <= 0)
             return new(false, 400, "ErrCarSv.Ser_CusDebit_NotFound", "Mã công nợ không hợp lệ.", null);
 
-        await using var tx = await db.Database.BeginTransactionAsync();
+        await using var tx = await StockTx.BeginAsync(db);
         try
         {
             // P1: filter DealerCode INSIDE FirstOrDefaultAsync
@@ -359,11 +436,8 @@ internal static class SerDebitPaymentCore
                 return new(false, 404, "ErrCarSv.Ser_CusDebit_NotFound", $"Không tìm thấy thông tin nợ {cusDebitId} thuộc đại lý {dc}.", null);
             }
 
-            var linkedDetails = await db.SerPaymentDetails
-                .Where(pd => pd.DealerCode == dc && pd.CusDebitID == cusDebitId)
-                .ToListAsync();
-            if (linkedDetails.Count > 0)
-                db.SerPaymentDetails.RemoveRange(linkedDetails);
+            if (await WhyKeepDebitAsync(db, debit) is { } why)
+                return new(false, 400, "ErrCarSv.Ser_CusDebit_StatusNotMatched", why, null);
 
             db.SerCusDebits.Remove(debit);
             await db.SaveChangesAsync();

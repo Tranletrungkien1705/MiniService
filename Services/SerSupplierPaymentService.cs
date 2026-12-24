@@ -194,7 +194,7 @@ public class SerSupplierPaymentService(AppDbContext db) : ISerSupplierPaymentSer
     }
 
     private async Task<(SerApiResult<object>? err, List<SerSupplierPaymentDtl> built)> ValidateAndBuildDetailsAsync(
-        string paymentNo, List<SerSupplierPaymentDtlDto>? dtls, string actor, string? excludePaymentNo = null)
+        string paymentNo, string supplierId, List<SerSupplierPaymentDtlDto>? dtls, string actor, string? excludePaymentNo = null)
     {
         if (dtls == null || dtls.Count == 0)
             return (new(false, 400, "ErrCarSv.Ser_SupplierPayment_Save_Input_Ser_SupplierPaymentDtlTblNotFound", "Chi tiết phiếu xuất trả NCC không được trống.", null), []);
@@ -205,38 +205,45 @@ public class SerSupplierPaymentService(AppDbContext db) : ISerSupplierPaymentSer
         foreach (var d in dtls)
         {
             if (d.QtyPay <= 0)
-                return (new(false, 400, "ErrCarSv.Ser_SupplierPayment_Save", "Số lượng trả (QtyPay) phải > 0.", null), []);
+                return (new(false, 400, "ErrCarSv.Ser_SupplierPayment_Save", "Số lượng trả phải > 0.", null), []);
 
             var part = await db.Parts.AsNoTracking().FirstOrDefaultAsync(p => p.Id == d.PartID);
             if (part == null)
                 return (new(false, 400, "ErrCarSv.Ser_SupplierPayment_Save", $"Không tìm thấy phụ tùng PartID={d.PartID}.", null), []);
 
-            if (d.QtyPay > part.InStockQuantity)
+            if (d.Price is < 0 or > PartStock.MaxPrice || d.VAT is < 0 or > 100)
+                return (new(false, 400, "ErrCarSv.Ser_SupplierPayment_Save_InvalidPrice", $"Giá trả của {part.Code} phải từ 0 trở lên và VAT từ 0 đến 100.", null), []);
+
+            var stock = PartStock.Qty(part);
+            if (d.QtyPay > stock)
                 return (new(false, 400, "ErrCarSv.Ser_SupplierPayment_Save_Input_QtyInventoryNotEnough",
-                    $"Tồn kho phụ tùng {part.Code} ({part.InStockQuantity}) không đủ để trả {d.QtyPay}.", null), []);
+                    $"Tồn kho phụ tùng {part.Code} ({stock:0.##}) không đủ để trả {d.QtyPay}.", null), []);
 
             var stockIn = await db.SerInvStockIns.AsNoTracking().Include(s => s.Details)
                 .FirstOrDefaultAsync(s => s.Id == d.StockInID || (!string.IsNullOrEmpty(d.StockInNo) && s.StockInNo == d.StockInNo));
-            if (stockIn != null)
-            {
-                var siDtl = stockIn.Details.FirstOrDefault(x => x.PartID == d.PartID);
-                if (siDtl != null)
-                {
-                    var key = (stockIn.Id, d.PartID);
-                    var batchPrev = batchStockInQty.GetValueOrDefault(key, 0m);
-                    var alreadyPaid = (await db.SerSupplierPaymentDtls.AsNoTracking()
-                        .Where(x => x.StockInID == stockIn.Id && x.PartID == d.PartID && (excludePaymentNo == null || x.SupplierPaymentNo != excludePaymentNo))
-                        .Select(x => x.QtyPay)
-                        .ToListAsync()).Sum();
-                    if (alreadyPaid + batchPrev + d.QtyPay > siDtl.Quantity)
-                        return (new(false, 400, "ErrCarSv.Ser_SupplierPayment_Save_Input_QtyPayNotEnough",
-                            $"Tổng SL xuất trả ({alreadyPaid + batchPrev + d.QtyPay}) vượt quá SL phiếu nhập {stockIn.StockInNo} ({siDtl.Quantity}).", null), []);
-                    batchStockInQty[key] = batchPrev + d.QtyPay;
-                }
-            }
+            if (stockIn == null)
+                return (new(false, 400, "ErrCarSv.Ser_SupplierPayment_Save_StockInNotFound", $"Chọn phiếu nhập gốc của phụ tùng {part.Code} cần trả.", null), []);
+            if (stockIn.Status != SerInvStockInStatusCode.Finished)
+                return (new(false, 400, "ErrCarSv.Ser_SupplierPayment_Save_StockInNotFinished", $"Phiếu nhập {stockIn.StockInNo} chưa kết thúc nên chưa trả hàng được.", null), []);
+            if (stockIn.SupplierID != supplierId)
+                return (new(false, 400, "ErrCarSv.Ser_SupplierPayment_Save_SupplierNotMatched", $"Phiếu nhập {stockIn.StockInNo} không phải của nhà cung cấp này.", null), []);
+            var siDtl = stockIn.Details.FirstOrDefault(x => x.PartID == d.PartID);
+            if (siDtl == null)
+                return (new(false, 400, "ErrCarSv.Ser_SupplierPayment_Save_PartNotInStockIn", $"Phiếu nhập {stockIn.StockInNo} không có phụ tùng {part.Code}.", null), []);
 
-            var price = d.Price ?? (part.Cost > 0 ? part.Cost : part.Price);
-            var vat = d.VAT ?? part.VAT;
+            var key = (stockIn.Id, d.PartID);
+            var batchPrev = batchStockInQty.GetValueOrDefault(key, 0m);
+            var alreadyPaid = (await db.SerSupplierPaymentDtls.AsNoTracking()
+                .Where(x => x.StockInID == stockIn.Id && x.PartID == d.PartID && (excludePaymentNo == null || x.SupplierPaymentNo != excludePaymentNo))
+                .Select(x => x.QtyPay)
+                .ToListAsync()).Sum();
+            if (alreadyPaid + batchPrev + d.QtyPay > siDtl.Quantity)
+                return (new(false, 400, "ErrCarSv.Ser_SupplierPayment_Save_Input_QtyPayNotEnough",
+                    $"Tổng SL xuất trả ({alreadyPaid + batchPrev + d.QtyPay}) vượt quá SL phiếu nhập {stockIn.StockInNo} ({siDtl.Quantity}).", null), []);
+            batchStockInQty[key] = batchPrev + d.QtyPay;
+
+            var price = d.Price ?? siDtl.Price;
+            var vat = d.VAT ?? siDtl.VAT;
             var afterVat = Math.Round(d.QtyPay * price * (1 + vat / 100m), 2);
             built.Add(new SerSupplierPaymentDtl
             {
@@ -245,13 +252,13 @@ public class SerSupplierPaymentService(AppDbContext db) : ISerSupplierPaymentSer
                 PartCode = d.PartCode ?? part.Code,
                 VieName = d.VieName ?? part.Name,
                 Unit = d.Unit ?? part.Unit,
-                StockInID = stockIn?.Id ?? d.StockInID,
-                StockInNo = stockIn?.StockInNo ?? d.StockInNo ?? "",
+                StockInID = stockIn.Id,
+                StockInNo = stockIn.StockInNo,
                 QtyPay = d.QtyPay,
                 Price = price,
                 VAT = vat,
                 PriceAfterVAT = afterVat,
-                QtyInventory = part.InStockQuantity,
+                QtyInventory = stock,
                 LocationID = d.LocationID ?? part.LocationId,
                 LocationCode = d.LocationCode ?? part.LocationCode,
                 LocationName = d.LocationName,
@@ -263,10 +270,12 @@ public class SerSupplierPaymentService(AppDbContext db) : ISerSupplierPaymentSer
         return (null, built);
     }
 
-    public async Task<SerApiResult<object>> CreateDLAsync(SerSupplierPaymentRqDto? rq, string actor)
+    public Task<SerApiResult<object>> CreateDLAsync(SerSupplierPaymentRqDto? rq, string actor) => StockTx.RunAsync(db, () => CreateDLCoreAsync(rq, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> CreateDLCoreAsync(SerSupplierPaymentRqDto? rq, string actor)
     {
         if (rq?.Ser_SupplierPayment == null || string.IsNullOrWhiteSpace(rq.Ser_SupplierPayment.SupplierID))
-            return new(false, 400, "ErrCarSv.Ser_SupplierPayment_Save", "Thiếu thông tin nhà cung cấp (SupplierID).", null);
+            return new(false, 400, "ErrCarSv.Ser_SupplierPayment_Save", "Thiếu thông tin nhà cung cấp.", null);
 
         var h = rq.Ser_SupplierPayment;
         var sup = await db.SerMstSuppliers.AsNoTracking().FirstOrDefaultAsync(s => s.SupplierID == h.SupplierID.Trim());
@@ -278,7 +287,7 @@ public class SerSupplierPaymentService(AppDbContext db) : ISerSupplierPaymentSer
         if (await db.SerSupplierPayments.AnyAsync(x => x.SupplierPaymentNo == no))
             return new(false, 400, "ErrCarSv.Ser_SupplierPayment_CheckDB_SupplierPaymentExist", $"Số phiếu '{no}' đã tồn tại.", null);
 
-        var (err, built) = await ValidateAndBuildDetailsAsync(no, rq.Lst_Ser_SupplierPaymentDtl, actor);
+        var (err, built) = await ValidateAndBuildDetailsAsync(no, sup.SupplierID, rq.Lst_Ser_SupplierPaymentDtl, actor);
         if (err != null) return err;
 
         var now = DateTime.Now;
@@ -308,7 +317,9 @@ public class SerSupplierPaymentService(AppDbContext db) : ISerSupplierPaymentSer
         return await GetByNoAsync(entity.SupplierPaymentNo);
     }
 
-    public async Task<SerApiResult<object>> UpdateDLAsync(SerSupplierPaymentRqDto? rq, string actor)
+    public Task<SerApiResult<object>> UpdateDLAsync(SerSupplierPaymentRqDto? rq, string actor) => StockTx.RunAsync(db, () => UpdateDLCoreAsync(rq, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> UpdateDLCoreAsync(SerSupplierPaymentRqDto? rq, string actor)
     {
         if (rq?.Ser_SupplierPayment == null || string.IsNullOrWhiteSpace(rq.Ser_SupplierPayment.SupplierPaymentNo))
             return new(false, 400, "ErrCarSv.Ser_SupplierPayment_Save", "SupplierPaymentNo không được trống.", null);
@@ -349,7 +360,7 @@ public class SerSupplierPaymentService(AppDbContext db) : ISerSupplierPaymentSer
 
         if (rq.Lst_Ser_SupplierPaymentDtl != null)
         {
-            var (err, built) = await ValidateAndBuildDetailsAsync(no, rq.Lst_Ser_SupplierPaymentDtl, actor, no);
+            var (err, built) = await ValidateAndBuildDetailsAsync(no, entity.SupplierID, rq.Lst_Ser_SupplierPaymentDtl, actor, no);
             if (err != null) return err;
             db.SerSupplierPaymentDtls.RemoveRange(entity.Details);
             foreach (var d in built)
@@ -363,7 +374,9 @@ public class SerSupplierPaymentService(AppDbContext db) : ISerSupplierPaymentSer
         return await GetByNoAsync(entity.SupplierPaymentNo);
     }
 
-    public async Task<SerApiResult<object>> DeleteDLAsync(string supplierPaymentNo)
+    public Task<SerApiResult<object>> DeleteDLAsync(string supplierPaymentNo) => StockTx.RunAsync(db, () => DeleteDLCoreAsync(supplierPaymentNo), r => r.Ok);
+
+    private async Task<SerApiResult<object>> DeleteDLCoreAsync(string supplierPaymentNo)
     {
         if (string.IsNullOrWhiteSpace(supplierPaymentNo))
             return new(false, 400, "ErrCarSv.Ser_SupplierPayment_Save", "SupplierPaymentNo không được trống.", null);
@@ -382,12 +395,15 @@ public class SerSupplierPaymentService(AppDbContext db) : ISerSupplierPaymentSer
         return new(true, 200, "0", $"Đã xóa phiếu {no}.", new { supplierPaymentNo = no });
     }
 
-    public async Task<SerApiResult<object>> ApproveDLAsync(string supplierPaymentNo, string actor)
+    public Task<SerApiResult<object>> ApproveDLAsync(string supplierPaymentNo, string actor) => StockTx.RunAsync(db, () => ApproveDLCoreAsync(supplierPaymentNo, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> ApproveDLCoreAsync(string supplierPaymentNo, string actor)
     {
         if (string.IsNullOrWhiteSpace(supplierPaymentNo))
             return new(false, 400, "ErrCarSv.Ser_SupplierPayment_Appr", "SupplierPaymentNo không được trống.", null);
 
         var no = supplierPaymentNo.Trim();
+        await db.SerSupplierPayments.Where(x => x.SupplierPaymentNo == no).ExecuteUpdateAsync(s => s.SetProperty(x => x.LogLUBy, x => x.LogLUBy));
         var entity = await db.SerSupplierPayments.Include(x => x.Details).FirstOrDefaultAsync(x => x.SupplierPaymentNo == no);
         if (entity == null)
             return new(false, 404, "ErrCarSv.Ser_SupplierPayment_CheckDB_SupplierPaymentNotFound", $"Không tìm thấy phiếu '{no}'.", null);
@@ -395,19 +411,27 @@ public class SerSupplierPaymentService(AppDbContext db) : ISerSupplierPaymentSer
             return new(false, 400, "ErrCarSv.Ser_SupplierPayment_Save_InvalidSupplierPaymentStatus",
                 $"Phiếu '{no}' ở trạng thái '{entity.SupplierPaymentStatus}', chỉ được duyệt khi ở trạng thái 'P'.", null);
 
-        foreach (var d in entity.Details)
+        var cutTotal = 0m;
+        foreach (var d in entity.Details.OrderBy(d => d.PartID))
         {
             var part = await db.Parts.FirstOrDefaultAsync(p => p.Id == d.PartID);
-            if (part == null || part.InStockQuantity < d.QtyPay)
+            if (part == null || PartStock.Qty(part) < d.QtyPay)
                 return new(false, 400, "ErrCarSv.Ser_SupplierPayment_Save_Input_QtyInventoryNotEnough",
                     $"Tồn kho phụ tùng {d.PartCode} không đủ để duyệt xuất trả {d.QtyPay}.", null);
-            part.InStockQuantity -= d.QtyPay;
-            part.Quantity = Math.Max(0, part.Quantity - d.QtyPay);
-            part.CouldUseQuantity = Math.Max(0, part.CouldUseQuantity - d.QtyPay);
-            part.InventoryQuantity = Math.Max(0, part.InventoryQuantity - d.QtyPay);
-            part.OnHand = (int)Math.Max(0, part.InStockQuantity);
-            part.LogLUDateTime = DateTime.Now;
-            part.LogLUBy = actor;
+            PartStock.Move(db, part, -d.QtyPay, StockMoveKind.Return, no, actor, note: "Trả nhà cung cấp");
+
+            // Trả hàng thì bớt nợ của đúng phiếu nhập, không xuống dưới số đã trả tiền.
+            var debt = await db.SerCusDebits.FirstOrDefaultAsync(x => x.StockInID == d.StockInID && x.DebitType == "3");
+            if (debt != null)
+            {
+                var paid = (await db.SerPaymentDetails.AsNoTracking().Where(x => x.CusDebitID == debt.Id).Select(x => x.PaymentDetailAmount).ToListAsync()).Sum();
+                var cut = Math.Min(d.PriceAfterVAT, Math.Max(0m, debt.DebitAmount - paid));
+                debt.DebitAmount -= cut;
+                cutTotal += cut;
+                debt.Note = $"{debt.Note} [Trả hàng {no}: giảm nợ {cut:0.##}]".Trim();
+                debt.LogLUDateTime = DateTime.Now;
+                debt.LogLUBy = actor;
+            }
             d.SupplierPaymentDtlStatus = "A";
             d.LogLUDTime = DateTime.Now;
             d.LogLUBy = actor;
@@ -421,6 +445,17 @@ public class SerSupplierPaymentService(AppDbContext db) : ISerSupplierPaymentSer
         entity.PaymentBy ??= actor;
         entity.LogLUDTime = now;
         entity.LogLUBy = actor;
+
+        // Phần chưa trừ được vào phiếu nhập (chưa ghi nợ hoặc đã trả tiền): nhà cung cấp nợ lại, ghi một dòng nợ âm.
+        var supId = await db.SerMstSuppliers.Where(x => x.SupplierID == entity.SupplierID).Select(x => (int?)x.Id).FirstOrDefaultAsync();
+        var back = Math.Round(entity.Details.Sum(d => d.PriceAfterVAT) - cutTotal, 0, MidpointRounding.AwayFromZero);
+        if (back > 0)
+            db.SerCusDebits.Add(new SerCusDebit
+            {
+                DealerCode = entity.DealerCode, SupplierID = supId, SupplierIDCode = entity.SupplierID, DebitType = "3",
+                DebitAmount = -back, DebitDate = now, StockInNo = entity.SupplierPaymentNo,
+                Note = $"Trả hàng nhà cung cấp theo phiếu {entity.SupplierPaymentNo}", CreatedDate = now, CreatedBy = actor
+            });
 
         await db.SaveChangesAsync();
         return await GetByNoAsync(entity.SupplierPaymentNo);

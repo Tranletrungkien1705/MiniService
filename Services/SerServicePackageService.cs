@@ -285,6 +285,8 @@ public class SerServicePackageService(AppDbContext db) : ISerServicePackageServi
                 return (new(false, 400, "ErrCarSv.SerServicePackageCreate_Invalid_ROType", "Loại sửa chữa BDD chỉ áp dụng ExpenseType ROREPAIR hoặc ROLOCAL.", null), [], []);
             var factor = s.Factor ?? 1m;
             var price = s.Price ?? svc.Price;
+            if (price < 0 || factor < 0 || (s.VAT ?? svc.VAT) is < 0 or > 100)
+                return (new(false, 400, "ErrCarSv.SerServicePackageCreate_InvalidPrice", $"Đơn giá, hệ số của '{svc.SerName}' không được âm; VAT từ 0 đến 100.", null), [], []);
             svcList.Add(new SerServicePackageServiceItem
             {
                 SerID = svc.Id,
@@ -316,6 +318,8 @@ public class SerServicePackageService(AppDbContext db) : ISerServicePackageServi
             var factor = p.Factor ?? 1m;
             var qty = p.Quantity ?? 1m;
             var price = p.Price ?? part.Price;
+            if (price < 0 || factor < 0 || qty <= 0 || (p.VAT ?? part.VAT) is < 0 or > 100)
+                return (new(false, 400, "ErrCarSv.SerServicePackageCreate_InvalidPrice", $"Đơn giá, hệ số của '{part.Name}' không được âm, số lượng phải lớn hơn 0; VAT từ 0 đến 100.", null), [], []);
             partList.Add(new SerServicePackagePartItem
             {
                 PartID = part.Id,

@@ -16,7 +16,7 @@ namespace MiniService.Controllers;
 [Produces("application/json")]
 public class ApiV1Controller(IRoService svc, ICache cache, ITenantContext tenant, ILogger<ApiV1Controller> log, IIntegrationService integ) : ControllerBase
 {
-    private string DashCacheKey => $"svc:dash:{tenant.OrgId}";
+    private string DashCacheKey => $"svc:dash:{tenant.OrgId}{(tenant.DealerCode is { } d ? ":" + d : "")}";
 
     // ---- Dashboard ----
     /// <summary>Số liệu tổng quan (headcount RO, doanh thu tháng...). Có cache Redis 15s theo từng tenant.</summary>
@@ -54,6 +54,7 @@ public class ApiV1Controller(IRoService svc, ICache cache, ITenantContext tenant
     public async Task<IActionResult> CreateCustomer([FromBody] Customer c)
     {
         if (string.IsNullOrWhiteSpace(c.Name)) return BadRequest(new { error = "Cần tên khách hàng." });
+        (c.Id, c.Cars) = (0, []);   // không nhận khóa và bản ghi con từ thân yêu cầu; tổ chức, đại lý lấy theo phiên
         var id = await svc.CreateCustomerAsync(c);
         await cache.RemoveAsync(DashCacheKey);
         log.LogInformation("Tạo khách hàng {Name} (id={Id})", c.Name, id);
@@ -76,29 +77,35 @@ public class ApiV1Controller(IRoService svc, ICache cache, ITenantContext tenant
     {
         if (string.IsNullOrWhiteSpace(req.Plate)) return BadRequest(new { error = "Cần biển số." });
         if (req.CustomerId <= 0) return BadRequest(new { error = "Cần chủ xe (customerId)." });
-        var id = await svc.CreateCarAsync(new Car
+        int id;
+        try { id = await svc.CreateCarAsync(new Car
         {
             Plate = req.Plate.Trim(), Vin = req.Vin, Model = req.Model ?? "", Year = req.Year,
             EngineNo = req.EngineNo, Color = req.Color, CurrentKm = req.CurrentKm, CustomerId = req.CustomerId,
             ModelID = req.ModelID, TradeMarkCode = req.TradeMarkCode, TradeMarkName = req.TradeMarkName,
             DealerCode = req.DealerCode, FlagPlateNo = string.IsNullOrWhiteSpace(req.FlagPlateNo) ? "1" : req.FlagPlateNo
-        });
+        }); }
+        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
         return Ok(new { id });
     }
 
     // ---- Lệnh sửa chữa (RO) ----
     [HttpGet("ros")]
-    public async Task<IActionResult> ROs([FromQuery] ROStatus? status, [FromQuery] string? q)
+    public IActionResult ROs([FromQuery] ROStatus? status, [FromQuery] string? q)
     {
-        var ros = await svc.ROsAsync(status, q);
-        return Ok(ros.Select(r => new
+        return Ok(Rows());
+        async IAsyncEnumerable<object> Rows()
         {
-            r.Id, r.Code, r.DealerCode, plate = r.PlateNo ?? r.Car.Plate, model = r.ModelName ?? r.Car.Model,
-            customer = r.CusName ?? r.Customer.Name, status = (int)r.Status,
-            statusCode = SerRoStageCode.ToCode(r.Status), statusText = Ui.Status(r.Status).text,
-            total = r.Total, totalAfterVat = r.TotalAfterVat, r.InsuranceDeductible,
-            eInvoice = r.EInvoiceCode, createdAt = r.CreatedAt
-        }));
+            await foreach (var r in svc.ROsStream(status, q))
+                yield return new
+                {
+                    r.Id, r.Code, r.DealerCode, plate = r.PlateNo ?? r.Car.Plate, model = r.ModelName ?? r.Car.Model,
+                    customer = r.CusName ?? r.Customer.Name, status = (int)r.Status,
+                    statusCode = SerRoStageCode.ToCode(r.Status), statusText = Ui.Status(r.Status).text,
+                    total = r.Total, totalAfterVat = r.TotalAfterVat, r.InsuranceDeductible,
+                    eInvoice = r.EInvoiceCode, createdAt = r.CreatedAt
+                };
+        }
     }
 
     [HttpGet("ros/{id:int}")]
@@ -142,11 +149,16 @@ public class ApiV1Controller(IRoService svc, ICache cache, ITenantContext tenant
     [HttpPost("ros")]
     public async Task<IActionResult> CreateRO([FromBody] CreateRoReq req)
     {
-        var id = await svc.CreateROAsync(new RepairOrder
+        int id;
+        try
         {
-            CarId = req.CarId, Odometer = req.Odometer, IntakeNote = req.IntakeNote, Technician = req.Technician,
-            CustomerRequest = req.CustomerRequest, ServiceAdvisor = req.ServiceAdvisor, ExpectedDelivery = req.ExpectedDelivery
-        });
+            id = await svc.CreateROAsync(new RepairOrder
+            {
+                CarId = req.CarId, Odometer = req.Odometer, IntakeNote = req.IntakeNote, Technician = req.Technician,
+                CustomerRequest = req.CustomerRequest, ServiceAdvisor = req.ServiceAdvisor, ExpectedDelivery = req.ExpectedDelivery
+            });
+        }
+        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
         await cache.RemoveAsync(DashCacheKey);
         return Ok(new { id });
     }
@@ -162,14 +174,16 @@ public class ApiV1Controller(IRoService svc, ICache cache, ITenantContext tenant
     [HttpDelete("ros/{id:int}/lines/{lineId:int}")]
     public async Task<IActionResult> RemoveLine(int id, int lineId)
     {
+        if ((await svc.GetROAsync(id))?.Lines.Any(l => l.Id == lineId) != true) return NotFound(new { error = "Dòng này không thuộc lệnh sửa chữa đang mở." });
         try { await svc.RemoveLineAsync(lineId); return Ok(new { ok = true }); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
     [HttpPost("ros/{id:int}/transition")]
-    public async Task<IActionResult> Transition(int id, [FromBody] TransitionReq req)
+    public async Task<IActionResult> Transition(int id, [FromBody] TransitionReq req, [FromServices] ISerRoCanonicalService? roSvc = null)
     {
-        var (ok, msg) = await svc.TransitionAsync(id, req.To);
+        var r = roSvc == null ? null : await roSvc.MoveStatusAsync(id, req.To, null, User.Identity?.Name ?? "api");
+        var (ok, msg) = r == null ? await svc.TransitionAsync(id, req.To) : (r.Ok, r.Message ?? "");
         await cache.RemoveAsync(DashCacheKey);
         log.LogInformation("RO {Id} chuyển trạng thái → {To}: {Result}", id, req.To, ok ? "OK" : msg);
         return ok ? Ok(new { ok, msg }) : BadRequest(new { ok, msg });
@@ -177,9 +191,9 @@ public class ApiV1Controller(IRoService svc, ICache cache, ITenantContext tenant
 
     /// <summary>Xuất HĐĐT thủ công: đẩy hóa đơn sang MiniTVAN (tích hợp thuế).</summary>
     [HttpPost("ros/{id:int}/einvoice")]
-    public async Task<IActionResult> IssueEInvoice(int id)
+    public async Task<IActionResult> IssueEInvoice(int id, [FromQuery] bool confirmResend = false)
     {
-        var (ok, msg) = await svc.IssueEInvoiceAsync(id);
+        var (ok, msg) = confirmResend ? await svc.ReissueEInvoiceAsync(id) : await svc.IssueEInvoiceAsync(id);
         return ok ? Ok(new { ok, msg }) : BadRequest(new { ok, msg });
     }
 

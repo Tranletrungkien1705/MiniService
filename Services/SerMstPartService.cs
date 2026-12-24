@@ -167,6 +167,7 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
     {
         pageIndex = Math.Max(0, pageIndex);
         pageSize = pageSize <= 0 ? 10 : Math.Min(pageSize, 500);
+        await PartStock.ApplyDuePricesAsync(db);
 
         var q = db.Parts.AsNoTracking().AsQueryable();
 
@@ -270,7 +271,13 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
         return Ok(ProjectPart(p));
     }
 
-    public async Task<SerApiResult<object>> CreateAsync(SerMstPartDto dto, string actor, bool isCommonMode = false)
+    private static SerApiResult<object>? LimitErr(SerMstPartDto d)
+        => d.Price > PartStock.MaxPrice || d.Cost > PartStock.MaxPrice || d.Quantity > PartStock.MaxQty || d.MinQuantity > PartStock.MaxQty
+            ? Fail(400, "ErrCarSv.Ser_MST_Part_ValueOver", "Giá hoặc số lượng vượt giới hạn cho phép.") : null;
+
+    public Task<SerApiResult<object>> CreateAsync(SerMstPartDto dto, string actor, bool isCommonMode = false) => StockTx.RunAsync(db, () => CreateCoreAsync(dto, actor, isCommonMode), r => r.Ok);
+
+    private async Task<SerApiResult<object>> CreateCoreAsync(SerMstPartDto dto, string actor, bool isCommonMode = false)
     {
         if (dto == null) return Fail(400, "ErrCarSv.Ser_MST_Part_Create", "Dữ liệu phụ tùng rỗng.");
 
@@ -281,7 +288,7 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
         var partGroupId = dto.PartGroupID?.Trim() ?? "";
 
         if (string.IsNullOrWhiteSpace(partCode))
-            return Fail(400, "ErrCarSv.Ser_MST_Part_Create_InvalidPartCode", "Mã phụ tùng (PartCode) không được bỏ trống.");
+            return Fail(400, "ErrCarSv.Ser_MST_Part_Create_InvalidPartCode", "Mã phụ tùng không được bỏ trống.");
         if (!dto.Price.HasValue)
             return Fail(400, "ErrCarSv.Ser_MST_Part_Create_PriceNotEmpty", "Giá bán (Price) không được bỏ trống.");
         if (dto.Price.Value < 0)
@@ -295,17 +302,17 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
         if (dto.Cost.Value < 0)
             return Fail(400, "ErrCarSv.Ser_MST_Part_Create_CostNotInteger", "Giá nhập (Cost) phải >= 0.");
         if (!dto.MinQuantity.HasValue)
-            return Fail(400, "ErrCarSv.Ser_MST_Part_Create_MinQuantityNotEmpty", "Số lượng tối thiểu (MinQuantity) không được bỏ trống.");
+            return Fail(400, "ErrCarSv.Ser_MST_Part_Create_MinQuantityNotEmpty", "Số lượng tối thiểu không được bỏ trống.");
         if (dto.MinQuantity.Value < 0)
-            return Fail(400, "ErrCarSv.Ser_MST_Part_Create_MinQuantityNotNumeric", "Số lượng tối thiểu (MinQuantity) phải >= 0.");
+            return Fail(400, "ErrCarSv.Ser_MST_Part_Create_MinQuantityNotNumeric", "Số lượng tối thiểu phải >= 0.");
         if (string.IsNullOrWhiteSpace(vieName))
-            return Fail(400, "ErrCarSv.Ser_MST_Part_Create_VieNameNotEmpty", "Tên phụ tùng (VieName) không được bỏ trống.");
+            return Fail(400, "ErrCarSv.Ser_MST_Part_Create_VieNameNotEmpty", "Tên phụ tùng không được bỏ trống.");
         if (string.IsNullOrWhiteSpace(unit))
             return Fail(400, "ErrCarSv.Ser_MST_Part_Create_UnitNotEmpty", "Đơn vị tính (Unit) không được bỏ trống.");
         if (string.IsNullOrWhiteSpace(partTypeId))
-            return Fail(400, "ErrCarSv.Ser_MST_Part_Create_PartTypeIDNotEmpty", "Loại hàng (PartTypeID) không được bỏ trống.");
+            return Fail(400, "ErrCarSv.Ser_MST_Part_Create_PartTypeIDNotEmpty", "Loại hàng không được bỏ trống.");
         if (string.IsNullOrWhiteSpace(partGroupId))
-            return Fail(400, "ErrCarSv.Ser_MST_Part_Create_PartGroupIDNotEmpty", "Nhóm phụ tùng (PartGroupID) không được bỏ trống.");
+            return Fail(400, "ErrCarSv.Ser_MST_Part_Create_PartGroupIDNotEmpty", "Nhóm phụ tùng không được bỏ trống.");
 
         if (await db.Parts.AnyAsync(x => x.Code.ToUpper() == partCode))
             return Fail(400, "ErrCarSv.Ser_PartCode_Exist", $"Mã phụ tùng '{partCode}' đã tồn tại.");
@@ -318,6 +325,7 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
             return Fail(400, "ErrCarSv.Ser_MST_Part_Create_PartGroupIDNotExist", $"Nhóm phụ tùng (PartGroupID={partGroupId}) không tồn tại.");
 
         var qty = Math.Max(0m, dto.Quantity ?? 0m);
+        if (LimitErr(dto) is { } limitErr) return limitErr;
         var part = new Part
         {
             Code = partCode,
@@ -340,11 +348,6 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
             VAT = dto.VAT.Value,
             Price = dto.Price.Value,
             Cost = dto.Cost.Value,
-            Quantity = qty,
-            OnHand = (int)Math.Round(qty, MidpointRounding.AwayFromZero),
-            InStockQuantity = qty,
-            InventoryQuantity = qty,
-            CouldUseQuantity = qty,
             InShipmentQuantity = dto.InShipmentQuantity ?? 0m,
             MinQuantity = dto.MinQuantity.Value,
             MinStock = (int)Math.Round(dto.MinQuantity.Value, MidpointRounding.AwayFromZero),
@@ -368,19 +371,25 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
 
         db.Parts.Add(part);
         await db.SaveChangesAsync();
+        PartStock.SetTo(db, part, qty, null, actor, "Tồn đầu khi thêm phụ tùng");
+        await db.SaveChangesAsync();
         return Ok(ProjectPart(part), isCommonMode ? "Đã thêm phụ tùng (CommonDL)." : "Đã thêm phụ tùng.");
     }
 
-    public async Task<SerApiResult<object>> UpdateAsync(SerMstPartDto dto, string actor, bool isCommonMode = false)
+    public Task<SerApiResult<object>> UpdateAsync(SerMstPartDto dto, string actor, bool isCommonMode = false) => StockTx.RunAsync(db, () => UpdateCoreAsync(dto, actor, isCommonMode), r => r.Ok);
+
+    private async Task<SerApiResult<object>> UpdateCoreAsync(SerMstPartDto dto, string actor, bool isCommonMode = false)
     {
         if (dto == null || dto.PartID is null or <= 0)
-            return Fail(400, "ErrCarSv.Ser_MST_Part_Update_InvalidPartID", "Thiếu mã phụ tùng (PartID).");
+            return Fail(400, "ErrCarSv.Ser_MST_Part_Update_InvalidPartID", "Thiếu mã phụ tùng.");
 
         var part = await db.Parts.FirstOrDefaultAsync(x => x.Id == dto.PartID.Value);
         if (part == null)
             return Fail(404, "ErrCarSv.Ser_PartCode_NotFound", "Không tìm thấy phụ tùng.");
         if (part.IsActive != "1")
             return Fail(400, "ErrCarSv.Ser_Part_NotActive", $"Phụ tùng '{part.Code}' đang ngừng hoạt động (IsActive != '1') — không thể cập nhật.");
+
+        if (LimitErr(dto) is { } limitErr) return limitErr;
 
         // Validate các trường có truyền vào (partial-safe: null sẽ giữ nguyên cột cũ trong DB!)
         if (dto.PartCode != null)
@@ -434,11 +443,7 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
         {
             if (dto.Quantity.Value < 0)
                 return Fail(400, "ErrCarSv.Ser_MST_Part_Update_InvalidQuantity", "Số lượng tồn phải >= 0.");
-            part.Quantity = dto.Quantity.Value;
-            part.OnHand = (int)Math.Round(dto.Quantity.Value, MidpointRounding.AwayFromZero);
-            part.InStockQuantity = dto.Quantity.Value;
-            part.InventoryQuantity = dto.Quantity.Value;
-            part.CouldUseQuantity = dto.Quantity.Value;
+            if (dto.Quantity.Value != PartStock.Qty(part)) PartStock.SetTo(db, part, dto.Quantity.Value, null, actor, "Sửa tồn trên danh mục phụ tùng");
         }
         if (!string.IsNullOrWhiteSpace(dto.PartTypeID))
         {
@@ -472,7 +477,7 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
         if (dto.CusDebt != null) part.CusDebt = dto.CusDebt.Trim();
         if (!string.IsNullOrWhiteSpace(dto.FlagInTST)) part.FlagInTST = dto.FlagInTST.Trim();
         if (dto.Factor.HasValue && dto.Factor.Value > 0) part.Factor = dto.Factor.Value;
-        if (dto.InShipmentQuantity.HasValue) part.InShipmentQuantity = dto.InShipmentQuantity.Value;
+        if (dto.InShipmentQuantity is >= 0) part.InShipmentQuantity = dto.InShipmentQuantity.Value;
         if (dto.PartPriceID != null) part.PartPriceID = dto.PartPriceID.Trim();
         if (dto.PriceEffect.HasValue) part.PriceEffect = dto.PriceEffect.Value;
         if (dto.PriceEffectTmp.HasValue) part.PriceEffectTmp = dto.PriceEffectTmp.Value;
@@ -508,7 +513,9 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
             active == "1" ? "Đã kích hoạt phụ tùng." : "Đã khóa phụ tùng.");
     }
 
-    public async Task<SerApiResult<object>> DeleteAsync(int partId)
+    public Task<SerApiResult<object>> DeleteAsync(int partId) => StockTx.RunAsync(db, () => DeleteCoreAsync(partId), r => r.Ok);
+
+    private async Task<SerApiResult<object>> DeleteCoreAsync(int partId)
     {
         if (partId <= 0)
             return Fail(400, "ErrCarSv.Ser_MST_Part_Delete_InvalidPartID", "Thiếu PartID.");
@@ -521,11 +528,19 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
         if (part.FlagInTST == "1")
             return Fail(400, "Ser_Mst_Part_PartCode_Is_FlagInTST", "Không cho phép xóa phụ tùng chính hãng TST (FlagInTST=1).");
 
+        if (PartStock.Qty(part) > 0)
+            return Fail(400, "ErrCarSv.Ser_Part_NotDelete", $"Phụ tùng {part.Code} còn tồn {PartStock.Qty(part):0.##} {part.Unit}, không xóa được. Hãy xuất hết hoặc khóa phụ tùng.");
+
         // Guard khóa ngoại: Không cho xóa nếu đã phát sinh giao dịch báo giá / xuất kho / RO
         var inUse = await db.SerInvQuotePartItems.AnyAsync(x => x.PartId == partId)
             || await db.SerInvStockOutDetails.AnyAsync(x => x.PartId == partId)
             || await db.StockOuts.AnyAsync(x => x.PartId == partId)
-            || await db.Lines.AnyAsync(x => x.PartId == partId);
+            || await db.Lines.AnyAsync(x => x.PartId == partId)
+            || await db.SerInvStockInDetails.AnyAsync(x => x.PartID == partId)
+            || await db.SerInvStockOutOrderDetails.AnyAsync(x => x.PartID == partId)
+            || await db.SerInvStockAdjDetails.AnyAsync(x => x.PartID == partId)
+            || await db.SerOrderPartDtls.AnyAsync(x => x.PartId == partId)
+            || await db.SerSupplierPaymentDtls.AnyAsync(x => x.PartID == partId);
         if (inUse)
             return Fail(400, "ErrCarSv.Ser_Part_NotDelete", "Phụ tùng đã phát sinh giao dịch báo giá/xuất kho/RO — không thể xóa.");
 
@@ -562,19 +577,21 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
         _ => "PartCode,VieName,EngName,PartGroupID,PartTypeID,Unit,Cost,Price,VAT,Quantity,MinQuantity,Location,Model,FreqUsed,FlagInTST\r\nPT901,\"Lọc điều hòa\",\"Cabin Filter\",PG01,PT01,\"cái\",180000,260000,10,20,5,K1-D01,\"Accent 2024\",1,0\r\n"
     };
 
-    public async Task<SerApiResult<object>> ImportAsync(List<SerMstPartImportRowDto> rows, string mode, string? partGroupId, string actor)
+    public Task<SerApiResult<object>> ImportAsync(List<SerMstPartImportRowDto> rows, string mode, string? partGroupId, string actor) => StockTx.RunAsync(db, () => ImportCoreAsync(rows, mode, partGroupId, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> ImportCoreAsync(List<SerMstPartImportRowDto> rows, string mode, string? partGroupId, string actor)
     {
         if (rows == null || rows.Count == 0)
             return Fail(400, "ErridNCarService.SerMSTPart_Import_InvalidExcelFileEmpty", "Danh sách import rỗng.");
 
         mode = (mode ?? "MASTER").Trim().ToUpperInvariant();
         if (mode is "ORDER_PART" or "ORDER_PART_TST" && string.IsNullOrWhiteSpace(partGroupId))
-            return Fail(400, "ErridNCarService.SerMSTPart_ImportForSerOrderPartDL_PartGroupIDNullOrEmpty", "Bắt buộc chọn Nhóm phụ tùng (PartGroupID).");
+            return Fail(400, "ErridNCarService.SerMSTPart_ImportForSerOrderPartDL_PartGroupIDNullOrEmpty", "Bắt buộc chọn Nhóm phụ tùng.");
 
         var seenCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var errors = new List<object>();
         var validatedItems = new List<object>();
-        int created = 0, updated = 0;
+        int created = 0, updated = 0, stockSkipped = 0;
 
         for (int i = 0; i < rows.Count; i++)
         {
@@ -600,11 +617,8 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
 
                 var p = await db.Parts.FirstOrDefaultAsync(x => x.Code == code);
                 if (p == null) { errors.Add(new { rowNo, partCode = code, errorCode = "SerMSTPart_Import_PartNotFound", message = $"Không tìm thấy phụ tùng '{code}'." }); continue; }
-                p.Quantity = r.Quantity.Value;
-                p.OnHand = (int)Math.Round(r.Quantity.Value, MidpointRounding.AwayFromZero);
-                p.InStockQuantity = r.Quantity.Value;
-                p.InventoryQuantity = r.Quantity.Value;
-                p.CouldUseQuantity = r.Quantity.Value;
+                if (r.Quantity.Value > PartStock.MaxQty) { errors.Add(new { rowNo, partCode = code, errorCode = "SerMSTPart_ImportForSerInvStockAdjDL_InvalidQuantity", message = "Quantity vượt giới hạn." }); continue; }
+                PartStock.SetTo(db, p, r.Quantity.Value, "NHAP-FILE", actor, "Kiểm kê từ file");
                 p.BalanceLocationCode = r.BalanceLocationCode.Trim();
                 p.LogLUDateTime = DateTime.Now;
                 p.LogLUBy = actor;
@@ -650,24 +664,27 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
                 { errors.Add(new { rowNo, partCode = code, errorCode = "ErrCarSv.Ser_Mst_Part_Import_PriceNotEmty", message = "Đơn giá phụ tùng không hợp lệ." }); continue; }
 
                 var existing = await db.Parts.FirstOrDefaultAsync(x => x.Code == code);
+                var isNew = existing == null;
+                if (!isNew && r.Quantity.HasValue && r.Quantity.Value != PartStock.Qty(existing!)) stockSkipped++;
                 var dto = new SerMstPartDto
                 {
                     PartID = existing?.Id,
                     PartCode = code,
                     VieName = r.VieName,
                     EngName = r.EngName,
-                    Unit = string.IsNullOrWhiteSpace(r.Unit) ? "cái" : r.Unit,
-                    PartGroupID = string.IsNullOrWhiteSpace(r.PartGroupID) ? "PG01" : r.PartGroupID,
-                    PartTypeID = string.IsNullOrWhiteSpace(r.PartTypeID) ? "PT01" : r.PartTypeID,
+                    // Mã đã có: cột thiếu trong file thì giữ nguyên, tồn kho chỉ đổi qua phiếu hoặc file kiểm kê.
+                    Unit = !string.IsNullOrWhiteSpace(r.Unit) ? r.Unit : isNew ? "cái" : null,
+                    PartGroupID = !string.IsNullOrWhiteSpace(r.PartGroupID) ? r.PartGroupID : isNew ? "PG01" : null,
+                    PartTypeID = !string.IsNullOrWhiteSpace(r.PartTypeID) ? r.PartTypeID : isNew ? "PT01" : null,
                     Price = r.Price,
-                    Cost = r.Cost ?? 0m,
-                    VAT = r.VAT ?? 10m,
-                    Quantity = r.Quantity ?? 0m,
-                    MinQuantity = r.MinQuantity ?? 5m,
+                    Cost = r.Cost ?? (isNew ? 0m : null),
+                    VAT = r.VAT ?? (isNew ? 10m : null),
+                    Quantity = isNew ? r.Quantity ?? 0m : null,
+                    MinQuantity = r.MinQuantity ?? (isNew ? 5m : null),
                     Location = r.Location,
                     Model = r.Model,
-                    FreqUsed = r.FreqUsed ?? "0",
-                    FlagInTST = r.FlagInTST ?? "0",
+                    FreqUsed = r.FreqUsed ?? (isNew ? "0" : null),
+                    FlagInTST = r.FlagInTST ?? (isNew ? "0" : null),
                     Note = r.Note
                 };
                 var res = existing == null
@@ -685,7 +702,7 @@ public class SerMstPartService(AppDbContext db) : ISerMstPartService
 
         if (mode == "STOCK_ADJ" && updated > 0) await db.SaveChangesAsync();
         return Ok(new { mode, total = rows.Count, created, updated, validCount = validatedItems.Count, errorCount = errors.Count, items = validatedItems, errors },
-            $"Import {mode}: thành công {validatedItems.Count}/{rows.Count}, lỗi {errors.Count}.");
+            $"Import {mode}: thành công {validatedItems.Count}/{rows.Count}, lỗi {errors.Count}." + (stockSkipped > 0 ? $" {stockSkipped} mã đã có giữ nguyên tồn kho; dùng file kiểm kê để đổi tồn." : ""));
     }
 
     public async Task<object> GetMetaAsync()

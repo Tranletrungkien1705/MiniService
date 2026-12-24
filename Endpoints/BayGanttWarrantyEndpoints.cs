@@ -6,6 +6,8 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using MiniService.Data;
+using MiniService.Models;
+using MiniService.Services;
 using Serilog;
 using VinaCore.Core.Data;
 
@@ -38,13 +40,14 @@ public static class BayGanttWarrantyEndpoints
             .WithTags("Bay Gantt FRT & OEM Warranty")
             .RequireAuthorization();
 
-        group.MapGet("/summary", async (AppDbContext db, CancellationToken ct) =>
+        group.MapGet("/summary", async (HttpContext http, AppDbContext db, CancellationToken ct) =>
         {
-            var conn = await EnsureReadyAsync(db, ct);
-            var jobs = await QueryBayJobsInternalAsync(conn, null, null, null, ct);
-            var claims = await QueryWarrantyClaimsInternalAsync(conn, null, null, null, ct);
+            var (conn, scope) = await EnsureReadyAsync(http, db, ct);
+            var jobs = await QueryBayJobsInternalAsync(conn, scope, null, null, null, ct);
+            var claims = await QueryWarrantyClaimsInternalAsync(conn, scope, null, null, null, ct);
 
-            var totalSlotCapacity = WorkshopBays.Length * TotalShiftHoursPerBay;
+            var bayList = await LoadBaysAsync(db, scope, ct);
+            var totalSlotCapacity = bayList.Count * TotalShiftHoursPerBay;
             var occupiedSlots = jobs.Sum(j => Math.Max(0, j.DurationSlots));
             var bayCapacityPct = totalSlotCapacity == 0
                 ? 0.0
@@ -84,11 +87,12 @@ public static class BayGanttWarrantyEndpoints
             return Results.Ok(new
             {
                 ok = true,
+                canDecideClaims = scope.Dealer is null,
                 bayCapacityPct,
                 occupiedSlots,
                 totalSlotCapacity,
                 activeBays,
-                totalBays = WorkshopBays.Length,
+                totalBays = bayList.Count,
                 totalBayJobs = jobs.Count,
                 scheduledJobs = jobs.Count(j => string.Equals(j.Status, "Scheduled", StringComparison.OrdinalIgnoreCase)),
                 clockedInJobs = jobs.Count(j => string.Equals(j.Status, "ClockedIn", StringComparison.OrdinalIgnoreCase)),
@@ -115,12 +119,13 @@ public static class BayGanttWarrantyEndpoints
             string? q,
             string? bayCode,
             string? status,
+            HttpContext http,
             AppDbContext db,
             CancellationToken ct) =>
         {
-            var conn = await EnsureReadyAsync(db, ct);
-            var items = await QueryBayJobsInternalAsync(conn, q, bayCode, status, ct);
-            var bays = WorkshopBays.Select(b => new { bayCode = b.Code, bayName = b.Name }).ToList();
+            var (conn, scope) = await EnsureReadyAsync(http, db, ct);
+            var items = await QueryBayJobsInternalAsync(conn, scope, q, bayCode, status, ct);
+            var bays = (await LoadBaysAsync(db, scope, ct)).Select(b => new { bayCode = b.Code, bayName = b.Name }).ToList();
             return Results.Ok(new { ok = true, items, total = items.Count, bays });
         });
 
@@ -152,9 +157,9 @@ public static class BayGanttWarrantyEndpoints
                 });
             }
 
-            var conn = await EnsureReadyAsync(db, ct);
+            var (conn, scope) = await EnsureReadyAsync(http, db, ct);
             var isPg = IsPostgres(db, conn);
-            var existing = await GetBayJobByIdAsync(conn, id, ct);
+            var existing = await GetBayJobByIdAsync(conn, scope, id, ct);
             if (existing is null)
                 return Results.NotFound(new { ok = false, error = $"Không tìm thấy phiếu công việc khoang #{id}." });
 
@@ -162,8 +167,23 @@ public static class BayGanttWarrantyEndpoints
             var actor = ResolveActor(http);
             var role = ResolveActorRole(http);
 
+            if (existing.Status == "Completed")
+                return Results.BadRequest(new { ok = false, errorCode = "JOB_COMPLETED", error = "Công việc đã hoàn thành, không bấm giờ lại được." });
+            // Đang chạy mới dừng được, đang chạy thì không vào khoang lần nữa.
+            var running = existing.Status == "ClockedIn";
+            if (action == "clock_in" ? running : action == "pause" ? !running : existing.Status is not ("ClockedIn" or "Paused"))
+                return Results.Conflict(new { ok = false, errorCode = "INVALID_BAY_TRANSITION", error = $"Việc {existing.JobCode} đang ở trạng thái {BayStatusVi(existing.Status)}, không thực hiện được thao tác này." });
+            if (req.ActualHours is < 0 or > 200 || req.DeltaHours is < 0 or > 200)
+                return Results.BadRequest(new { ok = false, errorCode = "INVALID_HOURS", error = "Giờ công phải từ 0 đến 200." });
+            if (running && req.ActualHours is not > 0 && RunningHours(existing) is null)
+                return Results.BadRequest(new { ok = false, errorCode = "HOURS_REQUIRED", error = "Việc này đã bấm giờ quá 24 tiếng, có thể quên bấm dừng. Nhập số giờ thực tế." });
+
+            if (scope.Live && !await StampAssignmentAsync(db, existing.JobCode, action, actor, ct))
+                return Results.NotFound(new { ok = false, error = "Phiếu phân công của công việc này không còn." });
+
             string nextStatus;
             string actionLabel;
+            // ActualHours trả ra đã gồm lượt đang chạy, tính từ lúc bấm vào khoang.
             double nextActualHours = existing.ActualHours;
             string? nextClockedIn = existing.ClockedInAtUtc;
             string? nextCompleted = existing.CompletedAtUtc;
@@ -173,14 +193,12 @@ public static class BayGanttWarrantyEndpoints
                 case "clock_in":
                     nextStatus = "ClockedIn";
                     actionLabel = "Bấm giờ Vào khoang (FRT Clock-In)";
-                    nextClockedIn ??= nowUtc;
+                    nextClockedIn = nowUtc;   // mốc của lượt này; giờ các lượt trước đã cộng trong ActualHours
                     nextCompleted = null;
                     if (req.ActualHours is > 0)
                         nextActualHours = Math.Round(req.ActualHours.Value, 2);
                     else if (req.DeltaHours is > 0)
                         nextActualHours = Math.Round(existing.ActualHours + req.DeltaHours.Value, 2);
-                    else if (nextActualHours <= 0)
-                        nextActualHours = 0.25;
                     break;
 
                 case "pause":
@@ -190,8 +208,6 @@ public static class BayGanttWarrantyEndpoints
                         nextActualHours = Math.Round(req.ActualHours.Value, 2);
                     else if (req.DeltaHours is > 0)
                         nextActualHours = Math.Round(existing.ActualHours + req.DeltaHours.Value, 2);
-                    else
-                        nextActualHours = Math.Round(Math.Max(0.25, existing.ActualHours + 0.25), 2);
                     break;
 
                 default: // complete
@@ -203,8 +219,6 @@ public static class BayGanttWarrantyEndpoints
                         nextActualHours = Math.Round(req.ActualHours.Value, 2);
                     else if (req.DeltaHours is > 0)
                         nextActualHours = Math.Round(existing.ActualHours + req.DeltaHours.Value, 2);
-                    else if (existing.ActualHours <= 0)
-                        nextActualHours = Math.Round(Math.Max(0.5, existing.FrtHours), 2);
                     break;
             }
 
@@ -256,6 +270,7 @@ public static class BayGanttWarrantyEndpoints
                 await cmd.ExecuteNonQueryAsync(ct);
             }
 
+            if (action == "clock_in") nextEfficiency = 0;
             var diffNote = string.IsNullOrWhiteSpace(req.Notes)
                 ? $"{existing.BayCode} ({existing.RoCode}) · FRT {existing.FrtHours:0.##}h / Thực tế {nextActualHours:0.##}h = {nextEfficiency:0.#}%"
                 : req.Notes.Trim();
@@ -264,7 +279,7 @@ public static class BayGanttWarrantyEndpoints
                 conn, isPg, "BayJob", id, existing.JobCode,
                 actionLabel, actor, role, nowUtc, diffNote, beforeSnapshot, afterSnapshot, ct);
 
-            var updated = await GetBayJobByIdAsync(conn, id, ct);
+            var updated = await GetBayJobByIdAsync(conn, scope, id, ct);
             return Results.Ok(new
             {
                 ok = true,
@@ -278,12 +293,13 @@ public static class BayGanttWarrantyEndpoints
             string? q,
             string? oemStatus,
             bool? missingReturnPart,
+            HttpContext http,
             AppDbContext db,
             CancellationToken ct) =>
         {
-            var conn = await EnsureReadyAsync(db, ct);
-            var items = await QueryWarrantyClaimsInternalAsync(conn, q, oemStatus, missingReturnPart, ct);
-            return Results.Ok(new { ok = true, items, total = items.Count });
+            var (conn, scope) = await EnsureReadyAsync(http, db, ct);
+            var items = await QueryWarrantyClaimsInternalAsync(conn, scope, q, oemStatus, missingReturnPart, ct);
+            return Results.Ok(new { ok = true, items, total = items.Count, canDecide = scope.Dealer is null });
         });
 
         group.MapPost("/warranty-claims", async (
@@ -305,13 +321,47 @@ public static class BayGanttWarrantyEndpoints
                 });
             }
 
-            var conn = await EnsureReadyAsync(db, ct);
+            if (req.LaborFrtClaimedVnd < 0 || req.PartsClaimedVnd < 0 || req.LaborFrtHours is < 0 or > 200)
+                return Results.BadRequest(new { ok = false, errorCode = "INVALID_AMOUNT", error = "Tiền công, tiền phụ tùng và giờ công không được âm." });
+            var laborVnd = Math.Round(req.LaborFrtClaimedVnd, 0, MidpointRounding.AwayFromZero);
+            var partsVnd = Math.Round(req.PartsClaimedVnd, 0, MidpointRounding.AwayFromZero);
+            if (laborVnd + partsVnd <= 0)
+                return Results.BadRequest(new { ok = false, errorCode = "INVALID_AMOUNT", error = "Nhập số tiền đề nghị bồi hoàn lớn hơn 0." });
+
+            var (ro, roError) = await SvcScope.FindRoAsync(db, req.RoCode, req.Vin, ct);
+            if (ro is null) return Results.BadRequest(new { ok = false, errorCode = "INVALID_RO", error = roError });
+
+            var (conn, scope) = await EnsureReadyAsync(http, db, ct);
             var isPg = IsPostgres(db, conn);
+
+            // Khóa lệnh từ lúc tính phần còn lại tới lúc ghi: hai người lập cùng lúc không đòi vượt phần bảo hành.
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            await RoService.LockRoAsync(db, ro.Id);
+
+            // Chỉ đòi phần bảo hành ghi trên lệnh, trừ phần đã đòi ở các yêu cầu khác của cùng lệnh.
+            var others = (await QueryWarrantyClaimsInternalAsync(conn, scope with { Dealer = null }, ro.Code, null, null, ct))
+                .Where(c => c.RoCode.Equals(ro.Code, StringComparison.OrdinalIgnoreCase)).ToList();
+            var dup = others.FirstOrDefault(c => c.DefectCode.Equals(req.DefectCode.Trim(), StringComparison.OrdinalIgnoreCase)
+                && c.FailedPartCode.Equals((req.FailedPartCode ?? "").Trim(), StringComparison.OrdinalIgnoreCase)
+                && c.FailedPartSerial.Equals((req.FailedPartSerial ?? "").Trim(), StringComparison.OrdinalIgnoreCase));
+            if (dup is not null)
+                return Results.Conflict(new { ok = false, errorCode = "DUPLICATE_CLAIM", error = $"Lệnh {ro.Code} đã có yêu cầu {dup.ClaimCode} cho cùng mã lỗi và phụ tùng." });
+            decimal Warranty(LineType type) => ro.Lines.Where(l => l.Type == type && string.Equals(l.ExpenseType, "ROWARRANTY", StringComparison.OrdinalIgnoreCase)).Sum(l => l.AfterVatAmount);
+            foreach (var (label, asked, limit) in new[]
+            {
+                ("tiền công", laborVnd, Warranty(LineType.Labor) - others.Sum(c => c.LaborFrtClaimedVnd)),
+                ("tiền phụ tùng", partsVnd, Warranty(LineType.Part) - others.Sum(c => c.PartsClaimedVnd))
+            })
+                if (asked > Math.Round(Math.Max(0, limit), 0, MidpointRounding.AwayFromZero))
+                    return Results.BadRequest(new { ok = false, errorCode = "CLAIM_OVER_RO", error = $"Đề nghị {label} {asked:N0} đ vượt phần bảo hành còn lại trên lệnh {ro.Code} ({Math.Max(0, limit):N0} đ)." });
+
             var nowUtc = DateTime.UtcNow.ToString("O");
             var actor = ResolveActor(http);
             var role = ResolveActorRole(http);
 
             string claimCode;
+            var autoCode = string.IsNullOrWhiteSpace(req.ClaimCode);
+            var codePrefix = $"WC-{DateTime.UtcNow.AddHours(7):yyyy}-";
             if (!string.IsNullOrWhiteSpace(req.ClaimCode))
             {
                 claimCode = req.ClaimCode.Trim().ToUpperInvariant();
@@ -331,18 +381,10 @@ public static class BayGanttWarrantyEndpoints
             else
             {
                 await using var cnt = conn.CreateCommand();
-                cnt.CommandText = "SELECT COUNT(1) FROM SvcWarrantyClaims";
-                var nextSeq = Convert.ToInt32(await cnt.ExecuteScalarAsync(ct)) + 1;
-                claimCode = $"WC-2026-{nextSeq:D3}";
-                while (await ClaimCodeExistsAsync(conn, claimCode, ct))
-                {
-                    nextSeq++;
-                    claimCode = $"WC-2026-{nextSeq:D3}";
-                }
+                cnt.CommandText = $"SELECT COUNT(1) FROM SvcWarrantyClaims WHERE ClaimCode LIKE '{codePrefix}%'";
+                claimCode = await NextClaimCodeAsync(conn, codePrefix, Convert.ToInt32(await cnt.ExecuteScalarAsync(ct)) + 1, ct);
             }
 
-            var laborVnd = Math.Max(0m, req.LaborFrtClaimedVnd);
-            var partsVnd = Math.Max(0m, req.PartsClaimedVnd);
             var totalVnd = laborVnd + partsVnd;
             var returned = req.FailedPartReturned;
             var returnedAt = returned ? nowUtc : null;
@@ -357,14 +399,14 @@ public static class BayGanttWarrantyEndpoints
                          LaborFrtHours, LaborFrtClaimedVnd, PartsClaimedVnd, TotalClaimedVnd,
                          FailedPartReturned, PartReturnedAtUtc, PartReturnTrackingNo,
                          OemStatus, ApprovedAmountVnd, OemDecisionNote, WaiverReason,
-                         SubmittedAtUtc, DecidedAtUtc, UpdatedAtUtc)
+                         SubmittedAtUtc, DecidedAtUtc, UpdatedAtUtc, OrgId, DealerCode)
                         VALUES
                         (@code, @ro, @plate, @vin, @model, @cus,
                          @defCode, @defDesc, @partCode, @partName, @partSerial,
                          @laborHrs, @laborVnd, @partsVnd, @totalVnd,
                          @returned, @returnedAt, @tracking,
                          'Draft', 0, '', '',
-                         NULL, NULL, @updatedAt)
+                         NULL, NULL, @updatedAt, @org, @dealer)
                         RETURNING Id;"
                     : @"INSERT INTO SvcWarrantyClaims
                         (ClaimCode, RoCode, PlateNo, Vin, ModelName, CustomerName,
@@ -372,28 +414,30 @@ public static class BayGanttWarrantyEndpoints
                          LaborFrtHours, LaborFrtClaimedVnd, PartsClaimedVnd, TotalClaimedVnd,
                          FailedPartReturned, PartReturnedAtUtc, PartReturnTrackingNo,
                          OemStatus, ApprovedAmountVnd, OemDecisionNote, WaiverReason,
-                         SubmittedAtUtc, DecidedAtUtc, UpdatedAtUtc)
+                         SubmittedAtUtc, DecidedAtUtc, UpdatedAtUtc, OrgId, DealerCode)
                         VALUES
                         (@code, @ro, @plate, @vin, @model, @cus,
                          @defCode, @defDesc, @partCode, @partName, @partSerial,
                          @laborHrs, @laborVnd, @partsVnd, @totalVnd,
                          @returned, @returnedAt, @tracking,
                          'Draft', 0, '', '',
-                         NULL, NULL, @updatedAt);
+                         NULL, NULL, @updatedAt, @org, @dealer);
                         SELECT last_insert_rowid();";
 
                 VinaDbUtil.AddParameter(ins, "@code", claimCode);
-                VinaDbUtil.AddParameter(ins, "@ro", req.RoCode.Trim().ToUpperInvariant());
-                VinaDbUtil.AddParameter(ins, "@plate", (req.PlateNo ?? string.Empty).Trim().ToUpperInvariant());
+                VinaDbUtil.AddParameter(ins, "@org", scope.Org);
+                VinaDbUtil.AddParameter(ins, "@dealer", ro.DealerCode ?? scope.Dealer ?? "");
+                VinaDbUtil.AddParameter(ins, "@ro", ro.Code);
+                VinaDbUtil.AddParameter(ins, "@plate", ro.PlateNo ?? ro.Car?.Plate ?? "");
                 VinaDbUtil.AddParameter(ins, "@vin", req.Vin.Trim().ToUpperInvariant());
-                VinaDbUtil.AddParameter(ins, "@model", (req.ModelName ?? "Hyundai").Trim());
-                VinaDbUtil.AddParameter(ins, "@cus", (req.CustomerName ?? "Khách hàng xưởng 3S").Trim());
+                VinaDbUtil.AddParameter(ins, "@model", ro.ModelName ?? ro.Car?.Model ?? "");
+                VinaDbUtil.AddParameter(ins, "@cus", ro.CusName ?? ro.Customer?.Name ?? "");
                 VinaDbUtil.AddParameter(ins, "@defCode", req.DefectCode.Trim().ToUpperInvariant());
-                VinaDbUtil.AddParameter(ins, "@defDesc", (req.DefectDescription ?? "Hư hỏng trong thời hạn bảo hành Hãng").Trim());
+                VinaDbUtil.AddParameter(ins, "@defDesc", (req.DefectDescription ?? "").Trim());
                 VinaDbUtil.AddParameter(ins, "@partCode", (req.FailedPartCode ?? string.Empty).Trim().ToUpperInvariant());
-                VinaDbUtil.AddParameter(ins, "@partName", (req.FailedPartName ?? "Cụm phụ tùng bảo hành").Trim());
-                VinaDbUtil.AddParameter(ins, "@partSerial", (req.FailedPartSerial ?? $"SN-{DateTime.UtcNow:yyMMddHHmm}").Trim().ToUpperInvariant());
-                VinaDbUtil.AddParameter(ins, "@laborHrs", req.LaborFrtHours > 0 ? Math.Round(req.LaborFrtHours, 2) : 1.0);
+                VinaDbUtil.AddParameter(ins, "@partName", (req.FailedPartName ?? "").Trim());
+                VinaDbUtil.AddParameter(ins, "@partSerial", (req.FailedPartSerial ?? "").Trim().ToUpperInvariant());
+                VinaDbUtil.AddParameter(ins, "@laborHrs", Math.Round(req.LaborFrtHours, 2));
                 VinaDbUtil.AddParameter(ins, "@laborVnd", (double)laborVnd);
                 VinaDbUtil.AddParameter(ins, "@partsVnd", (double)partsVnd);
                 VinaDbUtil.AddParameter(ins, "@totalVnd", (double)totalVnd);
@@ -402,10 +446,24 @@ public static class BayGanttWarrantyEndpoints
                 VinaDbUtil.AddParameter(ins, "@tracking", (req.PartReturnTrackingNo ?? string.Empty).Trim());
                 VinaDbUtil.AddParameter(ins, "@updatedAt", nowUtc);
 
-                newId = Convert.ToInt32(await ins.ExecuteScalarAsync(ct));
+                // Hai người lập cùng lúc lấy trùng số: thử số kế tiếp thay vì trả lỗi 500.
+                for (var attempt = 0; ; attempt++)
+                {
+                    await tx.CreateSavepointAsync("claim", ct);
+                    try { newId = Convert.ToInt32(await ins.ExecuteScalarAsync(ct)); break; }
+                    catch (DbException) when (attempt < 10)
+                    {
+                        await tx.RollbackToSavepointAsync("claim", ct);   // PostgreSQL bỏ cả giao dịch nếu không lùi về đây
+                        if (!await ClaimCodeExistsAsync(conn, claimCode, ct)) throw;
+                        if (!autoCode)
+                            return Results.Conflict(new { ok = false, errorCode = "DUPLICATE_CLAIM_CODE", error = $"Mã hồ sơ bảo hành '{claimCode}' đã tồn tại." });
+                        claimCode = await NextClaimCodeAsync(conn, codePrefix, int.Parse(claimCode[codePrefix.Length..]) + 1, ct);
+                        ins.Parameters["@code"].Value = claimCode;
+                    }
+                }
             }
 
-            var created = await GetWarrantyClaimByIdAsync(conn, newId, ct);
+            var created = await GetWarrantyClaimByIdAsync(conn, scope, newId, ct);
             var diff = await AppendAuditLogAsync(
                 conn, isPg, "WarrantyClaim", newId, claimCode,
                 "Khởi tạo hồ sơ Yêu cầu Bảo hành Hãng (OEM)",
@@ -415,6 +473,7 @@ public static class BayGanttWarrantyEndpoints
                 created is not null ? BuildWarrantyAuditSnapshot(created) : new Dictionary<string, object?> { ["oemStatus"] = "Draft" },
                 ct);
 
+            await tx.CommitAsync(ct);
             return Results.Created($"/api/v1/bay-warranty/warranty-claims/{newId}", new
             {
                 ok = true,
@@ -434,9 +493,9 @@ public static class BayGanttWarrantyEndpoints
             if (req is null)
                 return Results.BadRequest(new { ok = false, error = "Thiếu dữ liệu cập nhật trạng thái hồ sơ bảo hành." });
 
-            var conn = await EnsureReadyAsync(db, ct);
+            var (conn, scope) = await EnsureReadyAsync(http, db, ct);
             var isPg = IsPostgres(db, conn);
-            var existing = await GetWarrantyClaimByIdAsync(conn, id, ct);
+            var existing = await GetWarrantyClaimByIdAsync(conn, scope, id, ct);
             if (existing is null)
                 return Results.NotFound(new { ok = false, error = $"Không tìm thấy hồ sơ bảo hành Hãng #{id}." });
 
@@ -451,6 +510,24 @@ public static class BayGanttWarrantyEndpoints
                     errorCode = "INVALID_WARRANTY_STATUS",
                     error = $"Trạng thái '{req.TargetStatus}' không hợp lệ. Chấp nhận: Draft, SubmittedToOem, UnderReview, ApprovedReimbursed, RejectedNeedsEvidence."
                 });
+            }
+
+            var isHq = scope.Dealer is null;
+            if (targetStatus is "UnderReview" or "ApprovedReimbursed" or "RejectedNeedsEvidence" && targetStatus != existing.OemStatus && !isHq)
+                return Results.Json(new { ok = false, errorCode = "HQ_ONLY", error = "Chỉ Hãng được thẩm định, duyệt tiền hoặc từ chối yêu cầu bồi hoàn." }, statusCode: StatusCodes.Status403Forbidden);
+            if (!CanMoveClaim(existing.OemStatus, targetStatus))
+                return Results.Conflict(new { ok = false, errorCode = "INVALID_TRANSITION", error = $"Yêu cầu {existing.ClaimCode} không chuyển được từ {existing.OemStatus} sang {targetStatus}." });
+            var editable = existing.OemStatus is "Draft" or "RejectedNeedsEvidence";
+            if (!editable && !isHq && (req.FailedPartReturned.HasValue || req.PartReturnTrackingNo is not null || !string.IsNullOrWhiteSpace(req.WaiverReason)))
+                return Results.Conflict(new { ok = false, errorCode = "CLAIM_LOCKED", error = $"Yêu cầu {existing.ClaimCode} đã gửi Hãng, không sửa được phần trả phụ tùng." });
+            if (targetStatus == "RejectedNeedsEvidence" && targetStatus != existing.OemStatus && string.IsNullOrWhiteSpace(req.Note))
+                return Results.BadRequest(new { ok = false, errorCode = "REASON_REQUIRED", error = "Nhập lý do từ chối để đại lý biết cần bổ sung gì." });
+            if (targetStatus == "ApprovedReimbursed" && targetStatus != existing.OemStatus)
+            {
+                if (req.ApprovedAmountVnd is not { } approved)
+                    return Results.BadRequest(new { ok = false, errorCode = "INVALID_APPROVED_AMOUNT", error = "Nhập số tiền duyệt (ghi 0 nếu không bồi hoàn)." });
+                if (approved < 0 || approved > existing.TotalClaimedVnd)
+                    return Results.BadRequest(new { ok = false, errorCode = "INVALID_APPROVED_AMOUNT", error = $"Số tiền duyệt phải từ 0 đến {existing.TotalClaimedVnd:N0} đ (số đại lý đề nghị)." });
             }
 
             var nextReturned = req.FailedPartReturned ?? existing.FailedPartReturned;
@@ -478,27 +555,24 @@ public static class BayGanttWarrantyEndpoints
             var nextTracking = req.PartReturnTrackingNo is not null
                 ? req.PartReturnTrackingNo.Trim()
                 : existing.PartReturnTrackingNo;
-            if (nextReturned && string.IsNullOrWhiteSpace(nextTracking))
-                nextTracking = $"RTN-OEM-{DateTime.UtcNow:yyyyMMdd}-{id:D3}";
 
             var nextReturnedAt = nextReturned
                 ? (existing.PartReturnedAtUtc ?? nowUtc)
                 : null;
 
-            var nextSubmittedAt = string.Equals(targetStatus, "SubmittedToOem", StringComparison.OrdinalIgnoreCase)
+            var changed = targetStatus != existing.OemStatus;
+            var nextSubmittedAt = changed && targetStatus == "SubmittedToOem"
                 ? nowUtc
                 : existing.SubmittedAtUtc;
 
-            var nextDecidedAt = targetStatus is "ApprovedReimbursed" or "RejectedNeedsEvidence"
+            var nextDecidedAt = changed && targetStatus is "ApprovedReimbursed" or "RejectedNeedsEvidence"
                 ? nowUtc
                 : existing.DecidedAtUtc;
 
             var nextApprovedVnd = existing.ApprovedAmountVnd;
-            if (string.Equals(targetStatus, "ApprovedReimbursed", StringComparison.OrdinalIgnoreCase))
+            if (changed && targetStatus == "ApprovedReimbursed")
             {
-                nextApprovedVnd = req.ApprovedAmountVnd is > 0
-                    ? req.ApprovedAmountVnd.Value
-                    : existing.TotalClaimedVnd;
+                nextApprovedVnd = req.ApprovedAmountVnd!.Value;
             }
             else if (string.Equals(targetStatus, "RejectedNeedsEvidence", StringComparison.OrdinalIgnoreCase))
             {
@@ -536,7 +610,8 @@ public static class BayGanttWarrantyEndpoints
                         SubmittedAtUtc = @submittedAt,
                         DecidedAtUtc = @decidedAt,
                         UpdatedAtUtc = @updatedAt
-                    WHERE Id = @id";
+                    WHERE Id = @id AND OemStatus = @old";
+                VinaDbUtil.AddParameter(cmd, "@old", existing.OemStatus);
                 VinaDbUtil.AddParameter(cmd, "@returned", nextReturned ? 1 : 0);
                 VinaDbUtil.AddParameter(cmd, "@returnedAt", (object?)nextReturnedAt ?? DBNull.Value);
                 VinaDbUtil.AddParameter(cmd, "@tracking", nextTracking);
@@ -548,7 +623,8 @@ public static class BayGanttWarrantyEndpoints
                 VinaDbUtil.AddParameter(cmd, "@decidedAt", (object?)nextDecidedAt ?? DBNull.Value);
                 VinaDbUtil.AddParameter(cmd, "@updatedAt", nowUtc);
                 VinaDbUtil.AddParameter(cmd, "@id", id);
-                await cmd.ExecuteNonQueryAsync(ct);
+                if (await cmd.ExecuteNonQueryAsync(ct) == 0)
+                    return Results.Conflict(new { ok = false, errorCode = "CLAIM_CHANGED", error = $"Yêu cầu {existing.ClaimCode} vừa được người khác xử lý, vui lòng tải lại." });
             }
 
             var actionLabel = ResolveWarrantyActionLabel(existing.OemStatus, targetStatus, existing.FailedPartReturned, nextReturned);
@@ -562,7 +638,7 @@ public static class BayGanttWarrantyEndpoints
                 conn, isPg, "WarrantyClaim", id, existing.ClaimCode,
                 actionLabel, actor, role, nowUtc, diffNote, beforeSnapshot, afterSnapshot, ct);
 
-            var updated = await GetWarrantyClaimByIdAsync(conn, id, ct);
+            var updated = await GetWarrantyClaimByIdAsync(conn, scope, id, ct);
             return Results.Ok(new
             {
                 ok = true,
@@ -588,7 +664,7 @@ public static class BayGanttWarrantyEndpoints
                 });
             }
 
-            var conn = await EnsureReadyAsync(db, ct);
+            var (conn, scope) = await EnsureReadyAsync(http, db, ct);
             var isPg = IsPostgres(db, conn);
             var actor = ResolveActor(http);
             var role = ResolveActorRole(http);
@@ -604,7 +680,7 @@ public static class BayGanttWarrantyEndpoints
 
             foreach (var id in req.Ids.Distinct())
             {
-                var existing = await GetWarrantyClaimByIdAsync(conn, id, ct);
+                var existing = await GetWarrantyClaimByIdAsync(conn, scope, id, ct);
                 if (existing is null)
                 {
                     skippedIds.Add(id);
@@ -649,12 +725,17 @@ public static class BayGanttWarrantyEndpoints
                             OemDecisionNote = @note,
                             SubmittedAtUtc = @submittedAt,
                             UpdatedAtUtc = @updatedAt
-                        WHERE Id = @id";
+                        WHERE Id = @id AND OemStatus IN ('Draft', 'RejectedNeedsEvidence')";
                     VinaDbUtil.AddParameter(cmd, "@note", batchNote);
                     VinaDbUtil.AddParameter(cmd, "@submittedAt", nowUtc);
                     VinaDbUtil.AddParameter(cmd, "@updatedAt", nowUtc);
                     VinaDbUtil.AddParameter(cmd, "@id", id);
-                    await cmd.ExecuteNonQueryAsync(ct);
+                    if (await cmd.ExecuteNonQueryAsync(ct) == 0)
+                    {
+                        skippedIds.Add(id);
+                        skippedReasons.Add(new { id, claimCode = existing.ClaimCode, reason = "Vừa được người khác xử lý." });
+                        continue;
+                    }
                 }
 
                 await AppendAuditLogAsync(
@@ -663,7 +744,7 @@ public static class BayGanttWarrantyEndpoints
                     actor, role, nowUtc, batchNote, beforeSnapshot, afterSnapshot, ct);
 
                 submittedIds.Add(id);
-                var fresh = await GetWarrantyClaimByIdAsync(conn, id, ct);
+                var fresh = await GetWarrantyClaimByIdAsync(conn, scope, id, ct);
                 if (fresh is not null) updatedItems.Add(fresh);
             }
 
@@ -697,12 +778,13 @@ public static class BayGanttWarrantyEndpoints
             string? entityType,
             int? entityId,
             int? limit,
+            HttpContext http,
             AppDbContext db,
             CancellationToken ct) =>
         {
-            var conn = await EnsureReadyAsync(db, ct);
+            var (conn, scope) = await EnsureReadyAsync(http, db, ct);
             var take = Math.Clamp(limit ?? 50, 1, 200);
-            var items = await QueryAuditLogsInternalAsync(conn, entityType, entityId, take, ct);
+            var items = await QueryAuditLogsInternalAsync(conn, scope, entityType, entityId, take, ct);
             return Results.Ok(new { ok = true, items, total = items.Count });
         });
 
@@ -717,6 +799,14 @@ public static class BayGanttWarrantyEndpoints
         "approvedreimbursed" or "approved_reimbursed" => "ApprovedReimbursed",
         "rejectedneedsevidence" or "rejected_needs_evidence" => "RejectedNeedsEvidence",
         _ => null
+    };
+
+    private static bool CanMoveClaim(string from, string to) => from == to ? from != "ApprovedReimbursed" : (from, to) switch
+    {
+        ("Draft" or "RejectedNeedsEvidence", "SubmittedToOem") => true,
+        ("SubmittedToOem", "UnderReview" or "ApprovedReimbursed" or "RejectedNeedsEvidence") => true,
+        ("UnderReview", "ApprovedReimbursed" or "RejectedNeedsEvidence") => true,
+        _ => false
     };
 
     private static string ResolveWarrantyActionLabel(string oldStatus, string newStatus, bool oldReturned, bool newReturned)
@@ -774,7 +864,7 @@ public static class BayGanttWarrantyEndpoints
         db.Database.ProviderName?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) == true
         || conn.GetType().Name.Contains("Npgsql", StringComparison.OrdinalIgnoreCase);
 
-    private static async Task<DbConnection> EnsureReadyAsync(AppDbContext db, CancellationToken ct)
+    private static async Task<(DbConnection Conn, Scope Scope)> EnsureReadyAsync(HttpContext http, AppDbContext db, CancellationToken ct)
     {
         var conn = db.Database.GetDbConnection();
         if (conn.State != ConnectionState.Open)
@@ -786,25 +876,144 @@ public static class BayGanttWarrantyEndpoints
             ? $"mem:{RuntimeHelpers.GetHashCode(conn)}"
             : $"{(isPg ? "pg" : "sq")}:{conn.ConnectionString}";
 
-        if (InitializedDbs.ContainsKey(key))
-            return conn;
-
-        await InitLock.WaitAsync(ct);
-        try
+        var of = SvcScope.Of(http);
+        var scope = new Scope(of.Org, of.Dealer, await HasRosAsync(db, ct));
+        if (!InitializedDbs.ContainsKey(key))
         {
-            if (InitializedDbs.ContainsKey(key))
-                return conn;
-
-            await CreateTablesAsync(conn, isPg, ct);
-            await SeedInitialDataAsync(conn, isPg, ct);
-            InitializedDbs[key] = 1;
+            await InitLock.WaitAsync(ct);
+            try
+            {
+                if (!InitializedDbs.ContainsKey(key))
+                {
+                    await CreateTablesAsync(conn, isPg, ct);
+                    await SvcSchema.AddColumnAsync(conn, isPg, "SvcBayJobs", "WorkDate", "TEXT NOT NULL DEFAULT ''", ct);
+                    var oldClaims = false;
+                    foreach (var table in new[] { "SvcBayJobs", "SvcWarrantyClaims" })
+                    {
+                        await SvcSchema.AddColumnAsync(conn, isPg, table, "OrgId", SvcSchema.OrgDefault, ct);
+                        oldClaims = await SvcSchema.AddColumnAsync(conn, isPg, table, "DealerCode", "TEXT NOT NULL DEFAULT 'VNN054'", ct);
+                    }
+                    if (scope.Live && oldClaims) await FillOldClaimsAsync(conn, isPg, ct);
+                    if (!scope.Live) await SeedInitialDataAsync(conn, isPg, ct);
+                    InitializedDbs[key] = 1;
+                }
+            }
+            finally
+            {
+                InitLock.Release();
+            }
         }
-        finally
+
+        if (scope.Live) await SyncAssignmentsAsync(conn, db, scope, ct);
+        return (conn, scope);
+    }
+
+    /// <summary>Phạm vi của phiên. Live = hệ thống đã có lệnh sửa chữa thật, khi đó không hiện dữ liệu mẫu.</summary>
+    private readonly record struct Scope(string Org, string? Dealer, bool Live)
+    {
+        public void Bind(DbCommand cmd) => new SvcScope(Org, Dealer).Bind(cmd);
+        public string Jobs => SvcScope.Filter + (Live ? $" AND JobCode LIKE 'PC-%' AND WorkDate = '{DateTime.Today:yyyy-MM-dd}'" : "");
+        public string Claims => SvcScope.Filter + (Live ? " AND NOT (ClaimCode BETWEEN 'WC-2026-001' AND 'WC-2026-008' AND RoCode LIKE 'RO-2026-08__')" : "");
+    }
+
+    private static async Task<bool> HasRosAsync(AppDbContext db, CancellationToken ct)
+    {
+        try { return await db.ROs.IgnoreQueryFilters().AnyAsync(ct); }
+        catch (DbException) { return false; } // cơ sở dữ liệu chưa có bảng lệnh sửa chữa
+    }
+
+    /// <summary>Hồ sơ có trước khi thêm cột: lấy tổ chức và đại lý theo lệnh cùng số. Không khớp lệnh nào thì chỉ Hãng thấy.</summary>
+    private static async Task FillOldClaimsAsync(DbConnection conn, bool isPg, CancellationToken ct)
+    {
+        var org = isPg ? "r.\"OrgId\"::text" : "lower(r.\"OrgId\")";
+        await using var fill = conn.CreateCommand();
+        fill.CommandText = $"""
+            UPDATE SvcWarrantyClaims SET
+                DealerCode = COALESCE((SELECT r."DealerCode" FROM "ROs" r WHERE r."Code" = SvcWarrantyClaims.RoCode LIMIT 1), ''),
+                OrgId = COALESCE((SELECT {org} FROM "ROs" r WHERE r."Code" = SvcWarrantyClaims.RoCode LIMIT 1), OrgId)
+            """;
+        await fill.ExecuteNonQueryAsync(ct);
+    }
+
+    private static async Task<List<(string Code, string Name)>> LoadBaysAsync(AppDbContext db, Scope scope, CancellationToken ct)
+    {
+        if (!scope.Live) return [.. WorkshopBays];
+        var rows = await db.SerCavities.AsNoTracking().Where(x => x.IsActive == "1").OrderBy(x => x.DealerCode).ThenBy(x => x.CavityNo)
+            .Select(x => new { x.DealerCode, x.CavityNo, x.CavityName }).ToListAsync(ct);
+        return rows.Select(x => (BayCode(scope.Dealer, x.DealerCode, x.CavityNo), x.CavityName)).ToList();
+    }
+
+    // Hãng xem nhiều đại lý nên mã khoang phải kèm mã đại lý.
+    private static string BayCode(string? viewer, string? dealer, string no) => viewer is null ? $"{dealer}/{no}" : no;
+
+    private static string BayExpr(Scope s) => s.Live && s.Dealer is null ? "(DealerCode || '/' || BayCode)" : "BayCode";
+
+    private static readonly string[] Stages = ["SCC", "SCD", "SCN", "SCS", "SCDB", "SCLR", "SCKSC"];
+
+    /// <summary>Đưa phân công khoang trong ngày vào bảng bấm giờ. Trạng thái bấm giờ đã có được giữ nguyên.</summary>
+    private static async Task SyncAssignmentsAsync(DbConnection conn, AppDbContext db, Scope scope, CancellationToken ct)
+    {
+        var day = DateTime.Today;
+        var next = day.AddDays(1);
+        var works = await db.SerAssignmentWorks.AsNoTracking().Include(x => x.Engineers)
+            .Where(x => (x.SCCPlanStartDTime < next && x.SCCPlanFinishDTime > day) || (x.SCDPlanStartDTime < next && x.SCDPlanFinishDTime > day)
+                || (x.SCNPlanStartDTime < next && x.SCNPlanFinishDTime > day) || (x.SCSPlanStartDTime < next && x.SCSPlanFinishDTime > day)
+                || (x.SCDBPlanStartDTime < next && x.SCDBPlanFinishDTime > day) || (x.SCLRPlanStartDTime < next && x.SCLRPlanFinishDTime > day)
+                || (x.SCKSCPlanStartDTime < next && x.SCKSCPlanFinishDTime > day)).ToListAsync(ct);
+        if (works.Count == 0) return;
+
+        var roIds = works.Select(x => x.ROID).Distinct().ToList();
+        var ros = await db.ROs.AsNoTracking().Include(x => x.Lines).Where(x => roIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
+        var cavities = await db.SerCavities.AsNoTracking().ToDictionaryAsync(x => x.Id, ct);
+        foreach (var w in works)
         {
-            InitLock.Release();
+            var e = db.Entry(w);
+            foreach (var stage in Stages)
+            {
+                if (e.Property(stage + "PlanStartDTime").CurrentValue is not DateTime start || e.Property(stage + "PlanFinishDTime").CurrentValue is not DateTime end
+                    || start >= next || end <= day || e.Property(stage + "CavityID").CurrentValue is not int cavId || !cavities.TryGetValue(cavId, out var cav)
+                    || !ros.TryGetValue(w.ROID, out var ro)) continue;
+                var from = Math.Clamp(start < day ? 8 : start.Hour, 8, 16);
+                var to = Math.Clamp(end >= next ? 17 : (int)Math.Ceiling((end - day).TotalHours), from + 1, 17);
+                var labour = ro.Lines.Where(x => x.Type == Models.LineType.Labor).ToList();
+                var done = e.Property(stage + "ActualFinishDTime").CurrentValue is DateTime;
+                var begun = e.Property(stage + "ActualStartDTime").CurrentValue as DateTime?;
+                await using var cmd = conn.CreateCommand();
+                cmd.CommandText = """
+                    INSERT INTO SvcBayJobs (BayCode, BayName, JobCode, RoCode, PlateNo, Vin, ModelName, CustomerName, TechnicianName, ServiceSummary,
+                        FrtHours, ActualHours, EfficiencyPct, Status, StartSlotHour, DurationSlots, ClockedInAtUtc, Notes, UpdatedAtUtc, OrgId, DealerCode, WorkDate)
+                    VALUES (@bay, @bayName, @job, @ro, @plate, @vin, @model, @cus, @tech, @sum, @frt, 0, 0, @status, @from, @dur, @begun, '', @now, @org, @dealer, @date)
+                    ON CONFLICT (JobCode) DO UPDATE SET BayCode = excluded.BayCode, BayName = excluded.BayName, TechnicianName = excluded.TechnicianName,
+                        ServiceSummary = excluded.ServiceSummary, FrtHours = excluded.FrtHours, StartSlotHour = excluded.StartSlotHour,
+                        DurationSlots = excluded.DurationSlots, WorkDate = excluded.WorkDate
+                    """;
+                foreach (var (k, v) in new (string, object)[]
+                {
+                    ("@bay", cav.CavityNo), ("@bayName", cav.CavityName), ("@job", $"PC-{w.Id}-{stage}"), ("@ro", w.RONo ?? ro.Code), ("@plate", w.PlateNo ?? ""),
+                    ("@vin", w.FrameNo ?? ""), ("@model", w.ModelName ?? ""), ("@cus", ro.CusName ?? ""),
+                    ("@tech", string.Join(", ", w.Engineers.Select(x => x.EngineerName).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct())),
+                    ("@sum", string.Join(", ", labour.Select(x => x.Name))), ("@frt", (double)labour.Sum(x => x.ActManHour)),
+                    ("@status", done ? "Completed" : begun != null ? "ClockedIn" : "Scheduled"), ("@from", from), ("@dur", to - from),
+                    ("@begun", (object?)begun?.ToUniversalTime().ToString("O") ?? DBNull.Value), ("@now", DateTime.UtcNow.ToString("O")), ("@org", scope.Org), ("@dealer", w.DealerCode), ("@date", day.ToString("yyyy-MM-dd"))
+                }) VinaDbUtil.AddParameter(cmd, k, v);
+                await cmd.ExecuteNonQueryAsync(ct);
+            }
         }
+    }
 
-        return conn;
+    private static async Task<bool> StampAssignmentAsync(AppDbContext db, string jobCode, string action, string actor, CancellationToken ct)
+    {
+        var parts = jobCode.Split('-');
+        if (parts.Length != 3 || !int.TryParse(parts[1], out var id) || !Stages.Contains(parts[2])) return false;
+        var w = await db.SerAssignmentWorks.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (w is null) return false;
+        var e = db.Entry(w);
+        if (e.Property(parts[2] + "ActualStartDTime").CurrentValue is null) e.Property(parts[2] + "ActualStartDTime").CurrentValue = DateTime.Now;
+        if (action == "complete") e.Property(parts[2] + "ActualFinishDTime").CurrentValue = DateTime.Now;
+        w.LogLUBy = actor;
+        w.LogLUDateTime = DateTime.Now;
+        await db.SaveChangesAsync(ct);
+        return true;
     }
 
     private static async Task CreateTablesAsync(DbConnection conn, bool isPg, CancellationToken ct)
@@ -1131,6 +1340,12 @@ public static class BayGanttWarrantyEndpoints
         }
     }
 
+    private static async Task<string> NextClaimCodeAsync(DbConnection conn, string prefix, int seq, CancellationToken ct)
+    {
+        while (await ClaimCodeExistsAsync(conn, $"{prefix}{seq:D3}", ct)) seq++;
+        return $"{prefix}{seq:D3}";
+    }
+
     private static async Task<bool> ClaimCodeExistsAsync(DbConnection conn, string claimCode, CancellationToken ct)
     {
         await using var cmd = conn.CreateCommand();
@@ -1141,13 +1356,15 @@ public static class BayGanttWarrantyEndpoints
 
     private static async Task<List<BayJobDto>> QueryBayJobsInternalAsync(
         DbConnection conn,
+        Scope scope,
         string? q,
         string? bayCode,
         string? status,
         CancellationToken ct)
     {
-        var where = new List<string>();
+        var where = new List<string> { scope.Jobs };
         await using var cmd = conn.CreateCommand();
+        scope.Bind(cmd);
 
         if (!string.IsNullOrWhiteSpace(q))
         {
@@ -1162,7 +1379,7 @@ public static class BayGanttWarrantyEndpoints
         }
         if (!string.IsNullOrWhiteSpace(bayCode) && !bayCode.Equals("all", StringComparison.OrdinalIgnoreCase))
         {
-            where.Add("UPPER(BayCode) = UPPER(@bayCode)");
+            where.Add($"UPPER({BayExpr(scope)}) = UPPER(@bayCode)");
             VinaDbUtil.AddParameter(cmd, "@bayCode", bayCode.Trim());
         }
         if (!string.IsNullOrWhiteSpace(status) && !status.Equals("all", StringComparison.OrdinalIgnoreCase))
@@ -1172,7 +1389,7 @@ public static class BayGanttWarrantyEndpoints
         }
 
         cmd.CommandText = @"
-            SELECT Id, BayCode, BayName, JobCode, RoCode, PlateNo, Vin, ModelName, CustomerName,
+            SELECT Id, " + BayExpr(scope) + @", BayName, JobCode, RoCode, PlateNo, Vin, ModelName, CustomerName,
                    TechnicianName, ServiceSummary, FrtHours, ActualHours, EfficiencyPct,
                    Status, StartSlotHour, DurationSlots, ClockedInAtUtc, CompletedAtUtc, Notes, UpdatedAtUtc
             FROM SvcBayJobs"
@@ -1186,20 +1403,40 @@ public static class BayGanttWarrantyEndpoints
         return list;
     }
 
-    private static async Task<BayJobDto?> GetBayJobByIdAsync(DbConnection conn, int id, CancellationToken ct)
+    private static async Task<BayJobDto?> GetBayJobByIdAsync(DbConnection conn, Scope scope, int id, CancellationToken ct)
     {
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = @"
-            SELECT Id, BayCode, BayName, JobCode, RoCode, PlateNo, Vin, ModelName, CustomerName,
+            SELECT Id, " + BayExpr(scope) + @", BayName, JobCode, RoCode, PlateNo, Vin, ModelName, CustomerName,
                    TechnicianName, ServiceSummary, FrtHours, ActualHours, EfficiencyPct,
                    Status, StartSlotHour, DurationSlots, ClockedInAtUtc, CompletedAtUtc, Notes, UpdatedAtUtc
-            FROM SvcBayJobs WHERE Id = @id";
+            FROM SvcBayJobs WHERE Id = @id AND " + scope.Jobs;
+        scope.Bind(cmd);
         VinaDbUtil.AddParameter(cmd, "@id", id);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         return await reader.ReadAsync(ct) ? ReadBayJob(reader) : null;
     }
 
-    private static BayJobDto ReadBayJob(DbDataReader r) => new(
+    private static string BayStatusVi(string s) => s switch { "Scheduled" => "chờ vào khoang", "ClockedIn" => "đang làm", "Paused" => "tạm dừng", "Completed" => "đã xong", _ => s };
+
+    /// <summary>Số giờ của lượt đang chạy, làm tròn lên 0,01 giờ. null = quá 24 tiếng, coi như quên bấm dừng.</summary>
+    private static double? RunningHours(BayJobDto job)
+    {
+        if (job.Status != "ClockedIn" || !DateTimeOffset.TryParse(job.ClockedInAtUtc, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var from)) return 0;
+        var hours = (DateTimeOffset.UtcNow - from).TotalHours;
+        return hours > 24 ? null : Math.Ceiling(Math.Max(0, hours) * 100) / 100;
+    }
+
+    private static BayJobDto ReadBayJob(DbDataReader r)
+    {
+        var job = ReadStoredBayJob(r);
+        var running = RunningHours(job) ?? 0;
+        if (running <= 0) return job;
+        var actual = Math.Round(job.ActualHours + running, 2);
+        return job with { ActualHours = actual, EfficiencyPct = Math.Round(job.FrtHours * 100.0 / actual, 1) };
+    }
+
+    private static BayJobDto ReadStoredBayJob(DbDataReader r) => new(
         Id: Convert.ToInt32(r.GetValue(0)),
         BayCode: r.GetString(1),
         BayName: r.GetString(2),
@@ -1225,13 +1462,15 @@ public static class BayGanttWarrantyEndpoints
 
     private static async Task<List<WarrantyClaimDto>> QueryWarrantyClaimsInternalAsync(
         DbConnection conn,
+        Scope scope,
         string? q,
         string? oemStatus,
         bool? missingReturnPart,
         CancellationToken ct)
     {
-        var where = new List<string>();
+        var where = new List<string> { scope.Claims };
         await using var cmd = conn.CreateCommand();
+        scope.Bind(cmd);
 
         if (!string.IsNullOrWhiteSpace(q))
         {
@@ -1277,7 +1516,7 @@ public static class BayGanttWarrantyEndpoints
         return list;
     }
 
-    private static async Task<WarrantyClaimDto?> GetWarrantyClaimByIdAsync(DbConnection conn, int id, CancellationToken ct)
+    private static async Task<WarrantyClaimDto?> GetWarrantyClaimByIdAsync(DbConnection conn, Scope scope, int id, CancellationToken ct)
     {
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = @"
@@ -1287,7 +1526,8 @@ public static class BayGanttWarrantyEndpoints
                    FailedPartReturned, PartReturnedAtUtc, PartReturnTrackingNo,
                    OemStatus, ApprovedAmountVnd, OemDecisionNote, WaiverReason,
                    SubmittedAtUtc, DecidedAtUtc, UpdatedAtUtc
-            FROM SvcWarrantyClaims WHERE Id = @id";
+            FROM SvcWarrantyClaims WHERE Id = @id AND " + scope.Claims;
+        scope.Bind(cmd);
         VinaDbUtil.AddParameter(cmd, "@id", id);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         return await reader.ReadAsync(ct) ? ReadWarrantyClaim(reader) : null;
@@ -1380,13 +1620,19 @@ public static class BayGanttWarrantyEndpoints
 
     private static async Task<List<BayWarrantyAuditDto>> QueryAuditLogsInternalAsync(
         DbConnection conn,
+        Scope scope,
         string? entityType,
         int? entityId,
         int limit,
         CancellationToken ct)
     {
-        var where = new List<string>();
+        // Nhật ký không có cột đại lý: đi theo bản ghi gốc.
+        var where = new List<string>
+        {
+            $"((EntityType = 'BayJob' AND EntityId IN (SELECT Id FROM SvcBayJobs WHERE {scope.Jobs})) OR (EntityType = 'WarrantyClaim' AND EntityId IN (SELECT Id FROM SvcWarrantyClaims WHERE {scope.Claims})))"
+        };
         await using var cmd = conn.CreateCommand();
+        scope.Bind(cmd);
 
         if (!string.IsNullOrWhiteSpace(entityType))
         {

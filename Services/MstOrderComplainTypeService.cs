@@ -87,7 +87,7 @@ public class MstOrderComplainTypeService(AppDbContext db) : IMstOrderComplainTyp
     public async Task<SerApiResult<object>> GetByCodeAsync(string? orderComplainType)
     {
         if (string.IsNullOrWhiteSpace(orderComplainType))
-            return new(false, 400, "ErrCarSv.Mst_OrderComplainType_Get", "Mã phân loại khiếu nại (OrderComplainType) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_OrderComplainType_Get", "Mã phân loại khiếu nại không được trống.", null);
 
         var code = orderComplainType.Trim().ToUpperInvariant();
         var item = await db.MstOrderComplainTypes.AsNoTracking().FirstOrDefaultAsync(x => x.OrderComplainType == code);
@@ -100,7 +100,7 @@ public class MstOrderComplainTypeService(AppDbContext db) : IMstOrderComplainTyp
     public async Task<SerApiResult<object>> SaveAsync(MstOrderComplainTypeDto? rq, string actor)
     {
         if (rq == null || string.IsNullOrWhiteSpace(rq.OrderComplainType))
-            return new(false, 400, "ErrCarSv.Mst_OrderComplainType_Get", "Mã phân loại khiếu nại (OrderComplainType) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_OrderComplainType_Get", "Mã phân loại khiếu nại không được trống.", null);
 
         var code = rq.OrderComplainType.Trim().ToUpperInvariant();
         var now = DateTime.Now;
@@ -108,7 +108,7 @@ public class MstOrderComplainTypeService(AppDbContext db) : IMstOrderComplainTyp
         if (entity == null)
         {
             if (string.IsNullOrWhiteSpace(rq.OrderComplainTypeName))
-                return new(false, 400, "ErrCarSv.Mst_OrderComplainType_Get", "Tên phân loại khiếu nại (OrderComplainTypeName) không được trống.", null);
+                return new(false, 400, "ErrCarSv.Mst_OrderComplainType_Get", "Tên phân loại khiếu nại không được trống.", null);
 
             entity = new MstOrderComplainType
             {

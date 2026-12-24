@@ -208,6 +208,10 @@ public class SerAssignmentWorkService(AppDbContext db) : ISerAssignmentWorkServi
             return new(false, 400, isUpdate ? "ErrCarSv.SerAssignmentWork_UpdateDL_SCDPlanStartDTimeAfterSCDPlanFinishDTime" : "ErrCarSv.SerAssignmentWork_CreateDL_SCDPlanStartDTimeAfterSCDPlanFinishDTime", "Thời gian dự kiến bắt đầu SCD phải <= kết thúc SCD.", null);
         if (rq.SCSPlanStartDTime.HasValue && rq.SCSPlanFinishDTime.HasValue && rq.SCSPlanStartDTime > rq.SCSPlanFinishDTime)
             return new(false, 400, isUpdate ? "ErrCarSv.SerAssignmentWork_UpdateDL_SCSPlanStartDTimeAfterSCSPlanFinishDTime" : "ErrCarSv.SerAssignmentWork_CreateDL_SCSPlanStartDTimeAfterSCSPlanFinishDTime", "Thời gian dự kiến bắt đầu SCS phải <= kết thúc SCS.", null);
+        foreach (var (code, s, f) in new[] { ("SCN", rq.SCNPlanStartDTime, rq.SCNPlanFinishDTime), ("SCDB", rq.SCDBPlanStartDTime, rq.SCDBPlanFinishDTime),
+                     ("SCLR", rq.SCLRPlanStartDTime, rq.SCLRPlanFinishDTime), ("SCKSC", rq.SCKSCPlanStartDTime, rq.SCKSCPlanFinishDTime) })
+            if (s > f)
+                return new(false, 400, $"ErrCarSv.SerAssignmentWork_{(isUpdate ? "Update" : "Create")}DL_{code}PlanStartDTimeAfter{code}PlanFinishDTime", $"Thời gian dự kiến bắt đầu {code} phải <= kết thúc {code}.", null);
         return null;
     }
 
@@ -290,6 +294,16 @@ public class SerAssignmentWorkService(AppDbContext db) : ISerAssignmentWorkServi
         if (rq.WorkTypeArise != null) e.WorkTypeArise = rq.WorkTypeArise.Trim();
     }
 
+    /// <summary>Mở giao dịch và giữ khóa xếp khoang của đại lý tới khi xong, để hai người không cùng qua bước kiểm trùng.</summary>
+    private async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> BeginScheduleAsync(string dealer)
+    {
+        // SQLite: BeginTransaction là BEGIN IMMEDIATE nên đã giữ quyền ghi duy nhất.
+        var tx = await db.Database.BeginTransactionAsync();
+        if (db.Database.IsNpgsql())
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({"cavity:" + db.CurrentOrgId + ":" + dealer}))");
+        return tx;
+    }
+
     private async Task<SerApiResult<object>?> CheckAllCavityOverlapsAsync(SerAssignmentWork e, int excludeRoId, string dealer)
     {
         var slots = new (int? CavId, DateTime? Start, DateTime? End)[]
@@ -305,8 +319,19 @@ public class SerAssignmentWorkService(AppDbContext db) : ISerAssignmentWorkServi
         var activeSlots = slots.Where(s => s.CavId.HasValue && s.CavId.Value > 0 && s.Start.HasValue && s.End.HasValue).ToList();
         if (activeSlots.Count == 0) return null;
 
+        var cavIds = activeSlots.Select(s => s.CavId!.Value).Distinct().ToList();
+        var usable = await db.SerCavities.AsNoTracking().Where(c => cavIds.Contains(c.Id) && c.IsActive == "1" && c.DealerCode == dealer).ToDictionaryAsync(c => c.Id, c => c.CavityName ?? c.CavityNo);
+        if (cavIds.Except(usable.Keys).Any())
+            return new(false, 400, "ErrCarSv.Ser_AssignmentWork_CavityNotFound", $"Khoang đã chọn không có hoặc đã ngừng dùng ở đại lý {dealer}.", null);
+        for (var i = 0; i < activeSlots.Count; i++)
+            for (var k = i + 1; k < activeSlots.Count; k++)
+                if (activeSlots[i].CavId == activeSlots[k].CavId && activeSlots[i].Start < activeSlots[k].End && activeSlots[i].End > activeSlots[k].Start)
+                    return new(false, 400, "ErrCarSv.Ser_AssignmentWork_Create_InvalidPlanStartDTimeOrPlanFinishDTime", $"Hai công đoạn của lệnh này trùng giờ trong khoang {usable[activeSlots[i].CavId!.Value]}.", null);
+
+        // Lệnh đã hủy hoặc đã sửa xong (kể cả đang chờ QC, thu tiền, giao xe) thì trả khoang; QC không đạt thì lệnh về "đang sửa" và giữ khoang lại.
+        var closed = db.ROs.Where(r => r.Status == ROStatus.Rejected || r.Status == ROStatus.NotResponding || r.Status == ROStatus.Repaired || r.Status == ROStatus.CheckEnd || r.Status == ROStatus.Paid || r.Status == ROStatus.Finished).Select(r => r.Id);
         var others = await db.SerAssignmentWorks.AsNoTracking()
-            .Where(x => x.DealerCode == dealer && x.ROID != excludeRoId)
+            .Where(x => x.DealerCode == dealer && x.ROID != excludeRoId && !closed.Contains(x.ROID))
             .ToListAsync();
 
         foreach (var (cavId, start, end) in activeSlots)
@@ -324,7 +349,7 @@ public class SerAssignmentWorkService(AppDbContext db) : ISerAssignmentWorkServi
                     (o.SCKSCCavityID, o.SCKSCPlanStartDTime, o.SCKSCPlanFinishDTime)
                 };
                 if (otherSlots.Any(os => os.CavId == cavId && os.Start.HasValue && os.End.HasValue && os.Start < end && os.End > start))
-                    return new(false, 400, "ErrCarSv.Ser_AssignmentWork_Create_InvalidPlanStartDTimeOrPlanFinishDTime", $"Khoang ID {cavId} bị trùng lịch với ROID {o.ROID}.", null);
+                    return new(false, 400, "ErrCarSv.Ser_AssignmentWork_Create_InvalidPlanStartDTimeOrPlanFinishDTime", $"Khoang {usable[cavId!.Value]} đã có lệnh {o.RONo} trong khung giờ này. Chọn khoang hoặc giờ khác.", null);
             }
         }
         return null;
@@ -377,7 +402,7 @@ public class SerAssignmentWorkService(AppDbContext db) : ISerAssignmentWorkServi
         if (ro.Status != ROStatus.HasRO)
             return new(false, 400, "ErrCarSv.SerAssignmentWork_CreateDL_ROStatusNotMatched", "RO phải ở trạng thái HasRO ('HRO') mới được phân công.", null);
         if (!ro.ExpectedDelivery.HasValue)
-            return new(false, 400, "ErrCarSv.SerAssignmentWork_CreateDL_ROPlanedDeliveryDate_Empty", "RO chưa có ngày giao xe dự kiến (PlanedDeliveryDate).", null);
+            return new(false, 400, "ErrCarSv.SerAssignmentWork_CreateDL_ROPlanedDeliveryDate_Empty", "RO chưa có ngày giao xe dự kiến.", null);
         if (rq.SCCPlanFinishDTime.HasValue && rq.SCCPlanFinishDTime.Value > ro.ExpectedDelivery.Value)
             return new(false, 400, "ErrCarSv.SerAssignmentWork_CreateDL_SCCPlanFinishDTimeAfterPlanedDeliveryDate", "Thời gian dự kiến hoàn thành SCC vượt quá ngày giao xe dự kiến.", null);
         if (!await db.Lines.AsNoTracking().AnyAsync(l => l.ROId == ro.Id && l.Type == LineType.Labor))
@@ -385,7 +410,7 @@ public class SerAssignmentWorkService(AppDbContext db) : ISerAssignmentWorkServi
 
         var dealer = !string.IsNullOrWhiteSpace(scopedDealer) ? scopedDealer.Trim().ToUpperInvariant() : (ro.DealerCode ?? rq.DealerCode?.Trim().ToUpperInvariant() ?? "VNN054");
         if (await db.SerAssignmentWorks.AnyAsync(x => x.ROID == ro.Id && x.DealerCode == dealer))
-            return new(false, 409, "ErrCarSv.SerAssignmentWork_CreateDL_ROIDNotFound", $"RO {ro.Code} đã có phiếu phân công.", null);
+            return new(false, 409, "ErrCarSv.SerAssignmentWork_CreateDL_ROIDNotFound", $"Lệnh {ro.Code} đã có phiếu phân công.", null);
 
         var (engErr, engList) = await BuildEngineersAsync(rq.Engineers, ro.Id, dealer, actor, isUpdate: false);
         if (engErr != null) return engErr;
@@ -407,10 +432,12 @@ public class SerAssignmentWorkService(AppDbContext db) : ISerAssignmentWorkServi
             Engineers = engList
         };
         ApplyFields(entity, rq);
+        await using var tx = await BeginScheduleAsync(dealer);
         var overlapErr = await CheckAllCavityOverlapsAsync(entity, ro.Id, dealer);
         if (overlapErr != null) return overlapErr;
+        if (await db.SerAssignmentWorks.AnyAsync(x => x.ROID == ro.Id && x.DealerCode == dealer))
+            return new(false, 409, "ErrCarSv.SerAssignmentWork_CreateDL_ROIDNotFound", $"Lệnh {ro.Code} đã có phiếu phân công.", null);
 
-        await using var tx = await db.Database.BeginTransactionAsync();
         try
         {
             db.SerAssignmentWorks.Add(entity);
@@ -451,6 +478,10 @@ public class SerAssignmentWorkService(AppDbContext db) : ISerAssignmentWorkServi
         if (entity == null)
             return new(false, 404, "ErrCarSv.SerAssignmentWork_UpdateDL_SerAssignmentWorkNotFound", $"Không tìm thấy phiếu phân công cho ROID {rq.ROID.Value}.", null);
 
+        var roStatus = await db.ROs.AsNoTracking().Where(r => r.Id == entity.ROID).Select(r => (ROStatus?)r.Status).FirstOrDefaultAsync();
+        if (roStatus is ROStatus.Rejected or ROStatus.Finished or ROStatus.Paid)
+            return new(false, 400, "ErrCarSv.SerAssignmentWork_UpdateDL_ROStatusNotMatched", $"Lệnh đã {SerRoStageCode.StatusNameVi(roStatus.Value).ToLowerInvariant()}, không sửa phân công được.", null);
+
         List<SerAssignmentWorkEngineer>? engList = null;
         if (rq.Engineers != null)
         {
@@ -459,7 +490,7 @@ public class SerAssignmentWorkService(AppDbContext db) : ISerAssignmentWorkServi
             engList = built;
         }
 
-        await using var tx = await db.Database.BeginTransactionAsync();
+        await using var tx = await BeginScheduleAsync(entity.DealerCode);
         try
         {
             ApplyFields(entity, rq);

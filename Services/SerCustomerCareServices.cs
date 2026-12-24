@@ -60,6 +60,8 @@ internal static class SerCustomerCareHelper
     internal static string CsvCell(object? val)
     {
         var s = Convert.ToString(val) ?? "";
+        // Chặn Excel chạy công thức từ chữ người dùng nhập.
+        if (s.Length > 0 && s[0] is '=' or '+' or '-' or '@' && !decimal.TryParse(s, out _)) s = "'" + s;
         if (s.Contains(',') || s.Contains('"') || s.Contains('\n') || s.Contains('\r'))
             return "\"" + s.Replace("\"", "\"\"") + "\"";
         return s;
@@ -487,8 +489,10 @@ public class SerCustomerCareBthService(AppDbContext db) : ISerCustomerCareBthSer
         if (rq == null || rq.CareBthId <= 0)
             return new(false, 400, "ErridNCarService.SerCustomerCareBth_UpdateDL_CareBthIdNotFound", "CareBthId không hợp lệ.", null);
         var targetStatus = string.IsNullOrWhiteSpace(rq.Status) ? "1" : rq.Status.Trim();
+        if (targetStatus is not ("0" or "1" or "2"))
+            return new(false, 400, "ErridNCarService.SerCustomerCareBth_UpdateDL_InvalidStatus", $"Trạng thái '{rq.Status}' không hợp lệ.", null);
         if (targetStatus == "1" && !rq.ContactDate.HasValue)
-            return new(false, 400, "ErridNCarService.SerCustomerCareBth_UpdateDL_InvalidContactDateNullOrEmpty", "Ngày liên hệ (ContactDate) không được trống khi đã liên hệ.", null);
+            return new(false, 400, "ErridNCarService.SerCustomerCareBth_UpdateDL_InvalidContactDateNullOrEmpty", "Ngày liên hệ không được trống khi đã liên hệ.", null);
 
         var dealer = SerDebitPaymentCore.NormalizeDealer(scopedDealer ?? rq.DealerCode);
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -647,6 +651,8 @@ public class SerCustomerCareMaceService(AppDbContext db) : ISerCustomerCareMaceS
 
             if (!string.IsNullOrWhiteSpace(rq.Status))
             {
+                if (rq.Status.Trim() is not ("0" or "1" or "2"))
+                    return new(false, 400, "ErrCarSv.Ser_CustomerCare_InvalidStatus", $"Trạng thái '{rq.Status}' không hợp lệ.", null);
                 row.Status = rq.Status.Trim().ToUpperInvariant();
                 row.StatusText = SerCustomerCareHelper.MaceStatusTextOf(row.Status);
             }

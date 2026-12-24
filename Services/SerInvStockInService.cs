@@ -118,7 +118,7 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
         int maxIdx = 0;
         foreach (var no in existing)
         {
-            if (no.Length >= prefix.Length + 3 && int.TryParse(no[^3..], out var idx) && idx > maxIdx)
+            if (int.TryParse(no[prefix.Length..], out var idx) && idx > maxIdx)
                 maxIdx = idx;
         }
         return $"{prefix}{(maxIdx + 1):D3}";
@@ -132,6 +132,7 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
     {
         if (pageIndex < 0) pageIndex = 0;
         if (pageSize <= 0) pageSize = 10;
+        if (pageSize > 5000) pageSize = 5000;   // 5000 là mức xuất CSV
 
         var q = db.SerInvStockIns.AsNoTracking().Include(x => x.Details).AsQueryable();
 
@@ -194,7 +195,9 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
         return Ok(new { ser_Inv_StockIn = ProjectHeader(si, includeDetails: true), lst_Ser_Inv_StockInDetail = si.Details.Select(ProjectDetail).ToList(), lst_Ser_CusDebit = debits });
     }
 
-    public async Task<SerApiResult<object>> CreateAsync(SerInvStockInRqDto? rq, string actor)
+    public Task<SerApiResult<object>> CreateAsync(SerInvStockInRqDto? rq, string actor) => StockTx.RunAsync(db, () => CreateCoreAsync(rq, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> CreateCoreAsync(SerInvStockInRqDto? rq, string actor)
     {
         var hdr = rq?.Ser_Inv_StockIn;
         if (hdr == null) return Fail(400, "ErrCarSv.SerStockInCreate", "Dữ liệu phiếu nhập không hợp lệ.");
@@ -215,12 +218,17 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
         if (await db.SerInvStockIns.AnyAsync(x => x.StockInNo == stockInNo))
             return Fail(400, "ErrCarSv.Ser_Inv_StockIn_Exist", $"Số phiếu nhập '{stockInNo}' đã tồn tại.");
 
-        var sup = await db.SerMstSuppliers.AsNoTracking().FirstOrDefaultAsync(s => s.SupplierID == hdr.SupplierID.Trim());
+        var sup = await FindSupplierAsync(hdr.SupplierID);
+        if (sup is not { IsActive: "1" }) return Fail(400, "ErrCarSv.Ser_Inv_StockIn_SupplierIDNotFound", $"Nhà cung cấp '{hdr.SupplierID.Trim()}' không có trong danh mục hoặc đã ngừng dùng.");
         SerOrderPart? orderPart = null;
         if (hdr.OrderPartId.HasValue && hdr.OrderPartId.Value > 0)
         {
             orderPart = await db.SerOrderParts.Include(o => o.Details).FirstOrDefaultAsync(o => o.Id == hdr.OrderPartId.Value);
             if (orderPart == null) return Fail(404, "ErrCarSv.Ser_Inv_StockIn_OrderPartNotFound", "Không tìm thấy đơn đặt hàng NCC liên kết.");
+            if (orderPart.OrderPartStatus != SerOrderPartStatusCode.Approved && orderPart.OrderPartStatus != SerOrderPartStatusCode.Finished)
+                return Fail(400, "ErrCarSv.Ser_Inv_StockIn_OrderPartNotApproved", $"Đơn đặt hàng {orderPart.OrderPartNo} chưa được duyệt.");
+            if (orderPart.SupplierID != hdr.SupplierID.Trim())
+                return Fail(400, "ErrCarSv.Ser_Inv_StockIn_SupplierNotMatchOrder", $"Đơn đặt hàng {orderPart.OrderPartNo} thuộc nhà cung cấp {orderPart.SupplierID}, không khớp nhà cung cấp của phiếu nhập.");
         }
 
         var (errCode, errMsg, builtDetails) = await BuildAndValidateDetailsAsync(details, stockInNo, dlr, orderPart, requireActualLocation: false, actor);
@@ -266,7 +274,9 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
         return Ok(ProjectHeader(entity, includeDetails: true), "Tạo phiếu nhập kho thành công.");
     }
 
-    public async Task<SerApiResult<object>> UpdateAsync(SerInvStockInRqDto? rq, string actor)
+    public Task<SerApiResult<object>> UpdateAsync(SerInvStockInRqDto? rq, string actor) => StockTx.RunAsync(db, () => UpdateCoreAsync(rq, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> UpdateCoreAsync(SerInvStockInRqDto? rq, string actor)
     {
         var hdr = rq?.Ser_Inv_StockIn;
         if (hdr == null || hdr.StockInID <= 0) return Fail(400, "ErrCarSv.SerStockInUpdate", "Thiếu StockInID.");
@@ -276,7 +286,7 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
         if (entity.Status != SerInvStockInStatusCode.Pending && entity.Status != SerInvStockInStatusCode.Executing)
             return Fail(400, "ErrCarSv.Ser_Inv_StockIn_NotPendingExecuting", "Chỉ được sửa phiếu nhập ở trạng thái Mới tạo hoặc Tiến hành.");
 
-        await ApplyHeaderPatchAsync(entity, hdr, actor);
+        if (await ApplyHeaderPatchAsync(entity, hdr, actor) is { } patchErr) return Fail(400, "ErrCarSv.Ser_Inv_StockIn_SupplierIDNotFound", patchErr);
         if (rq?.Lst_Ser_Inv_StockInDetail != null)
         {
             if (rq.Lst_Ser_Inv_StockInDetail.Count == 0)
@@ -296,7 +306,9 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
         return Ok(ProjectHeader(entity, includeDetails: true), "Cập nhật phiếu nhập kho thành công.");
     }
 
-    public async Task<SerApiResult<object>> DeleteAsync(int stockInId)
+    public Task<SerApiResult<object>> DeleteAsync(int stockInId) => StockTx.RunAsync(db, () => DeleteCoreAsync(stockInId), r => r.Ok);
+
+    private async Task<SerApiResult<object>> DeleteCoreAsync(int stockInId)
     {
         var entity = await db.SerInvStockIns.Include(x => x.Details).FirstOrDefaultAsync(x => x.Id == stockInId);
         if (entity == null) return Fail(404, "ErrCarSv.Ser_Inv_StockIn_NotFound", "Phiếu nhập không tồn tại hoặc đã bị xóa.");
@@ -308,7 +320,9 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
         return Ok(new { stockInID = stockInId }, "Đã xóa phiếu nhập kho.");
     }
 
-    public async Task<SerApiResult<object>> RejectAsync(int stockInId, string? rejectDescription, string actor)
+    public Task<SerApiResult<object>> RejectAsync(int stockInId, string? rejectDescription, string actor) => StockTx.RunAsync(db, () => RejectCoreAsync(stockInId, rejectDescription, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> RejectCoreAsync(int stockInId, string? rejectDescription, string actor)
     {
         var entity = await db.SerInvStockIns.Include(x => x.Details).FirstOrDefaultAsync(x => x.Id == stockInId);
         if (entity == null) return Fail(404, "ErrCarSv.Ser_Inv_StockIn_NotFound", "Phiếu nhập không tồn tại hoặc đã bị xóa.");
@@ -322,19 +336,36 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
             var parts = await db.Parts.Where(p => partIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
             foreach (var d in entity.Details)
             {
-                if (!parts.TryGetValue(d.PartID, out var part) || part.Quantity < d.Quantity)
+                if (!parts.TryGetValue(d.PartID, out var part) || PartStock.Qty(part) < d.Quantity)
                     return Fail(400, "ErrCarSv.Ser_Inv_PartInstancePartOutNotReject", $"Không thể hủy phiếu nhập vì tồn kho phụ tùng '{d.PartCode}' không đủ để hoàn trả.");
             }
+
+            var debts = await db.SerCusDebits.Where(x => x.StockInID == stockInId && x.DebitType == "3").ToListAsync();
+            var debtIds = debts.Select(x => x.Id).ToList();
+            if (await db.SerPaymentDetails.AnyAsync(x => debtIds.Contains(x.CusDebitID)))
+                return Fail(400, "ErrCarSv.SerStockInReject_DebitPaid", "Phiếu nhập đã có khoản trả tiền nhà cung cấp. Hãy hủy phiếu chi trước rồi mới hủy phiếu nhập.");
+            foreach (var debt in debts)
+            {
+                debt.Note = $"{debt.Note} [Hủy phiếu nhập {entity.StockInNo}, nợ cũ {debt.DebitAmount:0.##}]".Trim();
+                debt.DebitAmount = 0m;
+                debt.LogLUDateTime = DateTime.Now;
+                debt.LogLUBy = actor;
+            }
+
+            var costBefore = (await db.StockMoves.AsNoTracking().Where(m => m.RefNo == entity.StockInNo && m.Kind == StockMoveKind.In).OrderBy(m => m.Id).ToListAsync())
+                .GroupBy(m => m.PartId).ToDictionary(g => g.Key, g => g.Last().CostBefore);
             foreach (var d in entity.Details)
             {
                 var part = parts[d.PartID];
-                part.Quantity = Math.Max(0, part.Quantity - d.Quantity);
-                part.InStockQuantity = Math.Max(0, part.InStockQuantity - d.Quantity);
-                part.CouldUseQuantity = Math.Max(0, part.CouldUseQuantity - d.Quantity);
-                part.InventoryQuantity = Math.Max(0, part.InventoryQuantity - d.Quantity);
-                part.OnHand = (int)Math.Round(part.Quantity);
-                part.LogLUDateTime = DateTime.Now;
-                part.LogLUBy = actor;
+                var oldCost = part.Cost;
+                // Rút đúng phần giá trị của phiếu ra khỏi bình quân; hết tồn thì về giá vốn trước khi nhập.
+                var remain = PartStock.Qty(part) - d.Quantity;
+                if (d.Price > 0 && costBefore.TryGetValue(part.Id, out var before))
+                {
+                    var avg = remain > 0 ? Math.Round((PartStock.Qty(part) * part.Cost - d.Quantity * d.Price) / remain, 2) : before;
+                    part.Cost = avg > 0 ? avg : before;
+                }
+                PartStock.Move(db, part, -d.Quantity, StockMoveKind.Undo, entity.StockInNo, actor, note: "Hủy phiếu nhập", costBefore: oldCost);
             }
             if (entity.OrderPartId.HasValue)
             {
@@ -346,8 +377,6 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
                         var od = op.Details.FirstOrDefault(x => x.PartId == d.PartID);
                         if (od != null) od.TotalQuantityIn = Math.Max(0, od.TotalQuantityIn - d.Quantity);
                     }
-                    if (op.OrderPartStatus == SerOrderPartStatusCode.Finished)
-                        op.OrderPartStatus = SerOrderPartStatusCode.Approved;
                 }
             }
             entity.StockCommitted = false;
@@ -363,7 +392,9 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
         return Ok(ProjectHeader(entity, includeDetails: true), "Đã hủy phiếu nhập kho.");
     }
 
-    public async Task<SerApiResult<object>> StatusUpdateToExecutingAsync(SerInvStockInRqDto? rq, int? stockInId, string actor)
+    public Task<SerApiResult<object>> StatusUpdateToExecutingAsync(SerInvStockInRqDto? rq, int? stockInId, string actor) => StockTx.RunAsync(db, () => StatusUpdateToExecutingCoreAsync(rq, stockInId, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> StatusUpdateToExecutingCoreAsync(SerInvStockInRqDto? rq, int? stockInId, string actor)
     {
         var id = rq?.Ser_Inv_StockIn?.StockInID > 0 ? rq.Ser_Inv_StockIn.StockInID : (stockInId ?? 0);
         var entity = await db.SerInvStockIns.Include(x => x.Details).FirstOrDefaultAsync(x => x.Id == id);
@@ -371,7 +402,8 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
         if (entity.Status != SerInvStockInStatusCode.Pending)
             return Fail(400, "ErrCarSv.Ser_Inv_StockIn_NotPending", "Chỉ chuyển sang Tiến hành từ trạng thái Mới tạo.");
 
-        if (rq?.Ser_Inv_StockIn != null) await ApplyHeaderPatchAsync(entity, rq.Ser_Inv_StockIn, actor);
+        if (rq?.Ser_Inv_StockIn != null && await ApplyHeaderPatchAsync(entity, rq.Ser_Inv_StockIn, actor) is { } patchErr)
+            return Fail(400, "ErrCarSv.Ser_Inv_StockIn_SupplierIDNotFound", patchErr);
         entity.Status = SerInvStockInStatusCode.Executing;
         entity.LogLUDateTime = DateTime.Now;
         entity.LogLUBy = actor;
@@ -379,7 +411,9 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
         return Ok(ProjectHeader(entity, includeDetails: true), "Đã chuyển phiếu nhập sang Tiến hành.");
     }
 
-    public async Task<SerApiResult<object>> StatusUpdateToPendingAsync(SerInvStockInRqDto? rq, int? stockInId, string actor)
+    public Task<SerApiResult<object>> StatusUpdateToPendingAsync(SerInvStockInRqDto? rq, int? stockInId, string actor) => StockTx.RunAsync(db, () => StatusUpdateToPendingCoreAsync(rq, stockInId, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> StatusUpdateToPendingCoreAsync(SerInvStockInRqDto? rq, int? stockInId, string actor)
     {
         var id = rq?.Ser_Inv_StockIn?.StockInID > 0 ? rq.Ser_Inv_StockIn.StockInID : (stockInId ?? 0);
         var entity = await db.SerInvStockIns.Include(x => x.Details).FirstOrDefaultAsync(x => x.Id == id);
@@ -387,7 +421,8 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
         if (entity.Status != SerInvStockInStatusCode.Executing)
             return Fail(400, "ErrCarSv.Ser_Inv_StockIn_NotExecuting", "Chỉ hoàn trả về Mới tạo từ trạng thái Tiến hành.");
 
-        if (rq?.Ser_Inv_StockIn != null) await ApplyHeaderPatchAsync(entity, rq.Ser_Inv_StockIn, actor);
+        if (rq?.Ser_Inv_StockIn != null && await ApplyHeaderPatchAsync(entity, rq.Ser_Inv_StockIn, actor) is { } patchErr)
+            return Fail(400, "ErrCarSv.Ser_Inv_StockIn_SupplierIDNotFound", patchErr);
         entity.Status = SerInvStockInStatusCode.Pending;
         entity.LogLUDateTime = DateTime.Now;
         entity.LogLUBy = actor;
@@ -395,7 +430,9 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
         return Ok(ProjectHeader(entity, includeDetails: true), "Đã chuyển phiếu nhập về Mới tạo.");
     }
 
-    public async Task<SerApiResult<object>> StatusUpdateToFinishedAsync(SerInvStockInRqDto? rq, int? stockInId, string actor)
+    public Task<SerApiResult<object>> StatusUpdateToFinishedAsync(SerInvStockInRqDto? rq, int? stockInId, string actor) => StockTx.RunAsync(db, () => StatusUpdateToFinishedCoreAsync(rq, stockInId, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> StatusUpdateToFinishedCoreAsync(SerInvStockInRqDto? rq, int? stockInId, string actor)
     {
         var id = rq?.Ser_Inv_StockIn?.StockInID > 0 ? rq.Ser_Inv_StockIn.StockInID : (stockInId ?? 0);
         var entity = await db.SerInvStockIns.Include(x => x.Details).FirstOrDefaultAsync(x => x.Id == id);
@@ -403,7 +440,8 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
         if (entity.Status != SerInvStockInStatusCode.Pending && entity.Status != SerInvStockInStatusCode.Executing)
             return Fail(400, "ErrCarSv.Ser_Inv_StockIn_NotPendingExecuting", "Chỉ kết thúc được phiếu nhập ở trạng thái Mới tạo hoặc Tiến hành.");
 
-        if (rq?.Ser_Inv_StockIn != null) await ApplyHeaderPatchAsync(entity, rq.Ser_Inv_StockIn, actor);
+        if (rq?.Ser_Inv_StockIn != null && await ApplyHeaderPatchAsync(entity, rq.Ser_Inv_StockIn, actor) is { } patchErr)
+            return Fail(400, "ErrCarSv.Ser_Inv_StockIn_SupplierIDNotFound", patchErr);
         if (rq?.Lst_Ser_Inv_StockInDetail is { Count: > 0 })
         {
             SerOrderPart? orderPart = entity.OrderPartId.HasValue
@@ -433,15 +471,16 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
             {
                 if (!parts.TryGetValue(d.PartID, out var part))
                     return Fail(400, "ErrCarSv.Ser_Inv_StockInDetail_PartIDEmpty", $"Không tìm thấy phụ tùng ID {d.PartID}.");
-                part.Quantity += d.Quantity;
-                part.InStockQuantity += d.Quantity;
-                part.CouldUseQuantity += d.Quantity;
-                part.InventoryQuantity += d.Quantity;
-                part.OnHand = (int)Math.Round(part.Quantity);
-                if (d.Price > 0) part.Cost = d.Price;
-                part.LogLUDateTime = DateTime.Now;
-                part.LogLUBy = actor;
-                d.InStock = part.Quantity;
+                var oldQty = PartStock.Qty(part);
+                if (oldQty + d.Quantity > PartStock.MaxQty)
+                    return Fail(400, "ErrCarSv.Ser_Inv_StockInDetail_QuantityOver", $"Tồn kho '{part.Code}' vượt mức tối đa {PartStock.MaxQty:N0}.");
+                var oldCost = part.Cost;
+                if (d.Price > 0)
+                    part.Cost = oldQty <= 0 || oldCost <= 0 ? d.Price : Math.Round((oldQty * oldCost + d.Quantity * d.Price) / (oldQty + d.Quantity), 2, MidpointRounding.AwayFromZero);
+                PartStock.Move(db, part, d.Quantity, StockMoveKind.In, entity.StockInNo, actor, costBefore: oldCost);
+                if (string.IsNullOrWhiteSpace(part.LocationCode) && string.IsNullOrWhiteSpace(part.Location))
+                    part.LocationCode = part.Location = d.ActualLocationID ?? d.PlanLocationCode;
+                d.InStock = PartStock.Qty(part);
             }
             if (entity.OrderPartId.HasValue)
             {
@@ -453,6 +492,8 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
                         var od = op.Details.FirstOrDefault(x => x.PartId == d.PartID);
                         if (od != null)
                         {
+                            if (od.TotalQuantityIn + d.Quantity > od.QtyAppr)
+                                return Fail(400, "ErrCarSv.Ser_Inv_StockInDetail_QuantityNotEnough", $"Số lượng nhập '{d.PartCode}' vượt quá số lượng đơn hàng còn lại.");
                             od.TotalQuantityIn += d.Quantity;
                             od.StockInDateLastest = DateTime.Now;
                         }
@@ -497,7 +538,9 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
         return Ok(new { lst_Ser_CusDebit = await q.OrderByDescending(x => x.Id).AsNoTracking().ToListAsync() });
     }
 
-    public async Task<SerApiResult<object>> CreateCusDebitAsync(SerStockInCusDebitDto? dto, string actor)
+    public Task<SerApiResult<object>> CreateCusDebitAsync(SerStockInCusDebitDto? dto, string actor) => StockTx.RunAsync(db, () => CreateCusDebitCoreAsync(dto, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> CreateCusDebitCoreAsync(SerStockInCusDebitDto? dto, string actor)
     {
         if (dto == null) return Fail(400, "ErrCarSv.Ser_Inv_StockIn_Ser_CusDebit_Create_InvalidInput", "Dữ liệu ghi nợ nhà cung cấp không hợp lệ.");
         if (!dto.StockInID.HasValue || dto.StockInID.Value <= 0) return Fail(400, "ErrCarSv.Ser_Inv_StockIn_Ser_CusDebit_Create_StockInIDEmpty", "Mã phiếu nhập trống.");
@@ -520,13 +563,15 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
         if (dto.DebitAmount.Value > totalStockIn)
             return Fail(400, "ErrCarSv.Ser_Inv_StockIn_Ser_CusDebit_Create_DebitAmountOver", "Số tiền nợ vượt quá số tiền phải trả.");
 
-        int.TryParse(dto.SupplierID.Trim(), out var supInt);
+        // Màn công nợ và phiếu chi nối theo khóa số của nhà cung cấp, không phải mã.
+        var supRow = await FindSupplierAsync(si.SupplierID);
+        if (supRow == null) return Fail(400, "ErrCarSv.Ser_Inv_StockIn_SupplierIDNotFound", $"Nhà cung cấp '{si.SupplierID}' không có trong danh mục.");
         var debit = new SerCusDebit
         {
             DealerCode = si.DealerCode,
             StockInID = si.Id,
             StockInNo = si.StockInNo,
-            SupplierID = supInt > 0 ? supInt : null,
+            SupplierID = supRow.Id,
             SupplierIDCode = dto.SupplierID.Trim(),
             DebitType = "3",
             DebitAmount = dto.DebitAmount.Value,
@@ -540,7 +585,9 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
         return Ok(debit, "Ghi nợ nhà cung cấp thành công.");
     }
 
-    public async Task<SerApiResult<object>> UpdateCusDebitAsync(SerStockInCusDebitDto? dto, string actor)
+    public Task<SerApiResult<object>> UpdateCusDebitAsync(SerStockInCusDebitDto? dto, string actor) => StockTx.RunAsync(db, () => UpdateCusDebitCoreAsync(dto, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> UpdateCusDebitCoreAsync(SerStockInCusDebitDto? dto, string actor)
     {
         if (dto == null) return Fail(400, "ErrCarSv.Ser_Inv_StockIn_Ser_CusDebit_Update_InvalidInput", "Dữ liệu ghi nợ nhà cung cấp không hợp lệ.");
         if (dto.CusDebitID <= 0) return Fail(400, "ErrCarSv.Ser_Inv_StockIn_Ser_CusDebit_Update_CusDebitIDEmpty", "Mã nợ nhà cung cấp trống.");
@@ -558,6 +605,8 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
                 if (dto.DebitAmount.Value > totalStockIn)
                     return Fail(400, "ErrCarSv.Ser_Inv_StockIn_Ser_CusDebit_Update_DebitAmountOver", "Số tiền nợ vượt quá số tiền phải trả.");
             }
+            if (dto.DebitAmount.Value < await PaidOnDebitAsync(debit.Id))
+                return Fail(400, "ErrCarSv.Ser_Inv_StockIn_Ser_CusDebit_Update_DebitPaid", "Số tiền nợ không được thấp hơn số đã trả nhà cung cấp.");
             debit.DebitAmount = dto.DebitAmount.Value;
         }
         if (dto.DebitDate.HasValue) debit.DebitDate = dto.DebitDate.Value;
@@ -568,17 +617,23 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
         return Ok(debit, "Cập nhật công nợ nhà cung cấp thành công.");
     }
 
-    public async Task<SerApiResult<object>> DeleteCusDebitAsync(int cusDebitId)
+    public Task<SerApiResult<object>> DeleteCusDebitAsync(int cusDebitId) => StockTx.RunAsync(db, () => DeleteCusDebitCoreAsync(cusDebitId), r => r.Ok);
+
+    private async Task<SerApiResult<object>> DeleteCusDebitCoreAsync(int cusDebitId)
     {
         if (cusDebitId <= 0) return Fail(400, "ErrCarSv.Ser_Inv_StockIn_Ser_CusDebit_Delete_CusDebitIDEmpty", "Mã nợ nhà cung cấp trống.");
         var debit = await db.SerCusDebits.FirstOrDefaultAsync(x => x.Id == cusDebitId && x.DebitType == "3");
         if (debit == null) return Fail(404, "ErrCarSv.Ser_Inv_StockIn_Ser_CusDebit_Update_CusDebitIDNotFound", "Không tìm thấy công nợ NCC.");
+        if (await SerDebitPaymentCore.WhyKeepDebitAsync(db, debit) is { } why)
+            return Fail(400, "ErrCarSv.Ser_Inv_StockIn_Ser_CusDebit_Delete_StatusNotMatched", why);
         db.SerCusDebits.Remove(debit);
         await db.SaveChangesAsync();
         return Ok(new { cusDebitID = cusDebitId }, "Đã xóa công nợ nhà cung cấp.");
     }
 
-    public async Task<SerApiResult<object>> ImportDetailsAsync(int stockInId, List<SerInvStockInDetailDto>? rows, string actor)
+    public Task<SerApiResult<object>> ImportDetailsAsync(int stockInId, List<SerInvStockInDetailDto>? rows, string actor) => StockTx.RunAsync(db, () => ImportDetailsCoreAsync(stockInId, rows, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> ImportDetailsCoreAsync(int stockInId, List<SerInvStockInDetailDto>? rows, string actor)
     {
         var entity = await db.SerInvStockIns.Include(x => x.Details).FirstOrDefaultAsync(x => x.Id == stockInId);
         if (entity == null) return Fail(404, "ErrCarSv.Ser_Inv_StockIn_NotFound", "Phiếu nhập không tồn tại.");
@@ -587,7 +642,8 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
         if (rows == null || rows.Count == 0)
             return Fail(400, "ErrCarSv.Ser_Inv_StockIn_StockInDetailEmpty", "Danh sách phụ tùng import trống.");
 
-        var (errCode, errMsg, built) = await BuildAndValidateDetailsAsync(rows, entity.StockInNo, entity.DealerCode, null, false, actor);
+        var orderPart = entity.OrderPartId.HasValue ? await db.SerOrderParts.Include(o => o.Details).FirstOrDefaultAsync(o => o.Id == entity.OrderPartId.Value) : null;
+        var (errCode, errMsg, built) = await BuildAndValidateDetailsAsync(rows, entity.StockInNo, entity.DealerCode, orderPart, false, actor);
         if (errCode != null) return Fail(400, errCode, errMsg!);
         db.SerInvStockInDetails.RemoveRange(entity.Details);
         entity.Details = built;
@@ -603,7 +659,9 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
         var sb = new StringBuilder();
         sb.AppendLine("StockInID,StockInNo,StockInDate,StockInType,SupplierID,SupplierName,BillNo,OrderPartNo,Status,StatusText,TotalAfterTax");
         foreach (dynamic item in paged.Items)
-            sb.AppendLine($"{item.stockInID},\"{item.stockInNo}\",{item.stockInDate:yyyy-MM-dd},\"{item.stockInType}\",\"{item.supplierID}\",\"{item.supplierName}\",\"{item.billNo}\",\"{item.orderPartNo}\",\"{item.status}\",\"{item.statusText}\",{item.totalAfterTax}");
+            sb.AppendLine(string.Join(",", item.stockInID, SerCustomerCareHelper.CsvCell(item.stockInNo), $"{item.stockInDate:yyyy-MM-dd}", SerCustomerCareHelper.CsvCell(item.stockInType),
+                SerCustomerCareHelper.CsvCell(item.supplierID), SerCustomerCareHelper.CsvCell(item.supplierName), SerCustomerCareHelper.CsvCell(item.billNo), SerCustomerCareHelper.CsvCell(item.orderPartNo),
+                SerCustomerCareHelper.CsvCell(item.status), SerCustomerCareHelper.CsvCell(item.statusText), item.totalAfterTax));
         return sb.ToString();
     }
 
@@ -617,7 +675,16 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
         return Ok(new { reportTitle = "PHIẾU NHẬP KHO PHỤ TÙNG", header = ProjectHeader(si, true), details = si.Details.Select(ProjectDetail).ToList() });
     }
 
-    private async Task ApplyHeaderPatchAsync(SerInvStockIn entity, SerInvStockInHeaderDto hdr, string actor)
+    private async Task<decimal> PaidOnDebitAsync(int cusDebitId)
+        => (await db.SerPaymentDetails.AsNoTracking().Where(x => x.CusDebitID == cusDebitId).Select(x => x.PaymentDetailAmount).ToListAsync()).Sum();
+
+    private Task<SerMstSupplier?> FindSupplierAsync(string? code)
+    {
+        var c = code?.Trim();
+        return db.SerMstSuppliers.AsNoTracking().FirstOrDefaultAsync(s => s.SupplierID == c);
+    }
+
+    private async Task<string?> ApplyHeaderPatchAsync(SerInvStockIn entity, SerInvStockInHeaderDto hdr, string actor)
     {
         if (!string.IsNullOrWhiteSpace(hdr.StockInType)) entity.StockInType = hdr.StockInType.Trim();
         if (hdr.StockInDate.HasValue) entity.StockInDate = hdr.StockInDate.Value;
@@ -629,8 +696,10 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
         if (hdr.StockOutNo != null) entity.StockOutNo = hdr.StockOutNo;
         if (!string.IsNullOrWhiteSpace(hdr.SupplierID))
         {
+            var sup = await FindSupplierAsync(hdr.SupplierID);
+            if (sup is not { IsActive: "1" } && hdr.SupplierID.Trim() != entity.SupplierID)
+                return $"Nhà cung cấp '{hdr.SupplierID.Trim()}' không có trong danh mục hoặc đã ngừng dùng.";
             entity.SupplierID = hdr.SupplierID.Trim();
-            var sup = await db.SerMstSuppliers.AsNoTracking().FirstOrDefaultAsync(s => s.SupplierID == entity.SupplierID);
             if (sup != null) entity.SupplierName = sup.SupplierName;
         }
         if (hdr.BillNo != null) entity.BillNo = hdr.BillNo;
@@ -638,6 +707,7 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
         if (hdr.AdjustmentNote != null) entity.AdjustmentNote = hdr.AdjustmentNote;
         entity.LogLUDateTime = DateTime.Now;
         entity.LogLUBy = actor;
+        return null;
     }
 
     private async Task<(string? errCode, string? errMsg, List<SerInvStockInDetail> details)> BuildAndValidateDetailsAsync(
@@ -645,7 +715,9 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
     {
         var seenParts = new HashSet<int>();
         var result = new List<SerInvStockInDetail>();
-        var parts = await db.Parts.AsNoTracking().ToListAsync();
+        var ids = inputs.Select(d => d.PartID).ToList();
+        var codes = inputs.Where(d => !string.IsNullOrWhiteSpace(d.PartCode)).Select(d => d.PartCode!.Trim().ToUpper()).ToList();
+        var parts = await db.Parts.AsNoTracking().Where(p => ids.Contains(p.Id) || codes.Contains(p.Code.ToUpper())).ToListAsync();
 
         foreach (var d in inputs)
         {
@@ -659,6 +731,12 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
                 return ("ErrCarSv.Ser_StockIn_PartDuplicate", $"Phụ tùng '{part.Code}' bị trùng trên lưới.", []);
             if (!d.Quantity.HasValue || d.Quantity.Value <= 0)
                 return ("ErrCarSv.Ser_Inv_StockInDetail_QuantityEmpty", $"Số lượng nhập cho '{part.Code}' phải > 0.", []);
+            if (d.Quantity.Value > PartStock.MaxQty)
+                return ("ErrCarSv.Ser_Inv_StockInDetail_QuantityOver", $"Số lượng nhập cho '{part.Code}' vượt mức tối đa {PartStock.MaxQty:N0}.", []);
+            if (d.Price is < 0 or > PartStock.MaxPrice)
+                return ("ErrCarSv.Ser_Inv_StockInDetail_PriceInvalid", $"Giá nhập của '{part.Code}' phải từ 0 trở lên.", []);
+            if (d.VAT is < 0 or > 100)
+                return ("ErrCarSv.Ser_Inv_StockInDetail_VATInvalid", $"VAT của '{part.Code}' phải từ 0 đến 100.", []);
             if (string.IsNullOrWhiteSpace(d.PlanLocationCode) && string.IsNullOrWhiteSpace(d.PlanLocationID) && string.IsNullOrWhiteSpace(part.LocationCode))
                 return ("ErrCarSv.Ser_Inv_StockInDetail_PlanLocationCodeEmpty", $"Vị trí dự kiến cho '{part.Code}' chưa được nhập.", []);
             if (requireActualLocation && string.IsNullOrWhiteSpace(d.ActualLocationID))
@@ -667,7 +745,9 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
             if (orderPart != null)
             {
                 var od = orderPart.Details.FirstOrDefault(x => x.PartId == part.Id);
-                if (od != null && (od.TotalQuantityIn + d.Quantity.Value) > od.QtyAppr)
+                if (od == null)
+                    return ("ErrCarSv.Ser_Inv_StockInDetail_PartNotInOrder", $"Phụ tùng '{part.Code}' không có trong đơn đặt hàng {orderPart.OrderPartNo}.", []);
+                if ((od.TotalQuantityIn + d.Quantity.Value) > od.QtyAppr)
                     return ("ErrCarSv.Ser_Inv_StockInDetail_QuantityNotEnough", $"Số lượng nhập '{part.Code}' vượt quá số lượng đơn hàng còn lại.", []);
             }
 
@@ -695,7 +775,7 @@ public class SerInvStockInService(AppDbContext db) : ISerInvStockInService
                 ActualLocationID = string.IsNullOrWhiteSpace(d.ActualLocationID) ? null : d.ActualLocationID.Trim(),
                 Price = price,
                 VAT = vat,
-                InStock = part.Quantity,
+                InStock = PartStock.Qty(part),
                 BeforeTax = beforeTax,
                 AfterTax = afterTax,
                 GCOLCOLOR = d.GCOLCOLOR,

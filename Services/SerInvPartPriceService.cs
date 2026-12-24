@@ -137,13 +137,13 @@ public class SerInvPartPriceService(AppDbContext db) : ISerInvPartPriceService
         if (rq == null)
             return new(false, 400, "ErrCarSv.Ser_Inv_PartPrice_Create", "Dữ liệu đầu vào không hợp lệ.", null);
         if (!rq.PartID.HasValue || rq.PartID.Value <= 0)
-            return new(false, 400, "ErrCarSv.Ser_Inv_PartPrice_Create_InvalidPartID", "PartID không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.Ser_Inv_PartPrice_Create_InvalidPartID", "Phụ tùng không hợp lệ.", null);
         if (!rq.Price.HasValue)
             return new(false, 400, "ErrCarSv.Ser_Inv_PartPrice_Create_InvalidPrice", "Giá bán (Price) không được trống.", null);
         if (rq.Price.Value < 0)
             return new(false, 400, "ErrCarSv.Ser_Inv_PartPrice_Create_PriceInvalidCharacters", "Giá bán không được âm.", null);
         if (!rq.DateEffect.HasValue)
-            return new(false, 400, "ErrCarSv.Ser_Inv_PartPrice_Create_InvalidDateEffect", "Ngày hiệu lực (DateEffect) không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.Ser_Inv_PartPrice_Create_InvalidDateEffect", "Ngày hiệu lực không hợp lệ.", null);
 
         var partQ = db.Parts.Where(p => p.Id == rq.PartID.Value);
         if (!string.IsNullOrWhiteSpace(scopedDealer))
@@ -177,6 +177,7 @@ public class SerInvPartPriceService(AppDbContext db) : ISerInvPartPriceService
             DateEffect = dtEff,
             Remark = rq.Remark?.Trim(),
             FlagInTST = part.FlagInTST,
+            FlagApplied = "0",
             IsActive = string.IsNullOrWhiteSpace(rq.IsActive) ? "1" : rq.IsActive.Trim(),
             CreatedDate = now,
             CreatedBy = actor,
@@ -185,6 +186,7 @@ public class SerInvPartPriceService(AppDbContext db) : ISerInvPartPriceService
         };
         db.SerInvPartPrices.Add(entity);
         await db.SaveChangesAsync();
+        await PartStock.ApplyDuePricesAsync(db);
         return new(true, 200, "0", "Created", Project(entity, part));
     }
 
@@ -227,7 +229,9 @@ public class SerInvPartPriceService(AppDbContext db) : ISerInvPartPriceService
         if (!string.IsNullOrWhiteSpace(rq.IsActive)) entity.IsActive = rq.IsActive.Trim();
         entity.LogLUDateTime = DateTime.Now;
         entity.LogLUBy = actor;
+        entity.FlagApplied = "0";
         await db.SaveChangesAsync();
+        await PartStock.ApplyDuePricesAsync(db);
         return new(true, 200, "0", "Updated", Project(entity, part));
     }
 
@@ -274,7 +278,7 @@ public class SerInvPartPriceService(AppDbContext db) : ISerInvPartPriceService
                 {
                     await tx.RollbackAsync();
                     db.ChangeTracker.Clear();
-                    return new(false, 400, "ErrCarSv.Ser_Inv_PartPrice_Import_InvalidPartCode", "Thiếu mã phụ tùng (PartCode).", null);
+                    return new(false, 400, "ErrCarSv.Ser_Inv_PartPrice_Import_InvalidPartCode", "Thiếu mã phụ tùng.", null);
                 }
                 if (!r.Price.HasValue)
                 {
@@ -292,7 +296,7 @@ public class SerInvPartPriceService(AppDbContext db) : ISerInvPartPriceService
                 {
                     await tx.RollbackAsync();
                     db.ChangeTracker.Clear();
-                    return new(false, 400, "ErrCarSv.Ser_Inv_PartPrice_Import_InvalidDateEffect", "Thiếu ngày hiệu lực (DateEffect).", null);
+                    return new(false, 400, "ErrCarSv.Ser_Inv_PartPrice_Import_InvalidDateEffect", "Thiếu ngày hiệu lực.", null);
                 }
 
                 var partCode = r.PartCode.Trim();

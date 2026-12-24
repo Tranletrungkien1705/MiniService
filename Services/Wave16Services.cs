@@ -306,18 +306,19 @@ public class RepairOrderPrintService(AppDbContext db) : IRepairOrderPrintService
         var c = ctx!;
         var sb = new StringBuilder();
         sb.AppendLine($"BG-{c.Ro.Code},{Csv(c.DealerHeader.DealerName)},{Csv(c.DealerHeader.CompanyName)},{Csv(c.Ro.PlateNo ?? c.Ro.Car?.Plate)},{Csv(c.Ro.FrameNo ?? c.Ro.Car?.Vin)},{Csv(c.Ro.CusName ?? c.Ro.Customer?.Name)}");
-        sb.AppendLine("Loai,STT,Ma,Ten,DonVi_NguyenNhan,SoLuong_KetQua,GhiChu,FlagAccrual");
+        static string Money(RepairLine l) => string.Create(CultureInfo.InvariantCulture, $"{l.UnitPrice:0.##},{l.VAT:0.##},{l.AfterVatAmount:0}");
+        sb.AppendLine("Loại,STT,Mã,Tên,Đơn vị / Nguyên nhân,Số lượng / Kết quả,Ghi chú,Phát sinh,Đơn giá,VAT %,Thành tiền");
         var inputMap = rq!.Lst_Ser_ROServiceItems!.GroupBy(x => x.ItemID!.Value).ToDictionary(g => g.Key, g => g.Last());
         var iSvc = 1;
         foreach (var s in c.Ro.Lines.Where(l => l.Type == LineType.Labor).OrderBy(l => l.Id))
         {
             inputMap.TryGetValue(s.Id, out var inp);
-            sb.AppendLine($"SERVICE,{iSvc++},{Csv(s.ItemCode ?? s.SerId)},{Csv(s.Name)},{Csv(inp?.NguyenNhan ?? s.NguyenNhan)},{Csv(inp?.Result ?? s.Result)},{Csv(s.Note)},{Csv(s.FlagAccrual == "0" ? "" : "V")}");
+            sb.AppendLine($"SERVICE,{iSvc++},{Csv(s.ItemCode ?? s.SerId)},{Csv(s.Name)},{Csv(inp?.NguyenNhan ?? s.NguyenNhan)},{Csv(inp?.Result ?? s.Result)},{Csv(s.Note)},{Csv(s.FlagAccrual == "0" ? "" : "V")},{Money(s)}");
         }
         var iPart = 1;
         foreach (var p in c.Ro.Lines.Where(l => l.Type == LineType.Part).OrderBy(l => l.Id))
         {
-            sb.AppendLine($"PART,{iPart++},{Csv(p.ItemCode)},{Csv(p.Name)},{Csv(p.Unit)},{p.Need.ToString("0.##", CultureInfo.InvariantCulture)},{Csv(p.Note)},{Csv(p.FlagAccrual == "0" ? "" : "V")}");
+            sb.AppendLine($"PART,{iPart++},{Csv(p.ItemCode)},{Csv(p.Name)},{Csv(p.Unit)},{p.Need.ToString("0.##", CultureInfo.InvariantCulture)},{Csv(p.Note)},{Csv(p.FlagAccrual == "0" ? "" : "V")},{Money(p)}");
         }
 
         var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
@@ -582,7 +583,7 @@ public class SerROWarrantyReportHTCRLUService(AppDbContext db) : ISerROWarrantyR
     public async Task<SerApiResult<SerPagedData<object>>> SearchHQAsync(string? dealerCode, string? frameNo, DateTime? fromDate, DateTime? toDate, bool flagDataWh, int pageIndex, int pageSize)
     {
         if (!fromDate.HasValue)
-            return new(false, 400, "ErrCarSv.Ser_ROWarrantyReportHTCRLU_SearchHQ_InvalidFromDate", "Từ ngày (FromDate) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_ROWarrantyReportHTCRLU_SearchHQ_InvalidFromDate", "Từ ngày không được trống.", null);
         if (toDate.HasValue && toDate.Value.Date < fromDate.Value.Date)
             return new(false, 400, "ErrCarSv.Ser_ROWarrantyReportHTCRLU_SearchHQ_InvalidToDate", "Đến ngày không được nhỏ hơn Từ ngày.", null);
 
@@ -603,7 +604,7 @@ public class SerROWarrantyReportHTCRLUService(AppDbContext db) : ISerROWarrantyR
     public async Task<SerApiResult<byte[]>> ExportHQAsync(string? dealerCode, string? frameNo, DateTime? fromDate, DateTime? toDate, bool flagDataWh)
     {
         if (!fromDate.HasValue)
-            return new(false, 400, "ErrCarSv.Ser_ROWarrantyReportHTCRLU_ExportHQ_InvalidFromDate", "Từ ngày (FromDate) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_ROWarrantyReportHTCRLU_ExportHQ_InvalidFromDate", "Từ ngày không được trống.", null);
         if (toDate.HasValue && toDate.Value.Date < fromDate.Value.Date)
             return new(false, 400, "ErrCarSv.Ser_ROWarrantyReportHTCRLU_ExportHQ_InvalidToDate", "Đến ngày không được nhỏ hơn Từ ngày.", null);
 
@@ -662,7 +663,7 @@ public class SerROWarrantyReportHTCRLUUService(AppDbContext db) : ISerROWarranty
     public async Task<SerApiResult<object>> SearchHQAsync(string? dealerCode, int? rowId, int? roId, DateTime? fromDate, DateTime? toDate, string? status, string? frameNo, string? plateNo, string? isGetDetail, bool flagDataWh, int pageIndex, int pageSize)
     {
         if (!fromDate.HasValue)
-            return new(false, 400, "ErrCarSv.Ser_InvReportPartTopVariationPrice_ExportSearchDL_InvalidFromDate", "Từ ngày (FromDate) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_InvReportPartTopVariationPrice_ExportSearchDL_InvalidFromDate", "Từ ngày không được trống.", null);
         if (toDate.HasValue && toDate.Value.Date < fromDate.Value.Date)
             return new(false, 400, "ErrCarSv.Ser_InvReportPartTopVariationPrice_ExportSearchDL_InvalidToDate", "Đến ngày không được nhỏ hơn Từ ngày.", null);
 
@@ -713,7 +714,7 @@ public class SerROWarrantyReportHTCRLUUService(AppDbContext db) : ISerROWarranty
     public async Task<SerApiResult<byte[]>> ExportSearchHQAsync(string? dealerCode, int? rowId, int? roId, DateTime? fromDate, DateTime? toDate, string? status, string? frameNo, string? plateNo, string? isGetDetail, bool flagDataWh)
     {
         if (!fromDate.HasValue)
-            return new(false, 400, "ErrCarSv.Ser_InvReportPartTopVariationPrice_ExportSearchDL_InvalidFromDate", "Từ ngày (FromDate) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_InvReportPartTopVariationPrice_ExportSearchDL_InvalidFromDate", "Từ ngày không được trống.", null);
         if (toDate.HasValue && toDate.Value.Date < fromDate.Value.Date)
             return new(false, 400, "ErrCarSv.Ser_InvReportPartTopVariationPrice_ExportSearchDL_InvalidToDate", "Đến ngày không được nhỏ hơn Từ ngày.", null);
 
@@ -768,7 +769,7 @@ public class SerROWarrantyReportHTMVService(AppDbContext db) : ISerROWarrantyRep
     public async Task<SerApiResult<SerPagedData<object>>> SearchHQAsync(string? dealerCode, string? frameNo, DateTime? fromDate, DateTime? toDate, bool flagDataWh, int pageIndex, int pageSize)
     {
         if (!fromDate.HasValue)
-            return new(false, 400, "ErrCarSv.Ser_ROWarrantyReportHTMV_SearchHQ_InvalidFromDate", "Từ ngày (FromDate) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_ROWarrantyReportHTMV_SearchHQ_InvalidFromDate", "Từ ngày không được trống.", null);
         if (toDate.HasValue && toDate.Value.Date < fromDate.Value.Date)
             return new(false, 400, "ErrCarSv.Ser_ROWarrantyReportHTMV_SearchHQ_Fromdatecannotbelessthanarrivaldate", "Đến ngày không được nhỏ hơn Từ ngày.", null);
 
@@ -789,7 +790,7 @@ public class SerROWarrantyReportHTMVService(AppDbContext db) : ISerROWarrantyRep
     public async Task<SerApiResult<byte[]>> ExportHQAsync(string? dealerCode, string? plateNo, DateTime? fromDate, DateTime? toDate, bool flagDataWh)
     {
         if (!fromDate.HasValue)
-            return new(false, 400, "ErrCarSv.Ser_ROWarrantyReportHTMV_ExportHQ_InvalidFromDate", "Từ ngày (FromDate) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_ROWarrantyReportHTMV_ExportHQ_InvalidFromDate", "Từ ngày không được trống.", null);
         if (toDate.HasValue && toDate.Value.Date < fromDate.Value.Date)
             return new(false, 400, "ErrCarSv.Ser_ROWarrantyReportHTMV_ExportHQ_Fromdatecannotbelessthanarrivaldate", "Đến ngày không được nhỏ hơn Từ ngày.", null);
 

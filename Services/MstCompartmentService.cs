@@ -64,7 +64,7 @@ public class MstCompartmentService(AppDbContext db) : IMstCompartmentService
     public async Task<SerApiResult<object>> GetByCompartmentCodeAsync(string? compartmentCode)
     {
         if (string.IsNullOrWhiteSpace(compartmentCode))
-            return new(false, 400, "ErrCarSv.Mst_Compartment_Get", "Mã loại khoang (CompartmentCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_Compartment_Get", "Mã loại khoang không được trống.", null);
 
         var code = compartmentCode.Trim().ToUpperInvariant();
         var item = await db.MstCompartments.AsNoTracking().FirstOrDefaultAsync(x => x.CompartmentCode == code);

@@ -96,6 +96,29 @@ export const CATALOG_REGISTRY = [
         "csName": "Remark",
         "label": "Ghi chú",
         "type": "text"
+      },
+      {
+        "name": "vins",
+        "csName": "Lst_Btl_Bulletin_VIN",
+        "label": "Số khung áp dụng (mỗi dòng một số)",
+        "type": "lines",
+        "cols": [
+          "VinNo"
+        ],
+        "required": true
+      },
+      {
+        "name": "dtls",
+        "csName": "Lst_Btl_BulletinDtl",
+        "label": "Công việc (mỗi dòng: mã công việc; tên; mã phụ tùng; tên phụ tùng)",
+        "type": "lines",
+        "cols": [
+          "SerCode",
+          "SerName",
+          "PartCode",
+          "PartName"
+        ],
+        "required": true
       }
     ],
     "actions": []
@@ -116,6 +139,7 @@ export const CATALOG_REGISTRY = [
     "exportPath": null,
     "wrapKey": null,
     "keyParam": "bulletinID",
+    "requiredFilter": "vin",
     "filters": [
       {
         "name": "dealerCode",
@@ -209,7 +233,7 @@ export const CATALOG_REGISTRY = [
     "id": "car-warranty-info",
     "code": "CarWarrantyInformation",
     "title": "Thông Tin Bảo Hành Xe",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/car-warranty-info",
     "listPath": "/car-warranty-info/by-plate-vin",
     "createPath": null,
@@ -338,6 +362,7 @@ export const CATALOG_REGISTRY = [
     "exportPath": "/dealer-history-share/export-dl",
     "wrapKey": null,
     "keyParam": "roID",
+    "requiredFilter": "plateNo|frameNo",
     "filters": [
       {
         "name": "plateNo",
@@ -437,7 +462,7 @@ export const CATALOG_REGISTRY = [
     "id": "dlr-mst-dealer-contract-form-print",
     "code": "DlrMstDealerContractFormPrint",
     "title": "Mẫu In Hợp Đồng / Lệnh SC",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/dlr-mst-dealer-contract-form-print",
     "listPath": "/dlr-mst-dealer-contract-form-print/search",
     "createPath": "/dlr-mst-dealer-contract-form-print/save",
@@ -636,7 +661,7 @@ export const CATALOG_REGISTRY = [
     "id": "file-sv-file",
     "code": "FileSvFile",
     "title": "Quản Lý Tệp Đính Kèm",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "mediaEnabled": true,
     "mediaKind": "file",
     "path": "/file-sv-file",
@@ -761,7 +786,7 @@ export const CATALOG_REGISTRY = [
     "id": "jdp-mst-jdpower-term",
     "code": "JDPMstJDPowerTerm",
     "title": "Kỳ Khảo Sát J.D. Power",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/jdp-mst-jdpower-term",
     "listPath": "/jdp-mst-jdpower-term/search-hq",
     "createPath": "/jdp-mst-jdpower-term/create-hq",
@@ -834,7 +859,7 @@ export const CATALOG_REGISTRY = [
     "id": "map-sg-so",
     "code": "MapSGSO",
     "title": "Phân Quyền Nhóm - Đối Tượng",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/map-sg-so",
     "listPath": "/map-sg-so/search",
     "createPath": "/map-sg-so/save-dl",
@@ -945,7 +970,7 @@ export const CATALOG_REGISTRY = [
     "id": "map-sg-su",
     "code": "MapSGSU",
     "title": "Phân Quyền Nhóm - Người Dùng",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/map-sg-su",
     "listPath": "/map-sg-su/search",
     "createPath": "/map-sg-su/save-dl",
@@ -1057,7 +1082,7 @@ export const CATALOG_REGISTRY = [
     "id": "mst-bom",
     "code": "MstBOM",
     "title": "Định Mức Vật Tư BOM",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/mst-bom",
     "listPath": "/mst-bom/search",
     "createPath": "/mst-bom/create",
@@ -1136,6 +1161,15 @@ export const CATALOG_REGISTRY = [
         "label": "Người cập nhật",
         "type": "text",
         "readOnly": true
+      },
+      {
+        "name": "dtls",
+        "csName": "Lst_Mst_BOMDtl",
+        "label": "Phụ tùng (mỗi dòng: mã phụ tùng; tên; đơn vị; số lượng tối thiểu)",
+        "type": "lines",
+        "cols": ["PartCode", "PartName", "Unit", "QtyMin"],
+        "loadPath": "",
+        "required": true
       }
     ],
     "actions": []
@@ -1144,7 +1178,7 @@ export const CATALOG_REGISTRY = [
     "id": "mst-calendar",
     "code": "MstCalendar",
     "title": "Lịch Làm Việc",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/mst-calendar",
     "listPath": "/mst-calendar/search",
     "createPath": null,
@@ -1227,7 +1261,7 @@ export const CATALOG_REGISTRY = [
     "id": "mst-car-model-std",
     "code": "MstCarModelStd",
     "title": "Model Xe Tiêu Chuẩn",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "mediaEnabled": true,
     "mediaKind": "model",
     "path": "/mst-car-model-std",
@@ -1316,7 +1350,7 @@ export const CATALOG_REGISTRY = [
     "id": "mst-compartment",
     "code": "MstCompartment",
     "title": "Danh Mục Loại Khoang Sửa Chữa",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/mst-compartment",
     "listPath": "/mst-compartment/search",
     "createPath": null,
@@ -1398,7 +1432,7 @@ export const CATALOG_REGISTRY = [
     "id": "mst-dealer",
     "code": "MstDealer",
     "title": "Danh Mục Đại Lý",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/mst-dealer",
     "listPath": "/mst-dealer/search",
     "createPath": "/mst-dealer/save",
@@ -1435,19 +1469,19 @@ export const CATALOG_REGISTRY = [
       {
         "name": "areaCode",
         "csName": "AreaCode",
-        "label": "Khu vực mã",
+        "label": "Mã khu vực",
         "type": "text"
       },
       {
         "name": "bUCode",
         "csName": "BUCode",
-        "label": "B U mã",
+        "label": "Mã đơn vị kinh doanh",
         "type": "text"
       },
       {
         "name": "bUPattern",
         "csName": "BUPattern",
-        "label": "B U Pattern",
+        "label": "Mẫu mã đơn vị kinh doanh",
         "type": "text"
       },
       {
@@ -1465,25 +1499,25 @@ export const CATALOG_REGISTRY = [
       {
         "name": "dealerScale",
         "csName": "DealerScale",
-        "label": "Đại lý Scale",
+        "label": "Quy mô đại lý",
         "type": "text"
       },
       {
         "name": "companyName",
         "csName": "CompanyName",
-        "label": "Company tên",
+        "label": "Tên công ty",
         "type": "text"
       },
       {
         "name": "companyAddress",
         "csName": "CompanyAddress",
-        "label": "Company địa chỉ",
+        "label": "Địa chỉ công ty",
         "type": "text"
       },
       {
         "name": "showroomAddress",
         "csName": "ShowroomAddress",
-        "label": "Showroom địa chỉ",
+        "label": "Địa chỉ phòng trưng bày",
         "type": "text"
       },
       {
@@ -1501,37 +1535,37 @@ export const CATALOG_REGISTRY = [
       {
         "name": "garageAddress",
         "csName": "GarageAddress",
-        "label": "Garage địa chỉ",
+        "label": "Địa chỉ xưởng",
         "type": "text"
       },
       {
         "name": "garagePhoneNo",
         "csName": "GaragePhoneNo",
-        "label": "Garage SĐT số",
+        "label": "Số điện thoại xưởng",
         "type": "text"
       },
       {
         "name": "garageFaxNo",
         "csName": "GarageFaxNo",
-        "label": "Garage Fax số",
+        "label": "Số fax xưởng",
         "type": "text"
       },
       {
         "name": "directorName",
         "csName": "DirectorName",
-        "label": "Director tên",
+        "label": "Tên giám đốc",
         "type": "text"
       },
       {
         "name": "directorPhoneNo",
         "csName": "DirectorPhoneNo",
-        "label": "Director SĐT số",
+        "label": "Số điện thoại giám đốc",
         "type": "text"
       },
       {
         "name": "directorEmail",
         "csName": "DirectorEmail",
-        "label": "Director email",
+        "label": "Email giám đốc",
         "type": "text"
       }
     ],
@@ -1541,7 +1575,7 @@ export const CATALOG_REGISTRY = [
     "id": "mst-dealer-bank-account",
     "code": "MstDealerBankAccount",
     "title": "Tài Khoản Ngân Hàng Đại Lý",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/mst-dealer-bank-account",
     "listPath": "/mst-dealer-bank-account/search",
     "createPath": "/mst-dealer-bank-account/create",
@@ -1607,7 +1641,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "accountBankBin",
         "csName": "AccountBankBin",
-        "label": "Tài khoản ngân hàng Bin",
+        "label": "Mã ngân hàng (BIN)",
         "type": "text"
       },
       {
@@ -1629,7 +1663,7 @@ export const CATALOG_REGISTRY = [
     "id": "mst-dealer-target",
     "code": "MstDealerTarget",
     "title": "Chỉ Tiêu Kinh Doanh Đại Lý",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/mst-dealer-target",
     "listPath": "/mst-dealer-target/search-hq",
     "createPath": "/mst-dealer-target/save-hq",
@@ -1709,7 +1743,7 @@ export const CATALOG_REGISTRY = [
     "id": "mst-dealer-target-type",
     "code": "MstDealerTargetType",
     "title": "Loại Chỉ Tiêu Đại Lý",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/mst-dealer-target-type",
     "listPath": "/mst-dealer-target-type/search",
     "createPath": "/mst-dealer-target-type/save",
@@ -1788,7 +1822,7 @@ export const CATALOG_REGISTRY = [
     "id": "mst-delivery-form",
     "code": "MstDeliveryForm",
     "title": "Hình Thức Đặt Hàng",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/mst-delivery-form",
     "listPath": "/mst-delivery-form/search",
     "createPath": "/mst-delivery-form/save",
@@ -1876,7 +1910,7 @@ export const CATALOG_REGISTRY = [
     "id": "mst-delivery-location",
     "code": "MstDeliveryLocation",
     "title": "Địa Điểm Giao Nhận",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/mst-delivery-location",
     "listPath": "/mst-delivery-location/search-dl",
     "createPath": "/mst-delivery-location/create",
@@ -1959,7 +1993,7 @@ export const CATALOG_REGISTRY = [
     "id": "mst-district",
     "code": "MstDistrict",
     "title": "Danh Mục Quận Huyện",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/mst-district",
     "listPath": "/mst-district/search",
     "createPath": "/mst-district/save",
@@ -2068,7 +2102,7 @@ export const CATALOG_REGISTRY = [
     "id": "mst-order-complain-image-type",
     "code": "MstOrderComplainImageType",
     "title": "Loại Ảnh Khiếu Nại",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/mst-order-complain-image-type",
     "listPath": "/mst-order-complain-image-type/search",
     "createPath": "/mst-order-complain-image-type/save",
@@ -2156,7 +2190,7 @@ export const CATALOG_REGISTRY = [
     "id": "mst-order-complain-type",
     "code": "MstOrderComplainType",
     "title": "Phân Loại Khiếu Nại",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/mst-order-complain-type",
     "listPath": "/mst-order-complain-type/search",
     "createPath": "/mst-order-complain-type/save",
@@ -2244,7 +2278,7 @@ export const CATALOG_REGISTRY = [
     "id": "mst-param",
     "code": "MstParam",
     "title": "Tham Số Hệ Thống",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/mst-param",
     "listPath": "/mst-param/search-dl",
     "createPath": "/mst-param/save",
@@ -2337,7 +2371,7 @@ export const CATALOG_REGISTRY = [
     "id": "mst-plate-color",
     "code": "MstPlateColor",
     "title": "Màu Biển Số",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/mst-plate-color",
     "listPath": "/mst-plate-color/search",
     "createPath": "/mst-plate-color/save",
@@ -2420,7 +2454,7 @@ export const CATALOG_REGISTRY = [
     "id": "mst-province",
     "code": "MstProvince",
     "title": "Danh Mục Tỉnh Thành Phố",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/mst-province",
     "listPath": "/mst-province/search",
     "createPath": "/mst-province/save",
@@ -2458,7 +2492,7 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "areaCode",
-        "label": "Khu vực mã",
+        "label": "Mã khu vực",
         "type": "text"
       }
     ],
@@ -2529,7 +2563,7 @@ export const CATALOG_REGISTRY = [
     "id": "mst-ser-app-type",
     "code": "MstSerAppType",
     "title": "Loại Cuộc Hẹn Dịch Vụ",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/mst-ser-app-type",
     "listPath": "/mst-ser-app-type/search",
     "createPath": "/mst-ser-app-type/save",
@@ -2613,7 +2647,7 @@ export const CATALOG_REGISTRY = [
     "id": "mst-staff",
     "code": "MstStaff",
     "title": "Danh Mục Nhân Sự",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/mst-staff",
     "listPath": "/mst-staff/search",
     "createPath": "/mst-staff/save",
@@ -2701,7 +2735,7 @@ export const CATALOG_REGISTRY = [
     "id": "mst-vin-model-orginal",
     "code": "MstVINModelOrginal",
     "title": "Nguồn Gốc & Model Theo VIN",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/mst-vin-model-orginal",
     "listPath": "/mst-vin-model-orginal/search",
     "createPath": "/mst-vin-model-orginal/create",
@@ -2719,7 +2753,7 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "keyWork",
-        "label": "Key công việc",
+        "label": "Từ khóa công việc",
         "type": "text"
       },
       {
@@ -2813,7 +2847,7 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "isHyundai",
-        "label": "Là Hyundai",
+        "label": "Xe Hyundai",
         "type": "text"
       }
     ],
@@ -3065,17 +3099,17 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "flagChoSua",
-        "label": "Cờ Cho Sua",
+        "label": "Đang chờ sửa",
         "type": "text"
       },
       {
         "name": "flagDangSua",
-        "label": "Cờ Dang Sua",
+        "label": "Đang sửa",
         "type": "text"
       },
       {
         "name": "flagRepaired",
-        "label": "Cờ Repaired",
+        "label": "Đã sửa xong",
         "type": "text"
       },
       {
@@ -3088,7 +3122,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "roID",
         "csName": "ROID",
-        "label": "ID RO",
+        "label": "Mã lệnh sửa chữa",
         "type": "number",
         "readOnly": true
       },
@@ -3262,27 +3296,27 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "createDTimeFrom",
-        "label": "Tạo D giờ từ",
+        "label": "Lập từ ngày",
         "type": "date"
       },
       {
         "name": "createDTimeTo",
-        "label": "Tạo D giờ đến",
+        "label": "Lập đến ngày",
         "type": "date"
       },
       {
         "name": "dmsReqPartPriceStatus",
-        "label": "DMS yêu cầu phụ tùng đơn giá trạng thái",
+        "label": "Trạng thái tại đại lý",
         "type": "text"
       },
       {
         "name": "tstReqPartPriceStatus",
-        "label": "TST yêu cầu phụ tùng đơn giá trạng thái",
+        "label": "Trạng thái tại TST",
         "type": "text"
       },
       {
         "name": "dmsPartCode",
-        "label": "DMS phụ tùng mã",
+        "label": "Mã phụ tùng đại lý",
         "type": "text"
       },
       {
@@ -3357,6 +3391,15 @@ export const CATALOG_REGISTRY = [
         "label": "Ngày gửi TST",
         "type": "date",
         "readOnly": true
+      },
+      {
+        "name": "dtls",
+        "csName": "Lst_Req_PartPriceDtl",
+        "label": "Phụ tùng cần giá (mỗi dòng: mã phụ tùng; mã hình thức đặt hàng; tên; số khung; ghi chú)",
+        "type": "lines",
+        "cols": ["DMSPartCode", "DeliveryFormCode", "VieName", "VINCode", "Remark"],
+        "loadPath": "by-no-dl",
+        "required": true
       }
     ],
     "actions": [
@@ -3388,7 +3431,7 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "partName",
-        "label": "Phụ tùng tên",
+        "label": "Tên phụ tùng",
         "type": "text"
       },
       {
@@ -3532,17 +3575,17 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "flagChoSua",
-        "label": "Cờ Cho Sua",
+        "label": "Đang chờ sửa",
         "type": "text"
       },
       {
         "name": "flagDangSua",
-        "label": "Cờ Dang Sua",
+        "label": "Đang sửa",
         "type": "text"
       },
       {
         "name": "flagRepaired",
-        "label": "Cờ Repaired",
+        "label": "Đã sửa xong",
         "type": "text"
       }
     ],
@@ -3550,7 +3593,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "roID",
         "csName": "ROID",
-        "label": "ID RO",
+        "label": "Mã lệnh sửa chữa",
         "type": "number",
         "readOnly": true
       },
@@ -3687,17 +3730,17 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "flagChoSua",
-        "label": "Cờ Cho Sua",
+        "label": "Đang chờ sửa",
         "type": "text"
       },
       {
         "name": "flagDangSua",
-        "label": "Cờ Dang Sua",
+        "label": "Đang sửa",
         "type": "text"
       },
       {
         "name": "flagRepaired",
-        "label": "Cờ Repaired",
+        "label": "Đã sửa xong",
         "type": "text"
       }
     ],
@@ -3705,7 +3748,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "roID",
         "csName": "ROID",
-        "label": "ID RO",
+        "label": "Mã lệnh sửa chữa",
         "type": "number",
         "readOnly": true
       },
@@ -3873,7 +3916,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "rOID",
         "csName": "ROID",
-        "label": "R OID",
+        "label": "Mã lệnh sửa chữa",
         "type": "number"
       },
       {
@@ -3891,7 +3934,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "cavityID",
         "csName": "CavityID",
-        "label": "Khoang ID",
+        "label": "Khoang sửa chữa",
         "type": "text"
       },
       {
@@ -3933,7 +3976,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "cVDVCode",
         "csName": "CVDVCode",
-        "label": "C VDV mã",
+        "label": "Mã cố vấn dịch vụ",
         "type": "text"
       },
       {
@@ -4012,7 +4055,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "rOID",
         "csName": "ROID",
-        "label": "R OID",
+        "label": "Mã lệnh sửa chữa",
         "type": "number"
       },
       {
@@ -4024,97 +4067,97 @@ export const CATALOG_REGISTRY = [
       {
         "name": "sCCPlanStartDTime",
         "csName": "SCCPlanStartDTime",
-        "label": "S CC dự kiến bắt đầu D giờ",
+        "label": "Sửa chung: bắt đầu dự kiến",
         "type": "date"
       },
       {
         "name": "sCCActualStartDTime",
         "csName": "SCCActualStartDTime",
-        "label": "S CC thực tế bắt đầu D giờ",
+        "label": "Sửa chung: bắt đầu thực tế",
         "type": "date"
       },
       {
         "name": "sCCPlanFinishDTime",
         "csName": "SCCPlanFinishDTime",
-        "label": "S CC dự kiến hoàn tất D giờ",
+        "label": "Sửa chung: xong dự kiến",
         "type": "date"
       },
       {
         "name": "sCCActualFinishDTime",
         "csName": "SCCActualFinishDTime",
-        "label": "S CC thực tế hoàn tất D giờ",
+        "label": "Sửa chung: xong thực tế",
         "type": "date"
       },
       {
         "name": "sCCCavityID",
         "csName": "SCCCavityID",
-        "label": "S CC khoang ID",
+        "label": "Sửa chung: khoang",
         "type": "number"
       },
       {
         "name": "sCDPlanStartDTime",
         "csName": "SCDPlanStartDTime",
-        "label": "S CD dự kiến bắt đầu D giờ",
+        "label": "Sửa đồng: bắt đầu dự kiến",
         "type": "date"
       },
       {
         "name": "sCDActualStartDTime",
         "csName": "SCDActualStartDTime",
-        "label": "S CD thực tế bắt đầu D giờ",
+        "label": "Sửa đồng: bắt đầu thực tế",
         "type": "date"
       },
       {
         "name": "sCDPlanFinishDTime",
         "csName": "SCDPlanFinishDTime",
-        "label": "S CD dự kiến hoàn tất D giờ",
+        "label": "Sửa đồng: xong dự kiến",
         "type": "date"
       },
       {
         "name": "sCDActualFinishDTime",
         "csName": "SCDActualFinishDTime",
-        "label": "S CD thực tế hoàn tất D giờ",
+        "label": "Sửa đồng: xong thực tế",
         "type": "date"
       },
       {
         "name": "sCDCavityID",
         "csName": "SCDCavityID",
-        "label": "S CD khoang ID",
+        "label": "Sửa đồng: khoang",
         "type": "number"
       },
       {
         "name": "sCNPlanStartDTime",
         "csName": "SCNPlanStartDTime",
-        "label": "S CN dự kiến bắt đầu D giờ",
+        "label": "Sửa nhanh: bắt đầu dự kiến",
         "type": "date"
       },
       {
         "name": "sCNActualStartDTime",
         "csName": "SCNActualStartDTime",
-        "label": "S CN thực tế bắt đầu D giờ",
+        "label": "Sửa nhanh: bắt đầu thực tế",
         "type": "date"
       },
       {
         "name": "sCNPlanFinishDTime",
         "csName": "SCNPlanFinishDTime",
-        "label": "S CN dự kiến hoàn tất D giờ",
+        "label": "Sửa nhanh: xong dự kiến",
         "type": "date"
       },
       {
         "name": "sCNActualFinishDTime",
         "csName": "SCNActualFinishDTime",
-        "label": "S CN thực tế hoàn tất D giờ",
+        "label": "Sửa nhanh: xong thực tế",
         "type": "date"
       },
       {
         "name": "sCNCavityID",
         "csName": "SCNCavityID",
-        "label": "S CN khoang ID",
+        "label": "Sửa nhanh: khoang",
         "type": "number"
       },
       {
         "name": "sCSPlanStartDTime",
         "csName": "SCSPlanStartDTime",
-        "label": "S CS dự kiến bắt đầu D giờ",
+        "label": "Sửa sơn: bắt đầu dự kiến",
         "type": "date"
       }
     ],
@@ -4137,12 +4180,12 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "camNo",
-        "label": "Cam số",
+        "label": "Số chiến dịch",
         "type": "text"
       },
       {
         "name": "camName",
-        "label": "Cam tên",
+        "label": "Tên chiến dịch",
         "type": "text"
       },
       {
@@ -4155,19 +4198,19 @@ export const CATALOG_REGISTRY = [
       {
         "name": "camID",
         "csName": "CamID",
-        "label": "Cam ID",
+        "label": "Mã chiến dịch",
         "type": "number"
       },
       {
         "name": "camNo",
         "csName": "CamNo",
-        "label": "Cam số",
+        "label": "Số chiến dịch",
         "type": "text"
       },
       {
         "name": "camName",
         "csName": "CamName",
-        "label": "Cam tên",
+        "label": "Tên chiến dịch",
         "type": "text"
       },
       {
@@ -4209,7 +4252,7 @@ export const CATALOG_REGISTRY = [
     "title": "Chiến Dịch Marketing",
     "group": "4. Bảo hành · Chiến dịch · PDI",
     "path": "/ser-campaign-marketing",
-    "listPath": "/ser-campaign-marketing/search-dl",
+    "listPath": "/ser-campaign-marketing/search-hq",
     "createPath": "/ser-campaign-marketing/create-hq",
     "updatePath": "/ser-campaign-marketing/update-hq",
     "updateMethod": "PUT",
@@ -4220,27 +4263,27 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "camMarketingNo",
-        "label": "Cam marketing số",
+        "label": "Số chương trình khuyến mại",
         "type": "text"
       },
       {
         "name": "camMarketingName",
-        "label": "Cam marketing tên",
+        "label": "Tên chương trình khuyến mại",
         "type": "text"
       },
       {
         "name": "conditionDealer",
-        "label": "Condition đại lý",
+        "label": "Đại lý áp dụng",
         "type": "text"
       },
       {
         "name": "effFrom",
-        "label": "Eff từ",
+        "label": "Hiệu lực từ",
         "type": "date"
       },
       {
         "name": "effTo",
-        "label": "Eff đến",
+        "label": "Hiệu lực đến",
         "type": "date"
       }
     ],
@@ -4248,31 +4291,31 @@ export const CATALOG_REGISTRY = [
       {
         "name": "camMarketingNo",
         "csName": "CamMarketingNo",
-        "label": "Cam marketing số",
+        "label": "Số chương trình khuyến mại",
         "type": "text"
       },
       {
         "name": "camMarketingName",
         "csName": "CamMarketingName",
-        "label": "Cam marketing tên",
+        "label": "Tên chương trình khuyến mại",
         "type": "text"
       },
       {
         "name": "camMarketingDesc",
         "csName": "CamMarketingDesc",
-        "label": "Cam marketing mô tả",
+        "label": "Mô tả chương trình",
         "type": "text"
       },
       {
         "name": "effDateStart",
         "csName": "EffDateStart",
-        "label": "Eff ngày bắt đầu",
+        "label": "Ngày bắt đầu hiệu lực",
         "type": "date"
       },
       {
         "name": "effDateEnd",
         "csName": "EffDateEnd",
-        "label": "Eff ngày kết thúc",
+        "label": "Ngày kết thúc hiệu lực",
         "type": "date"
       },
       {
@@ -4290,26 +4333,40 @@ export const CATALOG_REGISTRY = [
       {
         "name": "conditionPlateNo",
         "csName": "ConditionPlateNo",
-        "label": "Condition biển số số",
+        "label": "Biển số áp dụng",
         "type": "text"
       },
       {
         "name": "conditionVIN",
         "csName": "ConditionVIN",
-        "label": "Condition VIN",
+        "label": "Số khung áp dụng",
         "type": "text"
       },
       {
         "name": "conditionDealer",
         "csName": "ConditionDealer",
-        "label": "Condition đại lý",
+        "label": "Đại lý áp dụng",
         "type": "text"
       }
     ],
     "actions": [
       {
-        "label": "approve-hq",
-        "sub": "{camMarketingNo}/approve-hq"
+        "label": "Duyệt chương trình",
+        "sub": "{camMarketingNo}/approve-hq",
+        "when": {
+          "camMarketingStatus": [
+            "P"
+          ]
+        }
+      },
+      {
+        "label": "Ngừng chương trình",
+        "sub": "{camMarketingNo}/stop-hq",
+        "when": {
+          "camMarketingStatus": [
+            "A"
+          ]
+        }
       }
     ]
   },
@@ -4457,7 +4514,7 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "statusUse",
-        "label": "Trạng thái Use",
+        "label": "Trạng thái sử dụng",
         "type": "text"
       }
     ],
@@ -4465,7 +4522,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "cavityID",
         "csName": "CavityID",
-        "label": "Khoang ID",
+        "label": "Khoang sửa chữa",
         "type": "number"
       },
       {
@@ -4495,7 +4552,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "newCavityType",
         "csName": "NewCavityType",
-        "label": "New khoang loại",
+        "label": "Loại khoang mới",
         "type": "text"
       },
       {
@@ -4519,13 +4576,13 @@ export const CATALOG_REGISTRY = [
       {
         "name": "startUseDate",
         "csName": "StartUseDate",
-        "label": "Bắt đầu Use ngày",
+        "label": "Ngày bắt đầu sử dụng",
         "type": "date"
       },
       {
         "name": "finishUseDate",
         "csName": "FinishUseDate",
-        "label": "Hoàn tất Use ngày",
+        "label": "Ngày ngừng sử dụng",
         "type": "date"
       }
     ],
@@ -4535,13 +4592,14 @@ export const CATALOG_REGISTRY = [
     "id": "ser-cus-debit-payment",
     "code": "SerCusDebitPayment",
     "title": "Công Nợ & Thu Tiền Khách Hàng",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/ser-cus-debit-payment",
     "listPath": "/ser-cus-debit-payment/search-dl",
     "createPath": "/ser-cus-debit-payment/create-dl",
-    "updatePath": "/ser-cus-debit-payment/update-dl",
+    "updatePath": null,
     "updateMethod": "PUT",
-    "deletePath": "/ser-cus-debit-payment/{paymentId:int}",
+    "deletePath": null,
+    "columns": ["cusName", "mobile", "groupName", "debitAmount", "paymentAmount", "deb"],
     "exportPath": null,
     "wrapKey": null,
     "keyParam": "paymentId",
@@ -4558,12 +4616,12 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "groupName",
-        "label": "Tên nhóm quyền",
+        "label": "Nhóm khách",
         "type": "text"
       },
       {
         "name": "isDebit",
-        "label": "Là công nợ",
+        "label": "Chỉ bên còn nợ (nhập 1)",
         "type": "text"
       }
     ],
@@ -4577,7 +4635,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "paymentID",
         "csName": "PaymentID",
-        "label": "Thanh toán ID",
+        "label": "Mã thanh toán",
         "type": "number"
       },
       {
@@ -4601,19 +4659,19 @@ export const CATALOG_REGISTRY = [
       {
         "name": "paymentAmount",
         "csName": "PaymentAmount",
-        "label": "Thanh toán số tiền",
+        "label": "Đã thu",
         "type": "number"
       },
       {
         "name": "payPersonName",
         "csName": "PayPersonName",
-        "label": "Thanh toán Person tên",
+        "label": "Tên người nộp tiền",
         "type": "text"
       },
       {
         "name": "payPersonIDCardNo",
         "csName": "PayPersonIDCardNo",
-        "label": "Thanh toán Person ID Card số",
+        "label": "Số CCCD người nộp",
         "type": "text"
       },
       {
@@ -4766,19 +4824,19 @@ export const CATALOG_REGISTRY = [
       {
         "name": "contName",
         "csName": "ContName",
-        "label": "Cont tên",
+        "label": "Tên người liên hệ",
         "type": "text"
       },
       {
         "name": "contSex",
         "csName": "ContSex",
-        "label": "Cont giới tính",
+        "label": "Giới tính người liên hệ",
         "type": "text"
       },
       {
         "name": "contAddress",
         "csName": "ContAddress",
-        "label": "Cont địa chỉ",
+        "label": "Địa chỉ người liên hệ",
         "type": "text"
       }
     ],
@@ -4892,43 +4950,43 @@ export const CATALOG_REGISTRY = [
       {
         "name": "iDCardNo",
         "csName": "IDCardNo",
-        "label": "I D Card số",
+        "label": "Số CCCD",
         "type": "text"
       },
       {
         "name": "contName",
         "csName": "ContName",
-        "label": "Cont tên",
+        "label": "Tên người liên hệ",
         "type": "text"
       },
       {
         "name": "contTel",
         "csName": "ContTel",
-        "label": "Cont điện thoại",
+        "label": "Điện thoại người liên hệ",
         "type": "text"
       },
       {
         "name": "contMobile",
         "csName": "ContMobile",
-        "label": "Cont di động",
+        "label": "Di động người liên hệ",
         "type": "text"
       },
       {
         "name": "contAddress",
         "csName": "ContAddress",
-        "label": "Cont địa chỉ",
+        "label": "Địa chỉ người liên hệ",
         "type": "text"
       },
       {
         "name": "contEmail",
         "csName": "ContEmail",
-        "label": "Cont email",
+        "label": "Email người liên hệ",
         "type": "text"
       },
       {
         "name": "cusTypeID",
         "csName": "CusTypeID",
-        "label": "Khách hàng loại ID",
+        "label": "Loại khách hàng",
         "type": "text"
       },
       {
@@ -4942,6 +5000,62 @@ export const CATALOG_REGISTRY = [
         "csName": "DistrictCode",
         "label": "Mã quận/huyện",
         "type": "text"
+      },
+      {
+        "name": "carID",
+        "csName": "CarID",
+        "label": "ID xe",
+        "type": "number"
+      },
+      {
+        "name": "plateNo",
+        "csName": "PlateNo",
+        "label": "Biển số xe",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "frameNo",
+        "csName": "FrameNo",
+        "label": "Số khung (17 ký tự)",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "engineNo",
+        "csName": "EngineNo",
+        "label": "Số máy",
+        "type": "text"
+      },
+      {
+        "name": "tradeMarkCode",
+        "csName": "TradeMarkCode",
+        "label": "Hãng xe",
+        "type": "text"
+      },
+      {
+        "name": "modelID",
+        "csName": "ModelID",
+        "label": "Mã model",
+        "type": "text"
+      },
+      {
+        "name": "modelName",
+        "csName": "ModelName",
+        "label": "Tên model",
+        "type": "text"
+      },
+      {
+        "name": "productYear",
+        "csName": "ProductYear",
+        "label": "Năm sản xuất",
+        "type": "number"
+      },
+      {
+        "name": "currentKm",
+        "csName": "CurrentKm",
+        "label": "Số km hiện tại",
+        "type": "number"
       }
     ],
     "actions": []
@@ -5074,7 +5188,75 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "actions": []
+    "actions": [
+      {
+        "label": "Đã liên hệ, khách đã phản hồi",
+        "sub": "update-contacted-fb-dl",
+        "bodyKey": "CusCareID",
+        "when": {
+          "status": [
+            "PEND",
+            "CINFB"
+          ]
+        },
+        "inputs": [
+          {
+            "name": "YourCarProblem24",
+            "label": "Xe có vấn đề gì sau sửa chữa không?"
+          },
+          {
+            "name": "YourSatisfyQSv24",
+            "label": "Hài lòng về chất lượng dịch vụ?"
+          },
+          {
+            "name": "YKienCuaKH",
+            "label": "Ý kiến của khách"
+          }
+        ]
+      },
+      {
+        "label": "Đã liên hệ, cần gọi lại",
+        "sub": "update-contacted-need-fb-dl",
+        "bodyKey": "CusCareID",
+        "when": {
+          "status": [
+            "PEND"
+          ]
+        },
+        "inputs": [
+          {
+            "name": "YourCarProblem24",
+            "label": "Xe có vấn đề gì sau sửa chữa không?"
+          },
+          {
+            "name": "YourSatisfyQSv24",
+            "label": "Hài lòng về chất lượng dịch vụ?"
+          },
+          {
+            "name": "YKienCuaKH",
+            "label": "Ý kiến của khách"
+          }
+        ]
+      },
+      {
+        "label": "Bỏ qua, không cần liên hệ",
+        "sub": "update-reject-dl",
+        "bodyKey": "CusCareID",
+        "when": {
+          "status": [
+            "PEND",
+            "CINFB"
+          ]
+        },
+        "inputs": [
+          {
+            "name": "YKienCuaKH",
+            "label": "Lý do bỏ qua",
+            "required": true
+          }
+        ]
+      }
+    ]
   },
   {
     "id": "ser-customer-care-72h",
@@ -5229,7 +5411,75 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "actions": []
+    "actions": [
+      {
+        "label": "Đã liên hệ, khách đã phản hồi",
+        "sub": "update-contacted-fb-dl",
+        "bodyKey": "CusCareID",
+        "when": {
+          "status": [
+            "PEND",
+            "CINFB"
+          ]
+        },
+        "inputs": [
+          {
+            "name": "YourCarProblem24",
+            "label": "Xe có vấn đề gì sau sửa chữa không?"
+          },
+          {
+            "name": "YourSatisfyQSv24",
+            "label": "Hài lòng về chất lượng dịch vụ?"
+          },
+          {
+            "name": "YKienCuaKH",
+            "label": "Ý kiến của khách"
+          }
+        ]
+      },
+      {
+        "label": "Đã liên hệ, cần gọi lại",
+        "sub": "update-contacted-need-fb-dl",
+        "bodyKey": "CusCareID",
+        "when": {
+          "status": [
+            "PEND"
+          ]
+        },
+        "inputs": [
+          {
+            "name": "YourCarProblem24",
+            "label": "Xe có vấn đề gì sau sửa chữa không?"
+          },
+          {
+            "name": "YourSatisfyQSv24",
+            "label": "Hài lòng về chất lượng dịch vụ?"
+          },
+          {
+            "name": "YKienCuaKH",
+            "label": "Ý kiến của khách"
+          }
+        ]
+      },
+      {
+        "label": "Bỏ qua, không cần liên hệ",
+        "sub": "update-reject-dl",
+        "bodyKey": "CusCareID",
+        "when": {
+          "status": [
+            "PEND",
+            "CINFB"
+          ]
+        },
+        "inputs": [
+          {
+            "name": "YKienCuaKH",
+            "label": "Lý do bỏ qua",
+            "required": true
+          }
+        ]
+      }
+    ]
   },
   {
     "id": "ser-customer-care-bth",
@@ -5268,12 +5518,12 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "dobFrom",
-        "label": "Dob từ",
+        "label": "Ngày sinh từ",
         "type": "date"
       },
       {
         "name": "dobTo",
-        "label": "Dob đến",
+        "label": "Ngày sinh đến",
         "type": "date"
       },
       {
@@ -5372,12 +5622,12 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "maceRecomentDateFrom",
-        "label": "MACE Recoment ngày từ",
+        "label": "Ngày khuyến nghị từ",
         "type": "date"
       },
       {
         "name": "maceRecomentDateTo",
-        "label": "MACE Recoment ngày đến",
+        "label": "Ngày khuyến nghị đến",
         "type": "date"
       }
     ],
@@ -5485,7 +5735,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "telePhone",
         "csName": "TelePhone",
-        "label": "Tele SĐT",
+        "label": "Số điện thoại",
         "type": "text"
       },
       {
@@ -5576,13 +5826,13 @@ export const CATALOG_REGISTRY = [
       {
         "name": "engineerID",
         "csName": "EngineerID",
-        "label": "KTV ID",
+        "label": "ID kỹ thuật viên",
         "type": "number"
       },
       {
         "name": "groupRID",
         "csName": "GroupRID",
-        "label": "Nhóm RID",
+        "label": "Tổ sửa chữa",
         "type": "number"
       },
       {
@@ -5624,7 +5874,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "paidCreatedDate",
         "csName": "PaidCreatedDate",
-        "label": "Paid tạo ngày",
+        "label": "Ngày thanh toán",
         "type": "date"
       },
       {
@@ -5699,7 +5949,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "groupRID",
         "csName": "GroupRID",
-        "label": "Nhóm RID",
+        "label": "Tổ sửa chữa",
         "type": "number"
       },
       {
@@ -5739,7 +5989,7 @@ export const CATALOG_REGISTRY = [
     "id": "ser-insurance",
     "code": "SerInsurance",
     "title": "Hãng Bảo Hiểm",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/ser-insurance",
     "listPath": "/ser-insurance/search-dl",
     "createPath": "/ser-insurance/create",
@@ -5805,7 +6055,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "telePhone",
         "csName": "TelePhone",
-        "label": "Tele SĐT",
+        "label": "Số điện thoại",
         "type": "text"
       },
       {
@@ -5851,7 +6101,7 @@ export const CATALOG_REGISTRY = [
     "id": "ser-insurance-contract",
     "code": "SerInsuranceContract",
     "title": "Hợp Đồng Bảo Hiểm",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/ser-insurance-contract",
     "listPath": "/ser-insurance-contract/search-dl",
     "createPath": "/ser-insurance-contract/create-dl",
@@ -5892,7 +6142,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "inContractID",
         "csName": "InContractID",
-        "label": "Nhập hợp đồng ID",
+        "label": "Hợp đồng bảo hiểm",
         "type": "number"
       },
       {
@@ -5946,7 +6196,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "paymentLimit",
         "csName": "PaymentLimit",
-        "label": "Thanh toán Limit",
+        "label": "Hạn mức thanh toán",
         "type": "number"
       },
       {
@@ -5962,13 +6212,14 @@ export const CATALOG_REGISTRY = [
     "id": "ser-insurance-debit-payment",
     "code": "SerInsuranceDebitPayment",
     "title": "Công Nợ & Thu Tiền Bảo Hiểm",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/ser-insurance-debit-payment",
     "listPath": "/ser-insurance-debit-payment/search-dl",
     "createPath": "/ser-insurance-debit-payment/create-dl",
-    "updatePath": "/ser-insurance-debit-payment/update-dl",
+    "updatePath": null,
     "updateMethod": "PUT",
-    "deletePath": "/ser-insurance-debit-payment/{paymentId:int}",
+    "deletePath": null,
+    "columns": ["insVieName", "telePhone", "address", "debitAmount", "paymentAmount", "deb"],
     "exportPath": null,
     "wrapKey": null,
     "keyParam": "paymentId",
@@ -5985,7 +6236,7 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "isDebit",
-        "label": "Là công nợ",
+        "label": "Chỉ bên còn nợ (nhập 1)",
         "type": "text"
       }
     ],
@@ -5999,7 +6250,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "paymentID",
         "csName": "PaymentID",
-        "label": "Thanh toán ID",
+        "label": "Mã thanh toán",
         "type": "number"
       },
       {
@@ -6023,19 +6274,19 @@ export const CATALOG_REGISTRY = [
       {
         "name": "paymentAmount",
         "csName": "PaymentAmount",
-        "label": "Thanh toán số tiền",
+        "label": "Đã thu",
         "type": "number"
       },
       {
         "name": "payPersonName",
         "csName": "PayPersonName",
-        "label": "Thanh toán Person tên",
+        "label": "Tên người nộp tiền",
         "type": "text"
       },
       {
         "name": "payPersonIDCardNo",
         "csName": "PayPersonIDCardNo",
-        "label": "Thanh toán Person ID Card số",
+        "label": "Số CCCD người nộp",
         "type": "text"
       },
       {
@@ -6085,12 +6336,12 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "dateEffectFrom",
-        "label": "Ngày Effect từ",
+        "label": "Áp dụng từ ngày",
         "type": "date"
       },
       {
         "name": "dateEffectTo",
-        "label": "Ngày Effect đến",
+        "label": "Áp dụng đến ngày",
         "type": "date"
       },
       {
@@ -6100,12 +6351,12 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "partPriceId",
-        "label": "Phụ tùng đơn giá ID",
+        "label": "ID bảng giá",
         "type": "number"
       },
       {
         "name": "partIdList",
-        "label": "Phụ tùng ID List",
+        "label": "Danh sách ID phụ tùng",
         "type": "text"
       },
       {
@@ -6123,7 +6374,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "partPriceID",
         "csName": "PartPriceID",
-        "label": "Phụ tùng đơn giá ID",
+        "label": "ID bảng giá",
         "type": "number"
       },
       {
@@ -6159,7 +6410,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "dateEffect",
         "csName": "DateEffect",
-        "label": "Ngày Effect",
+        "label": "Ngày áp dụng",
         "type": "date"
       },
       {
@@ -6219,27 +6470,27 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "flagCreated",
-        "label": "Cờ tạo",
+        "label": "Mới tạo (1)",
         "type": "text"
       },
       {
         "name": "flagSOO",
-        "label": "Cờ SOO",
+        "label": "Đã tạo lệnh xuất (1)",
         "type": "text"
       },
       {
         "name": "flagSO",
-        "label": "Cờ SO",
+        "label": "Đã xuất kho (1)",
         "type": "text"
       },
       {
         "name": "flagSOAdjusted",
-        "label": "Cờ SO Adjusted",
+        "label": "Đã điều chỉnh (1)",
         "type": "text"
       },
       {
         "name": "flagSORejected",
-        "label": "Cờ SO Rejected",
+        "label": "Đã hủy phiếu xuất (1)",
         "type": "text"
       }
     ],
@@ -6247,7 +6498,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "quoteID",
         "csName": "QuoteID",
-        "label": "Báo giá ID",
+        "label": "ID báo giá",
         "type": "number"
       },
       {
@@ -6265,13 +6516,13 @@ export const CATALOG_REGISTRY = [
       {
         "name": "receiveName",
         "csName": "ReceiveName",
-        "label": "Receive tên",
+        "label": "Người nhận",
         "type": "text"
       },
       {
         "name": "paymentMethod",
         "csName": "PaymentMethod",
-        "label": "Thanh toán Method",
+        "label": "Hình thức thanh toán",
         "type": "text"
       },
       {
@@ -6304,7 +6555,11 @@ export const CATALOG_REGISTRY = [
       },
       {
         "label": "convert-ro",
-        "sub": "{quoteId:int}/convert-ro"
+        "sub": "{quoteId:int}/convert-ro",
+        "pick": "customerCar",
+        "pickField": "carID",
+        "pickTitle": "Chọn xe của khách để lập RO",
+        "bodyKey": "CarId"
       }
     ]
   },
@@ -6325,7 +6580,7 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "stockAdjNo",
-        "label": "Số phiếu điều chỉnh kho",
+        "label": "Số phiếu điều chuyển",
         "type": "text"
       },
       {
@@ -6353,7 +6608,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "stockAdjId",
         "csName": "StockAdjId",
-        "label": "Kho điều chỉnh ID",
+        "label": "ID phiếu điều chuyển",
         "type": "number"
       },
       {
@@ -6365,25 +6620,25 @@ export const CATALOG_REGISTRY = [
       {
         "name": "stockAdjNo",
         "csName": "StockAdjNo",
-        "label": "Số phiếu điều chỉnh kho",
+        "label": "Số phiếu điều chuyển",
         "type": "text"
       },
       {
         "name": "stockAdjDate",
         "csName": "StockAdjDate",
-        "label": "Kho điều chỉnh ngày",
+        "label": "Ngày điều chuyển",
         "type": "date"
       },
       {
         "name": "userCreate",
         "csName": "UserCreate",
-        "label": "Người dùng tạo",
+        "label": "Tài khoản lập",
         "type": "text"
       },
       {
         "name": "userName",
         "csName": "UserName",
-        "label": "Tên người dùng",
+        "label": "Người lập",
         "type": "text"
       },
       {
@@ -6393,7 +6648,14 @@ export const CATALOG_REGISTRY = [
         "type": "text"
       }
     ],
-    "actions": []
+    "actions": [
+      {
+        "label": "Hoàn tất điều chuyển",
+        "sub": "finish-dl",
+        "bodyKey": "StockAdjId",
+        "bodyNumber": true
+      }
+    ]
   },
   {
     "id": "ser-inv-stock",
@@ -6412,7 +6674,7 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "stockNo",
-        "label": "Kho số",
+        "label": "Mã kho",
         "type": "text"
       },
       {
@@ -6422,7 +6684,7 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "stockName",
-        "label": "Kho tên",
+        "label": "Tên kho",
         "type": "text"
       },
       {
@@ -6440,7 +6702,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "stockNo",
         "csName": "StockNo",
-        "label": "Kho số",
+        "label": "Mã kho",
         "type": "text"
       },
       {
@@ -6452,7 +6714,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "stockName",
         "csName": "StockName",
-        "label": "Kho tên",
+        "label": "Tên kho",
         "type": "text"
       },
       {
@@ -6476,7 +6738,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "telephone",
         "csName": "Telephone",
-        "label": "Telephone",
+        "label": "Điện thoại",
         "type": "text"
       },
       {
@@ -6488,13 +6750,13 @@ export const CATALOG_REGISTRY = [
       {
         "name": "mobi",
         "csName": "Mobi",
-        "label": "Mobi",
+        "label": "Di động",
         "type": "text"
       },
       {
         "name": "manager",
         "csName": "Manager",
-        "label": "Manager",
+        "label": "Quản lý kho",
         "type": "text"
       },
       {
@@ -6544,37 +6806,37 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "truckNo",
-        "label": "Xe tải số",
+        "label": "Biển số xe tải",
         "type": "text"
       },
       {
         "name": "stockDateFrom",
-        "label": "Kho ngày từ",
+        "label": "Nhập từ ngày",
         "type": "date"
       },
       {
         "name": "stockDateTo",
-        "label": "Kho ngày đến",
+        "label": "Nhập đến ngày",
         "type": "date"
       },
       {
         "name": "orderNo",
-        "label": "Đơn hàng số",
+        "label": "Số đơn hàng",
         "type": "text"
       },
       {
         "name": "isPending",
-        "label": "Là chờ xử lý",
+        "label": "Chờ xử lý (1)",
         "type": "text"
       },
       {
         "name": "isExecuting",
-        "label": "Là Executing",
+        "label": "Đang thực hiện (1)",
         "type": "text"
       },
       {
         "name": "isFinished",
-        "label": "Là hoàn tất",
+        "label": "Hoàn tất (1)",
         "type": "text"
       }
     ],
@@ -6582,7 +6844,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "stockInID",
         "csName": "StockInID",
-        "label": "Kho nhập ID",
+        "label": "ID phiếu nhập",
         "type": "number"
       },
       {
@@ -6594,7 +6856,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "stockInType",
         "csName": "StockInType",
-        "label": "Kho nhập loại",
+        "label": "Loại nhập",
         "type": "text"
       },
       {
@@ -6612,25 +6874,25 @@ export const CATALOG_REGISTRY = [
       {
         "name": "driverName",
         "csName": "DriverName",
-        "label": "Tài xế tên",
+        "label": "Tên tài xế",
         "type": "text"
       },
       {
         "name": "drivingLicense",
         "csName": "DrivingLicense",
-        "label": "Driving GPLX",
+        "label": "Số GPLX",
         "type": "text"
       },
       {
         "name": "driverID",
         "csName": "DriverID",
-        "label": "Tài xế ID",
+        "label": "Số CCCD tài xế",
         "type": "text"
       },
       {
         "name": "truckNo",
         "csName": "TruckNo",
-        "label": "Xe tải số",
+        "label": "Biển số xe tải",
         "type": "text"
       },
       {
@@ -6660,7 +6922,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "userName",
         "csName": "UserName",
-        "label": "Tên người dùng",
+        "label": "Người lập",
         "type": "text"
       },
       {
@@ -6672,19 +6934,19 @@ export const CATALOG_REGISTRY = [
       {
         "name": "billNo",
         "csName": "BillNo",
-        "label": "Hóa đơn số",
+        "label": "Số hóa đơn",
         "type": "text"
       },
       {
         "name": "isAdjustment",
         "csName": "IsAdjustment",
-        "label": "Là Adjustment",
+        "label": "Là phiếu điều chỉnh (1/0)",
         "type": "text"
       },
       {
         "name": "adjustmentNote",
         "csName": "AdjustmentNote",
-        "label": "Adjustment ghi chú",
+        "label": "Ghi chú điều chỉnh",
         "type": "text"
       }
     ],
@@ -6739,37 +7001,37 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "stockOutDateFrom",
-        "label": "Kho xuất ngày từ",
+        "label": "Xuất từ ngày",
         "type": "date"
       },
       {
         "name": "stockOutDateTo",
-        "label": "Kho xuất ngày đến",
+        "label": "Xuất đến ngày",
         "type": "date"
       },
       {
         "name": "stockOutType",
-        "label": "Kho xuất loại",
+        "label": "Loại xuất",
         "type": "text"
       },
       {
         "name": "flagPending",
-        "label": "Cờ chờ xử lý",
+        "label": "Chờ xử lý (1)",
         "type": "text"
       },
       {
         "name": "flagExcuting",
-        "label": "Cờ Excuting",
+        "label": "Đang thực hiện (1)",
         "type": "text"
       },
       {
         "name": "flagFinished",
-        "label": "Cờ hoàn tất",
+        "label": "Hoàn tất (1)",
         "type": "text"
       },
       {
         "name": "flagAdjustment",
-        "label": "Cờ Adjustment",
+        "label": "Điều chỉnh (1)",
         "type": "text"
       }
     ],
@@ -6777,7 +7039,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "stockOutID",
         "csName": "StockOutID",
-        "label": "Kho xuất ID",
+        "label": "ID phiếu xuất",
         "type": "number"
       },
       {
@@ -6795,19 +7057,19 @@ export const CATALOG_REGISTRY = [
       {
         "name": "stockOutOrderID",
         "csName": "StockOutOrderID",
-        "label": "Kho xuất đơn hàng ID",
+        "label": "ID lệnh xuất",
         "type": "number"
       },
       {
         "name": "quoteID",
         "csName": "QuoteID",
-        "label": "Báo giá ID",
+        "label": "ID báo giá",
         "type": "number"
       },
       {
         "name": "rOID",
         "csName": "ROID",
-        "label": "R OID",
+        "label": "ID lệnh sửa chữa",
         "type": "number"
       },
       {
@@ -6819,7 +7081,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "stockOutType",
         "csName": "StockOutType",
-        "label": "Kho xuất loại",
+        "label": "Loại xuất",
         "type": "text"
       },
       {
@@ -6831,31 +7093,31 @@ export const CATALOG_REGISTRY = [
       {
         "name": "stockName",
         "csName": "StockName",
-        "label": "Kho tên",
+        "label": "Tên kho",
         "type": "text"
       },
       {
         "name": "driverName",
         "csName": "DriverName",
-        "label": "Tài xế tên",
+        "label": "Tên tài xế",
         "type": "text"
       },
       {
         "name": "drivingLicense",
         "csName": "DrivingLicense",
-        "label": "Driving GPLX",
+        "label": "Số GPLX",
         "type": "text"
       },
       {
         "name": "driverID",
         "csName": "DriverID",
-        "label": "Tài xế ID",
+        "label": "Số CCCD tài xế",
         "type": "text"
       },
       {
         "name": "truckNo",
         "csName": "TruckNo",
-        "label": "Xe tải số",
+        "label": "Biển số xe tải",
         "type": "text"
       }
     ],
@@ -6908,12 +7170,12 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "stockOutOrderTimeFrom",
-        "label": "Kho xuất đơn hàng giờ từ",
+        "label": "Lập từ ngày",
         "type": "date"
       },
       {
         "name": "stockOutOrderTimeTo",
-        "label": "Kho xuất đơn hàng giờ đến",
+        "label": "Lập đến ngày",
         "type": "date"
       },
       {
@@ -6923,7 +7185,7 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "stockOutType",
-        "label": "Kho xuất loại",
+        "label": "Loại xuất",
         "type": "text"
       }
     ],
@@ -6931,7 +7193,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "stockOutOrderID",
         "csName": "StockOutOrderID",
-        "label": "Kho xuất đơn hàng ID",
+        "label": "ID lệnh xuất",
         "type": "number"
       },
       {
@@ -6949,19 +7211,19 @@ export const CATALOG_REGISTRY = [
       {
         "name": "stockOutOrderTime",
         "csName": "StockOutOrderTime",
-        "label": "Kho xuất đơn hàng giờ",
+        "label": "Giờ lập lệnh",
         "type": "date"
       },
       {
         "name": "requestDeliveryTime",
         "csName": "RequestDeliveryTime",
-        "label": "Yêu cầu giao nhận giờ",
+        "label": "Hẹn giao phụ tùng",
         "type": "date"
       },
       {
         "name": "priority",
         "csName": "Priority",
-        "label": "Priority",
+        "label": "Độ ưu tiên",
         "type": "number"
       },
       {
@@ -6979,7 +7241,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "stockOutType",
         "csName": "StockOutType",
-        "label": "Kho xuất loại",
+        "label": "Loại xuất",
         "type": "text"
       },
       {
@@ -6997,25 +7259,25 @@ export const CATALOG_REGISTRY = [
       {
         "name": "rOID",
         "csName": "ROID",
-        "label": "R OID",
+        "label": "ID lệnh sửa chữa",
         "type": "number"
       },
       {
         "name": "rONo",
         "csName": "RONo",
-        "label": "R O số",
+        "label": "Số lệnh sửa chữa",
         "type": "text"
       },
       {
         "name": "quoteID",
         "csName": "QuoteID",
-        "label": "Báo giá ID",
+        "label": "ID báo giá",
         "type": "number"
       },
       {
         "name": "stockNo",
         "csName": "StockNo",
-        "label": "Kho số",
+        "label": "Mã kho",
         "type": "text"
       },
       {
@@ -7027,7 +7289,7 @@ export const CATALOG_REGISTRY = [
     ],
     "actions": [
       {
-        "label": "{stockOutOrderId:int}",
+        "label": "Hủy lệnh",
         "sub": "reject-dl/{stockOutOrderId:int}"
       }
     ]
@@ -7064,32 +7326,32 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "stockOutOrderTimeFrom",
-        "label": "Kho xuất đơn hàng giờ từ",
+        "label": "Lập từ ngày",
         "type": "date"
       },
       {
         "name": "stockOutOrderTimeTo",
-        "label": "Kho xuất đơn hàng giờ đến",
+        "label": "Lập đến ngày",
         "type": "date"
       },
       {
         "name": "flagPending",
-        "label": "Cờ chờ xử lý",
+        "label": "Chờ xử lý (1)",
         "type": "text"
       },
       {
         "name": "flagAccept",
-        "label": "Cờ Accept",
+        "label": "Chấp thuận (1)",
         "type": "text"
       },
       {
         "name": "flagRejected",
-        "label": "Cờ Rejected",
+        "label": "Đã hủy (1)",
         "type": "text"
       },
       {
         "name": "flagFinish",
-        "label": "Cờ hoàn tất",
+        "label": "Hoàn tất (1)",
         "type": "text"
       }
     ],
@@ -7190,6 +7452,7 @@ export const CATALOG_REGISTRY = [
     "exportPath": null,
     "wrapKey": null,
     "keyParam": "stockOutOrderStockOutID",
+    "requiredFilter": "roId",
     "filters": [
       {
         "name": "roId",
@@ -7219,13 +7482,13 @@ export const CATALOG_REGISTRY = [
       {
         "name": "roID",
         "csName": "ROID",
-        "label": "ID RO",
+        "label": "Mã lệnh sửa chữa",
         "type": "number"
       },
       {
         "name": "stockOutOrderID",
         "csName": "StockOutOrderID",
-        "label": "ID Lệnh xuất kho",
+        "label": "ID lệnh xuất",
         "type": "number"
       },
       {
@@ -7237,7 +7500,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "stockOutID",
         "csName": "StockOutID",
-        "label": "ID Phiếu xuất kho",
+        "label": "ID phiếu xuất",
         "type": "number"
       },
       {
@@ -7265,7 +7528,7 @@ export const CATALOG_REGISTRY = [
     "id": "ser-mst-customer-type",
     "code": "SerMSTCustomerType",
     "title": "Loại Khách Hàng",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/ser-mst-customer-type",
     "listPath": "/ser-mst-customer-type/search-dl",
     "createPath": "/ser-mst-customer-type/create",
@@ -7278,7 +7541,7 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "cusTypeId",
-        "label": "Khách hàng loại ID",
+        "label": "Loại khách hàng",
         "type": "number"
       },
       {
@@ -7301,7 +7564,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "cusTypeID",
         "csName": "CusTypeID",
-        "label": "Khách hàng loại ID",
+        "label": "Loại khách hàng",
         "type": "number"
       },
       {
@@ -7325,7 +7588,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "cusPersonType",
         "csName": "CusPersonType",
-        "label": "Khách hàng Person loại",
+        "label": "Khách cá nhân / tổ chức",
         "type": "text"
       },
       {
@@ -7359,12 +7622,12 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "groupCode",
-        "label": "Mã nhóm quyền",
+        "label": "Mã nhóm phụ tùng",
         "type": "text"
       },
       {
         "name": "groupName",
-        "label": "Tên nhóm quyền",
+        "label": "Tên nhóm phụ tùng",
         "type": "text"
       },
       {
@@ -7382,7 +7645,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "partGroupID",
         "csName": "PartGroupID",
-        "label": "ID nhóm phụ tùng",
+        "label": "Phân nhóm phụ tùng",
         "type": "text"
       },
       {
@@ -7394,31 +7657,31 @@ export const CATALOG_REGISTRY = [
       {
         "name": "parentID",
         "csName": "ParentID",
-        "label": "Cha ID",
+        "label": "Nhóm cha",
         "type": "number"
       },
       {
         "name": "familyID",
         "csName": "FamilyID",
-        "label": "Family ID",
+        "label": "Họ phụ tùng",
         "type": "text"
       },
       {
         "name": "orderID",
         "csName": "OrderID",
-        "label": "Đơn hàng ID",
+        "label": "Thứ tự",
         "type": "number"
       },
       {
         "name": "groupCode",
         "csName": "GroupCode",
-        "label": "Mã nhóm quyền",
+        "label": "Mã nhóm phụ tùng",
         "type": "text"
       },
       {
         "name": "groupName",
         "csName": "GroupName",
-        "label": "Tên nhóm quyền",
+        "label": "Tên nhóm phụ tùng",
         "type": "text"
       },
       {
@@ -7447,7 +7710,7 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "partTypeId",
-        "label": "Phụ tùng loại ID",
+        "label": "ID loại phụ tùng",
         "type": "text"
       },
       {
@@ -7517,7 +7780,7 @@ export const CATALOG_REGISTRY = [
     "id": "ser-mst-ro-complaint-diagnostic-error",
     "code": "SerMSTROComplaintDiagnosticError",
     "title": "Mã Lỗi Phàn Nàn & Chẩn Đoán",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/ser-mst-ro-complaint-diagnostic-error",
     "listPath": "/ser-mst-ro-complaint-diagnostic-error/search",
     "createPath": "/ser-mst-ro-complaint-diagnostic-error/save",
@@ -7622,7 +7885,7 @@ export const CATALOG_REGISTRY = [
     "id": "ser-mst-ro-maintance-setting",
     "code": "SerMSTROMaintanceSetting",
     "title": "Định Mức Bảo Dưỡng CSBH",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/ser-mst-ro-maintance-setting",
     "listPath": "/ser-mst-ro-maintance-setting/search",
     "createPath": "/ser-mst-ro-maintance-setting/save",
@@ -7699,7 +7962,7 @@ export const CATALOG_REGISTRY = [
     "id": "ser-mst-ro-warranty-photo-type",
     "code": "SerMSTROWarrantyPhotoType",
     "title": "Loại Ảnh Bảo Hành",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/ser-mst-ro-warranty-photo-type",
     "listPath": "/ser-mst-ro-warranty-photo-type/search",
     "createPath": null,
@@ -7712,7 +7975,7 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "rowptCode",
-        "label": "Rowpt mã",
+        "label": "Mã loại ảnh bảo hành",
         "type": "text"
       }
     ],
@@ -7777,7 +8040,7 @@ export const CATALOG_REGISTRY = [
     "id": "ser-mst-ro-warranty-type",
     "code": "SerMSTROWarrantyType",
     "title": "Loại Báo Cáo Bảo Hành",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/ser-mst-ro-warranty-type",
     "listPath": "/ser-mst-ro-warranty-type/search",
     "createPath": null,
@@ -7790,7 +8053,7 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "rowtid",
-        "label": "Rowtid",
+        "label": "Mã loại báo cáo bảo hành",
         "type": "text"
       },
       {
@@ -7800,7 +8063,7 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "rowTypeDtlCode",
-        "label": "Bảo hành loại Dtl mã",
+        "label": "Mã chi tiết loại bảo hành",
         "type": "text"
       },
       {
@@ -7880,7 +8143,7 @@ export const CATALOG_REGISTRY = [
     "id": "ser-mst-ro-warranty-type-photo-type",
     "code": "SerMSTROWarrantyTypePhotoType",
     "title": "Loại Ảnh Theo Loại Bảo Hành",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/ser-mst-ro-warranty-type-photo-type",
     "listPath": "/ser-mst-ro-warranty-type-photo-type/by-rowt-id",
     "createPath": null,
@@ -7890,10 +8153,11 @@ export const CATALOG_REGISTRY = [
     "exportPath": null,
     "wrapKey": null,
     "keyParam": "rowtid",
+    "requiredFilter": "rowtId",
     "filters": [
       {
         "name": "rowtId",
-        "label": "Rowt ID",
+        "label": "Mã loại báo cáo bảo hành",
         "type": "text"
       },
       {
@@ -7903,7 +8167,7 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "rowTypeDtlCode",
-        "label": "Bảo hành loại Dtl mã",
+        "label": "Mã chi tiết loại bảo hành",
         "type": "text"
       }
     ],
@@ -7964,7 +8228,7 @@ export const CATALOG_REGISTRY = [
     "id": "ser-mst-ro-warranty-work",
     "code": "SerMSTROWarrantyWork",
     "title": "Công Việc Bảo Hành",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/ser-mst-ro-warranty-work",
     "listPath": "/ser-mst-ro-warranty-work/search",
     "createPath": "/ser-mst-ro-warranty-work/save",
@@ -8007,7 +8271,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "stt",
         "csName": "STT",
-        "label": "Stt",
+        "label": "Thứ tự",
         "type": "number"
       },
       {
@@ -8078,7 +8342,7 @@ export const CATALOG_REGISTRY = [
     "id": "ser-mst-cus-service-factor",
     "code": "SerMstCusServiceFactor",
     "title": "Hệ Số Dịch Vụ Khách Hàng",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/ser-mst-cus-service-factor",
     "listPath": "/ser-mst-cus-service-factor/search-dl",
     "createPath": null,
@@ -8091,7 +8355,7 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "serId",
-        "label": "Dịch vụ ID",
+        "label": "Mã công việc",
         "type": "number"
       },
       {
@@ -8101,7 +8365,7 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "cusTypeId",
-        "label": "Khách hàng loại ID",
+        "label": "Loại khách hàng",
         "type": "number"
       },
       {
@@ -8189,7 +8453,7 @@ export const CATALOG_REGISTRY = [
     "id": "ser-mst-file-path-video",
     "code": "SerMstFilePathVideo",
     "title": "Danh Mục Video Hướng Dẫn",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "mediaEnabled": true,
     "mediaKind": "video",
     "path": "/ser-mst-file-path-video",
@@ -8204,12 +8468,12 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "filePathVideoCode",
-        "label": "Tệp đường dẫn video mã",
+        "label": "Mã video",
         "type": "text"
       },
       {
         "name": "filePathVideoName",
-        "label": "Tệp đường dẫn video tên",
+        "label": "Tên video",
         "type": "text"
       },
       {
@@ -8222,13 +8486,13 @@ export const CATALOG_REGISTRY = [
       {
         "name": "filePathVideoCode",
         "csName": "FilePathVideoCode",
-        "label": "Tệp đường dẫn video mã",
+        "label": "Mã video",
         "type": "text"
       },
       {
         "name": "filePathVideoName",
         "csName": "FilePathVideoName",
-        "label": "Tệp đường dẫn video tên",
+        "label": "Tên video",
         "type": "text"
       },
       {
@@ -8246,25 +8510,25 @@ export const CATALOG_REGISTRY = [
       {
         "name": "filePathVideo",
         "csName": "FilePathVideo",
-        "label": "Tệp đường dẫn video",
+        "label": "Đường dẫn video",
         "type": "text"
       },
       {
         "name": "filePathAvatar",
         "csName": "FilePathAvatar",
-        "label": "Tệp đường dẫn Avatar",
+        "label": "Ảnh đại diện",
         "type": "text"
       },
       {
         "name": "fileFullPathAvatar",
         "csName": "FileFullPathAvatar",
-        "label": "Tệp Full đường dẫn Avatar",
+        "label": "Ảnh đại diện (đường dẫn đầy đủ)",
         "type": "text"
       },
       {
         "name": "idxView",
         "csName": "IdxView",
-        "label": "Thứ tự View",
+        "label": "Thứ tự hiển thị",
         "type": "number"
       }
     ],
@@ -8274,7 +8538,7 @@ export const CATALOG_REGISTRY = [
     "id": "ser-mst-location",
     "code": "SerMstLocation",
     "title": "Vị Trí Kho Phụ Tùng",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/ser-mst-location",
     "listPath": "/ser-mst-location/search-dl",
     "createPath": "/ser-mst-location/create",
@@ -8344,13 +8608,13 @@ export const CATALOG_REGISTRY = [
       {
         "name": "locationSurface",
         "csName": "LocationSurface",
-        "label": "Vị trí Surface",
+        "label": "Mặt bằng vị trí",
         "type": "number"
       },
       {
         "name": "locationHight",
         "csName": "LocationHight",
-        "label": "Vị trí Hight",
+        "label": "Chiều cao vị trí",
         "type": "number"
       },
       {
@@ -8378,7 +8642,7 @@ export const CATALOG_REGISTRY = [
     "id": "ser-mst-model",
     "code": "SerMstModel",
     "title": "Model Xe Đại Lý",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "mediaEnabled": true,
     "mediaKind": "model",
     "path": "/ser-mst-model",
@@ -8411,7 +8675,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "modelID",
         "csName": "ModelID",
-        "label": "Mã dòng xe",
+        "label": "ID dòng xe",
         "type": "number"
       },
       {
@@ -8429,7 +8693,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "productionCode",
         "csName": "ProductionCode",
-        "label": "Production mã",
+        "label": "Mã sản xuất",
         "type": "text"
       },
       {
@@ -8457,7 +8721,7 @@ export const CATALOG_REGISTRY = [
     "id": "ser-mst-model-aud-image",
     "code": "SerMstModelAudImage",
     "title": "Danh Mục Ảnh Kiểm Tra Model",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "mediaEnabled": true,
     "mediaKind": "model",
     "path": "/ser-mst-model-aud-image",
@@ -8573,12 +8837,12 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "cusTypeID",
-        "label": "Khách hàng loại ID",
+        "label": "ID loại khách hàng",
         "type": "text"
       },
       {
         "name": "freqUsed",
-        "label": "Freq Used",
+        "label": "Hay dùng (1/0)",
         "type": "text"
       },
       {
@@ -8588,7 +8852,7 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "partGroupID",
-        "label": "ID nhóm phụ tùng",
+        "label": "Phân nhóm phụ tùng",
         "type": "text"
       },
       {
@@ -8607,13 +8871,13 @@ export const CATALOG_REGISTRY = [
       {
         "name": "partGroupID",
         "csName": "PartGroupID",
-        "label": "ID nhóm phụ tùng",
+        "label": "Phân nhóm phụ tùng",
         "type": "text"
       },
       {
         "name": "partGroupName",
         "csName": "PartGroupName",
-        "label": "Phụ tùng nhóm tên",
+        "label": "Nhóm phụ tùng",
         "type": "text"
       },
       {
@@ -8625,7 +8889,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "partTypeName",
         "csName": "PartTypeName",
-        "label": "Phụ tùng loại tên",
+        "label": "Loại phụ tùng",
         "type": "text"
       },
       {
@@ -8673,7 +8937,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "vAT",
         "csName": "VAT",
-        "label": "V AT",
+        "label": "VAT (%)",
         "type": "number"
       },
       {
@@ -8685,7 +8949,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "minQuantity",
         "csName": "MinQuantity",
-        "label": "Tối thiểu số lượng",
+        "label": "Tồn tối thiểu",
         "type": "number"
       },
       {
@@ -8743,12 +9007,12 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "notRotateFrom",
-        "label": "Not Rotate từ",
+        "label": "Số ngày tồn từ",
         "type": "number"
       },
       {
         "name": "notRotateTo",
-        "label": "Not Rotate đến",
+        "label": "Số ngày tồn đến",
         "type": "number"
       }
     ],
@@ -8844,7 +9108,7 @@ export const CATALOG_REGISTRY = [
     "id": "ser-mst-service",
     "code": "SerMstService",
     "title": "Danh Mục Công Việc Dịch Vụ",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/ser-mst-service",
     "listPath": "/ser-mst-service/search-dl",
     "createPath": "/ser-mst-service/create",
@@ -8872,7 +9136,7 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "roType",
-        "label": "Lệnh SC loại",
+        "label": "Loại sửa chữa",
         "type": "text"
       },
       {
@@ -8920,13 +9184,13 @@ export const CATALOG_REGISTRY = [
       {
         "name": "serTypeID",
         "csName": "SerTypeID",
-        "label": "Dịch vụ loại ID",
+        "label": "Loại công việc",
         "type": "text"
       },
       {
         "name": "stdManHour",
         "csName": "StdManHour",
-        "label": "Tiêu chuẩn Man giờ",
+        "label": "Giờ công tiêu chuẩn",
         "type": "number"
       },
       {
@@ -8944,7 +9208,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "vAT",
         "csName": "VAT",
-        "label": "V AT",
+        "label": "VAT (%)",
         "type": "number"
       },
       {
@@ -8980,7 +9244,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "rOType",
         "csName": "ROType",
-        "label": "R O loại",
+        "label": "Loại sửa chữa",
         "type": "text"
       }
     ],
@@ -8990,7 +9254,7 @@ export const CATALOG_REGISTRY = [
     "id": "ser-mst-service-type",
     "code": "SerMstServiceType",
     "title": "Loại Công Việc Dịch Vụ",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/ser-mst-service-type",
     "listPath": "/ser-mst-service-type/search-dl",
     "createPath": "/ser-mst-service-type/create",
@@ -9003,7 +9267,7 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "typeId",
-        "label": "Loại ID",
+        "label": "Mã loại",
         "type": "text"
       },
       {
@@ -9078,7 +9342,7 @@ export const CATALOG_REGISTRY = [
     "id": "ser-mst-supplier",
     "code": "SerMstSupplier",
     "title": "Danh Mục Nhà Cung Cấp",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/ser-mst-supplier",
     "listPath": "/ser-mst-supplier/search-dl",
     "createPath": "/ser-mst-supplier/create",
@@ -9183,7 +9447,7 @@ export const CATALOG_REGISTRY = [
     "id": "ser-mst-trade-mark",
     "code": "SerMstTradeMark",
     "title": "Hiệu Xe / Thương Hiệu",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/ser-mst-trade-mark",
     "listPath": "/ser-mst-trade-mark/search-dl",
     "createPath": "/ser-mst-trade-mark/create",
@@ -9196,7 +9460,7 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "keyWork",
-        "label": "Key công việc",
+        "label": "Từ khóa công việc",
         "type": "text"
       },
       {
@@ -9284,7 +9548,7 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "dmsStatus",
-        "label": "DMS trạng thái",
+        "label": "Trạng thái DMS",
         "type": "text"
       },
       {
@@ -9388,7 +9652,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "transportUnit",
         "csName": "TransportUnit",
-        "label": "Transport đơn vị",
+        "label": "Đơn vị vận chuyển",
         "type": "text"
       },
       {
@@ -9412,19 +9676,19 @@ export const CATALOG_REGISTRY = [
       {
         "name": "receiveBy",
         "csName": "ReceiveBy",
-        "label": "Receive bởi",
+        "label": "Người nhận",
         "type": "text"
       },
       {
         "name": "assembleDateTime",
         "csName": "AssembleDateTime",
-        "label": "Assemble ngày giờ",
+        "label": "Ngày giờ lắp",
         "type": "date"
       },
       {
         "name": "assembleBy",
         "csName": "AssembleBy",
-        "label": "Assemble bởi",
+        "label": "Người lắp",
         "type": "text"
       }
     ],
@@ -9457,17 +9721,17 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "orderSuppierNo",
-        "label": "Đơn hàng Suppier số",
+        "label": "Số đơn của nhà cung cấp",
         "type": "text"
       },
       {
         "name": "createDTimeFrom",
-        "label": "Tạo D giờ từ",
+        "label": "Lập từ ngày",
         "type": "date"
       },
       {
         "name": "createDTimeTo",
-        "label": "Tạo D giờ đến",
+        "label": "Lập đến ngày",
         "type": "date"
       },
       {
@@ -9477,12 +9741,12 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "orderPartStatus",
-        "label": "Đơn hàng phụ tùng trạng thái",
+        "label": "Trạng thái đơn",
         "type": "text"
       },
       {
         "name": "supplierStatus",
-        "label": "Nhà cung cấp trạng thái",
+        "label": "Trạng thái nhà cung cấp",
         "type": "text"
       },
       {
@@ -9518,49 +9782,49 @@ export const CATALOG_REGISTRY = [
       {
         "name": "partGroupID",
         "csName": "PartGroupID",
-        "label": "ID nhóm phụ tùng",
+        "label": "Phân nhóm phụ tùng",
         "type": "text"
       },
       {
         "name": "deliveryFormCode",
         "csName": "DeliveryFormCode",
-        "label": "Mã hình thức giao nhận",
+        "label": "Hình thức đặt hàng",
         "type": "text"
       },
       {
         "name": "deliveryLocationCode",
         "csName": "DeliveryLocationCode",
-        "label": "Mã địa điểm giao nhận",
+        "label": "Địa điểm nhận hàng",
         "type": "text"
       },
       {
         "name": "estimatedDeliverDate",
         "csName": "EstimatedDeliverDate",
-        "label": "Estimated Deliver ngày",
+        "label": "Ngày giao dự kiến",
         "type": "date"
       },
       {
         "name": "requestSuppierDate",
         "csName": "RequestSuppierDate",
-        "label": "Yêu cầu Suppier ngày",
+        "label": "Ngày gửi nhà cung cấp",
         "type": "date"
       },
       {
         "name": "responseSuppierDate",
         "csName": "ResponseSuppierDate",
-        "label": "Response Suppier ngày",
+        "label": "Ngày nhà cung cấp xác nhận",
         "type": "date"
       },
       {
         "name": "orderSuppierNo",
         "csName": "OrderSuppierNo",
-        "label": "Đơn hàng Suppier số",
+        "label": "Số đơn của nhà cung cấp",
         "type": "text"
       },
       {
         "name": "vIN",
         "csName": "VIN",
-        "label": "V nhập",
+        "label": "Số VIN",
         "type": "text"
       },
       {
@@ -9572,17 +9836,42 @@ export const CATALOG_REGISTRY = [
       {
         "name": "flagTST",
         "csName": "FlagTST",
-        "label": "Cờ TST",
+        "label": "Đặt hàng TST (1/0)",
         "type": "text"
       },
       {
         "name": "tSTID",
         "csName": "TSTID",
-        "label": "T STID",
+        "label": "Mã TST",
         "type": "text"
       }
     ],
-    "actions": []
+    "options": {
+      "deliveryFormCode": {
+        "1": "Đặt hàng thường",
+        "2": "Đặt hàng bảo hành",
+        "3": "Đặt hàng khẩn"
+      },
+      "deliveryLocationCode": {
+        "KHO01": "Kho đại lý"
+      },
+      "flagTST": {
+        "0": "Nhà cung cấp khác",
+        "1": "TST"
+      }
+    },
+    "actions": [
+      {
+        "label": "Duyệt đơn",
+        "sub": "approve",
+        "form": true
+      },
+      {
+        "label": "Gửi duyệt TST",
+        "sub": "approve-tst",
+        "bodyKey": "OrderPartNo"
+      }
+    ]
   },
   {
     "id": "ser-part-oo",
@@ -9616,7 +9905,7 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "cvdv",
-        "label": "Cvdv",
+        "label": "Cố vấn dịch vụ",
         "type": "text"
       }
     ],
@@ -9642,55 +9931,55 @@ export const CATALOG_REGISTRY = [
       {
         "name": "soLuongNo",
         "csName": "SoLuongNo",
-        "label": "So Luong số",
+        "label": "Số lượng nợ",
         "type": "number"
       },
       {
         "name": "soLuongTra",
         "csName": "SoLuongTra",
-        "label": "So Luong Tra",
+        "label": "Số lượng trả",
         "type": "number"
       },
       {
         "name": "cVDV",
         "csName": "CVDV",
-        "label": "C VDV",
+        "label": "Cố vấn dịch vụ",
         "type": "text"
       },
       {
         "name": "oOPlateNo",
         "csName": "OOPlateNo",
-        "label": "O O biển số số",
+        "label": "Biển số xe",
         "type": "text"
       },
       {
         "name": "loaiXe",
         "csName": "LoaiXe",
-        "label": "Loai Xe",
+        "label": "Loại xe",
         "type": "text"
       },
       {
         "name": "ngayDatHang",
         "csName": "NgayDatHang",
-        "label": "Ngay Dat Hang",
+        "label": "Ngày đặt hàng",
         "type": "date"
       },
       {
         "name": "ngayVeDuKien",
         "csName": "NgayVeDuKien",
-        "label": "Ngay Ve Du Kien",
+        "label": "Ngày về dự kiến",
         "type": "date"
       },
       {
         "name": "ngayHenTra",
         "csName": "NgayHenTra",
-        "label": "Ngay Hen Tra",
+        "label": "Ngày hẹn trả",
         "type": "date"
       },
       {
         "name": "ghiChu",
         "csName": "GhiChu",
-        "label": "Ghi Chu",
+        "label": "Ghi chú",
         "type": "text"
       }
     ],
@@ -9700,7 +9989,7 @@ export const CATALOG_REGISTRY = [
     "id": "ser-payment",
     "code": "SerPayment",
     "title": "Bảng Kê Phiếu Thu Nợ",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/ser-payment",
     "listPath": "/ser-payment/search-dl",
     "createPath": null,
@@ -9710,6 +9999,7 @@ export const CATALOG_REGISTRY = [
     "exportPath": "/ser-payment/export-search-dl",
     "wrapKey": null,
     "keyParam": "paymentID",
+    "columns": ["paymentNo", "payDate", "paymentTypeText", "payPersonName", "paymentAmount", "note"],
     "filters": [
       {
         "name": "dealerCode",
@@ -9818,17 +10108,17 @@ export const CATALOG_REGISTRY = [
   {
     "id": "ser-ro",
     "code": "SerRO",
-    "title": "SerRO",
+    "title": "Lệnh sửa chữa",
     "group": "2. Lệnh sửa chữa & Xưởng (RO)",
     "path": "/ser-ro",
     "listPath": "/ser-ro/search-stockout-dl",
-    "createPath": "/ser-ro/create",
-    "updatePath": "/ser-ro/update",
+    "createPath": null,
+    "updatePath": null,
     "updateMethod": "PUT",
-    "deletePath": "/ser-ro/debit/{cusDebitId:int}",
+    "deletePath": "/ser-ro/{roId:int}",
     "exportPath": "/ser-ro/{roId:int}/export",
     "wrapKey": "Ser_RO",
-    "keyParam": "cusDebitId",
+    "keyParam": "roId",
     "filters": [
       {
         "name": "dealerCode",
@@ -9865,7 +10155,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "rOID",
         "csName": "ROID",
-        "label": "R OID",
+        "label": "Mã lệnh sửa chữa",
         "type": "number"
       },
       {
@@ -9877,13 +10167,13 @@ export const CATALOG_REGISTRY = [
       {
         "name": "rONo",
         "csName": "RONo",
-        "label": "R O số",
+        "label": "Số lệnh sửa chữa",
         "type": "text"
       },
       {
         "name": "flagPause",
         "csName": "FlagPause",
-        "label": "Cờ Pause",
+        "label": "Đang tạm dừng",
         "type": "text"
       },
       {
@@ -9895,7 +10185,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "sRPDDHRemark",
         "csName": "SRPDDHRemark",
-        "label": "S RPDDH ghi chú",
+        "label": "Ghi chú đơn đặt hàng",
         "type": "text"
       },
       {
@@ -9919,19 +10209,19 @@ export const CATALOG_REGISTRY = [
       {
         "name": "qA",
         "csName": "QA",
-        "label": "Q A",
+        "label": "Người kiểm tra chất lượng",
         "type": "text"
       },
       {
         "name": "operator",
         "csName": "Operator",
-        "label": "Operator",
+        "label": "Người thực hiện",
         "type": "text"
       },
       {
         "name": "quanDoc",
         "csName": "QuanDoc",
-        "label": "Quan Doc",
+        "label": "Quản đốc",
         "type": "text"
       },
       {
@@ -9973,20 +10263,33 @@ export const CATALOG_REGISTRY = [
     ],
     "actions": [
       {
-        "label": "copy",
+        "label": "Sao chép báo giá",
         "sub": "{roId:int}/copy"
       },
       {
-        "label": "create-ro",
-        "sub": "{roId:int}/create-ro"
+        "label": "Lập lệnh sửa chữa",
+        "sub": "{roId:int}/create-ro",
+        "when": {
+          "status": [
+            "CRE",
+            "PRT",
+            "W4P",
+            "HPA",
+            "NORE"
+          ]
+        }
       },
       {
-        "label": "service-items-status",
-        "sub": "{roId:int}/service-items-status"
-      },
-      {
-        "label": "stockout-order",
-        "sub": "{roId:int}/stockout-order"
+        "label": "Tạo yêu cầu xuất kho",
+        "sub": "{roId:int}/stockout-order",
+        "when": {
+          "status": [
+            "HRO",
+            "INGA",
+            "W4P",
+            "HPA"
+          ]
+        }
       }
     ]
   },
@@ -10031,13 +10334,13 @@ export const CATALOG_REGISTRY = [
       {
         "name": "rOID",
         "csName": "ROID",
-        "label": "R OID",
+        "label": "Mã lệnh sửa chữa",
         "type": "number"
       },
       {
         "name": "rONo",
         "csName": "RONo",
-        "label": "R O số",
+        "label": "Số lệnh sửa chữa",
         "type": "text"
       },
       {
@@ -10108,7 +10411,7 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "rowTypeDtlCode",
-        "label": "Bảo hành loại Dtl mã",
+        "label": "Mã chi tiết loại bảo hành",
         "type": "text"
       },
       {
@@ -10118,12 +10421,12 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "isSent",
-        "label": "Là Sent",
+        "label": "Đã gửi",
         "type": "text"
       },
       {
         "name": "isConfirmed",
-        "label": "Là Confirmed",
+        "label": "Đã xác nhận",
         "type": "text"
       }
     ],
@@ -10131,19 +10434,19 @@ export const CATALOG_REGISTRY = [
       {
         "name": "rOWID",
         "csName": "ROWID",
-        "label": "R OWID",
+        "label": "Mã báo cáo bảo hành",
         "type": "number"
       },
       {
         "name": "rOWNo",
         "csName": "ROWNo",
-        "label": "R OW số",
+        "label": "Số báo cáo bảo hành",
         "type": "text"
       },
       {
         "name": "rOID",
         "csName": "ROID",
-        "label": "R OID",
+        "label": "Mã lệnh sửa chữa",
         "type": "number"
       },
       {
@@ -10179,31 +10482,31 @@ export const CATALOG_REGISTRY = [
       {
         "name": "rOWTypeCode",
         "csName": "ROWTypeCode",
-        "label": "R OW loại mã",
+        "label": "Loại báo cáo bảo hành",
         "type": "text"
       },
       {
         "name": "rOWTypeDtlCode",
         "csName": "ROWTypeDtlCode",
-        "label": "R OW loại Dtl mã",
+        "label": "Chi tiết loại bảo hành",
         "type": "text"
       },
       {
         "name": "partIDError",
         "csName": "PartIDError",
-        "label": "Phụ tùng ID lỗi",
+        "label": "Phụ tùng gây lỗi",
         "type": "number"
       },
       {
         "name": "errorCodePN",
         "csName": "ErrorCodePN",
-        "label": "Lỗi mã PN",
+        "label": "Mã lỗi hiện tượng (PN)",
         "type": "text"
       },
       {
         "name": "errorCodeCD",
         "csName": "ErrorCodeCD",
-        "label": "Lỗi mã CD",
+        "label": "Mã lỗi nguyên nhân (CD)",
         "type": "text"
       },
       {
@@ -10227,7 +10530,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "flagReadySend",
         "csName": "FlagReadySend",
-        "label": "Cờ Ready Send",
+        "label": "Sẵn sàng gửi",
         "type": "text"
       },
       {
@@ -10276,7 +10579,7 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "flagDataWH",
-        "label": "Cờ Data kho",
+        "label": "Dữ liệu lưu trữ",
         "type": "text"
       }
     ],
@@ -10383,7 +10686,23 @@ export const CATALOG_REGISTRY = [
     "exportPath": "/ser-ro-warranty-report-htc-rluu/export-search-hq",
     "wrapKey": null,
     "keyParam": "rowID",
-    "filters": [],
+    "filters": [
+      {
+        "name": "dealerCode",
+        "label": "Mã đại lý",
+        "type": "text"
+      },
+      {
+        "name": "fromDate",
+        "label": "Từ ngày",
+        "type": "date"
+      },
+      {
+        "name": "toDate",
+        "label": "Đến ngày",
+        "type": "date"
+      }
+    ],
     "fields": [
       {
         "name": "rowID",
@@ -10510,7 +10829,7 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "flagDataWH",
-        "label": "Cờ Data kho",
+        "label": "Dữ liệu lưu trữ",
         "type": "text"
       }
     ],
@@ -10775,7 +11094,7 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "receptionFNo",
-        "label": "Tiếp nhận F số",
+        "label": "Số phiếu tiếp nhận",
         "type": "text"
       },
       {
@@ -10813,7 +11132,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "receptionFNo",
         "csName": "ReceptionFNo",
-        "label": "Tiếp nhận F số",
+        "label": "Số phiếu tiếp nhận",
         "type": "text"
       },
       {
@@ -10843,7 +11162,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "fuelLevel",
         "csName": "FuelLevel",
-        "label": "Fuel cấp",
+        "label": "Mức nhiên liệu",
         "type": "text"
       },
       {
@@ -10855,13 +11174,13 @@ export const CATALOG_REGISTRY = [
       {
         "name": "backRepairStatus",
         "csName": "BackRepairStatus",
-        "label": "Back Repair trạng thái",
+        "label": "Trạng thái sửa lại",
         "type": "text"
       },
       {
         "name": "levelOfInspection",
         "csName": "LevelOfInspection",
-        "label": "Cấp Of Inspection",
+        "label": "Mức kiểm tra",
         "type": "text"
       },
       {
@@ -10879,7 +11198,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "frameno",
         "csName": "Frameno",
-        "label": "Frameno",
+        "label": "Số khung (VIN)",
         "type": "text"
       },
       {
@@ -10903,13 +11222,13 @@ export const CATALOG_REGISTRY = [
       {
         "name": "receptionFStatus",
         "csName": "ReceptionFStatus",
-        "label": "Tiếp nhận F trạng thái",
+        "label": "Trạng thái phiếu tiếp nhận",
         "type": "text"
       },
       {
         "name": "rONo",
         "csName": "RONo",
-        "label": "R O số",
+        "label": "Số lệnh sửa chữa",
         "type": "text"
       }
     ],
@@ -10919,7 +11238,7 @@ export const CATALOG_REGISTRY = [
     "id": "ser-service-package",
     "code": "SerServicePackage",
     "title": "Gói Dịch Vụ",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/ser-service-package",
     "listPath": "/ser-service-package/search-dl",
     "createPath": "/ser-service-package/create",
@@ -10955,7 +11274,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "servicePackageID",
         "csName": "ServicePackageID",
-        "label": "Dịch vụ gói ID",
+        "label": "ID gói dịch vụ",
         "type": "number"
       },
       {
@@ -11013,13 +11332,14 @@ export const CATALOG_REGISTRY = [
     "id": "ser-supplier-debit-payment",
     "code": "SerSupplierDebitPayment",
     "title": "Công Nợ & Chi Trả Nhà Cung Cấp",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/ser-supplier-debit-payment",
     "listPath": "/ser-supplier-debit-payment/search-dl",
     "createPath": "/ser-supplier-debit-payment/create-dl",
-    "updatePath": "/ser-supplier-debit-payment/update-dl",
+    "updatePath": null,
     "updateMethod": "PUT",
-    "deletePath": "/ser-supplier-debit-payment/{paymentId:int}",
+    "deletePath": null,
+    "columns": ["supplierName", "supplierCode", "phone", "debitAmount", "paymentAmount", "deb"],
     "exportPath": null,
     "wrapKey": null,
     "keyParam": "paymentId",
@@ -11036,7 +11356,7 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "isDebit",
-        "label": "Là công nợ",
+        "label": "Chỉ bên còn nợ (nhập 1)",
         "type": "text"
       },
       {
@@ -11060,7 +11380,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "paymentID",
         "csName": "PaymentID",
-        "label": "Thanh toán ID",
+        "label": "Mã thanh toán",
         "type": "number"
       },
       {
@@ -11084,19 +11404,19 @@ export const CATALOG_REGISTRY = [
       {
         "name": "paymentAmount",
         "csName": "PaymentAmount",
-        "label": "Thanh toán số tiền",
+        "label": "Đã trả",
         "type": "number"
       },
       {
         "name": "payPersonName",
         "csName": "PayPersonName",
-        "label": "Thanh toán Person tên",
+        "label": "Tên người nộp tiền",
         "type": "text"
       },
       {
         "name": "payPersonIDCardNo",
         "csName": "PayPersonIDCardNo",
-        "label": "Thanh toán Person ID Card số",
+        "label": "Số CCCD người nộp",
         "type": "text"
       },
       {
@@ -11118,7 +11438,7 @@ export const CATALOG_REGISTRY = [
     "id": "ser-supplier-payment",
     "code": "SerSupplierPayment",
     "title": "Xuất Trả Nhà Cung Cấp",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/ser-supplier-payment",
     "listPath": "/ser-supplier-payment/search-dl",
     "createPath": "/ser-supplier-payment/create-dl",
@@ -11131,7 +11451,7 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "supplierPaymentNo",
-        "label": "Nhà cung cấp thanh toán số",
+        "label": "Số phiếu trả hàng",
         "type": "text"
       },
       {
@@ -11146,22 +11466,22 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "createFrom",
-        "label": "Tạo từ",
+        "label": "Lập từ ngày",
         "type": "date"
       },
       {
         "name": "createTo",
-        "label": "Tạo đến",
+        "label": "Lập đến ngày",
         "type": "date"
       },
       {
         "name": "paymentFrom",
-        "label": "Thanh toán từ",
+        "label": "Trả từ ngày",
         "type": "date"
       },
       {
         "name": "paymentTo",
-        "label": "Thanh toán đến",
+        "label": "Trả đến ngày",
         "type": "date"
       },
       {
@@ -11174,7 +11494,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "supplierPaymentNo",
         "csName": "SupplierPaymentNo",
-        "label": "Nhà cung cấp thanh toán số",
+        "label": "Số phiếu trả hàng",
         "type": "text"
       },
       {
@@ -11204,7 +11524,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "paymentDTime",
         "csName": "PaymentDTime",
-        "label": "Thanh toán D giờ",
+        "label": "Ngày trả hàng",
         "type": "date"
       },
       {
@@ -11216,19 +11536,19 @@ export const CATALOG_REGISTRY = [
       {
         "name": "paymentBy",
         "csName": "PaymentBy",
-        "label": "Thanh toán bởi",
+        "label": "Người trả hàng",
         "type": "text"
       },
       {
         "name": "paymentType",
         "csName": "PaymentType",
-        "label": "Thanh toán loại",
+        "label": "Hình thức",
         "type": "text"
       },
       {
         "name": "tSTRequestNo",
         "csName": "TSTRequestNo",
-        "label": "T ST yêu cầu số",
+        "label": "Số yêu cầu TST",
         "type": "text"
       },
       {
@@ -11249,7 +11569,7 @@ export const CATALOG_REGISTRY = [
     "id": "ser-technical-library",
     "code": "SerTechnicalLibrary",
     "title": "Thư Viện Kỹ Thuật",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "mediaEnabled": true,
     "mediaKind": "file",
     "path": "/ser-technical-library",
@@ -11294,7 +11614,7 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "version",
-        "label": "Version",
+        "label": "Phiên bản",
         "type": "text"
       },
       {
@@ -11399,7 +11719,7 @@ export const CATALOG_REGISTRY = [
     "id": "service-status",
     "code": "ServiceStatus",
     "title": "Tình Trạng Dịch Vụ",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/service-status",
     "listPath": "/service-status/search-dl",
     "createPath": null,
@@ -11417,17 +11737,17 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "flagChoSua",
-        "label": "Cờ Cho Sua",
+        "label": "Đang chờ sửa",
         "type": "text"
       },
       {
         "name": "flagDangSua",
-        "label": "Cờ Dang Sua",
+        "label": "Đang sửa",
         "type": "text"
       },
       {
         "name": "flagRepaired",
-        "label": "Cờ Repaired",
+        "label": "Đã sửa xong",
         "type": "text"
       },
       {
@@ -11437,7 +11757,7 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "flagPaid",
-        "label": "Cờ Paid",
+        "label": "Đã thanh toán",
         "type": "text"
       },
       {
@@ -11452,7 +11772,7 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "flagKhongDung",
-        "label": "Cờ Khong Dung",
+        "label": "Không sử dụng",
         "type": "text"
       }
     ],
@@ -11460,7 +11780,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "roID",
         "csName": "ROID",
-        "label": "ID RO",
+        "label": "Mã lệnh sửa chữa",
         "type": "number",
         "readOnly": true
       },
@@ -11543,7 +11863,7 @@ export const CATALOG_REGISTRY = [
     "id": "status-service-admin",
     "code": "StatusServiceAdmin",
     "title": "Trạng Thái Dịch Vụ Cho KH",
-    "group": "7. Danh mục Hệ thống (Mst / Map / File)",
+    "group": "7. Danh mục Hệ thống",
     "path": "/status-service-admin",
     "listPath": "/status-service-admin/search-dl",
     "createPath": null,
@@ -11564,7 +11884,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "roID",
         "csName": "ROID",
-        "label": "ID RO",
+        "label": "Mã lệnh sửa chữa",
         "type": "number",
         "readOnly": true
       },
@@ -11632,7 +11952,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "roID",
         "csName": "ROID",
-        "label": "ID RO",
+        "label": "Mã lệnh sửa chữa",
         "type": "number",
         "readOnly": true
       },
@@ -11669,7 +11989,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "modelID",
         "csName": "ModelID",
-        "label": "Mã ModelID",
+        "label": "Mã dòng xe",
         "type": "text"
       },
       {
@@ -11712,6 +12032,7 @@ export const CATALOG_REGISTRY = [
     "group": "5. Đặt hẹn · Khách hàng · CSKH",
     "path": "/support-npp",
     "listPath": "/support-npp/by-quotation-no-hq",
+    "requiredFilter": "quotationNo",
     "createPath": null,
     "updatePath": null,
     "updateMethod": "PUT",
@@ -11722,12 +12043,7 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "quotationNo",
-        "label": "Quotation số",
-        "type": "text"
-      },
-      {
-        "name": "quatationNo",
-        "label": "Quatation số",
+        "label": "Số báo giá",
         "type": "text"
       }
     ],
@@ -11735,7 +12051,7 @@ export const CATALOG_REGISTRY = [
       {
         "name": "roID",
         "csName": "ROID",
-        "label": "ID RO",
+        "label": "Mã lệnh sửa chữa",
         "type": "number",
         "readOnly": true
       },
@@ -11905,17 +12221,17 @@ export const CATALOG_REGISTRY = [
       },
       {
         "name": "tstPartName",
-        "label": "TST phụ tùng tên",
+        "label": "Tên phụ tùng TST",
         "type": "text"
       },
       {
         "name": "groupCode",
-        "label": "Mã nhóm quyền",
+        "label": "Mã nhóm phụ tùng",
         "type": "text"
       },
       {
         "name": "typeCode",
-        "label": "Loại mã",
+        "label": "Mã loại",
         "type": "text"
       }
     ],
@@ -12026,12 +12342,12 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "groupCode",
-        "label": "Mã nhóm quyền",
+        "label": "Mã nhóm phụ tùng",
         "type": "text"
       },
       {
         "name": "groupName",
-        "label": "Tên nhóm quyền",
+        "label": "Tên nhóm phụ tùng",
         "type": "text"
       },
       {
@@ -12114,7 +12430,7 @@ export const CATALOG_REGISTRY = [
     "filters": [
       {
         "name": "typeCode",
-        "label": "Loại mã",
+        "label": "Mã loại",
         "type": "text"
       },
       {
@@ -12201,6 +12517,7 @@ export const CATALOG_REGISTRY = [
     "exportPath": null,
     "wrapKey": null,
     "keyParam": "productCodeUser",
+    "requiredFilter": "partCode",
     "filters": [
       {
         "name": "partCode",

@@ -25,6 +25,8 @@ public class SerPayment : IOrgOwned
     public string? CreatedBy { get; set; }                      // CreatedBy — Người tạo
     public DateTime? LogLUDateTime { get; set; }                // LogLUDateTime — Thời gian cập nhật cuối
     public string? LogLUBy { get; set; }                        // LogLUBy — Người cập nhật cuối
+    public DateTime? CancelledAt { get; set; }                  // Thời điểm hủy phiếu; phiếu hủy bị bộ lọc chung ẩn đi
+    public string? CancelledBy { get; set; }                    // Người hủy phiếu
 
     public List<SerPaymentDetail> Details { get; set; } = [];
 }

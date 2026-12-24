@@ -191,6 +191,9 @@ public class Wave13CanonicalTests
         // DeleteDebitDL on supplier debit
         var supDebit = await env.Db.SerCusDebits.FirstAsync(d => d.DebitType == "3" && d.DealerCode == supDealer);
         Assert.IsType<NotFoundObjectResult>(await supOtherCtrl.DeleteDebitDL(supDebit.Id, supDealer));
+        // Nợ đã có phiếu chi thì chặn; hủy phiếu chi rồi mới xóa được
+        Assert.Equal(400, (await env.SupPaySvc.DeleteDebitDLAsync(supDebit.Id, supDealer)).HttpStatus);
+        Assert.Equal(200, (await env.SupPaySvc.DeleteDLAsync(supPid, supDealer)).HttpStatus);
         Assert.Equal(200, (await env.SupPaySvc.DeleteDebitDLAsync(supDebit.Id, supDealer)).HttpStatus);
     }
 

@@ -28,9 +28,15 @@ public class InventoryApiController(IInventoryService inv) : ControllerBase
         }));
 
     [HttpPost("parts")]
-    public async Task<IActionResult> CreatePart([FromBody] Part p)
+    public async Task<IActionResult> CreatePart([FromBody] PartReq r)
     {
-        var (ok, msg, id) = await inv.CreatePartAsync(p);
+        var (ok, msg, id) = await inv.CreatePartAsync(new Part
+        {
+            Code = r.Code?.Trim() ?? "", Name = r.Name?.Trim() ?? "", EngName = r.EngName, Unit = string.IsNullOrWhiteSpace(r.Unit) ? "cái" : r.Unit.Trim(),
+            Price = r.Price, Cost = r.Cost, VAT = Math.Clamp(r.VAT ?? 10m, 0m, 100m), Quantity = r.Quantity ?? r.OnHand,
+            MinStock = Math.Max(0, r.MinStock ?? 5), MinQuantity = Math.Max(0, r.MinStock ?? 5), DealerCode = r.DealerCode,
+            PartGroupID = r.PartGroupID, PartTypeID = r.PartTypeID, Location = r.Location, Model = r.Model, CreatedBy = User.Identity?.Name
+        });
         return ok ? Ok(new { id, msg }) : BadRequest(new { error = msg });
     }
 
@@ -63,6 +69,9 @@ public class InventoryApiController(IInventoryService inv) : ControllerBase
     }
 }
 
+/// <summary>Chỉ các trường người dùng được nhập; tổ chức lấy từ phiên.</summary>
+public record PartReq(string? Code, string? Name, string? EngName, string? Unit, decimal Price, decimal Cost, decimal? VAT, int OnHand, decimal? Quantity,
+    int? MinStock, string? DealerCode, string? PartGroupID, string? PartTypeID, string? Location, string? Model);
 public record QtyReq(int Qty);
 public record IssueReq(int PartId, int Qty, int? RoId, string? Reason);
 public record SettleReq(int RoId, PayMethod Method, string? Note);

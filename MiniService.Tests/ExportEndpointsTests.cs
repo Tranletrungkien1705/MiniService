@@ -158,6 +158,26 @@ public class ExportEndpointsTests
         }
     }
 
+    /// <summary>Báo cáo nhiều cột, cột ngắn đứng cạnh cột dài: trước đây cột ngắn có bề rộng âm nên trả lỗi 500.</summary>
+    [Theory]
+    [InlineData(24)]
+    [InlineData(50)]
+    public async Task PostTablePdf_WideTableWithMixedColumns_ReturnsPdf(int colCount)
+    {
+        await using var host = await TestExportHost.CreateAsync();
+        var payload = new
+        {
+            title = "Báo cáo nhiều cột",
+            columns = Enumerable.Range(1, colCount).Select(i => $"C{i}").ToList(),
+            rows = new[] { Enumerable.Range(1, colCount).Select(i => (object?)(i == 1 ? "1" : new string('x', 60))).ToList() }
+        };
+
+        var resp = await host.Client.PostAsJsonAsync("/api/v1/export/table.pdf", payload);
+
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        Assert.Equal("%PDF-", Encoding.ASCII.GetString(await resp.Content.ReadAsByteArrayAsync(), 0, 5));
+    }
+
     [Fact]
     public async Task GetRoXlsx_ReturnsMultiSheetWorkbookWithExpected4Sheets()
     {

@@ -182,10 +182,10 @@ public class DlrMstDealerContractFormPrintService(AppDbContext db) : IDlrMstDeal
         }
 
         if (string.IsNullOrWhiteSpace(rq.TempPrint))
-            return new(false, 400, "ErridNDMSSales.Dlr_Mst_DealerContractFormPrint_Save_InvalidTempPrint", "Mã mẫu in (TempPrint) không được trống.", null);
+            return new(false, 400, "ErridNDMSSales.Dlr_Mst_DealerContractFormPrint_Save_InvalidTempPrint", "Mã mẫu in không được trống.", null);
 
         if (string.IsNullOrWhiteSpace(rq.TempPrintType))
-            return new(false, 400, "ErridNDMSSales.Mst_TempPrintType_CheckDB_TempPrintTypeNotFound", "Loại mẫu in (TempPrintType) không được trống.", null);
+            return new(false, 400, "ErridNDMSSales.Mst_TempPrintType_CheckDB_TempPrintTypeNotFound", "Loại mẫu in không được trống.", null);
 
         var tpt = rq.TempPrintType.Trim();
         var printType = await db.MstTempPrintTypes.AsNoTracking().FirstOrDefaultAsync(x => x.TempPrintType == tpt);
@@ -262,7 +262,7 @@ public class DlrMstDealerContractFormPrintService(AppDbContext db) : IDlrMstDeal
         }
 
         if (string.IsNullOrWhiteSpace(rq.TempPrintType))
-            return new(false, 400, "ErridNDMSSales.Mst_TempPrintGroup_Save_InvalidTempPrint", "Loại mẫu in (TempPrintType) không được trống.", null);
+            return new(false, 400, "ErridNDMSSales.Mst_TempPrintGroup_Save_InvalidTempPrint", "Loại mẫu in không được trống.", null);
 
         var tpt = rq.TempPrintType.Trim();
         var printType = await db.MstTempPrintTypes.AsNoTracking().FirstOrDefaultAsync(x => x.TempPrintType == tpt);

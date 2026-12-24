@@ -85,7 +85,7 @@ public class MstDealerTargetTypeService(AppDbContext db) : IMstDealerTargetTypeS
     public async Task<SerApiResult<object>> GetByCodeAsync(string? targetTypeCode)
     {
         if (string.IsNullOrWhiteSpace(targetTypeCode))
-            return new(false, 400, "ErrHTC.Mst_DealerTargetType_Get", "Mã loại chỉ tiêu (TargetTypeCode) không được trống.", null);
+            return new(false, 400, "ErrHTC.Mst_DealerTargetType_Get", "Mã loại chỉ tiêu không được trống.", null);
 
         var code = targetTypeCode.Trim();
         var item = await db.MstDealerTargetTypes.AsNoTracking().FirstOrDefaultAsync(x => x.TargetTypeCode == code);
@@ -98,7 +98,7 @@ public class MstDealerTargetTypeService(AppDbContext db) : IMstDealerTargetTypeS
     public async Task<SerApiResult<object>> SaveAsync(MstDealerTargetTypeDto? rq, string actor)
     {
         if (rq == null || string.IsNullOrWhiteSpace(rq.TargetTypeCode))
-            return new(false, 400, "ErrHTC.Mst_DealerTargetType_Get", "Mã loại chỉ tiêu (TargetTypeCode) không được trống.", null);
+            return new(false, 400, "ErrHTC.Mst_DealerTargetType_Get", "Mã loại chỉ tiêu không được trống.", null);
 
         var code = rq.TargetTypeCode.Trim().ToUpperInvariant();
         var now = DateTime.Now;
@@ -106,7 +106,7 @@ public class MstDealerTargetTypeService(AppDbContext db) : IMstDealerTargetTypeS
         if (entity == null)
         {
             if (string.IsNullOrWhiteSpace(rq.TargetTypeName))
-                return new(false, 400, "ErrHTC.Mst_DealerTargetType_Get", "Tên loại chỉ tiêu (TargetTypeName) không được trống.", null);
+                return new(false, 400, "ErrHTC.Mst_DealerTargetType_Get", "Tên loại chỉ tiêu không được trống.", null);
 
             var nextIdx = rq.Idx ?? ((await db.MstDealerTargetTypes.Select(x => (int?)x.Idx).MaxAsync()) ?? 0) + 1;
             entity = new MstDealerTargetType

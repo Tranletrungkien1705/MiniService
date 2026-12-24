@@ -25,7 +25,7 @@ public record WorkshopTechnicianMetricDto(
     int CompletedTasks,
     decimal StdManHours,
     decimal ActManHours,
-    double EfficiencyPct,
+    double? EfficiencyPct,
     decimal LaborRevenue);
 
 public record WorkshopWarrantyMetricDto(
@@ -47,8 +47,8 @@ public record WorkshopBiReportDto(
     int ActiveWorkshopROs,
     int FinishedROs,
     int RejectedROs,
-    double FirstTimeFixRatePct,
-    double OnTimeDeliveryPct,
+    double? FirstTimeFixRatePct,
+    double? OnTimeDeliveryPct,
     double AvgCycleHours,
     decimal TotalRevenueVnd,
     List<WorkshopStageMetricDto> StageFunnel,
@@ -129,35 +129,49 @@ public sealed class WorkshopBiService(AppDbContext db) : IWorkshopBiService
         };
     }
 
+    /// <summary>Giờ chuẩn, giờ thực tế đã ghi và hiệu suất; hiệu suất chỉ tính trên việc có cả hai loại giờ, không có thì để trống.</summary>
+    private static (decimal Std, decimal Act, double? Eff) Hours(List<RepairLine> lines)
+    {
+        var timed = lines.Where(l => l.ActManHour > 0 && l.StdManHour > 0).ToList();
+        return (lines.Sum(l => l.StdManHour), lines.Sum(l => l.ActManHour),
+            timed.Count == 0 ? null : Math.Round((double)(timed.Sum(l => l.StdManHour) * 100m / timed.Sum(l => l.ActManHour)), 1));
+    }
+
     public static async Task<WorkshopBiReportDto> ComputeAsync(AppDbContext db, string? dealerCode = null, CancellationToken ct = default)
     {
         var dc = string.IsNullOrWhiteSpace(dealerCode) || dealerCode.Equals("HTC", StringComparison.OrdinalIgnoreCase)
             ? null
             : dealerCode.Trim().ToUpperInvariant();
 
-        var roQ = db.ROs.AsNoTracking().Include(r => r.Lines).AsQueryable();
+        var roQ = db.ROs.AsNoTracking();
         if (dc != null) roQ = roQ.Where(r => r.DealerCode == dc);
-        var ros = await roQ.ToListAsync(ct);
+        var ros = await roQ.OrderBy(r => r.Id).Select(r => new
+        {
+            r.Id, r.Status, r.Technician, r.DealerCode, r.IsReRepair, r.IntakeAt, r.StartDate, r.FinishedAt, r.FinishedDate, r.ExpectedDelivery
+        }).ToListAsync(ct);
+        var labor = await roQ.SelectMany(r => r.Lines).Where(l => l.Type == LineType.Labor).Select(l => new RepairLine
+        {
+            ROId = l.ROId, Type = l.Type, EngineerId = l.EngineerId, EngineerName = l.EngineerName, Status = l.Status,
+            StdManHour = l.StdManHour, ActManHour = l.ActManHour, UnitPrice = l.UnitPrice, Factor = l.Factor, VAT = l.VAT
+        }).ToListAsync(ct);
 
         var totalROs = ros.Count;
         var finishedROs = ros.Count(r => r.Status == ROStatus.Finished);
         var paidOrFinished = ros.Count(r => r.Status is ROStatus.Paid or ROStatus.Finished);
         var rejectedROs = ros.Count(r => r.Status is ROStatus.Rejected or ROStatus.NotResponding);
         var activeROs = totalROs - paidOrFinished - rejectedROs;
-        var reRepairs = ros.Count(r => r.IsReRepair == "1");
-
-        var ftfrDenom = paidOrFinished + rejectedROs;
-        var ftfr = ftfrDenom == 0 ? 100.0 : Math.Round(Math.Max(0, paidOrFinished - reRepairs) * 100.0 / ftfrDenom, 1);
+        // Chưa có dữ liệu thì để trống, không báo 100%. Lệnh hủy không phải lỗi sửa lại nên không vào mẫu số.
+        var fixedOnce = ros.Count(r => RoService.IsPaid(r.Status) && r.IsReRepair != "1");
+        double? ftfr = paidOrFinished == 0 ? null : Math.Round(fixedOnce * 100.0 / paidOrFinished, 1);
 
         var withExp = ros.Where(r => r.FinishedAt.HasValue && r.ExpectedDelivery.HasValue).ToList();
-        var onTime = withExp.Count == 0 ? 100.0 : Math.Round(withExp.Count(r => r.FinishedAt!.Value <= r.ExpectedDelivery!.Value) * 100.0 / withExp.Count, 1);
+        double? onTime = withExp.Count == 0 ? null : Math.Round(withExp.Count(r => r.FinishedAt!.Value <= r.ExpectedDelivery!.Value) * 100.0 / withExp.Count, 1);
 
         var durations = ros
             .Where(r => (r.IntakeAt ?? r.StartDate).HasValue && (r.FinishedAt ?? r.FinishedDate).HasValue)
             .Select(r => Math.Max(0.2, ((r.FinishedAt ?? r.FinishedDate)!.Value - (r.IntakeAt ?? r.StartDate)!.Value).TotalHours))
             .ToList();
         var avgCycle = durations.Count == 0 ? 0.0 : Math.Round(durations.Average(), 1);
-        var totalRev = ros.Where(r => r.Status is ROStatus.Paid or ROStatus.Finished).Sum(r => r.TotalAfterVat);
 
         var funnelSpecs = new (string Code, string Name, Func<ROStatus, bool> Match)[]
         {
@@ -180,10 +194,9 @@ public sealed class WorkshopBiService(AppDbContext db) : IWorkshopBiService
         if (dc != null) cavQ = cavQ.Where(c => c.DealerCode == dc);
         var cavities = await cavQ.OrderBy(c => c.CavityNo).ToListAsync(ct);
 
-        var roIds = ros.Select(r => r.Id).ToHashSet();
         var assigns = await db.SerAssignmentWorks.AsNoTracking()
             .Include(a => a.Engineers)
-            .Where(a => roIds.Contains(a.ROID))
+            .Where(a => roQ.Any(r => r.Id == a.ROID))
             .ToListAsync(ct);
 
         var bays = cavities.Select(c =>
@@ -204,36 +217,47 @@ public sealed class WorkshopBiService(AppDbContext db) : IWorkshopBiService
 
         var engQ = db.SerEngineers.AsNoTracking().AsQueryable();
         if (dc != null) engQ = engQ.Where(e => e.DealerCode == dc);
+        engQ = engQ.Where(e => e.IsEngineer != "1" && e.IsEngineer != "CVDV"); // cố vấn dịch vụ không phải kỹ thuật viên
         var engineers = await engQ.OrderBy(e => e.EngineerNo).ToListAsync(ct);
+
+        static bool Mine(SerEngineer e, RepairLine l) => l.Type == LineType.Labor &&
+            (string.Equals(l.EngineerId, e.Id.ToString(), StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(l.EngineerId, e.EngineerNo, StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(l.EngineerName, e.EngineerName, StringComparison.OrdinalIgnoreCase));
+
+        // Giảm giá chia theo cả lệnh nên phải đọc đủ dòng; đọc lần lượt, không giữ lại.
+        var totalRev = 0m;
+        var revByEngineer = engineers.ToDictionary(e => e.Id, _ => 0m);
+        var revByTechnician = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+        await foreach (var ro in roQ.Where(r => r.Status == ROStatus.Paid || r.Status == ROStatus.Finished).Select(BigDataQueries.Slim).AsAsyncEnumerable().WithCancellation(ct))
+        {
+            totalRev += RoService.Revenue(ro);
+            if (ro.Technician?.Trim() is { Length: > 0 } tech) revByTechnician[tech] = revByTechnician.GetValueOrDefault(tech) + RoService.Revenue(ro, l => l.Type == LineType.Labor);
+            foreach (var e in engineers)
+                if (ro.Lines.Any(l => Mine(e, l))) revByEngineer[e.Id] += RoService.Revenue(ro, l => Mine(e, l));
+        }
 
         var techMetrics = new List<WorkshopTechnicianMetricDto>();
         foreach (var eng in engineers)
         {
-            var laborLines = ros
-                .SelectMany(r => r.Lines.Where(l => l.Type == LineType.Labor &&
-                    (string.Equals(l.EngineerId, eng.Id.ToString(), StringComparison.OrdinalIgnoreCase) ||
-                     string.Equals(l.EngineerId, eng.EngineerNo, StringComparison.OrdinalIgnoreCase) ||
-                     string.Equals(l.EngineerName, eng.EngineerName, StringComparison.OrdinalIgnoreCase))))
-                .ToList();
+            var laborLines = labor.Where(l => Mine(eng, l)).ToList();
+            var assignedRoIds = assigns.Where(a => a.Engineers.Any(ae => ae.EngineerID == eng.Id)).Select(a => a.ROID).ToHashSet();
             var workedRoIds = ros.Where(r =>
                 string.Equals(r.Technician, eng.EngineerNo, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(r.Technician, eng.EngineerName, StringComparison.OrdinalIgnoreCase) ||
-                assigns.Any(a => a.ROID == r.Id && a.Engineers.Any(ae => ae.EngineerID == eng.Id)))
+                assignedRoIds.Contains(r.Id))
                 .Select(r => r.Id)
                 .Concat(laborLines.Select(l => l.ROId))
                 .Distinct()
                 .ToList();
 
-            var stdH = laborLines.Sum(l => l.StdManHour > 0 ? l.StdManHour : 1m);
-            var actH = laborLines.Sum(l => l.ActManHour > 0 ? l.ActManHour : (l.StdManHour > 0 ? l.StdManHour : 1m));
-            var eff = actH == 0m ? 100.0 : Math.Round((double)(stdH * 100m / actH), 1);
-            var laborRev = laborLines.Sum(l => l.AfterVatAmount);
+            var (stdH, actH, eff) = Hours(laborLines);
+            var laborRev = revByEngineer[eng.Id];
 
             var roleTitle = !string.IsNullOrWhiteSpace(eng.TypeEngineer)
                 ? eng.TypeEngineer
                 : eng.IsEngineer switch
                 {
-                    "1" => "Cố vấn dịch vụ",
                     "2" => "KTV Sửa chữa chung",
                     "3" => "KTV Đồng sơn",
                     _ => eng.GroupRName ?? "Kỹ thuật viên"
@@ -258,26 +282,25 @@ public sealed class WorkshopBiService(AppDbContext db) : IWorkshopBiService
             var tName = r.Technician!.Trim();
             if (techMetrics.Any(t => t.EngineerKey.Equals(tName, StringComparison.OrdinalIgnoreCase) || t.EngineerName.Equals(tName, StringComparison.OrdinalIgnoreCase)))
                 continue;
-            var lines = ros.Where(x => string.Equals(x.Technician?.Trim(), tName, StringComparison.OrdinalIgnoreCase))
-                .SelectMany(x => x.Lines.Where(l => l.Type == LineType.Labor)).ToList();
-            var stdH = lines.Sum(l => l.StdManHour > 0 ? l.StdManHour : 1m);
-            var actH = lines.Sum(l => l.ActManHour > 0 ? l.ActManHour : (l.StdManHour > 0 ? l.StdManHour : 1m));
+            var ownRoIds = ros.Where(x => string.Equals(x.Technician?.Trim(), tName, StringComparison.OrdinalIgnoreCase)).Select(x => x.Id).ToHashSet();
+            var lines = labor.Where(l => ownRoIds.Contains(l.ROId)).ToList();
+            var (stdH, actH, eff) = Hours(lines);
             techMetrics.Add(new WorkshopTechnicianMetricDto(
                 tName,
                 tName,
                 "Kỹ thuật viên RO",
                 r.DealerCode ?? dc ?? "VNN054",
-                ros.Count(x => string.Equals(x.Technician?.Trim(), tName, StringComparison.OrdinalIgnoreCase)),
+                ownRoIds.Count,
                 lines.Count(l => l.Status == "1"),
                 stdH,
                 actH,
-                actH == 0m ? 100.0 : Math.Round((double)(stdH * 100m / actH), 1),
-                lines.Sum(l => l.AfterVatAmount)));
+                eff,
+                revByTechnician.GetValueOrDefault(tName)));
         }
 
         var warQ = db.SerROWarrantyReports.AsNoTracking().AsQueryable();
         if (dc != null) warQ = warQ.Where(w => w.DealerCode == dc);
-        var claims = await warQ.ToListAsync(ct);
+        var claims = await warQ.Select(w => new { w.WarrantyStatus, w.TotalAmount }).ToListAsync(ct);
 
         var pend = claims.Count(c => c.WarrantyStatus == SerWarrantyStatusCode.Pending);
         var sent = claims.Count(c => c.WarrantyStatus == SerWarrantyStatusCode.Sent);

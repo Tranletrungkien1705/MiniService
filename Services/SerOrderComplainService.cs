@@ -298,16 +298,14 @@ public class SerOrderComplainService(AppDbContext db) : ISerOrderComplainService
         if (entity.DMSOrderComplainStatus != SerOrderComplainDmsStatusCode.Pending)
             return Fail(400, "ErrCarSv.Ser_OrderComplain_CheckDB_DMSOrderComplainStatusNotMatch", "Khiếu nại đã được gửi trước đó.");
         if (string.IsNullOrWhiteSpace(entity.RequestOrderNo))
-            return Fail(400, "ErrCarSv.Ser_OrderComplain_SentTST_InvalidRequestOrderNo", "Số yêu cầu giao hàng (RequestOrderNo) không được trống khi gửi TST.");
+            return Fail(400, "ErrCarSv.Ser_OrderComplain_SentTST_InvalidRequestOrderNo", "Số yêu cầu giao hàng không được trống khi gửi TST.");
 
         entity.DMSOrderComplainStatus = SerOrderComplainDmsStatusCode.Approved;
         entity.TSTOrderComplainStatus = SerOrderComplainTstStatusCode.Processing;
-        entity.TSTOrderComplainNo = $"TST-{entity.OrderComplainNo}";
-        entity.TSTLUDTime = DateTime.Now;
         entity.LogLUDTime = DateTime.Now;
         entity.LogLUBy = actor;
         await db.SaveChangesAsync();
-        return Ok(ProjectComplain(entity, true), "Đã gửi khiếu nại đơn hàng lên TST.");
+        return Ok(ProjectComplain(entity, true), "Đã duyệt khiếu nại, đang chờ gửi. Hệ thống chưa nối với TST nên cần gửi cho TST bên ngoài.");
     }
 
     public async Task<string> BuildExportCsvAsync(string? orderComplainNo, string? orderComplainType, string? dmsStatus, string? partCode, string? dealerCode)

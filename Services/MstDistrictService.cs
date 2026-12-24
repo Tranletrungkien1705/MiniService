@@ -113,7 +113,7 @@ public class MstDistrictService(AppDbContext db) : IMstDistrictService
     public async Task<SerApiResult<object>> SaveAsync(MstDistrictDto? rq, string actor)
     {
         if (rq == null || string.IsNullOrWhiteSpace(rq.ProvinceCode) || string.IsNullOrWhiteSpace(rq.DistrictCode))
-            return new(false, 400, "ErrCarSv.Mst_District_Get", "Mã tỉnh (ProvinceCode) và Mã quận/huyện (DistrictCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_District_Get", "Mã tỉnh và Mã quận/huyện không được trống.", null);
 
         var pc = rq.ProvinceCode.Trim();
         var dc = rq.DistrictCode.Trim();
@@ -122,7 +122,7 @@ public class MstDistrictService(AppDbContext db) : IMstDistrictService
         if (entity == null)
         {
             if (string.IsNullOrWhiteSpace(rq.DistrictName))
-                return new(false, 400, "ErrCarSv.Mst_District_Get", "Tên quận/huyện (DistrictName) không được trống.", null);
+                return new(false, 400, "ErrCarSv.Mst_District_Get", "Tên quận/huyện không được trống.", null);
 
             entity = new MstDistrict
             {

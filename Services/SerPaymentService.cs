@@ -86,7 +86,7 @@ public class SerPaymentService(AppDbContext db) : ISerPaymentService
     public async Task<SerApiResult<object>> SearchDLAsync(string? dealerCode, DateTime? paymentFromDate, DateTime? paymentDate, string? paymentType, int pageIndex, int pageSize)
     {
         if (!paymentDate.HasValue)
-            return new(false, 400, "ErrCarSv.SerPayment_SearchDL_InvalidPaymentDate", "Đến ngày thu nợ (PaymentDate) không được trống.", null);
+            return new(false, 400, "ErrCarSv.SerPayment_SearchDL_InvalidPaymentDate", "Đến ngày thu nợ không được trống.", null);
         if (pageSize <= 0) pageSize = 10;
         if (pageIndex < 0) pageIndex = 0;
 
@@ -100,7 +100,7 @@ public class SerPaymentService(AppDbContext db) : ISerPaymentService
     public async Task<SerApiResult<byte[]>> ExportSearchDLAsync(string? dealerCode, DateTime? paymentFromDate, DateTime? paymentDate, string? paymentType)
     {
         if (!paymentDate.HasValue)
-            return new(false, 400, "ErrCarSv.SerPayment_ExportSearchDL_InvalidPaymentDate", "Đến ngày thu nợ (PaymentDate) không được trống.", null);
+            return new(false, 400, "ErrCarSv.SerPayment_ExportSearchDL_InvalidPaymentDate", "Đến ngày thu nợ không được trống.", null);
 
         var rows = await QueryRowsAsync(dealerCode, paymentFromDate, paymentDate.Value, paymentType);
         var sb = new StringBuilder();
@@ -117,7 +117,7 @@ public class SerPaymentService(AppDbContext db) : ISerPaymentService
     public async Task<SerApiResult<object>> PrintDLAsync(string? dealerCode, DateTime? paymentFromDate, DateTime? paymentDate, string? paymentType)
     {
         if (!paymentDate.HasValue)
-            return new(false, 400, "ErrCarSv.SerPayment_PrintDL_InvalidPaymentDate", "Đến ngày thu nợ (PaymentDate) không được trống.", null);
+            return new(false, 400, "ErrCarSv.SerPayment_PrintDL_InvalidPaymentDate", "Đến ngày thu nợ không được trống.", null);
 
         var rows = await QueryRowsAsync(dealerCode, paymentFromDate, paymentDate.Value, paymentType);
         var dc = SerDebitPaymentCore.NormalizeDealer(dealerCode);

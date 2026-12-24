@@ -10,21 +10,25 @@ import {
   fetchExportBlob,
   fmtDate,
   fmtDateTime,
+  apiFetch,
   fmtMoney,
   fmtNum,
   getSession,
   localDtInput,
   roStatusLabel,
+  todayIso,
   warStatusLabel
 } from '../api'
 import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
-import { Flash, Modal, PickerField, PopupPickerModal, StatusBadge, getPropCI } from '../components/UiKit'
+import { Flash, Modal, PickerField, PopupPickerModal, StatusBadge, getPropCI, useConfirm } from '../components/UiKit'
 import { openVinaPdfPreview, useVinaPageExport } from '../vinacore-ui'
 import {
   ATTACHMENT_TYPE_LABELS,
-  readImageFileAsDataUrl,
-  resolveAttachmentImageSrc
+  resolveAttachmentImageSrc,
+  uploadMediaFile
 } from '../utils/attachmentPreview'
+import { MediaThumb } from '../components/MediaThumb'
+import { IMAGE_ACCEPT } from '../vinacore-ui'
 
 const RO_10_STAGES = [
   'Tiếp nhận',
@@ -79,13 +83,13 @@ const CHECKLIST_ITEMS = [
 
 const emptySvcLine = () => ({
   itemID: null,
-  serCode: 'BD20K',
-  serName: 'Bảo dưỡng định kỳ',
+  serCode: '',
+  serName: '',
   stdManHour: 1,
   actManHour: 1,
   engineerID: '',
   engineerName: '',
-  price: 500000,
+  price: 0,
   vat: 10,
   factor: 1,
   roType: 'BDD',
@@ -111,13 +115,13 @@ const emptyPartLine = () => ({
 function buildPrefillFromApp(app, defaultDealer = 'VNN054') {
   const svcList = (app.serviceItems || []).map(s => ({
     itemID: null,
-    serCode: s.serCode || 'BD20K',
-    serName: s.serName || 'Công việc bảo dưỡng',
+    serCode: s.serCode || '',
+    serName: s.serName || '',
     stdManHour: Number(s.stdManHour ?? 1),
     actManHour: Number(s.actManHour ?? 1),
     engineerID: '',
     engineerName: '',
-    price: Number(s.price ?? 500000),
+    price: Number(s.price ?? 0),
     vat: Number(s.vat ?? 10),
     factor: 1,
     roType: app.appTypeCode || 'BDD',
@@ -147,11 +151,11 @@ function buildPrefillFromApp(app, defaultDealer = 'VNN054') {
     dealerCode: app.dealerCode || defaultDealer,
     plateNo: app.plateNo || '',
     frameNo: app.frameNo || '',
-    modelID: app.modelID || app.modelName || 'ACCENT',
+    modelID: app.modelID || app.modelName || '',
     modelName: app.modelName || '',
-    km: app.currentKm || 20000,
-    cusRequest: app.cusRequest || 'Bảo dưỡng định kỳ theo lịch hẹn',
-    carStatus: 'Tiếp nhận từ lịch hẹn — Tình trạng bình thường',
+    km: app.currentKm || '',
+    cusRequest: app.cusRequest || '',
+    carStatus: '',
     svcs: svcList.length > 0 ? svcList : [emptySvcLine()],
     parts: partList
   }
@@ -167,11 +171,11 @@ function buildPrefillFromCar(row, defaultDealer = 'VNN054') {
     dealerCode: row.dealerCode || defaultDealer,
     plateNo: row.plateNo || '',
     frameNo: row.frameNo || '',
-    modelID: row.modelID || row.modelName || 'ACCENT',
+    modelID: row.modelID || row.modelName || '',
     modelName: row.modelName || '',
-    km: row.currentKm || 20000,
-    cusRequest: 'Kiểm tra và bảo dưỡng định kỳ',
-    carStatus: 'Bình thường, đầy đủ phụ kiện',
+    km: row.currentKm || '',
+    cusRequest: '',
+    carStatus: '',
     svcs: [emptySvcLine()],
     parts: []
   }
@@ -213,18 +217,18 @@ export default function RepairOrderDetailPage() {
     dealerCode: defaultDealer,
     plateNo: '',
     frameNo: '',
-    modelID: 'ACCENT',
+    modelID: '',
     modelName: '',
-    km: 25000,
+    km: '',
     checkInDate: localDtInput(),
     planedDeliveryDate: localDtInput(new Date(Date.now() + 4 * 3600000)),
-    cusRequest: 'Bảo dưỡng định kỳ + kiểm tra phanh gầm',
-    carStatus: 'Bình thường, đầy đủ phụ kiện',
-    assistant: sess?.name || 'Cố vấn dịch vụ 3S',
-    advisoryCode: sess?.userName || 'CVD-01',
-    advisoryPhone: '0901234567',
+    cusRequest: '',
+    carStatus: '',
+    assistant: sess?.name || '',
+    advisoryCode: sess?.userName || '',
+    advisoryPhone: '',
     cusWaiting: '0',
-    carWashRequested: '1',
+    carWashRequested: '0',
     roType: '',
     receptionFNo: '',
     insNo: '',
@@ -235,19 +239,12 @@ export default function RepairOrderDetailPage() {
   const [svcs, setSvcs] = useState([emptySvcLine()])
   const [parts, setParts] = useState([])
 
-  const [fuelLevel, setFuelLevel] = useState('1/2')
-  const [checklist, setChecklist] = useState({
-    exterior: true,
-    interior: true,
-    docs: true,
-    spareTire: true,
-    warningLights: false,
-    wipersLights: true
-  })
+  const [fuelLevel, setFuelLevel] = useState('')
+  const [checklist, setChecklist] = useState({})
+  const [loadError, setLoadError] = useState('')
   const [selCavityId, setSelCavityId] = useState('')
   const [selEngineerId, setSelEngineerId] = useState('')
   const [deliveryReason, setDeliveryReason] = useState('')
-  const [qcChecked, setQcChecked] = useState({})
   const [picker, setPicker] = useState(null)
 
   // Tab 4: Photo & Insurance upload state
@@ -255,7 +252,8 @@ export default function RepairOrderDetailPage() {
   const [photoName, setPhotoName] = useState('')
   const [photoRemark, setPhotoRemark] = useState('')
   const [photoFlagHmc, setPhotoFlagHmc] = useState(false)
-  const [photoDataUrl, setPhotoDataUrl] = useState('')
+  const [photoFile, setPhotoFile] = useState(null)
+  const [photoProgress, setPhotoProgress] = useState(0)
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
   const photoInputRef = useRef(null)
 
@@ -265,7 +263,6 @@ export default function RepairOrderDetailPage() {
 
   // Tab 5: Payment, Voucher, Debit & E-Invoice state
   const [discOther, setDiscOther] = useState('0')
-  const [amtFromMc, setAmtFromMc] = useState('0')
   const [memberNo, setMemberNo] = useState('')
   const [voucherCode, setVoucherCode] = useState('')
   const [voucherPoints, setVoucherPoints] = useState('0')
@@ -273,16 +270,21 @@ export default function RepairOrderDetailPage() {
   const [remKm, setRemKm] = useState('')
   const [remNote, setRemNote] = useState('')
   const [debitAmount, setDebitAmount] = useState('')
-  const [debitDate, setDebitDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [debitDate, setDebitDate] = useState(todayIso)
   const [debitNote, setDebitNote] = useState('')
+  const [debitType, setDebitType] = useState('1')
+  const [payMethod, setPayMethod] = useState('0')
+  const [delDebit, setDelDebit] = useState(null)
 
   // Cancel modal (lightweight confirm prompt only)
   const [cancelDlg, setCancelDlg] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
+  const [ask, confirmUi] = useConfirm()
 
   const flash = useCallback((ok, text) => {
-    setMsg({ ok, text })
-    if (ok) setTimeout(() => setMsg(cur => (cur?.text === text ? null : cur)), 5000)
+    const m = { ok, text }
+    setMsg(m)
+    if (ok) setTimeout(() => setMsg(cur => (cur === m ? null : cur)), 5000)
   }, [])
 
   const loadWorkResources = useCallback(async (dc = defaultDealer) => {
@@ -297,7 +299,8 @@ export default function RepairOrderDetailPage() {
     for (const row of stockRes.items || []) {
       const code = String(row.partCode || row.PartCode || '').toUpperCase()
       const idKey = row.partID ?? row.PartID
-      const avail = Number(row.availableQty ?? row.AvailableQty ?? row.stockQty ?? row.StockQty ?? row.quantity ?? 0)
+      const avail = row.availableQuantity
+      if (avail == null) continue
       if (code) sMap[code] = avail
       if (idKey) sMap[`id:${idKey}`] = avail
     }
@@ -308,12 +311,13 @@ export default function RepairOrderDetailPage() {
   const loadExistingRo = useCallback(async (id) => {
     if (!id) return
     setLoading(true)
+    setLoadError('')
     try {
       const [d, tl, atts, insAtts] = await Promise.all([
         api.roGet(id),
-        api.roTimeline(id).catch(() => null),
-        api.roAttachments(id).catch(() => []),
-        api.roInsuranceAttachments(id).catch(() => ({ items: [] }))
+        api.roTimeline(id).catch(e => { flash(false, `Không tải được nhật ký: ${e.message}`); return null }),
+        api.roAttachments(id).catch(e => { flash(false, `Không tải được ảnh: ${e.message}`); return [] }),
+        api.roInsuranceAttachments(id).catch(e => { flash(false, `Không tải được hồ sơ bảo hiểm: ${e.message}`); return { items: [] } })
       ])
       setRo(d)
       setTimeline(tl)
@@ -344,7 +348,7 @@ export default function RepairOrderDetailPage() {
           dealerCode: h.dealerCode || defaultDealer,
           plateNo: h.plateNo || '',
           frameNo: h.frameNo || '',
-          modelID: h.modelID || h.modelName || 'ACCENT',
+          modelID: h.modelID || h.modelName || '',
           modelName: h.modelName || '',
           km: h.km || 0,
           checkInDate: h.checkInDate ? localDtInput(new Date(h.checkInDate)) : localDtInput(),
@@ -363,27 +367,26 @@ export default function RepairOrderDetailPage() {
           insuranceMienThuong: h.insuranceMienThuong || 0,
           insuranceCheTai: h.insuranceCheTai || 0
         })
+        setFuelLevel(h.fuelLevel || '')
+        setChecklist(Object.fromEntries(String(h.receptionChecklist || '').split(',').filter(Boolean).map(k => [k, true])))
         if (h.reminderMaintanceDate) setRemDate(String(h.reminderMaintanceDate).slice(0, 10))
         if (h.reminderMaintanceKm) setRemKm(String(h.reminderMaintanceKm))
         if (h.workDoneSoon) setRemNote(h.workDoneSoon)
         if (h.memberNo) setMemberNo(h.memberNo)
         if (h.amountDiscountOther) setDiscOther(String(h.amountDiscountOther))
-        if (h.amountFromMC) setAmtFromMc(String(h.amountFromMC))
 
         const statusUpper = String(h.status || '').toUpperCase()
         if (['CEND', 'PAID', 'FNS'].includes(statusUpper)) {
           const deb = await api.roDebit(id).catch(() => null)
           setDebitData(deb)
-          if (deb?.defaultDebitAmount && !debitAmount) {
-            setDebitAmount(String(deb.defaultDebitAmount))
-          }
+          setDebitAmount('')
         } else {
           setDebitData(null)
         }
 
-        const { cavities: cavs, engineers: engs } = await loadWorkResources(h.dealerCode || defaultDealer)
-        const assignedCav = tl?.assignment?.sccCavityID || cavs?.[0]?.cavityID || cavs?.[0]?.id || ''
-        const assignedEng = tl?.assignment?.engineers?.[0]?.engineerID || engs?.[0]?.engineerID || engs?.[0]?.id || ''
+        await loadWorkResources(h.dealerCode || defaultDealer)
+        const assignedCav = tl?.assignment?.sccCavityID
+        const assignedEng = tl?.assignment?.engineers?.[0]?.engineerID
         if (assignedCav) setSelCavityId(String(assignedCav))
         if (assignedEng) setSelEngineerId(String(assignedEng))
       }
@@ -401,7 +404,8 @@ export default function RepairOrderDetailPage() {
         factor: Number(s.factor ?? 1),
         roType: s.roType || 'BDD',
         expenseType: s.expenseType || 'ROREPAIR',
-        status: s.status || '0'
+        status: s.status || '0',
+        qcPassed: Boolean(s.qcPassed)
       })))
       setParts((d?.lst_Ser_ROPartItems || []).map(p => ({
         itemID: p.itemID,
@@ -418,15 +422,17 @@ export default function RepairOrderDetailPage() {
         flagPTC: p.flagPTC || '0'
       })))
     } catch (e) {
-      flash(false, e.message || 'Không tải được chi tiết Lệnh sửa chữa.')
+      setRo(null)
+      setLoadError(e.message || 'Không tải được chi tiết Lệnh sửa chữa.')
     } finally {
       setLoading(false)
     }
   }, [defaultDealer, flash, loadWorkResources, sess?.name])
 
   useEffect(() => {
-    if (!isNew && roId) {
-      loadExistingRo(roId)
+    if (!isNew) {
+      if (roId > 0) loadExistingRo(roId)
+      else setLoadError('Đường dẫn lệnh sửa chữa không hợp lệ.')
       return
     }
     // New mode: load cavities/engineers + check prefill from Appointment / Car
@@ -469,9 +475,9 @@ export default function RepairOrderDetailPage() {
           setForm(f => ({
             ...f,
             frameNo: f.frameNo || match.frameNo || '',
-            modelID: f.modelID || match.modelID || match.modelName || 'ACCENT',
+            modelID: f.modelID || match.modelID || match.modelName || '',
             modelName: f.modelName || match.modelName || '',
-            km: match.currentKm || f.km
+            km: f.km || match.currentKm || ''
           }))
         }
       }).catch(() => {})
@@ -490,6 +496,14 @@ export default function RepairOrderDetailPage() {
   const hasPartsIssued = Boolean(h?.stockOutOrderID) || !hasParts
   const hasBayAssigned = Boolean(timeline?.assignment?.sccCavityID || h?.engineer)
   const hasReminder = Boolean(h?.reminderMaintanceDate && h?.reminderMaintanceKm && h?.workDoneSoon)
+
+  // Số máy chủ tính theo giảm giá đã lưu; đang gõ giảm giá mới thì bù phần chênh để thấy đúng số sẽ thu.
+  const savedDisc = Number(ro?.ser_RO?.amountDiscountOther) || 0
+  const discDelta = String(ro?.ser_RO?.status || '').toUpperCase() === 'CEND' ? (Number(discOther) || 0) - savedDisc : 0
+  const amountDue = Math.max(0, (debitData?.amountDue ?? 0) - discDelta)
+  const cusDebts = (debitData?.debits || []).filter(d => d.debitType !== '2').reduce((t, d) => t + Number(d.debitAmount || 0), 0)
+  const collectNow = Math.max(0, amountDue - cusDebts)
+  const debitRoom = debitType === '2' ? debitData?.defaultInsuranceDebitAmount : debitData?.defaultDebitAmount
 
   const calc = useMemo(() => {
     let laborBefore = 0, laborVat = 0, partBefore = 0, partVat = 0
@@ -537,8 +551,8 @@ export default function RepairOrderDetailPage() {
 
   const completedSvcCount = useMemo(() => svcs.filter(l => l.status === '1').length, [svcs])
   const allQcChecked = useMemo(
-    () => (ro?.lst_Ser_ROServiceItems || []).every(l => qcChecked[l.itemID]),
-    [ro?.lst_Ser_ROServiceItems, qcChecked]
+    () => (ro?.lst_Ser_ROServiceItems || []).every(l => l.qcPassed),
+    [ro?.lst_Ser_ROServiceItems]
   )
 
   const handleOpenPdfA4 = useCallback(async () => {
@@ -550,6 +564,17 @@ export default function RepairOrderDetailPage() {
       flash(false, e.message || 'Không thể tải Phiếu Lệnh SC A4.')
     }
   }, [roId, h?.roNo, flash])
+
+  // 14 phiếu xưởng và chứng từ của lệnh, danh sách lấy từ máy chủ.
+  const [printForms, setPrintForms] = useState([])
+  useEffect(() => { if (roId) apiFetch('/export/ro/forms').then(r => setPrintForms(r?.data || [])).catch(() => setPrintForms([])) }, [roId])
+  const handlePrintForm = useCallback(async (key) => {
+    if (!key) return
+    try {
+      const { blob, fileName } = await fetchExportBlob(`/export/ro/${roId}/form/${key}`)
+      openVinaPdfPreview(blob, printForms.find(f => f.key === key)?.title || 'Phiếu in', fileName)
+    } catch (e) { flash(false, e.message || 'Không in được phiếu.') }
+  }, [roId, printForms, flash])
 
   const handleExportExcel = useCallback(async () => {
     if (!roId) return flash(false, 'Vui lòng lưu Lệnh sửa chữa trước khi xuất Excel.')
@@ -578,14 +603,16 @@ export default function RepairOrderDetailPage() {
       setActiveTab(1)
       return flash(false, 'Vui lòng nhập Số khung (VIN) thực tế.')
     }
+    if (String(form.km).trim() === '' || !(Number(form.km) >= 0)) {
+      setActiveTab(1)
+      return flash(false, 'Vui lòng nhập số ODO (km) thực tế trên xe.')
+    }
     const validSvcs = svcs.filter(x => x.serName?.trim())
     const validParts = parts.filter(x => x.vieName?.trim() || x.partID)
-    if (validSvcs.length === 0 && validParts.length === 0) {
+    if (validSvcs.length === 0) {
       setActiveTab(2)
-      return flash(false, 'Cần ít nhất 1 dòng Công việc hoặc Phụ tùng.')
+      return flash(false, 'Cần ít nhất 1 dòng Công việc.')
     }
-    const checkedLabels = CHECKLIST_ITEMS.filter(ci => checklist[ci.key]).map(ci => ci.label)
-    const statusNote = form.carStatus?.trim() || `Nhiên liệu ${fuelLevel} · Đã kiểm ${checkedLabels.length}/${CHECKLIST_ITEMS.length} hạng mục`
 
     setSaving(true)
     try {
@@ -599,13 +626,15 @@ export default function RepairOrderDetailPage() {
           dealerCode: form.dealerCode || defaultDealer,
           plateNo: form.plateNo,
           frameNo: form.frameNo.trim(),
-          modelID: form.modelID || form.modelName || 'MODEL',
+          modelID: form.modelID || form.modelName || '',
           modelName: form.modelName || form.modelID,
           km: Number(form.km) || 0,
           checkInDate: form.checkInDate,
           planedDeliveryDate: form.planedDeliveryDate,
           cusRequest: form.cusRequest,
-          carStatus: statusNote,
+          carStatus: form.carStatus?.trim() || '',
+          fuelLevel,
+          receptionChecklist: CHECKLIST_ITEMS.filter(ci => checklist[ci.key]).map(ci => ci.key).join(','),
           assistant: form.assistant?.trim() || null,
           advisoryCode: form.advisoryCode?.trim() || null,
           advisoryPhone: form.advisoryPhone?.trim() || null,
@@ -662,12 +691,20 @@ export default function RepairOrderDetailPage() {
     }
   }
 
-  const runAct = async (fn, okText) => {
+  // Mọi thao tác chuyển bước đều tải lại lệnh, nên chỉ chạy khi không còn sửa đổi chưa lưu.
+  const editSnap = JSON.stringify([form, svcs, parts, fuelLevel, checklist])
+  const savedSnap = useRef('')
+  useEffect(() => { if (!loading) savedSnap.current = editSnap }, [loading])
+
+  const runAct = async (fn, okText, { keepsEdits = false } = {}) => {
+    if (!keepsEdits && !isNew && canEdit && editSnap !== savedSnap.current) {
+      return flash(false, 'Lệnh còn thay đổi chưa lưu. Bấm "Lưu thay đổi" rồi làm lại thao tác này.')
+    }
     setBusy(true)
     setMsg(null)
     try {
       const r = await fn()
-      flash(true, r?.message || r?.msg || okText)
+      flash((r?.data?.eInvoiceOk ?? r?.eInvoiceOk) !== false, r?.message || r?.msg || okText)
       if (roId) await loadExistingRo(roId)
     } catch (e) {
       flash(false, e.message || 'Thao tác thất bại.')
@@ -679,6 +716,10 @@ export default function RepairOrderDetailPage() {
   const startWorkshopRepair = async () => {
     const selectedEng = engineers.find(e => String(e.engineerID || e.id) === String(selEngineerId))
     const engLabel = selectedEng ? (selectedEng.engineerName || selectedEng.engineerNo) : (h?.engineer || '')
+    if (!selEngineerId && !h?.engineer) {
+      setActiveTab(1)
+      throw new Error('Chọn kỹ thuật viên phụ trách trước khi bắt đầu sửa.')
+    }
     const engIdNum = Number(selEngineerId)
     const cavIdNum = Number(selCavityId)
     if (engIdNum > 0) {
@@ -686,8 +727,8 @@ export default function RepairOrderDetailPage() {
         ROID: roId,
         DealerCode: h?.dealerCode,
         SCCCavityID: cavIdNum > 0 ? cavIdNum : undefined,
-        SCCPlanStartDTime: new Date().toISOString(),
-        SCCPlanFinishDTime: new Date(Date.now() + 2 * 3600000).toISOString(),
+        SCCPlanStartDTime: localDtInput(),
+        SCCPlanFinishDTime: localDtInput(new Date(Date.now() + 2 * 3600000)),
         Engineers: [{ EngineerID: engIdNum, WorkType: 'SCC' }]
       }
       if (timeline?.assignment?.id) await api.assignmentUpdate(assignPayload)
@@ -696,7 +737,7 @@ export default function RepairOrderDetailPage() {
     return api.roUpdateRoMeta({
       roID: roId,
       levelOfInspection: h?.levelOfInspection || '1',
-      startDate: new Date().toISOString(),
+      startDate: localDtInput(),
       targetStatus: 'INGA',
       engineer: engLabel || undefined
     })
@@ -704,37 +745,35 @@ export default function RepairOrderDetailPage() {
 
   const handleUpdatePromisedDelivery = async () => {
     if (!roId) return
+    const [a, b] = [editSnap, savedSnap.current].map(x => { const v = JSON.parse(x || '[{}]'); delete v[0].planedDeliveryDate; return JSON.stringify(v) })
+    const isOnlyDeliveryDate = a === b
     if (!deliveryReason.trim()) return flash(false, 'Vui lòng nhập lý do điều chỉnh ngày giao xe dự kiến.')
     await runAct(() => api.roUpdatePlanedDelivery({
       roID: roId,
       planedDeliveryDate: form.planedDeliveryDate,
       srpddhRemark: deliveryReason.trim()
-    }), 'Đã cập nhật ngày giao xe dự kiến.')
+    }), 'Đã cập nhật ngày giao xe dự kiến.', { keepsEdits: isOnlyDeliveryDate })
     setDeliveryReason('')
   }
 
-  const handlePickPhotoFile = async (e) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    try {
-      const dataUrl = await readImageFileAsDataUrl(file, 1080)
-      setPhotoDataUrl(dataUrl)
-      if (!photoName.trim()) setPhotoName(file.name)
-    } catch (err) {
-      flash(false, err.message)
-    }
+  const handlePickPhotoFile = (e) => {
+    const file = e.target.files?.[0] || null
+    setPhotoFile(file)
+    if (file && !photoName.trim()) setPhotoName(file.name)
   }
 
   const handleUploadAttachment = async () => {
     if (!roId) return flash(false, 'Vui lòng lưu Lệnh sửa chữa trước khi tải ảnh giám định.')
-    const finalName = photoName.trim() || `giam_dinh_${Date.now()}.jpg`
+    if (!photoFile) return flash(false, 'Hãy chọn tệp ảnh trước.')
+    const finalName = photoName.trim() || photoFile.name
     setUploadingPhoto(true)
     try {
+      const saved = await uploadMediaFile(photoFile, finalName, setPhotoProgress)
       await api.roUploadAttachments({
         ROID: roId,
         Lst_Ser_ROAttachment: [{
           ImageName: finalName,
-          ImagePath: photoDataUrl || undefined,
+          ImagePath: saved.url,
           AttachmentType: photoType,
           ROWPTCode: photoType === 'WARRANTY_PART' ? 'BH' : photoType,
           FlagHMC: photoFlagHmc ? '1' : '0',
@@ -743,7 +782,7 @@ export default function RepairOrderDetailPage() {
       })
       setPhotoName('')
       setPhotoRemark('')
-      setPhotoDataUrl('')
+      setPhotoFile(null)
       setPhotoFlagHmc(false)
       if (photoInputRef.current) photoInputRef.current.value = ''
       flash(true, `Đã lưu ảnh giám định "${finalName}" vào hồ sơ RO!`)
@@ -753,10 +792,12 @@ export default function RepairOrderDetailPage() {
       flash(false, e.message || 'Tải ảnh giám định thất bại.')
     } finally {
       setUploadingPhoto(false)
+      setPhotoProgress(0)
     }
   }
 
   const handleRemoveAttachment = async (att) => {
+    if (!await ask({ title: 'Xóa ảnh', text: `Xóa ảnh "${att.imageName}" khỏi hồ sơ lệnh? Không lấy lại được sau khi xóa.`, ok: 'Xóa ảnh' })) return
     await runAct(() => api.roRemoveAttachment(att.id), `Đã xóa tệp ảnh "${att.imageName}".`)
   }
 
@@ -782,7 +823,7 @@ export default function RepairOrderDetailPage() {
     if (!remNote.trim()) return flash(false, 'Vui lòng nhập nội dung nhắc bảo dưỡng.')
     return runAct(() => api.roUpdateMaintance({
       roID: roId,
-      reminderMaintanceDate: new Date(remDate).toISOString(),
+      reminderMaintanceDate: remDate,
       reminderMaintanceKm: km,
       workDoneSoon: remNote.trim()
     }), 'Đã lưu thông tin nhắc bảo dưỡng tiếp theo.')
@@ -790,17 +831,19 @@ export default function RepairOrderDetailPage() {
 
   const handleSaveVoucher = async () => {
     if (!roId) return
-    if (!memberNo.trim()) return flash(false, 'Nhập mã hội viên trước khi áp dụng voucher.')
+    if (!memberNo.trim() || !voucherCode.trim()) return flash(false, 'Nhập mã hội viên và mã voucher trước khi áp dụng.')
+    const points = Number(voucherPoints)
+    if (!(points > 0)) return flash(false, 'Điểm áp dụng phải lớn hơn 0.')
     await runAct(() => api.roMemberVoucherSave({
       ROID: roId,
       MemberNo: memberNo.trim(),
       Lst_Ser_RO_MemberVoucher: [{
         Check: '1',
-        VoucherNo: voucherCode.trim() || `VC-${Date.now().toString().slice(-5)}`,
-        PointVCTotal: Number(voucherPoints) || 100,
-        PointVCRemain: Number(voucherPoints) || 100,
-        PointVCLimit: Number(voucherPoints) || 100,
-        PointVCUse: Number(voucherPoints) || 0,
+        VoucherNo: voucherCode.trim(),
+        PointVCTotal: points,
+        PointVCRemain: points,
+        PointVCLimit: points,
+        PointVCUse: points,
         FlagActive: '1',
         FlagEdit: '1'
       }]
@@ -817,8 +860,8 @@ export default function RepairOrderDetailPage() {
       DebitAmount: amt,
       DebitDate: debitDate,
       Note: debitNote.trim() || `Công nợ quyết toán RO ${h.roNo}`,
-      DebitType: '1'
-    }), 'Đã ghi nhận công nợ khách hàng.')
+      DebitType: debitType
+    }), debitType === '2' ? 'Đã ghi nợ hãng bảo hiểm.' : 'Đã ghi nợ khách hàng.')
     setDebitNote('')
   }
 
@@ -839,7 +882,7 @@ export default function RepairOrderDetailPage() {
   const submitCancel = async () => {
     const reason = cancelReason.trim()
     if (!reason) return
-    await runAct(() => api.roReject(roId, { rejectDate: new Date().toISOString(), rejectNote: reason }), 'Đã hủy Lệnh sửa chữa.')
+    await runAct(() => api.roReject(roId, { rejectDate: localDtInput(), rejectNote: reason }), 'Đã hủy Lệnh sửa chữa.')
     setCancelDlg(false)
     setCancelReason('')
   }
@@ -852,6 +895,19 @@ export default function RepairOrderDetailPage() {
     { id: 5, label: '5. Thanh toán, Công nợ & HĐĐT' },
     { id: 6, label: `6. Bảo hành & Nhật ký RO (${timeline?.histories?.length || 0})` }
   ]
+
+  if (loadError) {
+    return (
+      <div className="card center" style={{ padding: 32 }}>
+        <h2 className="card-title">Không mở được lệnh sửa chữa</h2>
+        <p className="muted">{loadError}</p>
+        <div className="row" style={{ justifyContent: 'center' }}>
+          <button type="button" className="btn gray" onClick={() => navigate('/repair-orders')}>Về danh sách</button>
+          <button type="button" className="btn" onClick={() => loadExistingRo(roId)}>Tải lại</button>
+        </div>
+      </div>
+    )
+  }
 
   const roDisplayCode = isNew ? 'Tạo mới' : (h?.roNo || `RO #${roId}`)
 
@@ -902,6 +958,10 @@ export default function RepairOrderDetailPage() {
                 <button type="button" className="btn ghost sm" onClick={handleOpenPdfA4}>
                   <Icon name="printer" size={14} /> In Phiếu / Lệnh SC A4
                 </button>
+                <select aria-label="In phiếu khác" value="" onChange={e => handlePrintForm(e.target.value)} style={{ width: 'auto', maxWidth: 170 }}>
+                  <option value="">In phiếu khác</option>
+                  {printForms.map(f => <option key={f.key} value={f.key}>{f.title}</option>)}
+                </select>
                 <button type="button" className="btn ghost sm" onClick={handleExportExcel}>
                   <Icon name="order" size={14} /> Xuất Excel
                 </button>
@@ -1037,6 +1097,7 @@ export default function RepairOrderDetailPage() {
       </div>
 
       <Flash msg={msg} onClose={() => setMsg(null)} />
+      {h?.stockWarning && !isRejected && <div className="flash err" role="alert" style={{ position: 'static' }}><span>{h.stockWarning}</span></div>}
 
       {/* 4 KPI Cards */}
       <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
@@ -1071,7 +1132,7 @@ export default function RepairOrderDetailPage() {
           </div>
           <div className="kpi-val" style={{ color: 'var(--brand)' }}>{fmtMoney(s?.totalAfterVat ?? calc.totalAfter)}</div>
           <div className="kpi-sub">
-            <span>KH trả: <b>{fmtMoney(s?.customerPayment ?? calc.cusTotal)}</b></span>
+            <span>KH trả: <b>{fmtMoney(debitData?.amountDue !== undefined ? amountDue : s?.customerPayment ?? calc.cusTotal)}</b></span>
             <span>VAT: {fmtMoney(calc.totalVat)}</span>
           </div>
         </div>
@@ -1138,18 +1199,18 @@ export default function RepairOrderDetailPage() {
                     value={form.carID}
                     readOnly={!canEdit}
                     onChange={v => setForm({ ...form, carID: v })}
-                    onPickRow={row => setForm(f => ({
+                    onPickRow={row => { setMsg(null); setForm(f => ({
                       ...f,
                       carID: String(getPropCI(row, 'carID') ?? f.carID),
                       cusID: String(getPropCI(row, 'cusID') ?? f.cusID),
                       cusName: getPropCI(row, 'cusName') || f.cusName,
-                      plateNo: getPropCI(row, 'plateNo') || f.plateNo,
-                      frameNo: getPropCI(row, 'frameNo') || f.frameNo,
-                      modelID: getPropCI(row, 'modelID') || getPropCI(row, 'modelName') || f.modelID,
-                      modelName: getPropCI(row, 'modelName') || f.modelName,
+                      plateNo: getPropCI(row, 'plateNo') || '',
+                      frameNo: getPropCI(row, 'frameNo') || '',
+                      modelID: getPropCI(row, 'modelID') || getPropCI(row, 'modelName') || '',
+                      modelName: getPropCI(row, 'modelName') || '',
                       dealerCode: getPropCI(row, 'dealerCode') || f.dealerCode,
-                      km: getPropCI(row, 'currentKm') || f.km
-                    }))}
+                      km: getPropCI(row, 'currentKm') || ''
+                    })) }}
                   />
                   <div>
                     <label>Biển số / Chủ xe</label>
@@ -1262,6 +1323,8 @@ export default function RepairOrderDetailPage() {
                         key={fl.code}
                         type="button"
                         className={`btn xs ${fuelLevel === fl.code ? '' : 'ghost'}`}
+                        aria-pressed={fuelLevel === fl.code}
+                        disabled={!canEdit}
                         onClick={() => setFuelLevel(fl.code)}
                       >
                         {fl.label}
@@ -1292,6 +1355,7 @@ export default function RepairOrderDetailPage() {
                         <input
                           type="checkbox"
                           checked={Boolean(checklist[ci.key])}
+                          disabled={!canEdit}
                           onChange={e => setChecklist(prev => ({ ...prev, [ci.key]: e.target.checked }))}
                         />
                         <span>{ci.label}</span>
@@ -1325,13 +1389,13 @@ export default function RepairOrderDetailPage() {
                         <th style={{ width: 135 }}>Mã CV</th>
                         <th>Tên công việc *</th>
                         <th style={{ width: 78 }}>Giờ TC</th>
-                        <th style={{ width: 170 }}>KTV thực hiện</th>
+                        <th style={{ width: 140 }}>KTV thực hiện</th>
                         <th style={{ width: 92 }}>Loại SC</th>
-                        <th style={{ width: 120 }}>Đối tượng</th>
-                        <th style={{ width: 115 }}>Đơn giá</th>
+                        <th style={{ width: 105 }}>Đối tượng</th>
+                        <th style={{ width: 96 }}>Đơn giá</th>
                         <th style={{ width: 66 }}>VAT%</th>
                         <th className="right" style={{ width: 120 }}>Sau VAT</th>
-                        <th style={{ width: 130 }}>Tiến độ / QC</th>
+                        <th style={{ width: 100 }}>Tiến độ / QC</th>
                         {canEdit && <th style={{ width: 38 }}></th>}
                       </tr>
                     </thead>
@@ -1431,8 +1495,9 @@ export default function RepairOrderDetailPage() {
                                 <label style={{ display: 'inline-flex', gap: 4, alignItems: 'center', marginTop: 4 }}>
                                   <input
                                     type="checkbox"
-                                    checked={Boolean(qcChecked[l.itemID])}
-                                    onChange={e => setQcChecked(prev => ({ ...prev, [l.itemID]: e.target.checked }))}
+                                    checked={Boolean(l.qcPassed)}
+                                    disabled={busy}
+                                    onChange={e => { const passed = e.target.checked; runAct(() => api.roSaveQc(roId, [{ itemID: l.itemID, passed }]), 'Đã lưu kết quả QC.') }}
                                   />
                                   <span>Đạt QC</span>
                                 </label>
@@ -1513,7 +1578,7 @@ export default function RepairOrderDetailPage() {
                         <th style={{ width: 120 }}>Đơn giá</th>
                         <th style={{ width: 68 }}>VAT%</th>
                         <th style={{ width: 125 }}>Đối tượng</th>
-                        <th className="center" style={{ width: 48 }}>PTC</th>
+                        <th className="center" style={{ width: 48 }}>PT chính</th>
                         <th className="right" style={{ width: 125 }}>Sau VAT</th>
                         {canEdit && <th style={{ width: 38 }}></th>}
                       </tr>
@@ -1616,7 +1681,7 @@ export default function RepairOrderDetailPage() {
                     <div className="filter-bar">
                       <div className="f-item" style={{ minWidth: 180 }}>
                         <label>Chọn tệp ảnh từ máy (JPG/PNG)</label>
-                        <input ref={photoInputRef} type="file" accept="image/*" onChange={handlePickPhotoFile} />
+                        <input ref={photoInputRef} type="file" accept={IMAGE_ACCEPT} onChange={handlePickPhotoFile} />
                       </div>
                       <div className="f-item">
                         <label>Tên tệp ảnh *</label>
@@ -1639,7 +1704,7 @@ export default function RepairOrderDetailPage() {
                         <span>Gửi Hãng (HMC)</span>
                       </label>
                       <button type="button" className="btn sm" disabled={uploadingPhoto} onClick={handleUploadAttachment}>
-                        {uploadingPhoto ? 'Đang tải lên...' : '+ Tải ảnh lên RO'}
+                        {uploadingPhoto ? `Đang tải ${photoProgress}%` : '+ Tải ảnh lên RO'}
                       </button>
                     </div>
 
@@ -1655,7 +1720,8 @@ export default function RepairOrderDetailPage() {
                           return (
                             <div key={att.id} className="msv-photo-card">
                               <div className="msv-photo-thumb">
-                                <img
+                                <MediaThumb
+                                  fill
                                   src={src}
                                   alt={att.imageName || typeLabel}
                                   data-zoomable="1"
@@ -1736,8 +1802,13 @@ export default function RepairOrderDetailPage() {
                         <Icon name="printer" size={14} /> Xem / In Phiếu Quyết toán A4
                       </button>
                       {(st === 'PAID' || st === 'FNS') && !timeline?.eInvoice?.code && (
-                        <button type="button" className="btn sm" disabled={busy} onClick={() => runAct(() => api.roIssueEInvoice(roId), 'Đã phát hành hóa đơn điện tử MiniTVAN!')}>
-                          🧾 Phát hành HĐĐT MiniTVAN
+                        <button type="button" className="btn sm" disabled={busy} onClick={async () => {
+                          // Lần trước mất kết nối: chỉ gửi lại khi người dùng đã kiểm trên MiniTVAN, tránh hai hóa đơn cho một lệnh.
+                          const unsure = ['Unknown', 'Issuing'].includes(timeline?.eInvoice?.status)
+                          if (unsure && !await ask({ title: 'Phát hành lại hóa đơn', text: 'Lần gửi trước chưa rõ kết quả. Chỉ gửi lại khi đã kiểm tra trên MiniTVAN và lệnh này chưa có hóa đơn.', ok: 'Đã kiểm, gửi lại' })) return
+                          runAct(() => api.roIssueEInvoice(roId, unsure), 'Đã phát hành hóa đơn điện tử MiniTVAN!')
+                        }}>
+                          Phát hành HĐĐT
                         </button>
                       )}
                     </div>
@@ -1748,16 +1819,23 @@ export default function RepairOrderDetailPage() {
                   <div className="dl-item"><span className="k">Tiền công sau VAT</span><span className="v mono">{fmtMoney(calc.laborAfter)}</span></div>
                   <div className="dl-item"><span className="k">Tiền phụ tùng sau VAT</span><span className="v mono">{fmtMoney(calc.partAfter)}</span></div>
                   <div className="dl-item"><span className="k">Tổng thuế VAT</span><span className="v mono">{fmtMoney(calc.totalVat)}</span></div>
-                  <div className="dl-item"><span className="k">Khách hàng thanh toán</span><span className="v mono" style={{ color: 'var(--brand)' }}>{fmtMoney(s?.customerPayment ?? calc.cusTotal)}</span></div>
+                  <div className="dl-item"><span className="k">Phần của khách trước giảm giá</span><span className="v mono">{fmtMoney(s?.customerPayment ?? calc.cusTotal)}</span></div>
                   <div className="dl-item"><span className="k">Bảo hiểm thanh toán</span><span className="v mono">{fmtMoney(calc.insTotal)}</span></div>
                   <div className="dl-item"><span className="k">Bảo hành / Nội bộ</span><span className="v mono">{fmtMoney(calc.warTotal + calc.localTotal)}</span></div>
-                  <div className="dl-item"><span className="k">Giảm giá khác / Thẻ hội viên</span><span className="v mono">{fmtMoney((Number(discOther) || 0) + (Number(amtFromMc) || 0))}</span></div>
+                  <div className="dl-item"><span className="k">Giảm giá khác</span><span className="v mono">{fmtMoney(Number(discOther) || 0)}</span></div>
+                  {debitData?.amountDue !== undefined && (
+                    <>
+                      <div className="dl-item"><span className="k">Khách phải trả</span><span className="v mono" style={{ color: 'var(--brand)', fontWeight: 700 }}>{fmtMoney(amountDue)}</span></div>
+                      <div className="dl-item"><span className="k">Đã thu</span><span className="v mono">{fmtMoney(debitData.amountPaid)}</span></div>
+                      <div className="dl-item"><span className="k">Còn lại</span><span className="v mono">{debitData.amountRemaining === null ? 'Lệnh cũ chưa có phiếu thu' : fmtMoney(Math.max(0, amountDue - debitData.amountPaid))}</span></div>
+                    </>
+                  )}
                   <div className="dl-item">
                     <span className="k">Hóa đơn điện tử (MiniTVAN)</span>
                     <span className="v">
                       {timeline?.eInvoice?.code ? (
                         <><span className="mono">{timeline.eInvoice.code}</span> <StatusBadge value={timeline.eInvoice.status} /></>
-                      ) : <span className="muted">{timeline?.eInvoice?.status || 'Chưa phát hành'}</span>}
+                      ) : <span className="muted">{{ Unknown: 'Chưa rõ kết quả, cần kiểm trên MiniTVAN', Issuing: 'Đang phát hành', Error: 'Phát hành lỗi, bấm Phát hành HĐĐT để thử lại' }[timeline?.eInvoice?.status] || timeline?.eInvoice?.status || 'Chưa phát hành'}</span>}
                     </span>
                   </div>
                 </div>
@@ -1779,7 +1857,13 @@ export default function RepairOrderDetailPage() {
 
                     <div className="filter-bar">
                       <div className="f-item"><label>Giảm giá khác (đ)</label><input type="number" min="0" value={discOther} onChange={e => setDiscOther(e.target.value)} /></div>
-                      <div className="f-item"><label>Trừ thẻ hội viên (đ)</label><input type="number" min="0" value={amtFromMc} onChange={e => setAmtFromMc(e.target.value)} /></div>
+                      {st === 'CEND' && (
+                        <div className="f-item"><label htmlFor="ro-pay-method">Hình thức thu</label>
+                          <select id="ro-pay-method" value={payMethod} onChange={e => setPayMethod(e.target.value)}>
+                            <option value="0">Tiền mặt</option><option value="1">Chuyển khoản</option><option value="2">Thẻ ngân hàng</option>
+                          </select>
+                        </div>
+                      )}
                       <div className="f-item"><label>Ngày nhắc bảo dưỡng tiếp *</label><input type="date" value={remDate} onChange={e => setRemDate(e.target.value)} /></div>
                       <div className="f-item"><label>Số KM nhắc bảo dưỡng *</label><input type="number" min="0" value={remKm} onChange={e => setRemKm(e.target.value)} placeholder={`Hiện tại: ${h?.km || 0} km`} /></div>
                       <div className="f-item" style={{ minWidth: 220 }}><label>Nội dung nhắc bảo dưỡng *</label><input value={remNote} onChange={e => setRemNote(e.target.value)} placeholder="VD: Bảo dưỡng định kỳ 40.000 km" /></div>
@@ -1795,44 +1879,50 @@ export default function RepairOrderDetailPage() {
                           onClick={() => runAct(() => api.roPaid({
                             roID: roId,
                             amountDiscountOther: Number(discOther) || 0,
-                            amountFromMC: Number(amtFromMc) || 0
-                          }), 'Đã quyết toán & thu tiền (PAID)!')}
+                            payMethod: Number(payMethod)
+                          }), 'Đã quyết toán và thu tiền.')}
                         >
-                          ₫ Quyết toán &amp; Thanh toán
+                          Quyết toán, thu {fmtMoney(collectNow)}
                         </button>
                       )}
                     </div>
 
                     {/* Công nợ khách hàng (Ser_CusDebit) */}
                     <div className="section-h">
-                      <span>Công nợ Khách hàng (Ser_CusDebit)</span>
+                      <span>Công nợ của lệnh</span>
                       {debitData?.defaultDebitAmount !== undefined && (
-                        <span className="muted">Hạn mức ghi nợ tối đa: <b className="mono">{fmtMoney(debitData.defaultDebitAmount)}</b></span>
+                        <span className="muted">Còn được ghi nợ: <b className="mono">{fmtMoney(debitRoom)}</b></span>
                       )}
                     </div>
                     {['CEND', 'PAID', 'FNS'].includes(st) ? (
                       <>
                         <div className="filter-bar">
-                          <div className="f-item"><label>Số tiền ghi nợ (đ)</label><input type="number" min="0" value={debitAmount} onChange={e => setDebitAmount(e.target.value)} /></div>
+                          <div className="f-item"><label htmlFor="ro-debit-type">Bên nợ</label>
+                            <select id="ro-debit-type" value={debitType} onChange={e => setDebitType(e.target.value)}>
+                              <option value="1">Khách hàng</option><option value="2">Hãng bảo hiểm</option>
+                            </select>
+                          </div>
+                          <div className="f-item"><label htmlFor="ro-debit-amount">Số tiền ghi nợ (đ)</label><input id="ro-debit-amount" type="number" min="0" max={debitRoom || undefined} value={debitAmount} placeholder={`Tối đa ${Number(debitRoom || 0).toLocaleString('vi-VN')}`} onChange={e => setDebitAmount(e.target.value)} /></div>
                           <div className="f-item"><label>Ngày ghi nợ</label><input type="date" value={debitDate} onChange={e => setDebitDate(e.target.value)} /></div>
                           <div className="f-item" style={{ minWidth: 220 }}><label>Ghi chú công nợ</label><input value={debitNote} onChange={e => setDebitNote(e.target.value)} placeholder="Hẹn thanh toán sau..." /></div>
                           <button type="button" className="btn sm" disabled={busy} onClick={handleCreateDebit}>+ Tạo phiếu ghi nợ</button>
                         </div>
                         <div className="table-wrap" data-no-row-detail="true">
                           <table>
-                            <thead><tr><th>ID</th><th>Ngày ghi nợ</th><th className="right">Số tiền nợ</th><th>Ghi chú</th><th>Thao tác</th></tr></thead>
+                            <thead><tr><th>Bên nợ</th><th>Ngày ghi nợ</th><th className="right">Số tiền nợ</th><th className="right">Đã thu</th><th>Ghi chú</th><th>Thao tác</th></tr></thead>
                             <tbody>
                               {(debitData?.debits || []).length === 0 && (
-                                <tr><td colSpan={5} className="center muted">Chưa phát sinh công nợ khách hàng cho RO này.</td></tr>
+                                <tr><td colSpan={6} className="center muted">Lệnh này chưa ghi nợ.</td></tr>
                               )}
                               {(debitData?.debits || []).map(dbItem => (
                                 <tr key={dbItem.cusDebitID}>
-                                  <td className="mono">{dbItem.cusDebitID}</td>
+                                  <td>{dbItem.debitType === '2' ? `Bảo hiểm ${dbItem.insNo || ''}` : 'Khách hàng'}</td>
                                   <td className="mono">{fmtDate(dbItem.debitDate)}</td>
                                   <td className="right mono"><b>{fmtMoney(dbItem.debitAmount)}</b></td>
+                                  <td className="right mono">{fmtMoney(dbItem.paidAmount)}</td>
                                   <td>{dbItem.note || '—'}</td>
                                   <td>
-                                    <button type="button" className="btn danger xs" disabled={busy} onClick={() => runAct(() => api.roDebitDelete(dbItem.cusDebitID), 'Đã xóa bản ghi công nợ.')}>
+                                    <button type="button" className="btn danger xs" disabled={busy} onClick={() => setDelDebit(dbItem)}>
                                       Xóa
                                     </button>
                                   </td>
@@ -1943,7 +2033,7 @@ export default function RepairOrderDetailPage() {
                 actManHour: Number(getPropCI(r, 'stdManHour') ?? 1),
                 engineerID: '',
                 engineerName: '',
-                price: Number(getPropCI(r, 'price') ?? 500000),
+                price: Number(getPropCI(r, 'price') ?? 0),
                 vat: Number(getPropCI(r, 'vat') ?? 10),
                 factor: 1,
                 roType: getPropCI(r, 'roType') || 'BDD',
@@ -1973,6 +2063,24 @@ export default function RepairOrderDetailPage() {
           }}
         />
       )}
+
+      {delDebit && (
+        <Modal
+          title="Xóa công nợ"
+          size="sm"
+          onClose={() => setDelDebit(null)}
+          footer={
+            <>
+              <button type="button" className="btn gray" onClick={() => setDelDebit(null)}>Không xóa</button>
+              <button type="button" className="btn danger" disabled={busy} onClick={() => { const id = delDebit.cusDebitID; setDelDebit(null); runAct(() => api.roDebitDelete(id), 'Đã xóa công nợ.') }}>Xóa công nợ</button>
+            </>
+          }
+        >
+          <p style={{ margin: 0 }}>Xóa khoản nợ <b className="mono">{fmtMoney(delDebit.debitAmount)}</b> của lệnh <b className="mono">{h?.roNo}</b>?</p>
+        </Modal>
+      )}
+
+      {confirmUi}
 
       {/* Lightweight confirm dialog for RO cancellation */}
       {cancelDlg && (

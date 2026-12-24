@@ -1,7 +1,5 @@
 using System.Security.Claims;
-using System.Text.Json;
 using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using MiniService.Data;
 using MiniService.Models;
@@ -12,14 +10,14 @@ namespace MiniService.Services;
 
 public static partial class WorkshopCopilotPlatformExtensions
 {
-    public const string SessionCookieName = "msv_session";
-    private const string SessionPurpose = "MiniService.CopilotSession.v1";
+    // Vai MiniSSO làm việc với lệnh sửa chữa. Phạm vi đại lý và tổ chức do bộ lọc của AppDbContext giữ, giống API thường.
+    internal static readonly string[] WriteRoles = ["Admin", "SuperAdmin", "Sales", "Dealer", "Service", "Cố vấn dịch vụ", "Quản đốc"];
+    internal static readonly string[] ReadRoles = [.. WriteRoles, "KTV", "Warehouse", "Accountant"];
 
     public static IServiceCollection AddMiniServiceVinaPlatform(
         this IServiceCollection services,
         string connectionString)
     {
-        services.AddDataProtection();
         services.AddSingleton<IVinaCopilotTool, SearchRoByPlateVinTool>();
         services.AddSingleton<IVinaCopilotTool, CheckPartsStockBalanceTool>();
         services.AddSingleton<IVinaCopilotTool, CreateRoDraftTool>();
@@ -43,97 +41,57 @@ public static partial class WorkshopCopilotPlatformExtensions
                 ],
                 SystemInstruction: "Luôn gọi tool khi người dùng tra cứu lệnh sửa chữa RO, kiểm tra tồn kho phụ tùng SerInvStockBalance, lập nháp RO hoặc tạm dừng/tiếp tục RO.");
             opts.ResolveActor = http => ResolveActor(http);
+            opts.RequireLoginForMediaFiles = true;
+            opts.ResolveMediaOrg = http => http.RequestServices.GetRequiredService<ITenantContext>().OrgId.ToString();
+            opts.CanAccessMediaBundle = (http, key, write) => CanAccessMediaBundle(DealerClaim.Scope(http.User), key, write);
         });
 
         return services;
     }
 
+    /// <summary>Khóa "phân hệ:mã" là ảnh chung do Hãng quản lý; "phân hệ:đại lý:mã" là của riêng đại lý đó.</summary>
+    public static bool CanAccessMediaBundle(string? dealerScope, string key, bool write)
+    {
+        if (dealerScope is null) return true;
+        var parts = key.Split(':', 3);
+        return parts.Length < 3 ? !write : parts[1].Equals(dealerScope, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Người dùng và vai chỉ lấy từ phiên MiniSSO đã ký; tổ chức là tổ chức của yêu cầu, như API thường. Không có phiên thì là khách.</summary>
     public static CopilotActorContext ResolveActor(HttpContext http)
     {
+        var org = http.RequestServices.GetRequiredService<ITenantContext>().OrgId.ToString();
+        var ip = http.Connection.RemoteIpAddress?.ToString();
         var user = http.User;
-        if (user.Identity?.IsAuthenticated == true)
-        {
-            var uid = user.FindFirstValue("sub")
-                ?? user.FindFirstValue(ClaimTypes.NameIdentifier)
-                ?? user.FindFirstValue("email")
-                ?? user.Identity.Name
-                ?? "authenticated-user";
-            var email = user.FindFirstValue("email") ?? user.FindFirstValue(ClaimTypes.Email);
-            var fullName = user.FindFirstValue("name") ?? user.FindFirstValue(ClaimTypes.Name) ?? email ?? uid;
-            var roles = user.FindAll(ClaimTypes.Role)
-                .Concat(user.FindAll("role"))
-                .Concat(user.FindAll("roles"))
-                .SelectMany(c => c.Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-            if (roles.Count == 0) roles.Add("Cố vấn dịch vụ");
+        var uid = user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (user.Identity?.IsAuthenticated != true || string.IsNullOrWhiteSpace(uid))
+            return new CopilotActorContext(UserId: "guest", Email: null, FullName: "Khách truy cập", Roles: ["Guest"], TenantId: org, IpAddress: ip);
 
-            return new CopilotActorContext(
-                UserId: uid,
-                Email: email,
-                FullName: fullName,
-                Roles: roles,
-                TenantId: user.FindFirstValue("tenant_id"),
-                IpAddress: http.Connection.RemoteIpAddress?.ToString());
-        }
-
-        if (http.Request.Cookies.TryGetValue(SessionCookieName, out var token) && !string.IsNullOrWhiteSpace(token))
-        {
-            try
-            {
-                var dp = http.RequestServices.GetService<IDataProtectionProvider>()
-                    ?? DataProtectionProvider.Create("MiniService");
-                var protector = dp.CreateProtector(SessionPurpose);
-                var json = protector.Unprotect(token);
-                var payload = JsonSerializer.Deserialize<WorkshopSessionCookie>(json);
-                if (payload != null && payload.Exp > DateTimeOffset.UtcNow.ToUnixTimeSeconds())
-                {
-                    return new CopilotActorContext(
-                        UserId: payload.UserName,
-                        Email: payload.Email,
-                        FullName: payload.UserName,
-                        // Cookie phiên tự khai KHÔNG BAO GIỜ được cấp Admin (chống tự phong quyền / cookie cũ).
-                        Roles: MapAppRole(payload.Role).Where(r => !r.Equals("Admin", StringComparison.OrdinalIgnoreCase)).ToList(),
-                        TenantId: TenantContext.DefaultOrgId.ToString(),
-                        IpAddress: http.Connection.RemoteIpAddress?.ToString());
-                }
-            }
-            catch (Exception ex)
-            {
-                Serilog.Log.Debug(ex, "WorkshopCopilotTools: bỏ qua cookie phiên không hợp lệ và chuyển về vai trò Guest.");
-            }
-        }
-
+        KeepOrgKeyForLoopback(http.Request);
+        var email = user.FindFirstValue("email") ?? user.FindFirstValue(ClaimTypes.Email);
+        var roles = user.Claims.Where(c => c.Type is "role" or "roles" or ClaimTypes.Role)
+            .SelectMany(c => c.Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (roles.Count == 0) roles.Add("User");
         return new CopilotActorContext(
-            UserId: "guest",
-            Email: null,
-            FullName: "Khách truy cập",
-            Roles: ["Guest"],
-            TenantId: TenantContext.DefaultOrgId.ToString(),
-            IpAddress: http.Connection.RemoteIpAddress?.ToString());
+            UserId: uid,
+            Email: email,
+            FullName: user.FindFirstValue("name") ?? user.FindFirstValue(ClaimTypes.Name) ?? email ?? uid,
+            Roles: roles,
+            TenantId: org,
+            IpAddress: ip);
     }
 
-    public static string ProtectSessionCookie(IDataProtectionProvider provider, string userName, string? email, string dealerCode, string role)
+    // Copilot gọi lại API của app chỉ kèm Authorization và Cookie, nên khóa tổ chức gửi bằng header phải nằm trong cookie.
+    private static void KeepOrgKeyForLoopback(HttpRequest request)
     {
-        var payload = new WorkshopSessionCookie(
-            userName,
-            email,
-            dealerCode,
-            role,
-            DateTimeOffset.UtcNow.AddHours(12).ToUnixTimeSeconds());
-        return provider.CreateProtector(SessionPurpose).Protect(JsonSerializer.Serialize(payload));
+        var key = request.Headers["X-Api-Key"].FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(key)) return;
+        var others = request.Headers.Cookie.ToString().Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(c => !c.StartsWith(TenantContext.CookieName + "=", StringComparison.Ordinal));
+        request.Headers.Cookie = string.Join("; ", others.Append($"{TenantContext.CookieName}={Uri.EscapeDataString(key)}"));
     }
-
-    public static IReadOnlyList<string> MapAppRole(string? role) => (role ?? "").Trim().ToLowerInvariant() switch
-    {
-        "admin" or "hq" => ["Admin", "Cố vấn dịch vụ", "Quản đốc", "KTV"],
-        "foreman" or "quandoc" or "quản đốc" => ["Quản đốc", "KTV"],
-        "dealer" or "cvdv" or "cố vấn dịch vụ" or "serviceadvisor" => ["Cố vấn dịch vụ"],
-        "ktv" or "technician" => ["KTV"],
-        _ => ["Guest"]
-    };
-
-    private sealed record WorkshopSessionCookie(string UserName, string? Email, string DealerCode, string Role, long Exp);
 
     internal static string Arg(IReadOnlyDictionary<string, object?> args, params string[] keys)
     {
@@ -173,7 +131,7 @@ public sealed class SearchRoByPlateVinTool(IServiceScopeFactory scopeFactory) : 
     public string DisplayName => "Tra cứu Lệnh sửa chữa (RO)";
     public string Description => "Tra cứu danh sách lệnh sửa chữa (Repair Order) theo biển số xe, số khung VIN, mã RO hoặc tên khách hàng.";
     public CopilotAccessMode AccessMode => CopilotAccessMode.ReadOnly;
-    public IReadOnlyList<string> AllowedRoles => ["Admin", "Cố vấn dịch vụ", "Quản đốc", "KTV"];
+    public IReadOnlyList<string> AllowedRoles => WorkshopCopilotPlatformExtensions.ReadRoles;
     public IReadOnlyList<VinaCopilotParameter> Parameters =>
     [
         new("query", "string", "Biển số xe, số VIN, mã RO hoặc tên khách hàng", true)
@@ -188,13 +146,6 @@ public sealed class SearchRoByPlateVinTool(IServiceScopeFactory scopeFactory) : 
         CopilotActorContext actor,
         CancellationToken ct = default)
     {
-        // P0-2: khách vãng lai (Guest) không được tra cứu RO theo biển số/VIN.
-        if (actor.UserId == "guest" || actor.Roles is null || actor.Roles.Count == 0
-            || actor.Roles.All(r => r.Equals("Guest", StringComparison.OrdinalIgnoreCase)))
-        {
-            return new CopilotToolResult("Vui lòng đăng nhập để tra cứu lệnh sửa chữa (RO) theo biển số/VIN.");
-        }
-
         var rawQuery = WorkshopCopilotPlatformExtensions.Arg(arguments, "plate", "vin", "code", "query");
         var plateHint = WorkshopCopilotPlatformExtensions.ExtractPlate(rawQuery);
         var roHint = WorkshopCopilotPlatformExtensions.ExtractRoCode(rawQuery);
@@ -279,7 +230,7 @@ public sealed class CheckPartsStockBalanceTool(IServiceScopeFactory scopeFactory
     public string DisplayName => "Kiểm tra tồn kho phụ tùng";
     public string Description => "Tra cứu tồn kho thực tế, đang giữ xuất và số lượng khả dụng của phụ tùng từ SerInvStockBalance.";
     public CopilotAccessMode AccessMode => CopilotAccessMode.ReadOnly;
-    public IReadOnlyList<string> AllowedRoles => ["Admin", "Cố vấn dịch vụ", "Quản đốc", "KTV", "Guest"];
+    public IReadOnlyList<string> AllowedRoles => WorkshopCopilotPlatformExtensions.ReadRoles;
     public IReadOnlyList<VinaCopilotParameter> Parameters =>
     [
         new("keyword", "string", "Mã hoặc tên phụ tùng cần kiểm tra", false),
@@ -361,7 +312,7 @@ public sealed class CreateRoDraftTool(IServiceScopeFactory scopeFactory) : IVina
     public string DisplayName => "Lập nháp Lệnh sửa chữa (RO)";
     public string Description => "Tạo mới một phiếu Lệnh sửa chữa (RO) ở trạng thái nháp/Created cho xe theo biển số.";
     public CopilotAccessMode AccessMode => CopilotAccessMode.Mutating;
-    public IReadOnlyList<string> AllowedRoles => ["Admin", "Cố vấn dịch vụ", "Quản đốc"];
+    public IReadOnlyList<string> AllowedRoles => WorkshopCopilotPlatformExtensions.WriteRoles;
     public IReadOnlyList<VinaCopilotParameter> Parameters =>
     [
         new("plate", "string", "Biển số xe (ví dụ 30A-123.45 hoặc 51G-678.90)", true),
@@ -381,6 +332,8 @@ public sealed class CreateRoDraftTool(IServiceScopeFactory scopeFactory) : IVina
         var plate = WorkshopCopilotPlatformExtensions.ExtractPlate(rawQuery);
         if (string.IsNullOrWhiteSpace(plate)) plate = WorkshopCopilotPlatformExtensions.Arg(arguments, "plate");
         var cusReq = WorkshopCopilotPlatformExtensions.Arg(arguments, "customerRequest", "query");
+        if (string.IsNullOrWhiteSpace(plate))
+            return new CopilotToolResult("Hãy cho biết biển số xe cần lập lệnh, ví dụ \"Lập nháp RO cho xe 30A-123.45\".", Failed: true);
         if (string.IsNullOrWhiteSpace(cusReq)) cusReq = "Tiếp nhận bảo dưỡng / sửa chữa theo yêu cầu";
 
         using var scope = scopeFactory.CreateScope();
@@ -388,14 +341,12 @@ public sealed class CreateRoDraftTool(IServiceScopeFactory scopeFactory) : IVina
         var roSvc = scope.ServiceProvider.GetRequiredService<IRoService>();
 
         var cars = await db.Cars.Include(c => c.Customer).OrderBy(c => c.Id).AsNoTracking().ToListAsync(ct);
-        var car = !string.IsNullOrWhiteSpace(plate)
-            ? cars.FirstOrDefault(c => c.Plate.Equals(plate, StringComparison.OrdinalIgnoreCase)
-                || c.Plate.Contains(plate, StringComparison.OrdinalIgnoreCase))
-            : cars.FirstOrDefault();
+        var car = cars.FirstOrDefault(c => c.Plate.Equals(plate, StringComparison.OrdinalIgnoreCase))
+            ?? cars.FirstOrDefault(c => c.Plate.Contains(plate, StringComparison.OrdinalIgnoreCase));
 
         if (car == null)
         {
-            return new CopilotToolResult($"Không tìm thấy xe có biển số '{plate}' trong danh mục xe của xưởng.");
+            return new CopilotToolResult($"Không tìm thấy xe có biển số '{plate}' trong danh mục xe của xưởng.", Failed: true);
         }
 
         var ro = new RepairOrder
@@ -438,7 +389,7 @@ public sealed class PauseOrResumeRoTool(IServiceScopeFactory scopeFactory) : IVi
     public string DisplayName => "Tạm dừng / Tiếp tục Lệnh sửa chữa";
     public string Description => "Cập nhật cờ tạm dừng (FlagPause) của Lệnh sửa chữa trên Tablet/Xưởng (pause hoặc resume).";
     public CopilotAccessMode AccessMode => CopilotAccessMode.Mutating;
-    public IReadOnlyList<string> AllowedRoles => ["Admin", "Cố vấn dịch vụ", "Quản đốc", "KTV"];
+    public IReadOnlyList<string> AllowedRoles => [.. WorkshopCopilotPlatformExtensions.WriteRoles, "KTV"];
     public IReadOnlyList<VinaCopilotParameter> Parameters =>
     [
         new("roCode", "string", "Mã Lệnh sửa chữa (ví dụ ROSEED-001)", true),
@@ -459,6 +410,9 @@ public sealed class PauseOrResumeRoTool(IServiceScopeFactory scopeFactory) : IVi
         var roCode = WorkshopCopilotPlatformExtensions.ExtractRoCode(rawQuery);
         if (string.IsNullOrWhiteSpace(roCode)) roCode = WorkshopCopilotPlatformExtensions.Arg(arguments, "roCode", "code");
 
+        if (string.IsNullOrWhiteSpace(roCode))
+            return new CopilotToolResult("Hãy cho biết số lệnh sửa chữa cần tạm dừng hoặc tiếp tục, ví dụ \"Tạm dừng lệnh ROSEED-001\".", Failed: true);
+
         var actionArg = WorkshopCopilotPlatformExtensions.Arg(arguments, "action").ToLowerInvariant();
         var normQuery = VinaVietnameseIntentRouter.Normalize(WorkshopCopilotPlatformExtensions.Arg(arguments, "query"));
         var wantResume = actionArg == "resume" || normQuery.Contains("tiep tuc") || normQuery.Contains("resume") || normQuery.Contains("chay lai");
@@ -468,14 +422,11 @@ public sealed class PauseOrResumeRoTool(IServiceScopeFactory scopeFactory) : IVi
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var paritySvc = scope.ServiceProvider.GetRequiredService<IServiceWsParityService>();
 
-        var ro = !string.IsNullOrWhiteSpace(roCode)
-            ? await db.ROs.AsNoTracking().FirstOrDefaultAsync(r => r.Code.ToUpper() == roCode.ToUpper(), ct)
-            : await db.ROs.AsNoTracking().Where(r => r.Status != ROStatus.Finished && r.Status != ROStatus.Rejected)
-                .OrderByDescending(r => r.CreatedAt).FirstOrDefaultAsync(ct);
+        var ro = await db.ROs.AsNoTracking().FirstOrDefaultAsync(r => r.Code.ToUpper() == roCode.ToUpper(), ct);
 
         if (ro == null)
         {
-            return new CopilotToolResult($"Không tìm thấy lệnh sửa chữa '{roCode}' để cập nhật trạng thái tạm dừng.");
+            return new CopilotToolResult($"Không tìm thấy lệnh sửa chữa '{roCode}' để cập nhật trạng thái tạm dừng.", Failed: true);
         }
 
         var note = WorkshopCopilotPlatformExtensions.Arg(arguments, "note");
@@ -492,12 +443,12 @@ public sealed class PauseOrResumeRoTool(IServiceScopeFactory scopeFactory) : IVi
                 DealerCode = ro.DealerCode ?? "VNN054",
                 Note = note
             },
-            "ALL",
+            db.ScopeDealer ?? "ALL",
             actor.FullName ?? actor.UserId);
 
         if (!res.Ok)
         {
-            return new CopilotToolResult($"Không thể cập nhật RO {ro.Code}: {res.Message}");
+            return new CopilotToolResult($"Không thể cập nhật RO {ro.Code}: {res.Message}", Failed: true);
         }
 
         var stateLabel = flagPause == "1" ? "Đã TẠM DỪNG (FlagPause=1)" : "Đã TIẾP TỤC (FlagPause=0)";

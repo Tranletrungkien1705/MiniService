@@ -478,7 +478,7 @@ public class TurboBWave3ReportTests
         Assert.Equal(1100000m, rows[0].GetProperty("sumAmount").GetDecimal());
         Assert.Equal(150000m, rows[0].GetProperty("debitAmount").GetDecimal());
         Assert.Equal(550000m, rows[0].GetProperty("insAmount").GetDecimal());
-        Assert.Equal(950000m, rows[0].GetProperty("revenueCash").GetDecimal());
+        Assert.Equal(50000m, rows[0].GetProperty("revenueCash").GetDecimal()); // chỉ tiền có phiếu thu
 
         Assert.Contains("RO-TB3-54", ReadCsv(await ctrl.ExportSearchDL(null, f, t, null, null)));
         Assert.Equal(200, ((ObjectResult)await ctrl.PrintDL(null, f, t, null, null)).StatusCode);

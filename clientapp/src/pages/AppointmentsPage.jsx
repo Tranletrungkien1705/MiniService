@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { api, exportTablePdf, exportTableXlsx, fmtDate, getSession, addDaysIso } from '../api'
 import { Flash, Modal, Pager, PickerField, PopupPickerModal, getPropCI } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui'
+import { ConfirmModal } from './GenericModulePage'
 
 const APP_STATUS_META = {
   '1': { css: 'warning', label: 'Chờ xác nhận' },
@@ -32,7 +33,7 @@ export default function AppointmentsPage() {
   const [showCreate, setShowCreate] = useState(false)
   const [detail, setDetail] = useState(null)
 
-  const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
+  const flash = (ok, text) => { const m = { ok, text }; setMsg(m); if (ok) setTimeout(() => setMsg(cur => (cur === m ? null : cur)), 4000) }
 
   useEffect(() => { api.appMeta().then(d => d && setMeta(d)).catch(e => flash(false, e?.message || 'Không tải được metadata lịch hẹn')) }, [])
 
@@ -52,6 +53,7 @@ export default function AppointmentsPage() {
     catch (e) { flash(false, e.message) }
   }
 
+  const [cancelId, setCancelId] = useState(null)
   const doAction = async (id, fn, okMsg) => {
     try {
       await fn(id)
@@ -140,7 +142,7 @@ export default function AppointmentsPage() {
               {loading && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Đang tải...</td></tr>}
               {!loading && rows.length === 0 && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Chưa có lịch hẹn nào.</td></tr>}
               {!loading && rows.map(r => (
-                <tr key={r.appId} className="clickable" onDoubleClick={() => openDetail(r.appId)} title="Nhấp đúp để xem chi tiết">
+                <tr key={r.appId} className="clickable" data-no-row-detail="true" onDoubleClick={() => openDetail(r.appId)} title="Nhấp đúp để xem chi tiết">
                   <td className="mono">{r.appId}</td>
                   <td className="mono"><b>{r.appNo}</b></td>
                   <td className="mono">{r.plateNo}</td>
@@ -180,12 +182,12 @@ export default function AppointmentsPage() {
               {(st === '1' || st === '5') && (
                 <>
                   <button className="btn success sm" onClick={() => doAction(detail.ser_App.appId, api.appConfirm, 'Đã xác nhận lịch hẹn!')}>✓ Xác nhận hẹn</button>
-                  <button className="btn danger sm" onClick={() => doAction(detail.ser_App.appId, api.appCancel, 'Đã hủy lịch hẹn!')}>× Hủy hẹn</button>
+                  <button className="btn danger sm" onClick={() => setCancelId(detail.ser_App.appId)}>× Hủy hẹn</button>
                 </>
               )}
               {st === '2' && (
                 <>
-                  <button className="btn danger sm" onClick={() => doAction(detail.ser_App.appId, api.appCancel, 'Đã hủy lịch hẹn!')}>× Hủy hẹn</button>
+                  <button className="btn danger sm" onClick={() => setCancelId(detail.ser_App.appId)}>× Hủy hẹn</button>
                   <button className="btn success sm" onClick={() => convertToRo(detail)}>Tiếp nhận &amp; Lập Lệnh RO →</button>
                 </>
               )}
@@ -226,6 +228,7 @@ export default function AppointmentsPage() {
           </div>
         </Modal>
       )}
+      {cancelId && <ConfirmModal title="Hủy lịch hẹn" danger okLabel="Hủy hẹn" target="Lịch đã hủy không mở lại được." onClose={() => setCancelId(null)} onOk={() => { doAction(cancelId, api.appCancel, 'Đã hủy lịch hẹn!'); setCancelId(null) }} />}
     </div>
   )
 }

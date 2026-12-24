@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { api, exportTablePdf, exportTableXlsx, fmtDateTime } from '../api'
 import { Flash, Modal } from '../components/UiKit'
+import { ConfirmModal } from './GenericModulePage'
 import {
   VinaAuditDiffDrawer,
   VinaEmptyState,
@@ -94,6 +95,9 @@ export default function RecallCampaignPage() {
   // Multi-select for VinaFloatingBulkBar
   const [selectedIds, setSelectedIds] = useState([])
   const [bulkBusy, setBulkBusy] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
+  const [reportNo, setReportNo] = useState('')
+  const canManage = summary?.canManageCampaigns === true
 
   // Complete & Unlock RO modal
   const [completeTarget, setCompleteTarget] = useState(null)
@@ -126,10 +130,11 @@ export default function RecallCampaignPage() {
   })
 
   const flash = useCallback((ok, text) => {
-    setMsg({ ok, text })
+    const m = { ok, text }
+    setMsg(m)
     if (ok) {
       setTimeout(() => {
-        setMsg(cur => (cur?.text === text ? null : cur))
+        setMsg(cur => (cur === m ? null : cur))
       }, 5500)
     }
   }, [])
@@ -211,13 +216,10 @@ export default function RecallCampaignPage() {
     if (overrideVin !== null) setScanVin(query)
     setScanBusy(true)
     try {
-      const res = await api.recallCheckVin(query, {
-        autoLockRo: autoLock ? 'true' : undefined,
-        roNo: scanRoNo.trim() || undefined
-      })
+      const res = autoLock ? await api.recallLockVin(query, scanRoNo.trim()) : await api.recallCheckVin(query)
       setScanResult(res)
       if (autoLock) {
-        flash(true, `Đã kích hoạt Auto-Alert khóa RO cho số khung ${query}.`)
+        flash(true, `Đã khóa lệnh ${scanRoNo.trim()} của xe ${query}.`)
         await loadAll(filters)
       }
     } catch (e) {
@@ -227,9 +229,10 @@ export default function RecallCampaignPage() {
     }
   }
 
-  const handleQuickLockRo = async (row) => {
+  const [lockTarget, setLockTarget] = useState(null)
+  const handleQuickLockRo = async (row, { roNo }) => {
     try {
-      const res = await api.recallVinLockRo(row.id, { roNo: scanRoNo.trim() || undefined })
+      const res = await api.recallVinLockRo(row.id, { roNo: roNo.trim() })
       flash(true, res?.message || `Đã khóa RO cho VIN ${row.vin}.`)
       await loadAll(filters)
       if (scanResult?.vin) {
@@ -242,11 +245,12 @@ export default function RecallCampaignPage() {
   }
 
   const openCompleteModal = (row) => {
+    setMsg(null)
     setCompleteTarget(row)
     setCompleteForm({
-      roNo: row.roNo || `RO-2026-${String(row.id).padStart(4, '0')}`,
-      technicianName: row.technicianName || 'KTV Nguyễn Văn Hùng',
-      remedyNotes: row.remedyNotes || `Hoàn tất khắc phục theo ${row.campaignCode}, đã kiểm tra KCS an toàn.`
+      roNo: row.roNo || '',
+      technicianName: row.technicianName || '',
+      remedyNotes: ''
     })
   }
 
@@ -274,19 +278,22 @@ export default function RecallCampaignPage() {
     }
   }
 
-  const handleBatchReportVr = async () => {
+  const handleBatchReportVr = async (e) => {
+    e.preventDefault()
     if (selectedIds.length === 0) return
     setBulkBusy(true)
     try {
-      const res = await api.recallVinsBatchReportVr({ ids: selectedIds })
+      const res = await api.recallVinsBatchReportVr({ ids: selectedIds, reportBatchNo: reportNo.trim() })
+      setReportOpen(false)
+      setReportNo('')
       const skippedHint = res?.skippedCount > 0
         ? ` (Bỏ qua ${res.skippedCount} xe chưa ở trạng thái 'Đã hoàn thành')`
         : ''
-      flash(true, `${res?.message || 'Đã gửi báo cáo Cục Đăng kiểm VN.'}${skippedHint}`)
+      flash(true, `${res?.message || 'Đã ghi nhận hồ sơ báo cáo.'}${skippedHint}`)
       setSelectedIds([])
       await loadAll(filters)
     } catch (e) {
-      flash(false, e?.message || 'Gửi báo cáo Cục Đăng kiểm thất bại.')
+      flash(false, e?.message || 'Không ghi nhận được hồ sơ báo cáo.')
     } finally {
       setBulkBusy(false)
     }
@@ -532,7 +539,7 @@ export default function RecallCampaignPage() {
             className="mono"
             value={scanRoNo}
             onChange={(e) => setScanRoNo(e.target.value)}
-            placeholder="Số RO tiếp nhận (tùy chọn)"
+            placeholder="Số RO (bắt buộc khi khóa lệnh)"
             aria-label="Số lệnh sửa chữa RO tiếp nhận"
             style={{ flex: '1 1 170px', minWidth: 0, width: '100%', height: 38, padding: '0 12px', borderRadius: 8, border: '1px solid var(--border-strong)', background: '#fff' }}
           />
@@ -756,11 +763,11 @@ export default function RecallCampaignPage() {
                   </button>
                 </div>
               }
-              primaryAction={{
+              primaryAction={canManage ? {
                 label: 'Tạo chiến dịch triệu hồi',
                 icon: <Plus size={15} />,
-                onClick: () => setCreateOpen(true)
-              }}
+                onClick: () => { setMsg(null); setCreateOpen(true) }
+              } : undefined}
             />
 
             {loading ? (
@@ -770,7 +777,7 @@ export default function RecallCampaignPage() {
                 title="Không có số khung (VIN) nào khớp bộ lọc"
                 description="Thử xóa từ khóa tìm kiếm, đặt lại trạng thái hoặc tạo mới chiến dịch triệu hồi Hãng."
                 action={{ label: 'Đặt lại bộ lọc', onClick: () => setFilters({ q: '', status: 'all', campaignCode: 'all' }) }}
-                secondaryAction={{ label: '+ Tạo chiến dịch mới', onClick: () => setCreateOpen(true) }}
+                secondaryAction={canManage ? { label: '+ Tạo chiến dịch mới', onClick: () => { setMsg(null); setCreateOpen(true) } } : undefined}
               />
             ) : (
               <div className="table-wrap" data-no-row-detail="true" style={{ overflowX: 'auto', maxWidth: '100%' }}>
@@ -874,7 +881,7 @@ export default function RecallCampaignPage() {
                                 <button
                                   type="button"
                                   className="btn danger xs"
-                                  onClick={() => handleQuickLockRo(row)}
+                                  onClick={() => { setMsg(null); setLockTarget(row) }}
                                   title="Kích hoạt khóa RO khi xe vào xưởng"
                                 >
                                   <Lock size={12} /> Khóa RO
@@ -915,9 +922,9 @@ export default function RecallCampaignPage() {
               <div className="muted">
                 Danh mục các chiến dịch triệu hồi an toàn kỹ thuật do Hãng ban hành và đăng ký với Cục Đăng kiểm Việt Nam theo Thông tư 25/2019/TT-BGTVT.
               </div>
-              <button type="button" className="btn sm" onClick={() => setCreateOpen(true)}>
+              {canManage && <button type="button" className="btn sm" onClick={() => { setMsg(null); setCreateOpen(true) }}>
                 <Plus size={15} /> Tạo chiến dịch triệu hồi mới
-              </button>
+              </button>}
             </div>
 
             {loading ? (
@@ -1014,12 +1021,12 @@ export default function RecallCampaignPage() {
         actions={[
           {
             key: 'batch-vr',
-            label: `Gửi báo cáo Cục Đăng kiểm hàng loạt${selectedCompletedCount > 0 ? ` (${selectedCompletedCount} xe đạt)` : ''}`,
-            loadingLabel: 'Đang gửi báo cáo Cục ĐK...',
+            label: `Ghi nhận đã nộp hồ sơ Cục Đăng kiểm${selectedCompletedCount > 0 ? ` (${selectedCompletedCount} xe đạt)` : ''}`,
+            loadingLabel: 'Đang ghi nhận...',
             loading: bulkBusy,
             variant: 'primary',
             icon: <Send size={14} />,
-            onClick: handleBatchReportVr
+            onClick: () => selectedCompletedCount > 0 ? (setMsg(null), setReportOpen(true)) : flash(false, "Chưa có xe nào đã hoàn thành trong danh sách chọn.")
           }
         ]}
       />
@@ -1034,6 +1041,40 @@ export default function RecallCampaignPage() {
         fieldLabels={AUDIT_FIELD_LABELS}
         initialChangedOnly={true}
       />
+
+      {lockTarget && (
+        <ConfirmModal
+          title="Khóa lệnh sửa chữa"
+          target={`Khóa lệnh của xe ${lockTarget.plateNo || lockTarget.vin} đến khi làm xong triệu hồi ${lockTarget.campaignCode}.`}
+          danger
+          okLabel="Khóa RO"
+          inputs={[{ name: 'roNo', label: 'Số lệnh sửa chữa của xe này', required: true }]}
+          onClose={() => setLockTarget(null)}
+          onOk={body => { const row = lockTarget; setLockTarget(null); handleQuickLockRo(row, body) }}
+        />
+      )}
+
+      {reportOpen && (
+        <Modal
+          title={`Ghi nhận hồ sơ đã nộp (${selectedCompletedCount} xe)`}
+          top
+          onClose={() => setReportOpen(false)}
+          footer={
+            <>
+              <button type="button" className="btn gray sm" onClick={() => setReportOpen(false)}>Hủy</button>
+              <button type="submit" form="recall-report-form" className="btn sm" disabled={bulkBusy}>
+                <Send size={14} /> {bulkBusy ? 'Đang ghi nhận...' : 'Ghi nhận'}
+              </button>
+            </>
+          }
+        >
+          <form id="recall-report-form" onSubmit={handleBatchReportVr} style={{ display: 'grid', gap: 8 }}>
+            <label htmlFor="recall-report-no">Số công văn hoặc mã hồ sơ đã nộp</label>
+            <input id="recall-report-no" className="mono" value={reportNo} onChange={(e) => setReportNo(e.target.value)} required maxLength={60} autoFocus />
+            <div className="muted">Phần mềm chỉ ghi nhận, không tự gửi hồ sơ tới Cục Đăng kiểm.</div>
+          </form>
+        </Modal>
+      )}
 
       {/* 6. MODAL HOÀN THÀNH TRIỆU HỒI & MỞ KHÓA RO */}
       {completeTarget && (

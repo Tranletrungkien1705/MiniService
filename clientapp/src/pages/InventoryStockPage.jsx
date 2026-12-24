@@ -4,16 +4,14 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, getSession } from '../api'
-import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge, getPropCI } from '../components/UiKit'
+import { useConfirm, Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge, getPropCI } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui'
-import {
-  buildCatalogMediaSvgDataUrl,
-  loadLocalMediaBundle,
-  resolveSafeMediaThumb,
-  saveLocalMediaBundle,
-  splitMediaUrls,
-  uploadMediaFileToVault,
-} from '../utils/attachmentPreview'
+import { MediaFields, MediaThumb } from '../components/MediaThumb'
+import { getMediaBundle, isImageUrl, mediaScope, saveMediaBundle, splitMediaUrls, useMediaBundles } from '../utils/attachmentPreview'
+
+const partScope = (p) => mediaScope('ser-mst-part', String(p?.dealerCode || '').toUpperCase(), String(p?.partCode || '').trim())
+
+const vatOf = (v) => (v === '' || v === null || v === undefined ? 10 : Number(v))
 
 export default function InventoryStockPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -77,7 +75,7 @@ function StockInTab() {
   const [showCreate, setShowCreate] = useState(false)
   const [detailId, setDetailId] = useState(null)
 
-  const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4500) }
+  const flash = (ok, text) => { const m = { ok, text }; setMsg(m); if (ok) setTimeout(() => setMsg(cur => (cur === m ? null : cur)), 4500) }
 
   const load = async (f = filter) => {
     setLoading(true)
@@ -135,7 +133,7 @@ function StockInTab() {
             {loading && <tr><td colSpan={7} className="center muted" style={{ padding: 18 }}>Đang tải...</td></tr>}
             {!loading && rows.length === 0 && <tr><td colSpan={7} className="center muted" style={{ padding: 18 }}>Chưa có phiếu nhập kho.</td></tr>}
             {!loading && rows.map(r => (
-              <tr key={r.stockInID} className="clickable" onDoubleClick={() => setDetailId(r.stockInID)} title="Nhấp đúp để xem chi tiết">
+              <tr key={r.stockInID} className="clickable" data-no-row-detail="true" onDoubleClick={() => setDetailId(r.stockInID)} title="Nhấp đúp để xem chi tiết">
                 <td className="mono">{r.stockInID}</td>
                 <td className="mono"><b>{r.stockInNo}</b></td>
                 <td>{r.supplierID} {r.supplierName ? `· ${r.supplierName}` : ''}</td>
@@ -176,7 +174,7 @@ function StockInTab() {
 }
 
 function StockInCreateModal({ defaultDealer, onClose, onSaved }) {
-  const [hdr, setHdr] = useState({ stockInNo: '', supplierID: '', dealerCode: defaultDealer, billNo: '', truckNo: '', staffID: 'NVK01', description: '' })
+  const [hdr, setHdr] = useState({ stockInNo: '', supplierID: '', dealerCode: defaultDealer, billNo: '', truckNo: '', staffID: '', description: '' })
   const [lines, setLines] = useState([])
   const [picker, setPicker] = useState(null)
   const [err, setErr] = useState('')
@@ -193,6 +191,10 @@ function StockInCreateModal({ defaultDealer, onClose, onSaved }) {
     e.preventDefault(); setErr('')
     if (!hdr.supplierID?.trim()) return setErr('Vui lòng chọn Nhà cung cấp.')
     if (lines.length === 0) return setErr('Vui lòng chọn ít nhất 1 phụ tùng nhập kho.')
+    const noQty = lines.find(l => !(Number(l.quantity) > 0))
+    if (noQty) return setErr(`Số lượng nhập của ${noQty.partCode} phải lớn hơn 0.`)
+    const noLoc = lines.find(l => !l.actualLocationID?.trim())
+    if (noLoc) return setErr(`Chưa nhập vị trí thực tế của ${noLoc.partCode}.`)
     setSaving(true)
     try {
       const payload = {
@@ -203,17 +205,17 @@ function StockInCreateModal({ defaultDealer, onClose, onSaved }) {
           DealerCode: hdr.dealerCode || defaultDealer,
           BillNo: hdr.billNo.trim(),
           TruckNo: hdr.truckNo.trim(),
-          StaffID: hdr.staffID || 'NVK01',
+          StaffID: hdr.staffID.trim() || undefined,
           Description: hdr.description.trim(),
         },
         Lst_Ser_Inv_StockInDetail: lines.map(l => ({
           PartID: l.partID ? Number(l.partID) : 0,
           PartCode: l.partCode,
-          Quantity: Number(l.quantity) || 1,
+          Quantity: Number(l.quantity),
           Price: Number(l.price) || 0,
-          VAT: Number(l.vat) || 10,
-          PlanLocationCode: l.planLocationCode || 'K1-A01',
-          ActualLocationID: l.actualLocationID || 'LOC01',
+          VAT: vatOf(l.vat),
+          PlanLocationCode: l.planLocationCode?.trim() || l.actualLocationID.trim(),
+          ActualLocationID: l.actualLocationID.trim(),
         }))
       }
       const res = await api.stockInCreate(payload)
@@ -238,7 +240,7 @@ function StockInCreateModal({ defaultDealer, onClose, onSaved }) {
           <PickerField label="Nhà cung cấp" type="supplier" required value={hdr.supplierID} onChange={v => setHdr({ ...hdr, supplierID: v })} />
           <div><label>Số hóa đơn NCC</label><input value={hdr.billNo} onChange={e => setHdr({ ...hdr, billNo: e.target.value })} placeholder="HD00123" /></div>
           <div><label>Biển số xe chở</label><input value={hdr.truckNo} onChange={e => setHdr({ ...hdr, truckNo: e.target.value })} /></div>
-          <div><label>Nhân viên kho</label><input value={hdr.staffID} onChange={e => setHdr({ ...hdr, staffID: e.target.value })} /></div>
+          <div><label>Nhân viên kho</label><input placeholder="Để trống: người đang đăng nhập" value={hdr.staffID} onChange={e => setHdr({ ...hdr, staffID: e.target.value })} /></div>
           <div><label>Ghi chú</label><input value={hdr.description} onChange={e => setHdr({ ...hdr, description: e.target.value })} /></div>
         </div>
 
@@ -248,7 +250,7 @@ function StockInCreateModal({ defaultDealer, onClose, onSaved }) {
         </div>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Mã PT</th><th>Tên phụ tùng</th><th style={{ width: 85 }}>SL</th><th style={{ width: 120 }}>Đơn giá</th><th style={{ width: 70 }}>VAT%</th><th>Vị trí DK</th><th>Vị trí TT</th><th className="right">Sau VAT</th><th style={{ width: 38 }}></th></tr></thead>
+            <thead><tr><th>Mã PT</th><th>Tên phụ tùng</th><th style={{ width: 85 }}>SL</th><th style={{ width: 120 }}>Giá nhập</th><th style={{ width: 70 }}>VAT%</th><th>Vị trí dự kiến</th><th>Vị trí thực tế *</th><th className="right">Sau VAT</th><th style={{ width: 38 }}></th></tr></thead>
             <tbody>
               {lines.length === 0 && <tr><td colSpan={9} className="center muted" style={{ padding: 16 }}>Bấm "+ Chọn nhiều Phụ tùng" để thêm phụ tùng nhập kho.</td></tr>}
               {lines.map((l, i) => (
@@ -271,11 +273,14 @@ function StockInCreateModal({ defaultDealer, onClose, onSaved }) {
       {picker && (
         <PopupPickerModal type="part" multi={picker.multi} onClose={() => setPicker(null)} onSelect={arr => {
           const items = Array.isArray(arr) ? arr : [arr]
-          setLines(prev => [...prev, ...items.map(r => ({
-            partID: getPropCI(r, 'partID'), partCode: getPropCI(r, 'partCode'), vieName: getPropCI(r, 'vieName'),
-            quantity: 5, price: Number(getPropCI(r, 'price') || 100000), vat: Number(getPropCI(r, 'vat') || 10),
-            planLocationCode: 'K1-A01', actualLocationID: 'LOC01'
-          }))])
+          setLines(prev => [...prev, ...items.map(r => {
+            const loc = getPropCI(r, 'locationCode') || getPropCI(r, 'location') || ''
+            return {
+              partID: getPropCI(r, 'partID'), partCode: getPropCI(r, 'partCode'), vieName: getPropCI(r, 'vieName'),
+              quantity: '', price: getPropCI(r, 'cost') || '', vat: vatOf(getPropCI(r, 'vat')),
+              planLocationCode: loc, actualLocationID: loc
+            }
+          })])
         }} />
       )}
     </Modal>
@@ -286,6 +291,7 @@ function StockInDetailModal({ stockInId, onClose, onChanged }) {
   const [d, setD] = useState(null)
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [ask, confirmUi] = useConfirm()
 
   const load = async () => { try { setD(await api.stockInGet(stockInId)) } catch (e) { setMsg({ ok: false, text: e.message }) } }
   useEffect(() => { load() }, [stockInId])
@@ -301,6 +307,7 @@ function StockInDetailModal({ stockInId, onClose, onChanged }) {
   const st = String(h?.status ?? '')
   return (
     <Modal title={h ? `Phiếu Nhập ${h.stockInNo} (#${h.stockInID})` : 'Chi tiết Phiếu Nhập'} size="xl" onClose={onClose}>
+      {confirmUi}
       <Flash msg={msg} onClose={() => setMsg(null)} />
       {!h ? <div className="muted">Đang tải...</div> : (
         <>
@@ -315,7 +322,7 @@ function StockInDetailModal({ stockInId, onClose, onChanged }) {
             {st === '1' && <button className="btn sm" disabled={busy} onClick={() => act(() => api.stockInExecuting(stockInId), 'Đã chuyển Đang thực hiện')}>▶ Thực hiện nhập kho</button>}
             {(st === '1' || st === '2') && <button className="btn success sm" disabled={busy} onClick={() => act(() => api.stockInFinished(stockInId), 'Đã hoàn tất nhập kho!')}>✓ Hoàn tất Nhập kho</button>}
             {st === '2' && <button className="btn gray sm" disabled={busy} onClick={() => act(() => api.stockInPending(stockInId), 'Đã chuyển Chờ xử lý')}>↺ Chờ xử lý</button>}
-            {(st === '1' || st === '2') && <button className="btn danger sm" disabled={busy} onClick={() => act(() => api.stockInReject(stockInId, 'Hủy phiếu qua giao diện'), 'Đã hủy phiếu nhập')}>× Hủy phiếu</button>}
+            {(st === '1' || st === '2') && <button className="btn danger sm" disabled={busy} onClick={async () => await ask({ title: `Hủy phiếu nhập ${h.stockInNo}`, text: 'Phiếu đã hủy không mở lại được.', ok: 'Hủy phiếu' }) && act(() => api.stockInReject(stockInId, 'Hủy phiếu qua giao diện'), 'Đã hủy phiếu nhập')}>× Hủy phiếu</button>}
             {st === '3' && <span className="badge success">✓ Phiếu đã hoàn tất nhập kho</span>}
             {st === '5' && <span className="badge danger">× Phiếu đã hủy</span>}
           </div>
@@ -348,7 +355,7 @@ function StockOutTab({ initialStockOutOrderId, initialStockOutId, onHandledDeepL
   const [createModal, setCreateModal] = useState(null) // null | { initialOrderId }
   const [detailId, setDetailId] = useState(null)
 
-  const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4500) }
+  const flash = (ok, text) => { const m = { ok, text }; setMsg(m); if (ok) setTimeout(() => setMsg(cur => (cur === m ? null : cur)), 4500) }
 
   const load = async (f = filter) => {
     setLoading(true)
@@ -368,12 +375,14 @@ function StockOutTab({ initialStockOutOrderId, initialStockOutId, onHandledDeepL
     if (initialStockOutOrderId && Number(initialStockOutOrderId) > 0) {
       const targetOrderId = Number(initialStockOutOrderId)
       api.stockOutSearch({ ft_PageIndex: 0, ft_PageSize: 100 })
-        .then(r => {
-          const items = r.items || []
-          const existing = items.find(x => Number(x.stockOutOrderID) === targetOrderId && String(x.status) !== '5')
-            || items.find(x => Number(x.stockOutOrderID) === targetOrderId)
-          if (existing) {
-            setDetailId(existing.stockOutID)
+        .then(async r => {
+          const mine = (r.items || []).filter(x => Number(x.stockOutOrderID) === targetOrderId)
+          // Mở phiếu đang làm; đã xuất một phần thì lập phiếu cho phần còn thiếu; xuất đủ rồi thì xem phiếu cũ.
+          const open = mine.find(x => ['1', '2'].includes(String(x.status)))
+          const done = mine.find(x => String(x.status) === '3')
+          const remains = !open && done && await api.stockOutForCreate('service-order', targetOrderId).then(() => true, () => false)
+          if (open || (done && !remains)) {
+            setDetailId((open || done).stockOutID)
           } else {
             setCreateModal({ initialOrderId: String(targetOrderId) })
           }
@@ -439,7 +448,7 @@ function StockOutTab({ initialStockOutOrderId, initialStockOutId, onHandledDeepL
             {loading && <tr><td colSpan={7} className="center muted" style={{ padding: 18 }}>Đang tải...</td></tr>}
             {!loading && rows.length === 0 && <tr><td colSpan={7} className="center muted" style={{ padding: 18 }}>Chưa có phiếu xuất kho.</td></tr>}
             {!loading && rows.map(r => (
-              <tr key={r.stockOutID} className="clickable" onDoubleClick={() => setDetailId(r.stockOutID)} title="Nhấp đúp để xem chi tiết">
+              <tr key={r.stockOutID} className="clickable" data-no-row-detail="true" onDoubleClick={() => setDetailId(r.stockOutID)} title="Nhấp đúp để xem chi tiết">
                 <td className="mono">{r.stockOutID}</td>
                 <td className="mono"><b>{r.stockOutNo}</b></td>
                 <td>{r.stockOutTypeText}<div className="muted" style={{ fontSize: 11.5 }}>{r.roNo || r.quoteNo || r.stockOutOrderNo || '—'}</div></td>
@@ -482,7 +491,7 @@ function StockOutTab({ initialStockOutOrderId, initialStockOutId, onHandledDeepL
 
 function StockOutCreateModal({ initialOrderId = '', onClose, onSaved, onOpenExisting }) {
   const [stockOutNo, setStockOutNo] = useState('')
-  const [sourceKind, setSourceKind] = useState('service-order')
+  const [sourceKind, setSourceKind] = useState(initialOrderId ? 'service-order' : 'request')
   const [sourceId, setSourceId] = useState(initialOrderId)
   const [loadedSrc, setLoadedSrc] = useState(null)
   const [lines, setLines] = useState([])
@@ -493,7 +502,8 @@ function StockOutCreateModal({ initialOrderId = '', onClose, onSaved, onOpenExis
   useEffect(() => { api.stockOutMaxNo().then(r => r?.data && setStockOutNo(r.data)).catch(e => setErr(e?.message || 'Không lấy được số phiếu gợi ý')) }, [])
 
   const loadFromSource = async (id = sourceId, kind = sourceKind) => {
-    if (!id) return setErr('Vui lòng chọn hoặc nhập ID Lệnh xuất kho.')
+    if (!id) return setErr('Vui lòng chọn lệnh xuất kho hoặc báo giá.')
+    setLoadedSrc(null); setLines([])
     setErr('')
     try {
       const d = await api.stockOutForCreate(kind, id)
@@ -503,10 +513,10 @@ function StockOutCreateModal({ initialOrderId = '', onClose, onSaved, onOpenExis
         partID: x.partID, partCode: x.partCode, vieName: x.vieName,
         orderQuantity: x.orderQuantity, inStockQuantity: x.inStockQuantity,
         quantity: x.quantity, price: x.price, vat: x.vat ?? 10,
-        planLocationID: x.planLocationID || 'KHO-CHINH', actualLocationID: x.planLocationID || 'KHO-CHINH'
+        planLocationID: x.planLocationID || '', actualLocationID: x.planLocationID || ''
       })))
     } catch (e) {
-      if (String(e.message).includes('StockOutIDExist') && onOpenExisting) {
+      if (kind === 'service-order' && String(e.code).includes('StockOutIDExist') && onOpenExisting) {
         try {
           const sr = await api.stockOutSearch({ ft_PageIndex: 0, ft_PageSize: 100 })
           const match = (sr.items || []).find(x => Number(x.stockOutOrderID) === Number(id) && String(x.status) !== '5')
@@ -524,6 +534,10 @@ function StockOutCreateModal({ initialOrderId = '', onClose, onSaved, onOpenExis
   const submit = async (e) => {
     e.preventDefault(); setErr('')
     if (!loadedSrc) return setErr('Vui lòng chọn Lệnh xuất kho và nạp danh sách phụ tùng trước.')
+    const issue = lines.filter(l => Number(l.quantity) > 0)
+    if (issue.length === 0) return setErr('Nhập số lượng xuất cho ít nhất 1 phụ tùng.')
+    const noLoc = issue.find(l => !l.actualLocationID?.trim())
+    if (noLoc) return setErr(`Chưa nhập vị trí lấy hàng của ${noLoc.partCode}.`)
     setSaving(true)
     try {
       const payload = {
@@ -534,9 +548,9 @@ function StockOutCreateModal({ initialOrderId = '', onClose, onSaved, onOpenExis
           Description: desc.trim()
         },
         Lst_Ser_Inv_StockOutOrderStockOut: [{ StockOutOrderID: loadedSrc.stockOutOrderID, StockOutOrderNo: loadedSrc.stockOutOrderNo }],
-        Lst_Ser_Inv_StockOutDetail: lines.map(l => ({
+        Lst_Ser_Inv_StockOutDetail: issue.map(l => ({
           PartID: Number(l.partID), Quantity: Number(l.quantity), Price: Number(l.price), VAT: Number(l.vat),
-          PlanLocationID: l.planLocationID, ActualLocationID: l.actualLocationID
+          PlanLocationID: l.planLocationID || l.actualLocationID, ActualLocationID: l.actualLocationID
         }))
       }
       const res = await api.stockOutCreate(payload)
@@ -553,16 +567,17 @@ function StockOutCreateModal({ initialOrderId = '', onClose, onSaved, onOpenExis
         <div className="form-grid">
           <div>
             <label>Nguồn xuất kho</label>
-            <select value={sourceKind} onChange={e => setSourceKind(e.target.value)}>
-              <option value="service-order">Lệnh xuất kho Dịch vụ (RO)</option>
-              <option value="order">Lệnh xuất kho Thường</option>
+            <select value={sourceKind} onChange={e => { setSourceKind(e.target.value); setSourceId(''); setLoadedSrc(null); setLines([]) }}>
+              {initialOrderId && <option value="service-order">Lệnh xuất kho từ RO</option>}
+              <option value="request">Lệnh xuất kho</option>
               <option value="quote">Báo giá bán lẻ</option>
             </select>
           </div>
-          <PickerField label="Lệnh xuất kho" type="stockOutOrder" value={sourceId}
+          <PickerField label={sourceKind === 'quote' ? 'Báo giá' : 'Lệnh xuất kho'} type={sourceKind === 'quote' ? 'quote' : 'openStockOutOrder'} value={sourceId}
+            readOnly={sourceKind === 'service-order'}
             onChange={v => setSourceId(v)}
             onPickRow={row => {
-              const id = String(getPropCI(row, 'stockOutOrderID') ?? '')
+              const id = String(getPropCI(row, sourceKind === 'quote' ? 'quoteID' : 'stockOutOrderID') ?? '')
               setSourceId(id)
               if (id) loadFromSource(id, sourceKind)
             }} />
@@ -575,16 +590,16 @@ function StockOutCreateModal({ initialOrderId = '', onClose, onSaved, onOpenExis
 
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Mã PT</th><th>Tên phụ tùng</th><th className="right">SL YC</th><th className="right">Tồn</th><th style={{ width: 85 }}>SL xuất</th><th style={{ width: 115 }}>Đơn giá</th><th style={{ width: 65 }}>VAT%</th><th>Vị trí</th></tr></thead>
+            <thead><tr><th>Mã PT</th><th>Tên phụ tùng</th><th className="right">SL YC</th><th className="right">Tồn</th><th style={{ width: 85 }}>SL xuất</th><th className="right">Đơn giá</th><th className="right">VAT%</th><th>Vị trí *</th></tr></thead>
             <tbody>
               {lines.length === 0 && <tr><td colSpan={8} className="center muted" style={{ padding: 16 }}>Chọn Lệnh xuất kho và bấm "Nạp phụ tùng từ nguồn".</td></tr>}
               {lines.map((l, i) => (
                 <tr key={i}>
                   <td className="mono">{l.partCode}</td><td>{l.vieName}</td>
                   <td className="right">{l.orderQuantity}</td><td className="right">{l.inStockQuantity}</td>
-                  <td><input type="number" step="0.01" style={{ width: 75 }} value={l.quantity} onChange={e => setLines(p => p.map((x, j) => j === i ? { ...x, quantity: e.target.value } : x))} /></td>
-                  <td><input type="number" style={{ width: 105 }} value={l.price} onChange={e => setLines(p => p.map((x, j) => j === i ? { ...x, price: e.target.value } : x))} /></td>
-                  <td><input type="number" style={{ width: 55 }} value={l.vat} onChange={e => setLines(p => p.map((x, j) => j === i ? { ...x, vat: e.target.value } : x))} /></td>
+                  <td><input type="number" min="0" step="0.01" aria-label={`SL xuất ${l.partCode}`} style={{ width: 75 }} value={l.quantity} onChange={e => setLines(p => p.map((x, j) => j === i ? { ...x, quantity: e.target.value } : x))} /></td>
+                  <td className="right mono">{fmtMoney(l.price)}</td>
+                  <td className="right">{l.vat}%</td>
                   <td><input style={{ width: 95 }} value={l.actualLocationID} onChange={e => setLines(p => p.map((x, j) => j === i ? { ...x, actualLocationID: e.target.value } : x))} /></td>
                 </tr>
               ))}
@@ -601,6 +616,7 @@ function StockOutDetailModal({ stockOutId, onClose, onChanged }) {
   const [d, setD] = useState(null)
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [ask, confirmUi] = useConfirm()
 
   const load = async () => { try { setD(await api.stockOutGet(stockOutId)) } catch (e) { setMsg({ ok: false, text: e.message }) } }
   useEffect(() => { load() }, [stockOutId])
@@ -619,6 +635,7 @@ function StockOutDetailModal({ stockOutId, onClose, onChanged }) {
 
   return (
     <Modal title={h ? `Phiếu Xuất ${h.stockOutNo} (#${h.stockOutID})` : 'Chi tiết Phiếu Xuất'} size="xl" onClose={onClose}>
+      {confirmUi}
       <Flash msg={msg} onClose={() => setMsg(null)} />
       {!h ? <div className="muted">Đang tải...</div> : (
         <>
@@ -641,8 +658,8 @@ function StockOutDetailModal({ stockOutId, onClose, onChanged }) {
           <div className="row" style={{ gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
             {isSvc && st === '1' && <button className="btn sm" disabled={busy} onClick={() => act(() => api.stockOutExecService(buildBody()), 'Đã chuyển Đang thực hiện')}>▶ Thực hiện xuất kho</button>}
             {(st === '1' || st === '2') && <button className="btn success sm" disabled={busy} onClick={() => act(() => api.stockOutFinish(isSvc, buildBody()), 'Đã Hoàn thành Xuất kho (trừ tồn)!')}>✓ Hoàn tất Xuất kho</button>}
-            {isSvc && (st === '2' || st === '3') && <button className="btn gray sm" disabled={busy} onClick={() => act(() => api.stockOutRevertService(buildBody()), 'Đã hoàn tác xuất kho')}>↺ Hoàn tác xuất kho</button>}
-            {(st === '1' || st === '2') && <button className="btn danger sm" disabled={busy} onClick={() => act(() => api.stockOutReject(stockOutId, 'Hủy qua giao diện'), 'Đã hủy phiếu xuất')}>× Hủy phiếu</button>}
+            {isSvc && (st === '2' || st === '3') && <button className="btn gray sm" disabled={busy} onClick={async () => await ask({ title: `Hoàn tác phiếu xuất ${h.stockOutNo}`, text: st === '3' ? 'Số lượng đã xuất sẽ cộng lại vào tồn kho và phiếu về trạng thái chờ.' : 'Phiếu trở về trạng thái chờ.', ok: 'Hoàn tác' }) && act(() => api.stockOutRevertService(buildBody()), 'Đã hoàn tác xuất kho')}>↺ Hoàn tác xuất kho</button>}
+            {(st === '1' || st === '2') && <button className="btn danger sm" disabled={busy} onClick={async () => await ask({ title: `Hủy phiếu xuất ${h.stockOutNo}`, text: 'Phiếu đã hủy không mở lại được.', ok: 'Hủy phiếu' }) && act(() => api.stockOutReject(stockOutId, 'Hủy qua giao diện'), 'Đã hủy phiếu xuất')}>× Hủy phiếu</button>}
             {st === '3' && !isSvc && <span className="badge success">✓ Phiếu đã hoàn tất xuất kho</span>}
             {st === '5' && <span className="badge danger">× Phiếu đã hủy</span>}
           </div>
@@ -674,8 +691,9 @@ function PartsTab() {
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)
   const [modal, setModal] = useState(null) // null | { mode: 'create'|'edit', data }
+  const media = useMediaBundles('ser-mst-part')
 
-  const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
+  const flash = (ok, text) => { const m = { ok, text }; setMsg(m); if (ok) setTimeout(() => setMsg(cur => (cur === m ? null : cur)), 4000) }
   const load = async (f = filter) => {
     setLoading(true)
     try { const r = await api.partsSearch(f); setRows(r.items); setTotal(r.total) }
@@ -724,12 +742,13 @@ function PartsTab() {
             mode: 'create',
             data: {
               dealerCode: sess?.dealerCode || 'VNN054', partCode: '', vieName: '', engName: '', unit: 'Cái',
-              price: 250000, cost: 180000, vat: 10, minQuantity: 5, quantity: 20, partTypeID: 'PT01', partGroupID: 'PG01', isActive: '1', location: 'K1-A01', model: ''
+              price: '', cost: '', vat: 10, minQuantity: 0, quantity: 0, partTypeID: '', partGroupID: '', isActive: '1', location: '', model: ''
             }
           })}>+ Thêm Phụ tùng mới</button>
         </div>
       </div>
       <Flash msg={msg} onClose={() => setMsg(null)} />
+      <Flash msg={media.error ? { ok: false, text: media.error } : null} onClose={media.clearError} />
       <div className="filter-bar">
         <div className="f-item"><label>Mã phụ tùng</label><input value={filter.partCode} onChange={e => setFilter({ ...filter, partCode: e.target.value })} /></div>
         <div className="f-item"><label>Tên phụ tùng</label><input value={filter.vieName} onChange={e => setFilter({ ...filter, vieName: e.target.value })} /></div>
@@ -742,29 +761,17 @@ function PartsTab() {
             {loading && <tr><td colSpan={11} className="center muted" style={{ padding: 18 }}>Đang tải...</td></tr>}
             {!loading && rows.length === 0 && <tr><td colSpan={11} className="center muted" style={{ padding: 18 }}>Chưa có phụ tùng nào.</td></tr>}
             {!loading && rows.map(p => {
-              const mediaSaved = loadLocalMediaBundle(`ser-mst-part:${p.partCode || p.partID}`)
-              const thumbSrc = resolveSafeMediaThumb(mediaSaved.images || p.imageUrl || '', {
-                title: p.vieName || p.engName || 'Phụ tùng',
-                code: p.partCode,
-                subtitle: p.model || p.location || 'Kho PT',
-                kind: 'part'
-              })
+              const thumbSrc = splitMediaUrls(getMediaBundle(partScope(p)).images).find(isImageUrl) || p.imageUrl
               return (
-              <tr key={p.partID} className="clickable" onDoubleClick={() => setModal({ mode: 'edit', data: { ...p, quantity: p.quantity ?? p.qty ?? 0 } })} title="Nhấp đúp để xem chi tiết">
+              <tr key={p.partID} className="clickable" data-no-row-detail="true" onDoubleClick={() => setModal({ mode: 'edit', data: { ...p, quantity: p.quantity ?? p.qty ?? 0 } })} title="Nhấp đúp để xem chi tiết">
                 <td>
-                  <img
-                    src={thumbSrc}
-                    alt={p.vieName || p.partCode}
-                    style={{ width: 44, height: 32, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border)', display: 'block', background: '#f8fafc' }}
-                    onError={(e) => {
-                      e.currentTarget.onerror = null
-                      e.currentTarget.src = buildCatalogMediaSvgDataUrl({ title: p.vieName || 'Phụ tùng', code: p.partCode, kind: 'part' })
-                    }}
-                  />
+                  <MediaThumb src={thumbSrc} alt={p.vieName || p.partCode} data-zoomable="1" data-zoom-title={p.vieName || p.partCode} />
                 </td>
                 <td className="mono">{p.partID}</td><td className="mono"><b>{p.partCode}</b></td><td>{p.vieName}</td><td>{p.unit}</td>
                 <td className="right">{fmtMoney(p.price)}</td><td className="right">{p.vat}%</td>
-                <td className="right"><b>{p.quantity ?? p.qty ?? 0}</b></td><td className="right">{p.minQuantity ?? 0}</td>
+                <td className="right">{Number(p.quantity ?? 0) < Number(p.minQuantity ?? 0)
+                  ? <span className={`badge ${Number(p.quantity) > 0 ? 'warning' : 'danger'}`} title="Dưới định mức tối thiểu">{p.quantity ?? 0} · thiếu</span>
+                  : <b>{p.quantity ?? 0}</b>}</td><td className="right">{p.minQuantity ?? 0}</td>
                 <td><StatusBadge value={p.isActive} /></td>
                 <td><button className="btn ghost xs" onClick={e => { e.stopPropagation(); setModal({ mode: 'edit', data: { ...p, quantity: p.quantity ?? p.qty ?? 0 } }) }}>Chi tiết / Sửa</button></td>
               </tr>
@@ -780,7 +787,7 @@ function PartsTab() {
         onPageSize={s => setFilter({ ...filter, ft_PageIndex: 0, ft_PageSize: s })}
       />
 
-      {modal && <PartFormModal mode={modal.mode} initial={modal.data} onClose={() => setModal(null)} onSaved={(t) => { setModal(null); flash(true, t); load(filter) }} />}
+      {modal && <PartFormModal mode={modal.mode} initial={modal.data} onClose={() => setModal(null)} onSaved={(t, ok = true) => { setModal(null); flash(ok, t); load(filter) }} />}
     </div>
   )
 }
@@ -790,26 +797,15 @@ function PartFormModal({ mode, initial, onClose, onSaved }) {
   const [meta, setMeta] = useState({ partGroups: [], partTypes: [] })
   const [err, setErr] = useState('')
   const [saving, setSaving] = useState(false)
-  const [uploadBusy, setUploadBusy] = useState(false)
-  const [mediaBundle, setMediaBundle] = useState(() => loadLocalMediaBundle(`ser-mst-part:${initial?.partCode || initial?.partID || ''}`))
+  const [savedMedia] = useState(() => getMediaBundle(partScope(initial)))
+  const [mediaBundle, setMediaBundle] = useState(savedMedia)
 
-  const handleUploadPartMedia = async (file) => {
-    if (!file) return
-    setUploadBusy(true); setErr('')
+  // Phụ tùng đã lưu xong; ảnh hỏng thì nói rõ phần ảnh.
+  const finish = async (part, text) => {
     try {
-      const up = await uploadMediaFileToVault(file, `part-${f.partCode || 'new'}`)
-      setMediaBundle(prev => {
-        const next = { ...prev }
-        if (up.mediaType === 'video') next.videos = [...splitMediaUrls(prev.videos), up.url].join('\n')
-        else if (up.mediaType === 'pdf') next.pdfs = [...splitMediaUrls(prev.pdfs), up.url].join('\n')
-        else next.images = [...splitMediaUrls(prev.images), up.url].join('\n')
-        return next
-      })
-    } catch (ex) {
-      setErr(ex?.message || 'Tải tệp phụ tùng thất bại.')
-    } finally {
-      setUploadBusy(false)
-    }
+      if (mediaBundle !== savedMedia) await saveMediaBundle(partScope(part), mediaBundle)
+      onSaved(text)
+    } catch (ex) { onSaved(`Đã lưu phụ tùng ${part.partCode}, nhưng ảnh chưa gắn được: ${ex.message}`, false) }
   }
 
   useEffect(() => {
@@ -836,9 +832,9 @@ function PartFormModal({ mode, initial, onClose, onSaved }) {
         unit: f.unit || 'Cái',
         price: Number(f.price) || 0,
         cost: Number(f.cost) || 0,
-        vat: Number(f.vat) || 10,
+        vat: vatOf(f.vat),
         minQuantity: Number(f.minQuantity) || 0,
-        quantity: Number(f.quantity) || 0,
+        quantity: mode === 'edit' && Number(f.quantity) === Number(initial.quantity) ? undefined : Number(f.quantity) || 0,
         location: f.location || f.locationCode || '',
         model: f.model || '',
         note: f.note || '',
@@ -848,12 +844,10 @@ function PartFormModal({ mode, initial, onClose, onSaved }) {
       }
       if (mode === 'edit') {
         await api.partUpdate(payload)
-        saveLocalMediaBundle(`ser-mst-part:${f.partCode.trim()}`, mediaBundle)
-        onSaved(`Đã cập nhật phụ tùng ${f.partCode} thành công!`)
+        await finish(payload, `Đã cập nhật phụ tùng ${f.partCode} thành công!`)
       } else {
         await api.partCreate(payload)
-        saveLocalMediaBundle(`ser-mst-part:${f.partCode.trim()}`, mediaBundle)
-        onSaved(`Đã thêm phụ tùng ${f.partCode} thành công!`)
+        await finish(payload, `Đã thêm phụ tùng ${f.partCode} thành công!`)
       }
     } catch (ex) { setErr(ex.message) }
     finally { setSaving(false) }
@@ -904,39 +898,7 @@ function PartFormModal({ mode, initial, onClose, onSaved }) {
             </select>
           </div>
         </div>
-        <div style={{ marginTop: 12, padding: 12, border: '1px solid var(--border)', borderRadius: 10, background: 'var(--surface-subtle, #f8fafc)' }}>
-          <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
-            <strong style={{ fontSize: 13 }}>Ảnh / Video hướng dẫn / Catalog PDF Phụ tùng</strong>
-            <label className="btn ghost xs" style={{ cursor: 'pointer', margin: 0 }}>
-              {uploadBusy ? 'Đang tải...' : '+ Tải tệp Ảnh / Video / PDF'}
-              <input
-                type="file"
-                accept="image/*,video/mp4,video/webm,application/pdf"
-                style={{ display: 'none' }}
-                disabled={uploadBusy}
-                onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) handleUploadPartMedia(file) }}
-              />
-            </label>
-          </div>
-          <div className="form-grid" style={{ marginBottom: 10 }}>
-            <div><label>URL Ảnh phụ tùng</label><textarea rows={2} value={mediaBundle.images} onChange={e => setMediaBundle({ ...mediaBundle, images: e.target.value })} placeholder="https://... hoặc data:image/..." /></div>
-            <div><label>URL Video kỹ thuật</label><textarea rows={2} value={mediaBundle.videos} onChange={e => setMediaBundle({ ...mediaBundle, videos: e.target.value })} placeholder="https://...mp4" /></div>
-            <div><label>URL Tài liệu PDF</label><textarea rows={2} value={mediaBundle.pdfs} onChange={e => setMediaBundle({ ...mediaBundle, pdfs: e.target.value })} placeholder="https://...pdf" /></div>
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-start' }}>
-            <img
-              src={resolveSafeMediaThumb(mediaBundle.images, { title: f.vieName || 'Phụ tùng', code: f.partCode, kind: 'part' })}
-              alt={f.vieName || f.partCode || 'Phụ tùng'}
-              style={{ width: 92, height: 62, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border)', background: '#fff' }}
-            />
-            {splitMediaUrls(mediaBundle.videos).map((v, i) => (
-              <video key={i} src={v} controls preload="metadata" style={{ width: 210, maxHeight: 120, borderRadius: 8, border: '1px solid var(--border)' }} />
-            ))}
-            {splitMediaUrls(mediaBundle.pdfs).map((p, i) => (
-              <a key={i} href={p} target="_blank" rel="noreferrer" className="btn ghost xs">📄 Catalog PDF #{i + 1}</a>
-            ))}
-          </div>
-        </div>
+        <MediaFields title="Ảnh, video và catalog PDF" name={f.vieName || f.partCode} bundle={mediaBundle} onChange={setMediaBundle} />
       </form>
     </Modal>
   )

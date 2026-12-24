@@ -1,6 +1,6 @@
 /**
  * api.js — Tầng giao tiếp REST API chuẩn hóa cho Hyundai Service Workshop Pro.
- * Tự động gắn Bearer token, X-Dealer-Code và chuẩn hóa danh sách phân trang.
+ * Tự động gắn Bearer token và chuẩn hóa danh sách phân trang.
  */
 const BASE = '/api/v1'
 const SESSION_KEY = 'miniservice_session_v1'
@@ -32,16 +32,16 @@ export function qs(params = {}) {
 
 export let lastApi = { path: '—' }
 
+// Mất mạng: trình duyệt ném lỗi tiếng Anh, đổi sang câu người dùng hiểu và biết làm gì tiếp.
+const netFetch = (url, opts) => fetch(url, opts).catch(() => { throw new Error('Mất kết nối tới máy chủ, thao tác chưa thực hiện. Kiểm tra mạng rồi bấm lại.') })
+
 export async function apiFetch(path, opts = {}) {
   const url = path.startsWith('/api/') ? path : BASE + path
   lastApi.path = `${opts.method || 'GET'} ${url}`
   const sess = getSession()
   const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) }
   if (sess?.token) headers['Authorization'] = `Bearer ${sess.token}`
-  if (sess?.dealerCode && sess.dealerCode.toUpperCase() !== 'HTC' && !opts.skipDealerHeader) {
-    headers['X-Dealer-Code'] = sess.dealerCode
-  }
-  const res = await fetch(url, {
+  const res = await netFetch(url, {
     credentials: 'same-origin',
     ...opts,
     headers,
@@ -51,9 +51,9 @@ export async function apiFetch(path, opts = {}) {
   let data = null
   try { data = text ? JSON.parse(text) : null } catch { data = text }
   if (!res.ok || (data && typeof data === 'object' && data.ok === false)) {
-    const code = data?.errorCode ? `[${data.errorCode}] ` : ''
-    const msg = data?.error || data?.message || data?.title || (typeof data === 'string' && data) || `Lỗi HTTP ${res.status}`
-    throw new Error(code + msg)
+    const vi = [data?.error, data?.message, data?.msg].find(x => x && !/^[A-Z][A-Z0-9_]+$/.test(x))   // bỏ mã như HQ_ONLY
+    const msg = vi || data?.error || data?.message || data?.msg || data?.title || (typeof data === 'string' && data) || `Lỗi HTTP ${res.status}`
+    throw Object.assign(new Error(msg), { code: data?.errorCode || '' })   // mã lỗi chỉ dành cho lập trình, không hiện cho người dùng
   }
   return data
 }
@@ -87,9 +87,6 @@ function buildExportHeaders(extra = {}) {
   const sess = getSession()
   const headers = { ...extra }
   if (sess?.token) headers['Authorization'] = `Bearer ${sess.token}`
-  if (sess?.dealerCode && sess.dealerCode.toUpperCase() !== 'HTC') {
-    headers['X-Dealer-Code'] = sess.dealerCode
-  }
   return headers
 }
 
@@ -118,14 +115,19 @@ function parseFileNameFromDisposition(header, fallback) {
   return fallback
 }
 
+// Máy chủ trả lỗi dạng JSON: chỉ hiện câu tiếng Việt cho người dùng.
+function exportError(text, fallback) {
+  try { const j = JSON.parse(text); return new Error(j.error || j.message || fallback) } catch { return new Error(text || fallback) }
+}
+
 export async function fetchExportBlob(path, params = {}) {
   const query = params && typeof params === 'object' ? qs(params) : ''
   const url = (path.startsWith('/api/') ? path : BASE + path) + query
   lastApi.path = `GET ${url}`
-  const res = await fetch(url, { credentials: 'same-origin', headers: buildExportHeaders() })
+  const res = await netFetch(url, { credentials: 'same-origin', headers: buildExportHeaders() })
   if (!res.ok) {
     const text = await res.text()
-    throw new Error(text || `Lỗi tải file (${res.status})`)
+    throw exportError(text, `Lỗi tải file (${res.status})`)
   }
   const blob = await res.blob()
   const fileName = parseFileNameFromDisposition(res.headers.get('Content-Disposition'), 'document.pdf')
@@ -142,10 +144,10 @@ export async function downloadExportFile(path, paramsOrFallback = 'export', fall
   }
   const url = (path.startsWith('/api/') ? path : BASE + path) + query
   lastApi.path = `GET ${url}`
-  const res = await fetch(url, { credentials: 'same-origin', headers: buildExportHeaders() })
+  const res = await netFetch(url, { credentials: 'same-origin', headers: buildExportHeaders() })
   if (!res.ok) {
     const text = await res.text()
-    throw new Error(text || `Lỗi tải file (${res.status})`)
+    throw exportError(text, `Lỗi tải file (${res.status})`)
   }
   const blob = await res.blob()
   const fileName = parseFileNameFromDisposition(res.headers.get('Content-Disposition'), fallback)
@@ -161,7 +163,7 @@ async function postTableExport(endpoint, payload, ext) {
     columns: payload?.columns || [],
     rows: payload?.rows || []
   }
-  const res = await fetch(url, {
+  const res = await netFetch(url, {
     method: 'POST',
     credentials: 'same-origin',
     headers: buildExportHeaders({ 'Content-Type': 'application/json' }),
@@ -169,7 +171,7 @@ async function postTableExport(endpoint, payload, ext) {
   })
   if (!res.ok) {
     const text = await res.text()
-    throw new Error(text || `Lỗi xuất file ${ext} (${res.status})`)
+    throw exportError(text, `Lỗi xuất file ${ext} (${res.status})`)
   }
   const blob = await res.blob()
   const fallback = `${String(payload?.fileName || body.sheetName || 'export').replace(/\s+/g, '_')}.${ext}`
@@ -200,7 +202,7 @@ export function roStatusLabel(code, fallback = '') {
 /** Nhãn tiếng Việt cho trạng thái Báo cáo bảo hành. */
 export const WAR_STATUS_LABELS = {
   PEND: 'Khởi tạo', SENT: 'Đã gửi nhà phân phối', CONF: 'Nhà phân phối đã xác nhận',
-  ACCE: 'Đã chấp nhận', REVERT: 'Yêu cầu bổ sung', REJ: 'Đã từ chối'
+  ACCE: 'Đã chấp nhận', REVERT: 'Yêu cầu bổ sung', REJ: 'Đã từ chối', CANC: 'Đã hủy'
 }
 export function warStatusLabel(code) {
   const k = String(code || '').toUpperCase()
@@ -210,7 +212,7 @@ export function warStatusLabel(code) {
 export function fmtMoney(n) {
   if (n === null || n === undefined || n === '') return '—'
   const v = Number(n)
-  return Number.isNaN(v) ? String(n) : v.toLocaleString('vi-VN') + ' đ'
+  return Number.isNaN(v) ? String(n) : v.toLocaleString('vi-VN') + '\u00a0đ'
 }
 
 export function fmtNum(n) {
@@ -231,10 +233,11 @@ export function fmtDateTime(s) {
   return Number.isNaN(d.getTime()) ? String(s) : d.toLocaleString('vi-VN')
 }
 
-export function todayIso() { return new Date().toISOString().slice(0, 10) }
-export function monthIso() { return new Date().toISOString().slice(0, 7) }
+// Ngày theo giờ máy người dùng; toISOString() là giờ quốc tế nên trước 7 giờ sáng ra ngày hôm qua.
+export function todayIso() { return addDaysIso(0) }
+export function monthIso() { return todayIso().slice(0, 7) }
 export function addDaysIso(days) {
-  const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().slice(0, 10)
+  const d = new Date(); d.setDate(d.getDate() + days); return localDtInput(d).slice(0, 10)
 }
 export function localDtInput(date = new Date()) {
   const d = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
@@ -253,13 +256,28 @@ export const lookups = {
   models: (q = '') => apiFetch('/mst-car-model-std/search' + qs({ modelName: q || undefined, ft_PageIndex: 0, ft_PageSize: 50 })).then(extractList),
   provinces: (q = '') => apiFetch('/mst-province/search' + qs({ provinceName: q || undefined, ft_PageIndex: 0, ft_PageSize: 80 })).then(extractList),
   ros: (q = '') => apiFetch('/ser-ro/search-stockout-dl' + qs({ cusName: q || undefined, ft_PageIndex: 0, ft_PageSize: 50 })).then(extractList),
+  quotes: () => apiFetch('/ser-inv-quote/search-dl' + qs({ ft_PageIndex: 0, ft_PageSize: 50 })).then(extractList),
+  stockInLines: () => apiFetch('/ser-supplier-payment/more-info-part-dl').then(extractList)
+    .then(r => ({ ...r, items: r.items.map(x => ({ ...x, lineKey: `${x.stockInID}-${x.partID}` })) })),
   stockOutOrders: (q = '') => apiFetch('/ser-inv-stock-out-order/search-dl' + qs({ stockOutOrderNo: q || undefined, ft_PageIndex: 0, ft_PageSize: 50 })).then(extractList),
+}
+
+/** Lấy hết các trang để xuất file. shortcut: tối đa 20.000 dòng, quá thì chuyển sang xuất từ máy chủ. */
+export async function fetchAllPages(fetchPage) {
+  const items = []
+  for (let i = 0; ; i++) {
+    const r = await fetchPage({ ft_PageIndex: i, ft_PageSize: 500 })
+    items.push(...(r.items || []))
+    if (!r.items?.length || items.length >= (r.total || 0)) return items
+    if (items.length >= 20000) throw new Error('Kết quả quá 20.000 dòng, hãy lọc bớt trước khi xuất.')
+  }
 }
 
 export const api = {
   // Dashboard
   dashboardSummary: () => apiFetch('/dashboard'),
   dashboardCanonical: (dealerCode = '') => apiFetch('/ser-dashboard/dl' + qs({ dealerCode })),
+  dashboardWorkshop: (dealerCode = '') => apiFetch('/ser-dashboard/workshop' + qs({ dealerCode })),
   inventoryDashboard: () => apiFetch('/inventory/dashboard'),
 
   // Lệnh sửa chữa (Ser_RO)
@@ -274,6 +292,7 @@ export const api = {
   roToWait4Part: (id) => apiFetch(`/ser-ro/${id}/status/wait4part`, { method: 'POST' }),
   roCreateRo: (id) => apiFetch(`/ser-ro/${id}/create-ro`, { method: 'POST' }),
   roCheckEnd: (id) => apiFetch(`/ser-ro/${id}/status/check-end`, { method: 'POST' }),
+  roSaveQc: (id, items) => apiFetch(`/ser-ro/${id}/qc`, { method: 'POST', body: items }),
   roPaid: (b) => apiFetch('/ser-ro/status/paid', { method: 'POST', body: b }),
   roFinish: (id) => apiFetch(`/ser-ro/${id}/status/finished`, { method: 'POST' }),
   roReject: (id, b) => apiFetch(`/ser-ro/${id}/status/reject`, { method: 'POST', body: b }),
@@ -282,7 +301,7 @@ export const api = {
   roUpdatePlanedDelivery: (b) => apiFetch('/ser-ro/update-planed-delivery', { method: 'POST', body: b }),
   roUpdateRoMeta: (b) => apiFetch('/ser-ro/update-ro', { method: 'POST', body: b }),
   roTimeline: (id) => apiFetch(`/ser-ro/${id}/workflow-timeline`).then(r => r.data),
-  roIssueEInvoice: (id) => apiFetch(`/ros/${id}/einvoice`, { method: 'POST', body: {} }),
+  roIssueEInvoice: (id, confirmResend = false) => apiFetch(`/ros/${id}/einvoice${confirmResend ? '?confirmResend=true' : ''}`, { method: 'POST', body: {} }),
   roAttachments: (id) => apiFetch(`/ser-ro/${id}/attachments`).then(r => r.data || []),
   roUploadAttachments: (b) => apiFetch('/ser-ro/attachments/upload', { method: 'POST', body: b }),
   roRemoveAttachment: (fileId) => apiFetch(`/ser-ro/attachments/${fileId}`, { method: 'DELETE' }),
@@ -404,7 +423,8 @@ export const api = {
   recallSummary: () => apiFetch('/recalls/summary'),
   recallCampaigns: (f = {}) => apiFetch('/recalls/campaigns' + qs(f)),
   recallCampaignCreate: (b) => apiFetch('/recalls/campaigns', { method: 'POST', body: b }),
-  recallCheckVin: (vin, f = {}) => apiFetch(`/recalls/check-vin/${encodeURIComponent(vin)}` + qs(f)),
+  recallCheckVin: (vin) => apiFetch(`/recalls/check-vin/${encodeURIComponent(vin)}`),
+  recallLockVin: (vin, roNo) => apiFetch(`/recalls/check-vin/${encodeURIComponent(vin)}/lock`, { method: 'POST', body: { roNo } }),
   recallVins: (f = {}) => apiFetch('/recalls/vins' + qs(f)),
   recallVinLockRo: (id, b = {}) => apiFetch(`/recalls/vins/${id}/lock-ro`, { method: 'POST', body: b }),
   recallVinComplete: (id, b = {}) => apiFetch(`/recalls/vins/${id}/complete`, { method: 'POST', body: b }),
@@ -423,6 +443,7 @@ export const api = {
   // Generic & Reports
   listUrl: (listPath, f) => apiFetch(listPath + qs(f)).then(extractList),
   createUrl: (createPath, b) => apiFetch(createPath, { method: 'POST', body: b }),
+  getUrl: (path) => apiFetch(path).then(r => r.data ?? r),
   updateUrl: (updatePath, method, b) => apiFetch(updatePath, { method: method || 'PUT', body: b }),
   deleteUrl: (deletePath) => apiFetch(deletePath, { method: 'DELETE' }),
   postUrl: (path, b = {}) => apiFetch(path, { method: 'POST', body: b }),

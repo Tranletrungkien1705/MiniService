@@ -60,6 +60,7 @@ public interface ISerInvStockOutService
     Task<SerApiResult<object>> GetByStockOutIdAsync(int stockOutId, bool requireService = false);
     Task<SerApiResult<object>> GetByStockOutOrderIdForCreateAsync(int stockOutOrderId, bool serviceMode);
     Task<SerApiResult<object>> GetByQuoteIdForCreateAsync(int quoteId, string actor);
+    Task<SerApiResult<object>> GetByRequestIdForCreateAsync(int requestId, string actor);
     Task<SerApiResult<object>> CreateAsync(SerInvStockOutRequestDto dto, string actor);
     Task<SerApiResult<object>> UpdateAsync(SerInvStockOutRequestDto dto, bool serviceMode, string actor);
     Task<SerApiResult<object>> ExecutingServiceAsync(SerInvStockOutRequestDto dto, string actor);
@@ -262,13 +263,16 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
             return Fail(404, $"ErridNCarService.{pfx}_StockOutOrderIDNotFound", "Không tìm thấy phiếu yêu cầu xuất kho.");
 
         var activeSo = await db.SerInvStockOuts.FirstOrDefaultAsync(x =>
-            x.StockOutOrderID == order.Id && x.Status != SerInvStockOutStatusCode.Reject);
+            x.StockOutOrderID == order.Id && x.Status != SerInvStockOutStatusCode.Reject && x.Status != SerInvStockOutStatusCode.Finished);
         if (activeSo != null)
             return Fail(400, "ErridNCarService.SerInvStockOut_GetByStockOutOrderIDForCreateDL_StockOutIDExist",
                 $"Yêu cầu xuất kho {order.OrderNo} đã có phiếu xuất {activeSo.StockOutNo}.");
 
         var (err, orderItems, meta) = await LoadOrderLinesAsync(order, pfx);
         if (err != null) return err;
+        if (orderItems.Values.All(x => x.OrderQty <= 0))
+            return Fail(400, "ErridNCarService.SerInvStockOut_GetByStockOutOrderIDForCreateDL_StockOutIDExist",
+                $"Yêu cầu xuất kho {order.OrderNo} đã xuất đủ số lượng.");
 
         var nextNo = (await GetMaxStockOutNoAsync(order.DealerCode)).Data;
         return Ok(new
@@ -278,7 +282,7 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
             stockOutOrderNo = order.OrderNo,
             stockOutType = order.StockOutType,
             meta,
-            details = orderItems.Values.Select(x => new
+            details = orderItems.Values.Where(x => x.OrderQty > 0).Select(x => new
             {
                 partID = x.Part.Id,
                 partCode = x.Part.Code,
@@ -286,7 +290,7 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
                 unit = x.Part.Unit,
                 orderQuantity = x.OrderQty,
                 quantity = x.OrderQty,
-                inStockQuantity = x.Part.OnHand,
+                inStockQuantity = PartStock.Qty(x.Part),
                 price = x.Price,
                 vat = x.Vat,
                 planLocationID = x.Part.LocationCode ?? x.Part.Location ?? "KHO-CHINH",
@@ -295,7 +299,9 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
         });
     }
 
-    public async Task<SerApiResult<object>> GetByQuoteIdForCreateAsync(int quoteId, string actor)
+    public Task<SerApiResult<object>> GetByQuoteIdForCreateAsync(int quoteId, string actor) => StockTx.RunAsync(db, () => GetByQuoteIdForCreateCoreAsync(quoteId, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> GetByQuoteIdForCreateCoreAsync(int quoteId, string actor)
     {
         if (quoteId <= 0)
             return Fail(400, "ErridNCarService.SerInvStockOut_GetByQuoteIDForCreateDL_QuoteIDNotFound", "Thiếu QuoteID.");
@@ -336,7 +342,37 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
         return await GetByStockOutOrderIdForCreateAsync(order.Id, serviceMode: false);
     }
 
-    public async Task<SerApiResult<object>> CreateAsync(SerInvStockOutRequestDto dto, string actor)
+    /// <summary>Mở phiếu xuất từ lệnh yêu cầu (tablet, màn Lệnh xuất kho): tìm hoặc lập lệnh nguồn rồi trả đúng ID để tạo phiếu.</summary>
+    public Task<SerApiResult<object>> GetByRequestIdForCreateAsync(int requestId, string actor) => StockTx.RunAsync(db, async () =>
+    {
+        var rq = await db.SerInvStockOutOrders.AsNoTracking().FirstOrDefaultAsync(x => x.Id == requestId);
+        if (rq == null)
+            return Fail(404, "ErridNCarService.SerInvStockOut_GetByRequestID_NotFound", "Không tìm thấy lệnh yêu cầu xuất kho.");
+        if (rq.Status is "3" or "7")
+            return Fail(400, "ErridNCarService.SerInvStockOut_GetByRequestID_Closed", $"Lệnh {rq.StockOutOrderNo} đã kết thúc hoặc đã hủy.");
+
+        var roId = rq.ROID ?? 0;
+        var quoteId = rq.QuoteID ?? 0;
+        var order = roId > 0 ? await db.SerStockOutOrders.FirstOrDefaultAsync(x => x.ROId == roId)
+            : quoteId > 0 ? await db.SerStockOutOrders.FirstOrDefaultAsync(x => x.QuoteId == quoteId)
+            : await db.SerStockOutOrders.FirstOrDefaultAsync(x => x.RequestOrderId == requestId);
+        if (order == null)
+        {
+            order = new SerStockOutOrder
+            {
+                OrderNo = roId > 0 ? $"PX-{rq.RONo}" : rq.StockOutOrderNo, DealerCode = rq.DealerCode, ROId = roId, RONo = rq.RONo ?? "",
+                QuoteId = quoteId > 0 ? quoteId : null, RequestOrderId = rq.Id, CusId = rq.CusID, CusName = rq.CusName,
+                StockOutType = roId > 0 ? SerInvStockOutTypeCode.Service : SerInvStockOutTypeCode.Normal, Status = "CRE", CreatedBy = actor
+            };
+            db.SerStockOutOrders.Add(order);
+            await db.SaveChangesAsync();
+        }
+        return await GetByStockOutOrderIdForCreateAsync(order.Id, roId > 0);
+    }, r => r.Ok);
+
+    public Task<SerApiResult<object>> CreateAsync(SerInvStockOutRequestDto dto, string actor) => StockTx.RunAsync(db, () => CreateCoreAsync(dto, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> CreateCoreAsync(SerInvStockOutRequestDto dto, string actor)
     {
         var h = dto?.Ser_Inv_StockOut;
         var detailsDto = dto?.Lst_Ser_Inv_StockOutDetail;
@@ -353,7 +389,7 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
             order = await db.SerStockOutOrders.FirstOrDefaultAsync(x => x.ROId == h.ROID.Value);
 
         if (sooId is null or <= 0 && order == null)
-            return Fail(400, "ErridNCarService.SerInvStockOut_CreateDL_TableInput_Ser_Inv_StockOutOrderStockOut_NullOrEmpty", "Thiếu thông tin Yêu cầu xuất kho (StockOutOrderID).");
+            return Fail(400, "ErridNCarService.SerInvStockOut_CreateDL_TableInput_Ser_Inv_StockOutOrderStockOut_NullOrEmpty", "Thiếu thông tin Yêu cầu xuất kho.");
         if (detailsDto == null || detailsDto.Count == 0)
             return Fail(400, "ErridNCarService.SerInvStockOut_CreateDL_TableInput_Ser_Inv_StockOutDetail_NullOrEmpty", "Danh sách phụ tùng xuất kho trống.");
         if (order == null)
@@ -361,7 +397,7 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
 
         // Guard: Mỗi yêu cầu xuất kho chỉ có 1 phiếu xuất đang hiệu lực (chưa bị hủy)
         var hasActive = await db.SerInvStockOuts.AnyAsync(x =>
-            x.StockOutOrderID == order.Id && x.Status != SerInvStockOutStatusCode.Reject);
+            x.StockOutOrderID == order.Id && x.Status != SerInvStockOutStatusCode.Reject && x.Status != SerInvStockOutStatusCode.Finished);
         if (hasActive)
             return Fail(400, "ErridNCarService.Ser_Inv_StockOutOrder_OneStockOut", $"Yêu cầu xuất kho {order.OrderNo} đã có phiếu xuất kho đang hiệu lực.");
 
@@ -441,7 +477,9 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
         return Ok(ProjectStockOut(so, includeDetails: true), $"Đã lập phiếu xuất kho {so.StockOutNo}.");
     }
 
-    public async Task<SerApiResult<object>> UpdateAsync(SerInvStockOutRequestDto dto, bool serviceMode, string actor)
+    public Task<SerApiResult<object>> UpdateAsync(SerInvStockOutRequestDto dto, bool serviceMode, string actor) => StockTx.RunAsync(db, () => UpdateCoreAsync(dto, serviceMode, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> UpdateCoreAsync(SerInvStockOutRequestDto dto, bool serviceMode, string actor)
     {
         string pfx = serviceMode ? "SerInvStockOut_UpdateServiceDL" : "SerInvStockOut_UpdateDL";
         var h = dto?.Ser_Inv_StockOut;
@@ -470,7 +508,7 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
         if (order == null)
             return Fail(404, $"ErridNCarService.{pfx}_TableSer_Inv_StockOutOrder_NotFound", "Không tìm thấy Yêu cầu xuất kho của Phiếu xuất.");
 
-        var (orderErr, orderLines, _) = await LoadOrderLinesAsync(order, pfx);
+        var (orderErr, orderLines, _) = await LoadOrderLinesAsync(order, pfx, so.Id);
         if (orderErr != null) return orderErr;
 
         var (dtlErr, builtDetails, totalAmt) = ValidateAndBuildDetails(
@@ -498,7 +536,9 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
         return Ok(ProjectStockOut(so, includeDetails: true), $"Đã cập nhật phiếu xuất {so.StockOutNo}.");
     }
 
-    public async Task<SerApiResult<object>> ExecutingServiceAsync(SerInvStockOutRequestDto dto, string actor)
+    public Task<SerApiResult<object>> ExecutingServiceAsync(SerInvStockOutRequestDto dto, string actor) => StockTx.RunAsync(db, () => ExecutingServiceCoreAsync(dto, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> ExecutingServiceCoreAsync(SerInvStockOutRequestDto dto, string actor)
     {
         const string pfx = "SerInvStockOut_ExecutingServiceDL";
         var h = dto?.Ser_Inv_StockOut;
@@ -519,7 +559,7 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
         if (order == null)
             return Fail(404, $"ErridNCarService.{pfx}_TableSer_Inv_StockOutOrder_NotFound", "Không tìm thấy yêu cầu xuất kho.");
 
-        var (orderErr, orderLines, _) = await LoadOrderLinesAsync(order, pfx);
+        var (orderErr, orderLines, _) = await LoadOrderLinesAsync(order, pfx, so.Id);
         if (orderErr != null) return orderErr;
 
         // Nếu client gửi kèm chi tiết mới thì cập nhật & validate; nếu không dùng chi tiết đã lưu
@@ -563,7 +603,9 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
         return Ok(ProjectStockOut(so, includeDetails: true), $"Đã chuyển phiếu xuất {so.StockOutNo} sang Tiến hành & trừ tồn kho.");
     }
 
-    public async Task<SerApiResult<object>> FinishAsync(SerInvStockOutRequestDto dto, bool serviceMode, string actor)
+    public Task<SerApiResult<object>> FinishAsync(SerInvStockOutRequestDto dto, bool serviceMode, string actor) => StockTx.RunAsync(db, () => FinishCoreAsync(dto, serviceMode, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> FinishCoreAsync(SerInvStockOutRequestDto dto, bool serviceMode, string actor)
     {
         string pfx = serviceMode ? "SerInvStockOut_FinishServiceDL" : "SerInvStockOut_FinishDL";
         var h = dto?.Ser_Inv_StockOut;
@@ -589,7 +631,7 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
         if (order == null)
             return Fail(404, $"ErridNCarService.{pfx}_TableSer_Inv_StockOutOrder_NotFound", "Không tìm thấy yêu cầu xuất kho.");
 
-        var (orderErr, orderLines, _) = await LoadOrderLinesAsync(order, pfx);
+        var (orderErr, orderLines, _) = await LoadOrderLinesAsync(order, pfx, so.Id);
         if (orderErr != null) return orderErr;
 
         // Tính lượng đã trừ trước đó (nếu phiếu DV đã đi qua ExecutingServiceDL)
@@ -647,14 +689,17 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
         so.LogLUDateTime = DateTime.Now;
         so.LogLUBy = actor;
         so.LogLUByName = actor;
-        order.Status = "FNS";
+        // Còn thiếu thì lệnh mở tiếp để xuất nốt.
+        order.Status = orderLines.All(l => l.Value.OrderQty <= builtDetails.Where(d => d.PartId == l.Key).Sum(d => d.Quantity)) ? "FNS" : "CRE";
 
         await SyncLinkedRoAndQuoteAfterStockOutAsync(so, order);
         await db.SaveChangesAsync();
         return Ok(ProjectStockOut(so, includeDetails: true), $"Đã kết thúc phiếu xuất kho {so.StockOutNo} & cập nhật tồn kho.");
     }
 
-    public async Task<SerApiResult<object>> RevertServiceAsync(SerInvStockOutRequestDto dto, string actor)
+    public Task<SerApiResult<object>> RevertServiceAsync(SerInvStockOutRequestDto dto, string actor) => StockTx.RunAsync(db, () => RevertServiceCoreAsync(dto, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> RevertServiceCoreAsync(SerInvStockOutRequestDto dto, string actor)
     {
         const string pfx = "SerInvStockOut_RevertServiceDL";
         var h = dto?.Ser_Inv_StockOut;
@@ -675,7 +720,7 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
             var ro = await db.ROs.FirstOrDefaultAsync(r => r.Id == so.ROId.Value);
             if (ro != null && ro.Status is ROStatus.Paid or ROStatus.Finished)
                 return Fail(400, "ErridNCarService.SerInvStockOut_RevertServiceDL_ROAlreadyPaidOrFinished",
-                    $"RO {ro.Code} đã thanh toán/giao xe — không được phép hoàn tác xuất kho.");
+                    $"Lệnh {ro.Code} đã thanh toán/giao xe — không được phép hoàn tác xuất kho.");
         }
 
         // Side-effect hoàn tồn kho!
@@ -702,7 +747,9 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
         return Ok(ProjectStockOut(so, includeDetails: true), $"Đã hoàn tác phiếu xuất {so.StockOutNo} về Mới tạo & hoàn tồn kho.");
     }
 
-    public async Task<SerApiResult<object>> RejectAsync(int stockOutId, string? note, string actor)
+    public Task<SerApiResult<object>> RejectAsync(int stockOutId, string? note, string actor) => StockTx.RunAsync(db, () => RejectCoreAsync(stockOutId, note, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> RejectCoreAsync(int stockOutId, string? note, string actor)
     {
         if (string.IsNullOrWhiteSpace(note))
             return Fail(400, "ErridNCarService.SerInvStockOut_RejectDL_InvalideNoteNullOrEmpty", "Chưa nhập Lý do hủy phiếu xuất.");
@@ -720,7 +767,7 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
             var ro = await db.ROs.FirstOrDefaultAsync(r => r.Id == so.ROId.Value);
             if (ro != null && ro.Status is ROStatus.Paid or ROStatus.Finished)
                 return Fail(400, "ErridNCarService.Ser_Inv_StockOut_Reject_ROStatusNotMatch",
-                    $"RO {ro.Code} đã thanh toán/giao xe — không thể hủy phiếu xuất kho.");
+                    $"Lệnh {ro.Code} đã thanh toán/giao xe — không thể hủy phiếu xuất kho.");
         }
 
         // Side-effect hoàn tồn kho nếu phiếu đã trừ tồn!
@@ -757,7 +804,9 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
         return Ok(ProjectStockOut(so, includeDetails: true), $"Đã hủy phiếu xuất {so.StockOutNo} & hoàn tồn kho (nếu đã xuất).");
     }
 
-    public async Task<SerApiResult<object>> DeleteAsync(int stockOutId)
+    public Task<SerApiResult<object>> DeleteAsync(int stockOutId) => StockTx.RunAsync(db, () => DeleteCoreAsync(stockOutId), r => r.Ok);
+
+    private async Task<SerApiResult<object>> DeleteCoreAsync(int stockOutId)
     {
         if (stockOutId <= 0)
             return Fail(400, "ErridNCarService.Ser_Inv_StockOut_Delete", "Thiếu StockOutID.");
@@ -821,13 +870,46 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
 
     // ===== Helpers =====
 
-    private record OrderLineInfo(Part Part, decimal OrderQty, decimal Price, decimal Vat, string? PartPriceId);
+    private record OrderLineInfo(Part Part, decimal OrderQty, decimal Price, decimal Vat, string? PartPriceId, decimal Held = 0m);
     private record OrderMeta(int? CusId, string? CusName, string? Address, string? Tel, string? Mobile, string? PlateNo);
 
     private async Task<(SerApiResult<object>? err, Dictionary<int, OrderLineInfo> lines, OrderMeta meta)> LoadOrderLinesAsync(
+        SerStockOutOrder order, string errPrefix, int? exceptStockOutId = null)
+    {
+        var loaded = await LoadRequestedLinesAsync(order, errPrefix);
+        if (loaded.err != null) return loaded;
+
+        // Số còn được xuất = số yêu cầu trừ phần các phiếu khác của lệnh này (và quyết toán RO) đã nhận.
+        var others = (await db.SerInvStockOutDetails.AsNoTracking()
+                .Where(d => db.SerInvStockOuts.Any(s => s.Id == d.StockOutId && s.StockOutOrderID == order.Id && s.Id != exceptStockOutId && s.Status != SerInvStockOutStatusCode.Reject))
+                .Select(d => new { d.PartId, d.Quantity }).ToListAsync())
+            .GroupBy(d => d.PartId).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+        var direct = order.ROId > 0
+            ? (await db.StockMoves.AsNoTracking().Where(m => m.ROId == order.ROId && !db.SerInvStockOuts.Any(s => s.StockOutNo == m.RefNo)).Select(m => new { m.PartId, m.Delta }).ToListAsync())
+                .GroupBy(m => m.PartId).ToDictionary(g => g.Key, g => -g.Sum(x => x.Delta))
+            : [];
+        var requestId = order.RequestOrderId;
+        var held = await PartStock.ReservedByOthersAsync(db, loaded.lines.Keys, order.ROId > 0 ? order.ROId : null, order.QuoteId, requestId);
+        foreach (var (id, l) in loaded.lines.ToList())
+            loaded.lines[id] = l with { OrderQty = Math.Max(0m, l.OrderQty - others.GetValueOrDefault(id) - direct.GetValueOrDefault(id)), Held = held.GetValueOrDefault(id) };
+        return loaded;
+    }
+
+    private async Task<(SerApiResult<object>? err, Dictionary<int, OrderLineInfo> lines, OrderMeta meta)> LoadRequestedLinesAsync(
         SerStockOutOrder order, string errPrefix)
     {
         var result = new Dictionary<int, OrderLineInfo>();
+
+        if (order.RequestOrderId is > 0 && order.ROId <= 0 && order.QuoteId is not > 0)
+        {
+            var rq = await db.SerInvStockOutOrders.AsNoTracking().Include(x => x.Details).FirstOrDefaultAsync(x => x.Id == order.RequestOrderId);
+            var ids = rq?.Details.Select(d => d.PartID).ToList() ?? [];
+            var map = await db.Parts.Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
+            foreach (var g in (rq?.Details ?? []).GroupBy(d => d.PartID))
+                if (map.TryGetValue(g.Key, out var p)) result[g.Key] = new OrderLineInfo(p, g.Sum(x => x.OrderQuantity), g.First().Price, g.First().VAT, g.First().PartPriceID);
+            return (result.Count == 0 ? Fail(400, $"ErridNCarService.{errPrefix}_TableSer_Inv_StockOutOrderDetail_NotFoundAnyPart", "Lệnh xuất kho không có phụ tùng nào còn trong danh mục.") : null,
+                result, new(rq?.CusID, rq?.CusName, null, null, null, rq?.PlateNo));
+        }
 
         if (order.StockOutType == SerInvStockOutTypeCode.Service || order.ROId > 0)
         {
@@ -849,7 +931,7 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
                     part = await db.Parts.FirstOrDefaultAsync(p => p.Code == l.ItemCode);
                 if (part == null) continue;
 
-                var need = l.Need > 0 ? l.Need : l.Quantity;
+                var need = l.Quantity > 0 ? l.Quantity : l.Need;   // cùng số với quyết toán và tiền trên RO
                 if (result.TryGetValue(part.Id, out var ex))
                     result[part.Id] = ex with { OrderQty = ex.OrderQty + need };
                 else
@@ -874,6 +956,8 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
 
             var pIds = quote.Items.Select(i => i.PartId).Distinct().ToList();
             var partsMap = await db.Parts.Where(p => pIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
+            if (quote.ROId.HasValue)
+                return (Fail(400, $"ErridNCarService.{errPrefix}_QuoteConvertedToRO", $"Báo giá {quote.QuoteNo} đã chuyển thành RO {quote.RONo}. Hãy xuất kho theo RO."), result, new(null, null, null, null, null, null));
             foreach (var it in quote.Items)
             {
                 if (!partsMap.TryGetValue(it.PartId, out var part)) continue;
@@ -920,7 +1004,7 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
                 return (Fail(400, $"ErridNCarService.{errPrefix}_QuantityInvalidNullOrEmpty", $"Chưa nhập số lượng cho phụ tùng {ord.Part.Code}."), [], 0);
             if (d.Quantity.Value <= 0)
                 return (Fail(400, $"ErridNCarService.{errPrefix}_QuantityInvalidValue", $"Số lượng xuất của {ord.Part.Code} phải > 0."), [], 0);
-            if (!d.Price.HasValue || d.Price.Value < 0)
+            if (d.Price is < 0)
                 return (Fail(400, $"ErridNCarService.{errPrefix}_PriceInvalidNullOrEmpty", $"Đơn giá xuất kho không hợp lệ cho {ord.Part.Code}."), [], 0);
             if (!d.VAT.HasValue || d.VAT.Value < 0 || d.VAT.Value > 100)
                 return (Fail(400, $"ErridNCarService.{errPrefix}_VATInvalidNullOrEmpty", $"VAT không hợp lệ cho {ord.Part.Code}."), [], 0);
@@ -928,11 +1012,11 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
             var planLoc = d.PlanLocationID?.Trim();
             var actualLoc = d.ActualLocationID?.Trim();
             if (!requireActualLocation && string.IsNullOrWhiteSpace(planLoc))
-                return (Fail(400, $"ErridNCarService.{errPrefix}_PlanLocationIDInvalidNullOrEmpty", $"Chưa nhập vị trí dự kiến (PlanLocationID) cho {ord.Part.Code}."), [], 0);
+                return (Fail(400, $"ErridNCarService.{errPrefix}_PlanLocationIDInvalidNullOrEmpty", $"Chưa nhập vị trí dự kiến cho {ord.Part.Code}."), [], 0);
             if (requireActualLocation && string.IsNullOrWhiteSpace(actualLoc))
-                return (Fail(400, $"ErridNCarService.{errPrefix}_ActualLocationIDInvalidNullOrEmpty", $"Chưa nhập vị trí thực tế (ActualLocationID) cho {ord.Part.Code}."), [], 0);
+                return (Fail(400, $"ErridNCarService.{errPrefix}_ActualLocationIDInvalidNullOrEmpty", $"Chưa nhập vị trí thực tế cho {ord.Part.Code}."), [], 0);
 
-            var lineAmt = RoundVnd(d.Quantity.Value * d.Price.Value * (1m + d.VAT.Value / 100m));
+            var lineAmt = RoundVnd(d.Quantity.Value * ord.Price * (1m + d.VAT.Value / 100m));
             totalAmt += lineAmt;
 
             built.Add(new SerInvStockOutDetail
@@ -948,8 +1032,8 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
                 FlagInTST = ord.Part.FlagInTST,
                 Quantity = d.Quantity.Value,
                 OrderQuantity = ord.OrderQty,
-                InStockQuantity = ord.Part.OnHand,
-                Price = d.Price.Value,
+                InStockQuantity = PartStock.Qty(ord.Part),
+                Price = ord.Price,   // giá theo RO/báo giá, không nhận số client gửi
                 PartPriceId = d.PartPriceId?.Trim() ?? ord.PartPriceId,
                 PartPrice = ord.Part.Price,
                 VAT = d.VAT.Value,
@@ -975,11 +1059,10 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
             if (checkStock)
             {
                 var prev = alreadyDeductedByPart != null && alreadyDeductedByPart.TryGetValue(grp.PartId, out var pQty) ? pQty : 0m;
-                var curStock = ord.Part.Quantity > 0m || ord.Part.OnHand == 0 ? ord.Part.Quantity : (decimal)ord.Part.OnHand;
-                var available = curStock + prev;
+                var available = Math.Max(0m, PartStock.Qty(ord.Part) + prev - ord.Held);
                 if (grp.SumQty > available)
                     return (Fail(400, "ErridNCarService.SerInvStockOut_InStockNotEnough",
-                        $"Tồn kho phụ tùng '{ord.Part.Code}' không đủ (khả dụng {available}, tổng cần xuất {grp.SumQty})."), [], 0);
+                        $"Tồn kho phụ tùng '{ord.Part.Code}' không đủ (khả dụng {available:0.##}, tổng cần xuất {grp.SumQty:0.##}{(ord.Held > 0 ? $", đang giữ {ord.Held:0.##} cho lệnh lập trước" : "")})."), [], 0);
             }
         }
 
@@ -1005,19 +1088,9 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
         foreach (var g in grouped)
         {
             if (!parts.TryGetValue(g.PartId, out var part)) continue;
-            var curQty = part.Quantity > 0m || part.OnHand == 0 ? part.Quantity : (decimal)part.OnHand;
-            if (isRestore)
+            PartStock.Move(db, part, isRestore ? g.SumQty : -g.SumQty, isRestore ? StockMoveKind.Undo : StockMoveKind.Out, so.StockOutNo, so.LogLUBy, so.ROId, $"{reasonPrefix} ({so.StockOutNo})");
+            if (!isRestore)
             {
-                part.Quantity = Math.Max(0m, curQty + g.SumQty);
-                part.OnHand = (int)Math.Round(part.Quantity, MidpointRounding.AwayFromZero);
-            }
-            else
-            {
-                if (curQty < g.SumQty)
-                    throw new InvalidOperationException($"Tồn kho phụ tùng '{part.Code}' không đủ (còn {curQty}, cần {g.SumQty}).");
-                part.Quantity = Math.Max(0m, curQty - g.SumQty);
-                part.OnHand = (int)Math.Round(part.Quantity, MidpointRounding.AwayFromZero);
-
                 // Ghi bút toán kho vào bảng StockOuts để đồng bộ Dashboard / Inventory ledger
                 db.StockOuts.Add(new StockOut
                 {
@@ -1032,10 +1105,31 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
                     CreatedAt = DateTime.Now
                 });
             }
-            part.InStockQuantity = part.Quantity;
-            part.InventoryQuantity = part.Quantity;
-            part.CouldUseQuantity = part.Quantity;
-            part.LogLUDateTime = DateTime.Now;
+        }
+        await SyncRequestAsync(so, isRestore);
+    }
+
+    /// <summary>Lệnh yêu cầu (giữ hàng) đi theo phiếu xuất: xuất tới đâu nhả giữ tới đó, hoàn tác thì giữ lại.</summary>
+    private async Task SyncRequestAsync(SerInvStockOut so, bool isRestore)
+    {
+        var soo = so.StockOutOrderID.HasValue ? await db.SerStockOutOrders.FirstOrDefaultAsync(x => x.Id == so.StockOutOrderID.Value) : null;
+        var requests = await db.SerInvStockOutOrders.Include(o => o.Details)
+            .Where(o => (soo != null && o.Id == soo.RequestOrderId) || (so.ROId != null && o.ROID == so.ROId) || (so.QuoteId != null && o.QuoteID == so.QuoteId))
+            .Where(o => o.Status != "3").OrderBy(o => o.Id).ToListAsync();
+        foreach (var g in so.Details.GroupBy(d => d.PartId))
+        {
+            var left = g.Sum(x => x.Quantity);
+            foreach (var d in requests.SelectMany(o => o.Details).Where(d => d.PartID == g.Key))
+            {
+                var take = Math.Min(left, isRestore ? d.SOQuantity : Math.Max(0m, d.OrderQuantity - d.SOQuantity));
+                d.SOQuantity += isRestore ? -take : take;
+                left -= take;
+            }
+        }
+        foreach (var o in requests)
+        {
+            o.Status = o.Details.All(d => d.SOQuantity >= d.OrderQuantity) ? "7" : "1";
+            o.StockOutID = isRestore ? null : so.Id;
         }
     }
 
@@ -1064,12 +1158,10 @@ public class SerInvStockOutService(AppDbContext db) : ISerInvStockOutService
                 // Chỉ HRO → INGA, và bắt buộc đã phân công KTV; không nhảy cóc từ CRE/PRT/W4P/HPA.
                 if (ro.Status == ROStatus.HasRO && !string.IsNullOrWhiteSpace(ro.Technician))
                 {
-                    ro.Status = ROStatus.InGarage;
-                    ro.StartDate ??= DateTime.Now;
-                    ro.IntakeAt ??= DateTime.Now;
+                    RoStatusFlow.Move(db, ro, ROStatus.InGarage, ro.ModifyBy, "Đã xuất kho phụ tùng");
                 }
                 var partIds = ro.Lines.Where(l => l.PartId.HasValue).Select(l => l.PartId!.Value).Distinct().ToList();
-                var partStocks = await db.Parts.Where(p => partIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.OnHand);
+                var partStocks = await db.Parts.Where(p => partIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, PartStock.Qty);
                 foreach (var l in ro.Lines.Where(x => x.Type == LineType.Part && x.PartId.HasValue))
                 {
                     if (partStocks.TryGetValue(l.PartId!.Value, out var onHand))

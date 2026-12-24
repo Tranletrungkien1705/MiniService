@@ -17,8 +17,9 @@ export default function WarrantyPage() {
   const [msg, setMsg] = useState(null)
 
   const flash = (ok, text) => {
-    setMsg({ ok, text })
-    if (ok) setTimeout(() => setMsg(cur => (cur?.text === text ? null : cur)), 4500)
+    const m = { ok, text }
+    setMsg(m)
+    if (ok) setTimeout(() => setMsg(cur => (cur === m ? null : cur)), 4500)
   }
 
   const load = async (f = filter) => {

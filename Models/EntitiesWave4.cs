@@ -558,11 +558,13 @@ public static class SerCamMarketingStatusCode
 {
     public const string Pending = "P";
     public const string Approve = "A";
+    public const string Stopped = "C";
 
     public static string ToTextVi(string? status) => (status ?? "").Trim().ToUpperInvariant() switch
     {
         Pending => "Mới tạo",
         Approve => "Đã duyệt",
+        Stopped => "Đã ngừng",
         _ => "Không xác định"
     };
 }

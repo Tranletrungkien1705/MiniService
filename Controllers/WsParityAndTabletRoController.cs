@@ -243,11 +243,8 @@ public class WsParityAndTabletRoController(IServiceWsParityService svc, AppDbCon
     {
         var key = (roNo ?? "").Trim();
         if (string.IsNullOrWhiteSpace(key)) return null;
-        if (int.TryParse(key, out var numId) && numId > 0)
-        {
-            var byId = await db.ROs.AsNoTracking().FirstOrDefaultAsync(r => r.Id == numId);
-            if (byId != null) return byId;
-        }
-        return await db.ROs.AsNoTracking().FirstOrDefaultAsync(r => r.Code == key);
+        // Số RO có thể toàn chữ số: tìm theo số RO trước, mã nội bộ sau.
+        return await db.ROs.AsNoTracking().FirstOrDefaultAsync(r => r.Code == key)
+            ?? (int.TryParse(key, out var numId) ? await db.ROs.AsNoTracking().FirstOrDefaultAsync(r => r.Id == numId) : null);
     }
 }

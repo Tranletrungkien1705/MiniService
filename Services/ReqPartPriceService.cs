@@ -159,7 +159,7 @@ public partial class ReqPartPriceService(AppDbContext db) : IReqPartPriceService
     public async Task<SerApiResult<object>> GetByNoAsync(string? reqPartPriceNo, bool isWh = false, string? dealerScope = null)
     {
         if (string.IsNullOrWhiteSpace(reqPartPriceNo))
-            return new(false, 400, isWh ? "ErrCarSv.Req_PartPrice_Get_WH_DL" : "ErrCarSv.Req_PartPrice_Get_DL", "Số đề nghị (ReqPartPriceNo) không được trống.", null);
+            return new(false, 400, isWh ? "ErrCarSv.Req_PartPrice_Get_WH_DL" : "ErrCarSv.Req_PartPrice_Get_DL", "Số đề nghị không được trống.", null);
 
         var no = reqPartPriceNo.Trim().ToUpperInvariant();
         var q = db.ReqPartPrices.AsNoTracking().Include(x => x.Details).Where(x => x.ReqPartPriceNo == no);
@@ -195,7 +195,7 @@ public partial class ReqPartPriceService(AppDbContext db) : IReqPartPriceService
         {
             var partCode = (d.DMSPartCode ?? "").Trim();
             if (string.IsNullOrEmpty(partCode))
-                return (new(false, 400, $"ErrCarSv.ReqPartPrice_{pfx}_Input_DMSPartCode_NullOrEmpty", "Mã vật tư (DMSPartCode) không được trống.", null), []);
+                return (new(false, 400, $"ErrCarSv.ReqPartPrice_{pfx}_Input_DMSPartCode_NullOrEmpty", "Mã vật tư không được trống.", null), []);
             if (DisallowedCodeCharRegex().IsMatch(partCode))
                 return (new(false, 400, $"ErrCarSv.ReqPartPrice_{pfx}_Input_PartCodeContainSpecialCharacter", $"Mã vật tư '{partCode}' chứa ký tự đặc biệt.", null), []);
             if (partCode.Length > 24)
@@ -203,11 +203,11 @@ public partial class ReqPartPriceService(AppDbContext db) : IReqPartPriceService
 
             var vieName = d.VieName?.Trim();
             if (!string.IsNullOrEmpty(vieName) && vieName.Length > 192)
-                return (new(false, 400, $"ErrCarSv.ReqPartPrice_{pfx}_Input_VieNameInvalidLength", "Tên vật tư (VieName) không được vượt quá 192 ký tự.", null), []);
+                return (new(false, 400, $"ErrCarSv.ReqPartPrice_{pfx}_Input_VieNameInvalidLength", "Tên vật tư không được vượt quá 192 ký tự.", null), []);
 
             var dfCode = (d.DeliveryFormCode ?? "").Trim();
             if (string.IsNullOrEmpty(dfCode))
-                return (new(false, 400, $"ErrCarSv.ReqPartPrice_{pfx}_Input_DeliveryFormCodeNullOrEmpty", "Hình thức đặt hàng (DeliveryFormCode) không được trống.", null), []);
+                return (new(false, 400, $"ErrCarSv.ReqPartPrice_{pfx}_Input_DeliveryFormCodeNullOrEmpty", "Hình thức đặt hàng không được trống.", null), []);
             if (!forms.TryGetValue(dfCode, out var df))
                 return (new(false, 400, "ErrCarSv.Mst_DeliveryForm_CheckDB_DeliveryFormNotFound", $"Không tìm thấy hình thức đặt hàng '{dfCode}'.", null), []);
             if (df.FlagActive != "1")
@@ -296,7 +296,7 @@ public partial class ReqPartPriceService(AppDbContext db) : IReqPartPriceService
     public async Task<SerApiResult<object>> UpdateDLAsync(ReqPartPriceSaveRqDto? rq, string actor, string? dealerScope = null)
     {
         if (rq?.Req_PartPrice == null || string.IsNullOrWhiteSpace(rq.Req_PartPrice.ReqPartPriceNo))
-            return new(false, 400, "ErrCarSv.Req_PartPrice_Save", "Số đề nghị (ReqPartPriceNo) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Req_PartPrice_Save", "Số đề nghị không được trống.", null);
 
         var no = rq.Req_PartPrice.ReqPartPriceNo.Trim().ToUpperInvariant();
         var q = db.ReqPartPrices.Include(x => x.Details).Where(x => x.ReqPartPriceNo == no);
@@ -334,7 +334,7 @@ public partial class ReqPartPriceService(AppDbContext db) : IReqPartPriceService
     public async Task<SerApiResult<object>> DeleteDLAsync(string? reqPartPriceNo, string? dealerScope = null)
     {
         if (string.IsNullOrWhiteSpace(reqPartPriceNo))
-            return new(false, 400, "ErrCarSv.ReqPartPrice_DeleteDL_ReqPartPriceNoNotFound", "Số đề nghị (ReqPartPriceNo) không được trống.", null);
+            return new(false, 400, "ErrCarSv.ReqPartPrice_DeleteDL_ReqPartPriceNoNotFound", "Số đề nghị không được trống.", null);
 
         var no = reqPartPriceNo.Trim().ToUpperInvariant();
         var q = db.ReqPartPrices.Include(x => x.Details).Where(x => x.ReqPartPriceNo == no);
@@ -362,7 +362,7 @@ public partial class ReqPartPriceService(AppDbContext db) : IReqPartPriceService
     public async Task<SerApiResult<object>> SendDLAsync(string? reqPartPriceNo, string actor, string? dealerScope = null)
     {
         if (string.IsNullOrWhiteSpace(reqPartPriceNo))
-            return new(false, 400, "ErrCarSv.Req_PartPrice_SentTST", "Số đề nghị (ReqPartPriceNo) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Req_PartPrice_SentTST", "Số đề nghị không được trống.", null);
 
         var no = reqPartPriceNo.Trim().ToUpperInvariant();
         var q = db.ReqPartPrices.Include(x => x.Details).Where(x => x.ReqPartPriceNo == no);
@@ -382,8 +382,6 @@ public partial class ReqPartPriceService(AppDbContext db) : IReqPartPriceService
 
         var now = DateTime.Now;
         entity.DMSReqPartPriceStatus = "A";
-        entity.TSTReqPartPriceID = "TST-" + entity.ReqPartPriceNo;
-        entity.TSTSentDate = now;
         entity.ApprDTime = now;
         entity.ApprBy = actor;
         entity.LUDTime = now;
@@ -392,7 +390,7 @@ public partial class ReqPartPriceService(AppDbContext db) : IReqPartPriceService
         entity.LogLUBy = actor;
 
         await db.SaveChangesAsync();
-        return new(true, 200, "0", "OK", ProjectHeader(entity));
+        return new(true, 200, "0", "Đã duyệt, đang chờ gửi. Hệ thống chưa nối với TST nên cần gửi đề nghị cho TST bên ngoài.", ProjectHeader(entity));
     }
 
     public async Task<string> BuildExportCsvAsync(string? reqPartPriceNo, DateTime? createFrom, DateTime? createTo, string? dmsStatus, string? tstStatus, string? dmsPartCode, string? dealerCode, bool isWh = false)

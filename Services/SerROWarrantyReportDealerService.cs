@@ -109,7 +109,7 @@ public interface ISerROWarrantyReportDealerService
     Task<SerApiResult<object>> UpdateAsync(SerROWarrantyReportRqDto? rq, string actor);
     Task<SerApiResult<object>> SentNppAsync(SerROWarrantyReportRqDto? rq, string actor);
     Task<SerApiResult<object>> ApprCheckAsync(SerROWarrantyReportRqDto? rq, string actor);
-    Task<SerApiResult<object>> DeleteAsync(int rowId);
+    Task<SerApiResult<object>> DeleteAsync(int rowId, string actor);
     Task<SerApiResult<object>> UpdateAttachmentTypeAsync(SerROAttachmentBatchRqDto? rq);
     Task<SerApiResult<object>> NppUpdateAttachmentFlagHmcAsync(SerROAttachmentBatchRqDto? rq);
     Task<SerApiResult<object>> NppConfirmAsync(int rowId, string? creator, string? note, string actor);
@@ -573,27 +573,33 @@ public class SerROWarrantyReportDealerService(AppDbContext db) : ISerROWarrantyR
         var roSvcWarranty = ro.Lines.Where(l => l.Type == LineType.Labor && l.ExpenseType == "ROWARRANTY").ToList();
         var roPartWarranty = ro.Lines.Where(l => l.Type == LineType.Part && l.ExpenseType == "ROWARRANTY").ToList();
 
-        if (roSvcWarranty.Count > 0 && rq.Lst_Ser_ROWarrantyReportServiceItems.Count != roSvcWarranty.Count)
+        if (roSvcWarranty.Count + roPartWarranty.Count == 0)
+            return (Fail(400, $"ErrCarSv.{errPrefix}_NoWarrantyLine", $"Lệnh {ro.Code} không có dòng công việc hay phụ tùng nào thuộc diện bảo hành hãng."), null, null, [], []);
+
+        if (rq.Lst_Ser_ROWarrantyReportServiceItems.Count != roSvcWarranty.Count && roSvcWarranty.Count > 0)
             return (Fail(400, $"ErrCarSv.{errPrefix}_ListServiceNotMatched", "Danh sách công việc bảo hành không khớp với báo giá RO!"), null, null, [], []);
 
-        if (roPartWarranty.Count > 0 && partsInput.Count != roPartWarranty.Count)
+        if (partsInput.Count != roPartWarranty.Count)
             return (Fail(400, $"ErrCarSv.{errPrefix}_ListPartNotMatched", "Danh sách phụ tùng bảo hành không khớp với báo giá RO!"), null, null, [], []);
 
+        // Mỗi dòng trên lệnh chỉ được khai một lần, khai trùng dòng đắt để thay dòng rẻ sẽ không còn dòng để khớp.
+        var usedLines = new HashSet<int>();
         var now = DateTime.Now;
         var builtSvcs = new List<SerROWarrantyReportServiceItem>();
         foreach (var s in rq.Lst_Ser_ROWarrantyReportServiceItems)
         {
             var sid = (s.SerID ?? "").Trim();
             if (string.IsNullOrWhiteSpace(sid))
-                return (Fail(400, $"ErrCarSv.{errPrefix}_SerIDInvalid", "Mã công việc (SerID) không được trống!"), null, null, [], []);
+                return (Fail(400, $"ErrCarSv.{errPrefix}_SerIDInvalid", "Mã công việc không được trống!"), null, null, [], []);
 
-            var matchedRoLine = roSvcWarranty.FirstOrDefault(l =>
-                (l.SerId ?? l.ItemCode ?? l.Id.ToString()) == sid || l.ItemCode == s.SerCode);
+            var matchedRoLine = roSvcWarranty.FirstOrDefault(l => !usedLines.Contains(l.Id) &&
+                ((l.SerId ?? l.ItemCode ?? l.Id.ToString()) == sid || (l.ItemCode != null && l.ItemCode == s.SerCode)));
+            if (matchedRoLine != null) usedLines.Add(matchedRoLine.Id);
             if (roSvcWarranty.Count > 0 && matchedRoLine == null)
-                return (Fail(400, $"ErrCarSv.{errPrefix}_ListServiceNotMatched", $"Công việc SerID={sid} không thuộc danh sách bảo hành của RO!"), null, null, [], []);
+                return (Fail(400, $"ErrCarSv.{errPrefix}_ListServiceNotMatched", $"Công việc {s.SerCode ?? sid} bị khai trùng hoặc không thuộc danh sách bảo hành của RO!"), null, null, [], []);
 
             var factor = matchedRoLine?.Factor ?? (s.Factor ?? 1m);
-            var price = matchedRoLine?.UnitPrice ?? (s.Price ?? 0m);
+            var price = matchedRoLine?.UnitPrice ?? 0m;   // công việc không có trên lệnh thì không đòi tiền
             var vat = matchedRoLine?.VAT ?? (s.VAT ?? 0m);
             var mstSvc = await db.SerMstServices.AsNoTracking().FirstOrDefaultAsync(m => m.SerId == sid || m.SerCode == s.SerCode);
 
@@ -639,9 +645,10 @@ public class SerROWarrantyReportDealerService(AppDbContext db) : ISerROWarrantyR
             if (!partMap.TryGetValue(p.PartID, out var dbPart))
                 return (Fail(400, $"ErrCarSv.{errPrefix}_PartIDInvalid", $"Phụ tùng PartID={p.PartID} không tồn tại!"), null, null, [], []);
 
-            var matchedRoLine = roPartWarranty.FirstOrDefault(l => l.PartId == p.PartID);
+            var matchedRoLine = roPartWarranty.FirstOrDefault(l => !usedLines.Contains(l.Id) && l.PartId == p.PartID);
+            if (matchedRoLine != null) usedLines.Add(matchedRoLine.Id);
             if (roPartWarranty.Count > 0 && matchedRoLine == null)
-                return (Fail(400, $"ErrCarSv.{errPrefix}_ListPartNotMatched", $"Phụ tùng PartID={p.PartID} không thuộc danh sách bảo hành của RO!"), null, null, [], []);
+                return (Fail(400, $"ErrCarSv.{errPrefix}_ListPartNotMatched", $"Phụ tùng {dbPart.Code} bị khai trùng hoặc không thuộc danh sách bảo hành của RO!"), null, null, [], []);
 
             if ((p.ROWPartType ?? "").Trim() == SerROWPartTypeCode.PTC && dbPart.FlagInTST != "1")
                 return (Fail(400, "ErrCarSv.Ser_WarrantyReport_Create_InvalidROWPartType", $"{dbPart.Code} không thuộc danh sách phụ tùng chính (FlagInTST=1)!"), null, null, [], []);
@@ -691,8 +698,22 @@ public class SerROWarrantyReportDealerService(AppDbContext db) : ISerROWarrantyR
         if (err != null) return err;
 
         var h = rq!.Ser_ROWarrantyReport!;
-        if (await db.SerROWarrantyReports.AnyAsync(x => x.ROId == ro!.Id))
-            return Fail(400, "ErrCarSv.Ser_WarrantyReportCode_Exist", $"RO {ro!.Code} đã tồn tại báo cáo bảo hành.");
+        var old = await db.SerROWarrantyReports.FirstOrDefaultAsync(x => x.ROId == ro!.Id);
+        if (old?.WarrantyStatus == SerWarrantyStatusCode.Cancelled)
+        {
+            // Mỗi lệnh chỉ có một hồ sơ (khóa duy nhất trong CSDL): lập lại sau khi hủy là mở lại hồ sơ cũ, giữ nhật ký.
+            await using var tx = await db.Database.BeginTransactionAsync();
+            old.WarrantyStatus = SerWarrantyStatusCode.Pending;
+            AddLog(old, SerWarrantyStatusCode.Pending, "Lập lại hồ sơ đã hủy", actor, actor);
+            await db.SaveChangesAsync();
+            h.ROWID = old.Id;
+            var reopened = await UpdateInternalAsync(rq, "SerROWarrantyReportDealerCreateDL", actor);
+            if (reopened.Ok) await tx.CommitAsync();
+            else { await tx.RollbackAsync(); db.ChangeTracker.Clear(); }
+            return reopened;
+        }
+        if (old != null)
+            return Fail(400, "ErrCarSv.Ser_WarrantyReportCode_Exist", $"Lệnh {ro!.Code} đã tồn tại báo cáo bảo hành.");
 
         var errPn = await db.SerMstROComplaintDiagnosticErrors.AsNoTracking()
             .FirstOrDefaultAsync(e => e.ErrorTypeCode == "PN" && e.ErrorCode == h.ErrorCodePN!.Trim());
@@ -713,7 +734,7 @@ public class SerROWarrantyReportDealerService(AppDbContext db) : ISerROWarrantyR
         var report = new SerROWarrantyReport
         {
             ROWNo = ro.Code,
-            DealerCode = string.IsNullOrWhiteSpace(h.DealerCode) ? (ro.DealerCode ?? "VNN054") : h.DealerCode.Trim(),
+            DealerCode = ro.DealerCode ?? "VNN054",
             ROId = ro.Id,
             RONo = ro.Code,
             Creator = h.Creator?.Trim() ?? actor,
@@ -813,6 +834,8 @@ public class SerROWarrantyReportDealerService(AppDbContext db) : ISerROWarrantyR
         var cvc = builtSvcs.FirstOrDefault(s => s.ROWSerType == SerROWSerTypeCode.CVC);
         var ptc = builtParts.FirstOrDefault(p => p.ROWPartType == SerROWPartTypeCode.PTC);
 
+        if (await db.SerROWarrantyReports.AnyAsync(x => x.ROId == ro!.Id && x.Id != report.Id))
+            return Fail(400, "ErrCarSv.Ser_WarrantyReportCode_Exist", $"Lệnh {ro!.Code} đã tồn tại báo cáo bảo hành.");
         report.ROId = ro!.Id;
         report.RONo = ro.Code;
         report.ROWTID = rowType!.ROWTID;
@@ -830,7 +853,6 @@ public class SerROWarrantyReportDealerService(AppDbContext db) : ISerROWarrantyR
         report.PartCodeError = errPart?.Code;
         report.PartNameError = errPart?.Name;
         // Anti-wipe: giữ nguyên giá trị cũ nếu optional field null
-        if (h.DealerCode != null) report.DealerCode = h.DealerCode.Trim();
         if (h.StartDate.HasValue) report.StartDate = h.StartDate;
         if (h.FinishedDate.HasValue) report.FinishedDate = h.FinishedDate;
         if (h.FlagReadySend != null) report.FlagReadySend = h.FlagReadySend.Trim();
@@ -976,13 +998,17 @@ public class SerROWarrantyReportDealerService(AppDbContext db) : ISerROWarrantyR
                 return Fail(400, "ErrCarSv.SerROWarrantyReportDealerSentNPPDL_WarrantyRegistrationDateEmpty", "Ngày đăng ký bảo hành là thông tin bắt buộc đối với xe sau bán (SB).");
         }
 
-        // Lưu & validate lại trước khi gửi NPP
+        // Lưu & validate lại trước khi gửi NPP; không đạt thì hoàn tác hết, hồ sơ giữ nguyên như trước khi bấm.
+        await using var tx = await db.Database.BeginTransactionAsync();
         var updRes = await UpdateInternalAsync(rq, "SerROWarrantyReportDealerSentNPPDL", actor);
-        if (!updRes.Ok) return updRes;
-
-        var rowId = h.ROWID!.Value;
-        var checkErr = await RunApproveCheckAsync(rowId);
-        if (checkErr != null) return checkErr;
+        var rowId = h.ROWID ?? 0;
+        var checkErr = updRes.Ok ? await RunApproveCheckAsync(rowId) ?? await RunEvidenceCheckAsync(rowId) : updRes;
+        if (checkErr != null)
+        {
+            await tx.RollbackAsync();
+            db.ChangeTracker.Clear();
+            return checkErr;
+        }
 
         var report = await db.SerROWarrantyReports
             .Include(x => x.ServiceItems)
@@ -995,39 +1021,42 @@ public class SerROWarrantyReportDealerService(AppDbContext db) : ISerROWarrantyR
         foreach (var s in report.ServiceItems) s.WarrantyStatus = SerWarrantyStatusCode.Sent;
         foreach (var p in report.PartItems) p.WarrantyStatus = SerWarrantyStatusCode.Sent;
 
-        if (!string.IsNullOrWhiteSpace(h.Note))
-        {
-            db.SerROWarrantyReportTransactions.Add(new SerROWarrantyReportTransaction
-            {
-                ROWId = report.Id,
-                ROWNo = report.ROWNo,
-                Creator = h.Creator?.Trim() ?? actor,
-                CreatedDate = now,
-                CurrentStatus = SerWarrantyStatusCode.Sent,
-                Note = h.Note.Trim(),
-                CreatedBy = actor
-            });
-        }
+        AddLog(report, SerWarrantyStatusCode.Sent, h.Note, h.Creator, actor);
         report.LogLUDateTime = now;
         report.LogLUBy = actor;
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
 
         return Ok(ProjectReport(report, true), "Đã gửi báo cáo bảo hành lên NPP.");
     }
 
+    /// <summary>Bằng chứng tối thiểu khi gửi hãng: có ảnh, và xe sau bán còn hạn bảo hành vào ngày xảy ra lỗi.</summary>
+    private async Task<SerApiResult<object>?> RunEvidenceCheckAsync(int rowId)
+    {
+        var r = await db.SerROWarrantyReports.AsNoTracking().FirstAsync(x => x.Id == rowId);
+        // Bảo hành thiện chí, bản tin và phụ tùng không theo hạn bảo hành của xe.
+        if (r.ROWTypeCode == "SB" && r.WarrantyExpiresDate is { } end && (r.StartDate ?? r.CheckInDate ?? DateTime.Today).Date > end.Date)
+            return Fail(400, "ErrCarSv.SerROWarrantyReportDealerSentNPPDL_WarrantyExpired", $"Xe hết hạn bảo hành ngày {end:dd/MM/yyyy}, trước ngày xảy ra lỗi. Dùng loại Bảo hành thiện chí nếu hãng đã đồng ý.");
+        if (!await db.SerROAttachments.AnyAsync(a => a.ROId == r.ROId))
+            return Fail(400, "ErrCarSv.SerROWarrantyReportDealerSentNPPDL_PhotoEmpty", "Chưa có ảnh chứng minh. Đính kèm ít nhất một ảnh hư hỏng trước khi gửi.");
+        return null;
+    }
+
     public async Task<SerApiResult<object>> ApprCheckAsync(SerROWarrantyReportRqDto? rq, string actor)
     {
+        // Chỉ kiểm tra: chạy đúng luật như khi gửi rồi hoàn tác, không ghi gì vào hồ sơ.
+        await using var tx = await db.Database.BeginTransactionAsync();
         var updRes = await UpdateInternalAsync(rq, "SerROWarrantyReportDealerApprCheckDL", actor);
-        if (!updRes.Ok) return updRes;
-
-        var rowId = rq!.Ser_ROWarrantyReport!.ROWID!.Value;
-        var checkErr = await RunApproveCheckAsync(rowId);
+        var rowId = rq?.Ser_ROWarrantyReport?.ROWID ?? 0;
+        var checkErr = updRes.Ok ? await RunApproveCheckAsync(rowId) ?? await RunEvidenceCheckAsync(rowId) : updRes;
+        await tx.RollbackAsync();
+        db.ChangeTracker.Clear();
         if (checkErr != null) return checkErr;
 
         return Ok(new { rowID = rowId, valid = true }, "Kiểm tra báo cáo bảo hành hợp lệ.");
     }
 
-    public async Task<SerApiResult<object>> DeleteAsync(int rowId)
+    public async Task<SerApiResult<object>> DeleteAsync(int rowId, string actor)
     {
         if (rowId <= 0)
             return Fail(400, "ErrCarSv.SerROWarrantyReportDealerDeleteDL_ROWIDInvalid", "ROWID không hợp lệ.");
@@ -1041,6 +1070,20 @@ public class SerROWarrantyReportDealerService(AppDbContext db) : ISerROWarrantyR
 
         if (report.WarrantyStatus == SerWarrantyStatusCode.Accepted)
             return Fail(400, "ErrCarSv.Ser_WarrantyReport_NotDelete_Accept", "Báo cáo bảo hành đã được chấp thuận, không thể xóa.");
+
+        if (report.WarrantyStatus == SerWarrantyStatusCode.Cancelled)
+            return Fail(400, "ErrCarSv.Ser_WarrantyReport_AlreadyCancelled", "Báo cáo bảo hành đã hủy.");
+
+        // Hồ sơ đã từng gửi Hãng thì chỉ hủy, giữ nguyên nội dung và nhật ký. Bản nháp chưa gửi mới xóa được.
+        if (report.WarrantyStatus != SerWarrantyStatusCode.Pending || await db.SerROWarrantyReportTransactions.AnyAsync(t => t.ROWId == rowId))
+        {
+            report.WarrantyStatus = SerWarrantyStatusCode.Cancelled;
+            report.LogLUDateTime = DateTime.Now;
+            report.LogLUBy = actor;
+            AddLog(report, SerWarrantyStatusCode.Cancelled, "Đại lý hủy hồ sơ", actor, actor);
+            await db.SaveChangesAsync();
+            return Ok(new { rowID = rowId, warrantyStatus = report.WarrantyStatus }, "Đã hủy báo cáo bảo hành. Lập lại trên cùng lệnh thì hồ sơ này được mở lại.");
+        }
 
         db.SerROWarrantyReports.Remove(report);
         await db.SaveChangesAsync();
@@ -1098,14 +1141,7 @@ public class SerROWarrantyReportDealerService(AppDbContext db) : ISerROWarrantyR
         report.WarrantyStatus = SerWarrantyStatusCode.Confirmed;
         foreach (var s in report.ServiceItems) s.WarrantyStatus = SerWarrantyStatusCode.Confirmed;
         foreach (var p in report.PartItems) p.WarrantyStatus = SerWarrantyStatusCode.Confirmed;
-        if (!string.IsNullOrWhiteSpace(note))
-        {
-            db.SerROWarrantyReportTransactions.Add(new SerROWarrantyReportTransaction
-            {
-                ROWId = report.Id, ROWNo = report.ROWNo, Creator = creator ?? actor,
-                CreatedDate = now, CurrentStatus = SerWarrantyStatusCode.Confirmed, Note = note.Trim(), CreatedBy = actor
-            });
-        }
+        AddLog(report, SerWarrantyStatusCode.Confirmed, note, creator, actor);
         report.LogLUDateTime = now;
         report.LogLUBy = actor;
         await db.SaveChangesAsync();
@@ -1164,6 +1200,8 @@ public class SerROWarrantyReportDealerService(AppDbContext db) : ISerROWarrantyR
 
         if (targetStatus == SerWarrantyStatusCode.Accepted)
         {
+            report.HTCROWNo ??= $"HTC-{report.ROWNo}";
+            await SerROWarrantyReportNPPService.MarkBulletinsFinishedIfAnyAsync(db, report);
             foreach (var s in report.ServiceItems)
             {
                 s.WarrantyStatus = SerWarrantyStatusCode.Accepted;
@@ -1194,33 +1232,22 @@ public class SerROWarrantyReportDealerService(AppDbContext db) : ISerROWarrantyR
                 p.ApprovedBy = actor;
             }
 
-            // Side-effect BizCarSv.WarrantyReport.cs:14479-14525:
-            // Khi HTV hoàn trả (REVERT) BCBH -> lùi RO từ FNS (Đã giao xe) về CEND (Kiểm tra cuối cùng) để đại lý sửa
-            var ro = await db.ROs.FirstOrDefaultAsync(r => r.Id == report.ROId);
-            if (ro != null && ro.Status == ROStatus.Finished)
-            {
-                ro.Status = ROStatus.CheckEnd;
-                ro.ModifyDate = now;
-                ro.ModifyBy = actor;
-            }
+            await ReopenRoAsync(db, report.ROId, report.ROWNo, actor);
         }
 
-        if (!string.IsNullOrWhiteSpace(h.Note))
-        {
-            db.SerROWarrantyReportTransactions.Add(new SerROWarrantyReportTransaction
-            {
-                ROWId = report.Id,
-                ROWNo = report.ROWNo,
-                Creator = h.Creator?.Trim() ?? actor,
-                CreatedDate = now,
-                CurrentStatus = targetStatus,
-                Note = h.Note.Trim(),
-                CreatedBy = actor
-            });
-        }
+        AddLog(report, targetStatus, h.Note, h.Creator, actor);
 
         await db.SaveChangesAsync();
         return Ok(ProjectReport(report, true), $"Đã cập nhật BCBH sang trạng thái {targetStatus}.");
+    }
+
+    // Side-effect BizCarSv.WarrantyReport.cs:14479-14525:
+    // Khi HTV hoàn trả (REVERT) BCBH -> lùi RO từ FNS (Đã giao xe) về CEND (Kiểm tra cuối cùng) để đại lý sửa
+    internal static async Task ReopenRoAsync(AppDbContext db, int roId, string rowNo, string actor)
+    {
+        var ro = await db.ROs.FirstOrDefaultAsync(r => r.Id == roId);
+        if (ro is not { Status: ROStatus.Finished }) return;
+        RoStatusFlow.Move(db, ro, ROStatus.CheckEnd, actor, $"Hãng hoàn trả báo cáo bảo hành {rowNo}", reopen: true);
     }
 
     public async Task<SerApiResult<object>> NppApprAutoAsync(SerROWarrantyReportRqDto? rq, string actor)
@@ -1256,14 +1283,7 @@ public class SerROWarrantyReportDealerService(AppDbContext db) : ISerROWarrantyR
         report.WarrantyStatus = SerWarrantyStatusCode.Rejected;
         foreach (var s in report.ServiceItems) s.WarrantyStatus = SerWarrantyStatusCode.Rejected;
         foreach (var p in report.PartItems) p.WarrantyStatus = SerWarrantyStatusCode.Rejected;
-        if (!string.IsNullOrWhiteSpace(note))
-        {
-            db.SerROWarrantyReportTransactions.Add(new SerROWarrantyReportTransaction
-            {
-                ROWId = report.Id, ROWNo = report.ROWNo, Creator = creator ?? actor,
-                CreatedDate = now, CurrentStatus = SerWarrantyStatusCode.Rejected, Note = note.Trim(), CreatedBy = actor
-            });
-        }
+        AddLog(report, SerWarrantyStatusCode.Rejected, note, creator, actor);
         report.LogLUDateTime = now;
         report.LogLUBy = actor;
         await db.SaveChangesAsync();
@@ -1282,64 +1302,44 @@ public class SerROWarrantyReportDealerService(AppDbContext db) : ISerROWarrantyR
             return Fail(400, "ErrCarSv.Ser_ROWarrantyReport_SendHMC_InvalidStatus", "Chỉ được gửi HMC khi BCBH đã được chấp thuận (ACCE).");
         if (report.HMCApiStatus == "1")
             return Fail(400, "ErrCarSv.Ser_ROWarrantyReport_SendHMC_AlreadySent", "BCBH đã được gửi HMC thành công trước đó.");
+        if (HmcGateway.IsBusy(report.HMCApiStatus, report.LogLUDateTime))
+            return Fail(409, "ErrCarSv.Ser_ROWarrantyReport_SendHMC_InProgress", "BCBH đang được gửi sang HMC, vui lòng đợi rồi tải lại.");
 
+        (HmcOutcome outcome, string? clm, string message) res = (HmcOutcome.NotConfigured, null, "Chưa cấu hình HMC_API_URL nên BCBH được ghi trạng thái PENDING_HMC, chưa gửi sang HMC.");
+        if (HmcGateway.TryUrl(out var url))
+        {
+            // Ghi cờ SENDING trước khi gọi: hai người bấm cùng lúc thì người sau lỗi tranh chấp, không tạo hai hồ sơ ở Hãng.
+            report.HMCApiStatus = HmcGateway.Sending;
+            report.LogLUDateTime = DateTime.Now;
+            await db.SaveChangesAsync();
+            res = await HmcGateway.SendAsync(url, report.ROWNo, ProjectReport(report, true));
+        }
         var now = DateTime.Now;
-        var hmcUrl = Environment.GetEnvironmentVariable("HMC_API_URL");
-        if (string.IsNullOrWhiteSpace(hmcUrl) || !Uri.TryCreate(hmcUrl.Trim(), UriKind.Absolute, out var hmcUri))
+        report.HMCApiStatus = res.outcome switch { HmcOutcome.NotConfigured => "PENDING_HMC", HmcOutcome.Sent => "1", _ => "2" };
+        if (res.outcome == HmcOutcome.Sent)
         {
-            // Chưa cấu hình HMC: KHÔNG giả lập thành công, chỉ đánh dấu chờ gửi.
-            report.HMCApiStatus = "PENDING_HMC";
-            report.LogLUDateTime = now;
-            report.LogLUBy = actor;
-            await db.SaveChangesAsync();
-            return Ok(ProjectReport(report, true), "Chưa cấu hình HMC_API_URL nên BCBH được ghi trạng thái PENDING_HMC, chưa gửi sang HMC.");
-        }
-
-        try
-        {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-            var payload = System.Text.Json.JsonSerializer.Serialize(ProjectReport(report, true));
-            using var content = new StringContent(payload, Encoding.UTF8, "application/json");
-            using var resp = await http.PostAsync(hmcUri, content);
-            var body = await resp.Content.ReadAsStringAsync();
-            if (!resp.IsSuccessStatusCode)
-            {
-                report.HMCApiStatus = "2";
-                report.LogLUDateTime = now;
-                report.LogLUBy = actor;
-                await db.SaveChangesAsync();
-                return Fail((int)resp.StatusCode, "ErrCarSv.Ser_ROWarrantyReport_SendHMC_Failed",
-                    $"HMC trả lỗi HTTP {(int)resp.StatusCode}. BCBH được ghi nhận trạng thái gửi không thành công.");
-            }
-
-            string? clm = null;
-            try
-            {
-                using var doc = System.Text.Json.JsonDocument.Parse(body);
-                foreach (var prop in doc.RootElement.EnumerateObject())
-                    if (string.Equals(prop.Name, "clmRcptNo", StringComparison.OrdinalIgnoreCase) && prop.Value.ValueKind == System.Text.Json.JsonValueKind.String)
-                        clm = prop.Value.GetString();
-            }
-            catch (Exception ex) { Serilog.Log.Debug(ex, "SerROWarrantyReportDealerService: phản hồi HMC không phải JSON chuẩn."); }
-
-            report.HMCApiStatus = "1";
             report.SyncHMCDateTime = now;
-            if (!string.IsNullOrWhiteSpace(clm)) report.ClmRcptNo = clm;
+            if (!string.IsNullOrWhiteSpace(res.clm)) report.ClmRcptNo = res.clm;
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
-        {
-            report.HMCApiStatus = "2";
-            report.LogLUDateTime = now;
-            report.LogLUBy = actor;
-            await db.SaveChangesAsync();
-            return Fail(502, "ErrCarSv.Ser_ROWarrantyReport_SendHMC_Unreachable", "Không kết nối được tới HMC. Vui lòng thử lại sau.");
-        }
-
+        AddLog(report, report.WarrantyStatus, $"Gửi HMC: {res.message}", null, actor);
         report.LogLUDateTime = now;
         report.LogLUBy = actor;
         await db.SaveChangesAsync();
-        return Ok(ProjectReport(report, true), "Đã gửi BCBH sang HMC thành công.");
+        return res.outcome switch
+        {
+            HmcOutcome.Rejected => Fail(502, "ErrCarSv.Ser_ROWarrantyReport_SendHMC_Failed", res.message),
+            HmcOutcome.Unreachable => Fail(502, "ErrCarSv.Ser_ROWarrantyReport_SendHMC_Unreachable", res.message),
+            _ => Ok(ProjectReport(report, true), res.message)
+        };
     }
+
+    /// <summary>Mọi bước đổi trạng thái đều để lại một dòng nhật ký, kể cả khi người dùng không nhập ghi chú.</summary>
+    private void AddLog(SerROWarrantyReport r, string status, string? note, string? creator, string actor) =>
+        db.SerROWarrantyReportTransactions.Add(new SerROWarrantyReportTransaction
+        {
+            ROWId = r.Id, ROWNo = r.ROWNo, Creator = string.IsNullOrWhiteSpace(creator) ? actor : creator.Trim(),
+            CreatedDate = DateTime.Now, CurrentStatus = status, Note = note?.Trim() ?? "", CreatedBy = actor
+        });
 
     private static bool IsSelfApproval(SerROWarrantyReport report, string actor)
         => !string.IsNullOrWhiteSpace(actor) &&
@@ -1381,14 +1381,7 @@ public class SerROWarrantyReportDealerService(AppDbContext db) : ISerROWarrantyR
         report.WarrantyStatus = st;
         foreach (var s in report.ServiceItems) s.WarrantyStatus = st;
         foreach (var p in report.PartItems) p.WarrantyStatus = st;
-        if (!string.IsNullOrWhiteSpace(note))
-        {
-            db.SerROWarrantyReportTransactions.Add(new SerROWarrantyReportTransaction
-            {
-                ROWId = report.Id, ROWNo = report.ROWNo, Creator = creator ?? actor,
-                CreatedDate = now, CurrentStatus = st, Note = note.Trim(), CreatedBy = actor
-            });
-        }
+        AddLog(report, st, note, creator, actor);
         report.LogLUDateTime = now;
         report.LogLUBy = actor;
         await db.SaveChangesAsync();

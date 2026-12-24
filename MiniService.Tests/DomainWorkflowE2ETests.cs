@@ -299,8 +299,10 @@ public class DomainWorkflowE2ETests
         Assert.True(settleJson.GetProperty("ok").GetBoolean());
         Assert.True(settleJson.GetProperty("total").GetDecimal() > 0);
 
+        Assert.Contains("TCT-E2E-001", settleJson.GetProperty("msg").GetString());   // quyết toán đã phát hành hóa đơn
+
         var einvRes = await client.PostAsync($"/api/v1/ros/{roId}/einvoice", null);
-        Assert.Equal(HttpStatusCode.OK, einvRes.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, einvRes.StatusCode);                  // bấm thêm không phát hành lần hai
 
         var finishRes = await client.PostAsJsonAsync($"/api/v1/ros/{roId}/transition", new { to = 9 });
         Assert.Equal(HttpStatusCode.OK, finishRes.StatusCode);

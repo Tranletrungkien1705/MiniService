@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using MiniService.Data;
 using MiniService.Services;
 
 namespace MiniService.Endpoints;
@@ -21,10 +23,12 @@ public static class ExportEndpoints
             return Results.File(bytes, XlsxMime, fileName);
         });
 
-        group.MapPost("/table.pdf", (TableExportRequest req, IServiceExportService exportSvc) =>
+        group.MapPost("/table.pdf", async (HttpContext http, AppDbContext db, TableExportRequest req, IServiceExportService exportSvc) =>
         {
             if (req.Columns == null || req.Columns.Count == 0)
                 return Results.BadRequest(new { ok = false, error = "Cần danh sách cột (columns)." });
+            if (ResolveDealer(http, null) is { } dealer)
+                req.Brand = await db.MstDealers.Where(d => d.DealerCode == dealer).Select(d => d.DealerName).FirstOrDefaultAsync() ?? dealer;
 
             var bytes = exportSvc.ExportTablePdf(req);
             var fileName = SanitizeFileName(req.SheetName ?? req.Title ?? "export") + ".pdf";
@@ -37,11 +41,14 @@ public static class ExportEndpoints
             string? plateNo,
             string? roNo,
             string? cusName,
+            string? status,
+            DateTime? checkInDateFrom,
+            DateTime? checkInDateTo,
             IServiceExportService exportSvc,
             CancellationToken ct) =>
         {
             var effectiveDealer = ResolveDealer(http, dealerCode);
-            var bytes = await exportSvc.ExportRoWorkbookAsync(effectiveDealer, plateNo, roNo, cusName, ct);
+            var bytes = await exportSvc.ExportRoWorkbookAsync(effectiveDealer, plateNo, roNo, cusName, ct, status, checkInDateFrom, checkInDateTo);
             var fileName = $"LenhSuaChua_RO_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
             return Results.File(bytes, XlsxMime, fileName);
         });
@@ -69,6 +76,14 @@ public static class ExportEndpoints
 
             var fileName = $"Phieu_RO_{id}.pdf";
             return Results.File(bytes, PdfMime, fileName);
+        });
+
+        group.MapGet("/ro/forms", () => Results.Ok(new { ok = true, data = RoForms.List.Select(f => new { key = f.Key, title = f.Title }) }));
+
+        group.MapGet("/ro/{id:int}/form/{form}", async (int id, string form, string? format, string? accountNo, IServiceExportService exportSvc, CancellationToken ct) =>
+        {
+            var f = await exportSvc.ExportRoFormAsync(id, form, format ?? "pdf", accountNo, ct);
+            return f.Bytes is null ? Results.Json(new { ok = false, error = f.Error }, statusCode: f.Status) : Results.File(f.Bytes, f.ContentType, f.FileName);
         });
 
         group.MapGet("/warranty.xlsx", async (

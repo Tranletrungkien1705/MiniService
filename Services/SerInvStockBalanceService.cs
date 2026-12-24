@@ -33,6 +33,7 @@ public class SerInvStockBalanceRow
     public string LocationName { get; set; } = "";
     public decimal VAT { get; set; }
     public decimal Price { get; set; }
+    public decimal Cost { get; set; }
     public decimal QtyPay { get; set; }
     public decimal OpeningQuantity { get; set; }
     public decimal StockInQuantity { get; set; }
@@ -41,6 +42,7 @@ public class SerInvStockBalanceRow
     public decimal InStockQuantity { get; set; }
     public decimal AvailableQuantity { get; set; }
     public decimal StockOutQuantity { get; set; }
+    public decimal MinQuantity { get; set; }
 }
 
 public class SerInvStockBalanceRecalcReq
@@ -106,7 +108,12 @@ public class SerInvStockBalanceService(AppDbContext db) : ISerInvStockBalanceSer
                 || (p.Location != null && EF.Functions.Like(p.Location, pat, "\\")));
         }
 
-        var parts = await q.OrderBy(p => p.Code).ThenBy(p => p.Id).AsNoTracking().ToListAsync();
+        var parts = await q.OrderBy(p => p.Code).ThenBy(p => p.Id).Select(p => new Part
+        {
+            Id = p.Id, Code = p.Code, Name = p.Name, Unit = p.Unit, DealerCode = p.DealerCode, LocationId = p.LocationId, BalanceLocationId = p.BalanceLocationId,
+            LocationCode = p.LocationCode, BalanceLocationCode = p.BalanceLocationCode, Location = p.Location, VAT = p.VAT, Price = p.Price, Cost = p.Cost,
+            Quantity = p.Quantity, InStockQuantity = p.InStockQuantity, OnHand = p.OnHand, InShipmentQuantity = p.InShipmentQuantity, MinQuantity = p.MinQuantity
+        }).ToListAsync();
         if (parts.Count == 0) return [];
 
         var locations = await db.SerMstLocations.AsNoTracking().ToListAsync();
@@ -116,42 +123,30 @@ public class SerInvStockBalanceService(AppDbContext db) : ISerInvStockBalanceSer
             .GroupBy(l => $"{l.DealerCode}|{l.LocationCode}", StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-        var partIds = parts.Select(p => p.Id).ToList();
-        var openOrderRows = await db.SerInvStockOutOrderDetails.AsNoTracking()
-            .Where(d => partIds.Contains(d.PartID) && d.StockOutOrder.Status != "3" && d.StockOutOrder.Status != "7")
-            .Select(d => new { d.PartID, d.OrderQuantity, d.SOQuantity })
-            .ToListAsync();
-        var openOrderQty = openOrderRows
-            .GroupBy(d => d.PartID)
-            .ToDictionary(g => g.Key, g => g.Sum(x => x.OrderQuantity - x.SOQuantity));
-
-        var openRoRows = await db.Lines.AsNoTracking()
-            .Where(l => l.PartId.HasValue && partIds.Contains(l.PartId.Value)
+        // Chỉ lọc theo mã khi hỏi đúng một phụ tùng; truyền cả danh sách mã vào SQL thì chậm và phình theo số mã.
+        var one = exactPartId is > 0 ? exactPartId : null;
+        var openOrderQty = await db.SerInvStockOutOrderDetails.AsNoTracking()
+            .Where(d => (one == null || d.PartID == one) && d.StockOutOrder.Status != "3" && d.StockOutOrder.Status != "7")
+            .Select(d => new PartQty { PartId = d.PartID, Qty = d.OrderQuantity - d.SOQuantity })
+            .SumByPartAsync(db);
+        var openRoPayQty = await db.Lines.AsNoTracking()
+            .Where(l => l.PartId.HasValue && (one == null || l.PartId == one)
                      && l.Type == LineType.Part
                      && (l.RO.Status == ROStatus.InGarage || l.RO.Status == ROStatus.Repaired || l.RO.Status == ROStatus.CheckEnd))
-            .Select(l => new { PartId = l.PartId!.Value, l.Quantity })
-            .ToListAsync();
-        var openRoPayQty = openRoRows
-            .GroupBy(l => l.PartId)
-            .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
-
-        var stockInTotals = (await db.SerInvStockInDetails.AsNoTracking()
-            .Where(d => partIds.Contains(d.PartID))
+            .Select(l => new PartQty { PartId = l.PartId!.Value, Qty = l.Quantity })
+            .SumByPartAsync(db);
+        var stockInTotals = await db.SerInvStockInDetails.AsNoTracking()
+            .Where(d => one == null || d.PartID == one)
             .Join(db.SerInvStockIns.AsNoTracking().Where(s => s.Status == "2" || s.Status == "3"),
                 d => d.StockInID, s => s.Id,
-                (d, s) => new { d.PartID, d.Quantity })
-            .ToListAsync())
-            .GroupBy(x => x.PartID)
-            .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
-
-        var stockOutTotals = (await db.SerInvStockOutDetails.AsNoTracking()
-            .Where(d => partIds.Contains(d.PartId))
+                (d, s) => new PartQty { PartId = d.PartID, Qty = d.Quantity })
+            .SumByPartAsync(db);
+        var stockOutTotals = await db.SerInvStockOutDetails.AsNoTracking()
+            .Where(d => one == null || d.PartId == one)
             .Join(db.SerInvStockOuts.AsNoTracking().Where(s => s.Status == "2" || s.Status == "3"),
                 d => d.StockOutId, s => s.Id,
-                (d, s) => new { d.PartId, d.Quantity })
-            .ToListAsync())
-            .GroupBy(x => x.PartId)
-            .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+                (d, s) => new PartQty { PartId = d.PartId, Qty = d.Quantity })
+            .SumByPartAsync(db);
 
         var result = new List<SerInvStockBalanceRow>(parts.Count);
         foreach (var p in parts)
@@ -168,9 +163,9 @@ public class SerInvStockBalanceService(AppDbContext db) : ISerInvStockBalanceSer
             if (exactLocationId is > 0 && resolvedLocId != exactLocationId.Value)
                 continue;
 
-            var inStock = p.InStockQuantity > 0 || p.OnHand == 0 ? p.InStockQuantity : p.OnHand;
+            var inStock = PartStock.Qty(p);
             var reserved = openOrderQty.TryGetValue(p.Id, out var ordQ) && ordQ > 0 ? ordQ : 0m;
-            var stockOutQty = p.InShipmentQuantity > 0 ? p.InShipmentQuantity : reserved;
+            var stockOutQty = Math.Min(Math.Max(reserved, p.InShipmentQuantity), inStock);   // không giữ quá số đang có
             var avail = Math.Max(0m, inStock - stockOutQty);
             var qtyPay = openRoPayQty.TryGetValue(p.Id, out var qPay) ? qPay : 0m;
             var periodIn = stockInTotals.TryGetValue(p.Id, out var siQ) ? siQ : 0m;
@@ -190,6 +185,7 @@ public class SerInvStockBalanceService(AppDbContext db) : ISerInvStockBalanceSer
                 LocationName = loc?.LocationName ?? p.Location ?? p.LocationCode ?? "Kho chính",
                 VAT = p.VAT,
                 Price = p.Price,
+                Cost = p.Cost,
                 QtyPay = qtyPay,
                 OpeningQuantity = opening,
                 StockInQuantity = periodIn,
@@ -197,7 +193,8 @@ public class SerInvStockBalanceService(AppDbContext db) : ISerInvStockBalanceSer
                 ClosingQuantity = closing,
                 InStockQuantity = inStock,
                 AvailableQuantity = avail,
-                StockOutQuantity = stockOutQty
+                StockOutQuantity = stockOutQty,
+                MinQuantity = p.MinQuantity
             });
         }
         return result;
@@ -210,7 +207,7 @@ public class SerInvStockBalanceService(AppDbContext db) : ISerInvStockBalanceSer
     {
         var pid = TryParseIntId(partId);
         if (!pid.HasValue)
-            return new(false, 400, "ErrCarSv.SerInvStockBalance_GetByPartID_InvalidPartID", "PartID không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.SerInvStockBalance_GetByPartID_InvalidPartID", "Phụ tùng không hợp lệ.", null);
 
         var rows = await QueryRowsAsync(dealerCode, pid, null, TryParseIntId(locationId), null, null);
         return new(true, 200, "0", "OK", new { lst_Ser_Inv_StockBalance = rows });
@@ -226,6 +223,7 @@ public class SerInvStockBalanceService(AppDbContext db) : ISerInvStockBalanceSer
     public async Task<SerApiResult<object>> SearchDLAsync(string? dealerCode, string? partCode, string? locationCode, string? keyword, int pageIndex, int pageSize)
     {
         if (pageSize <= 0) pageSize = 15;
+        if (pageSize > 500) pageSize = 500;
         if (pageIndex < 0) pageIndex = 0;
 
         var rows = await QueryRowsAsync(dealerCode, null, partCode, null, locationCode, keyword);
@@ -243,7 +241,7 @@ public class SerInvStockBalanceService(AppDbContext db) : ISerInvStockBalanceSer
             totalInStock = Math.Round(rows.Sum(r => r.InStockQuantity), 2),
             totalAvailable = Math.Round(rows.Sum(r => r.AvailableQuantity), 2),
             totalStockOut = Math.Round(rows.Sum(r => r.StockOutQuantity), 2),
-            totalValue = Math.Round(rows.Sum(r => r.AvailableQuantity * r.Price), 0)
+            totalValue = Math.Round(rows.Sum(r => r.InStockQuantity * r.Cost), 0)
         };
 
         return new(true, 200, "0", "OK", new
@@ -257,7 +255,9 @@ public class SerInvStockBalanceService(AppDbContext db) : ISerInvStockBalanceSer
         });
     }
 
-    public async Task<SerApiResult<object>> RecalculateAsync(string? dealerCode, string? periodCode, string actor)
+    public Task<SerApiResult<object>> RecalculateAsync(string? dealerCode, string? periodCode, string actor) => StockTx.RunAsync(db, () => RecalculateCoreAsync(dealerCode, periodCode, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> RecalculateCoreAsync(string? dealerCode, string? periodCode, string actor)
     {
         var dc = SerDebitPaymentCore.NormalizeDealer(dealerCode);
         var period = string.IsNullOrWhiteSpace(periodCode) ? DateTime.Today.ToString("yyyy-MM") : periodCode.Trim();
@@ -276,19 +276,27 @@ public class SerInvStockBalanceService(AppDbContext db) : ISerInvStockBalanceSer
             .ToDictionary(g => g.Key, g => Math.Max(0m, g.Sum(x => x.OrderQuantity - x.SOQuantity)));
 
         var updatedCount = 0;
+        var mismatch = new List<object>();
         var now = DateTime.Now;
         foreach (var p in parts)
         {
-            var physical = p.InStockQuantity > 0 || p.OnHand == 0 ? p.InStockQuantity : p.OnHand;
+            var physical = PartStock.Qty(p);
             if (physical < 0) physical = 0m;
             var reserved = openOrderQty.TryGetValue(p.Id, out var rQ) ? rQ : 0m;
             var avail = Math.Max(0m, physical - reserved);
-            var onHandInt = (int)Math.Round(physical, MidpointRounding.AwayFromZero);
+            var onHandInt = (int)Math.Floor(physical);
 
-            if (p.InStockQuantity != physical || p.InShipmentQuantity != reserved || p.CouldUseQuantity != avail || p.OnHand != onHandInt)
+            // Hai cột tồn lệch nhau từ 1 trở lên thì không biết số nào đúng: báo để kiểm kê, không tự ghi đè.
+            if ((p.InStockQuantity != 0m || p.OnHand != 0) && (Math.Abs(p.OnHand - physical) >= 1m || (p.InStockQuantity != 0m && Math.Abs(p.InStockQuantity - physical) >= 1m)))
+            {
+                mismatch.Add(new { partID = p.Id, partCode = p.Code, vieName = p.Name, quantity = physical, inStockQuantity = p.InStockQuantity, onHand = p.OnHand });
+                continue;
+            }
+
+            if (p.InStockQuantity != physical || p.InShipmentQuantity != 0m || p.CouldUseQuantity != avail || p.OnHand != onHandInt)
             {
                 p.InStockQuantity = physical;
-                p.InShipmentQuantity = reserved;
+                p.InShipmentQuantity = 0m;   // số giữ tính từ lệnh còn mở, không lưu lại để khỏi bị cũ
                 p.CouldUseQuantity = avail;
                 p.InventoryQuantity = physical;
                 p.Quantity = physical;
@@ -303,25 +311,29 @@ public class SerInvStockBalanceService(AppDbContext db) : ISerInvStockBalanceSer
             await db.SaveChangesAsync();
 
         var rows = await QueryRowsAsync(dc, null, null, null, null, null);
-        return new(true, 200, "0", $"Đã tính lại cân đối tồn kho kỳ {period} cho {rows.Count} phụ tùng ({updatedCount} mã đồng bộ lại).", new
+        return new(true, 200, "0", $"Đã tính lại cân đối tồn kho kỳ {period} cho {rows.Count} phụ tùng ({updatedCount} mã đồng bộ lại)."
+            + (mismatch.Count == 0 ? "" : $" {mismatch.Count} mã lệch số tồn, cần kiểm kê."), new
         {
             periodCode = period,
             dealerCode = dc ?? "ALL",
             recalculatedParts = rows.Count,
             updatedParts = updatedCount,
+            mismatchParts = mismatch,
             totalOpening = Math.Round(rows.Sum(r => r.OpeningQuantity), 2),
             totalStockIn = Math.Round(rows.Sum(r => r.StockInQuantity), 2),
             totalStockOut = Math.Round(rows.Sum(r => r.StockOutPeriodQuantity), 2),
             totalClosing = Math.Round(rows.Sum(r => r.ClosingQuantity), 2),
             totalAvailable = Math.Round(rows.Sum(r => r.AvailableQuantity), 2),
-            totalValue = Math.Round(rows.Sum(r => r.AvailableQuantity * r.Price), 0),
+            totalValue = Math.Round(rows.Sum(r => r.InStockQuantity * r.Cost), 0),
             recalculatedAtUtc = DateTime.UtcNow,
             actor,
             items = rows.Take(50).ToList()
         });
     }
 
-    public async Task<SerApiResult<object>> UpsertAsync(SerInvStockBalanceUpsertDto? rq, string? scopedDealer, string actor, bool isCreate)
+    public Task<SerApiResult<object>> UpsertAsync(SerInvStockBalanceUpsertDto? rq, string? scopedDealer, string actor, bool isCreate) => StockTx.RunAsync(db, () => UpsertCoreAsync(rq, scopedDealer, actor, isCreate), r => r.Ok);
+
+    private async Task<SerApiResult<object>> UpsertCoreAsync(SerInvStockBalanceUpsertDto? rq, string? scopedDealer, string actor, bool isCreate)
     {
         if (rq == null)
             return new(false, 400, "ErrCarSv.SerInvStockBalance_InvalidInput", "Dữ liệu đầu vào không hợp lệ.", null);
@@ -329,7 +341,7 @@ public class SerInvStockBalanceService(AppDbContext db) : ISerInvStockBalanceSer
         var dc = SerDebitPaymentCore.NormalizeDealer(scopedDealer ?? rq.DealerCode);
         if (string.IsNullOrWhiteSpace(dc)) dc = "VNN054";
 
-        await using var tx = await db.Database.BeginTransactionAsync();
+        await using var tx = await StockTx.BeginAsync(db);
         try
         {
             Part? entity = null;
@@ -382,10 +394,11 @@ public class SerInvStockBalanceService(AppDbContext db) : ISerInvStockBalanceSer
             {
                 if (rq.InStockQuantity.Value < 0)
                     return new(false, 400, "ErrCarSv.SerInvStockBalance_NegativeStock", "Tồn kho vật lý không được âm.", null);
-                entity.InStockQuantity = rq.InStockQuantity.Value;
-                entity.InventoryQuantity = rq.InStockQuantity.Value;
-                entity.Quantity = rq.InStockQuantity.Value;
-                entity.OnHand = (int)Math.Round(rq.InStockQuantity.Value, MidpointRounding.AwayFromZero);
+                if (rq.InStockQuantity.Value > PartStock.MaxQty)
+                    return new(false, 400, "ErrCarSv.SerInvStockBalance_StockOver", $"Tồn kho tối đa là {PartStock.MaxQty:N0}.", null);
+                if (entity.Id == 0) await db.SaveChangesAsync();
+                if (rq.InStockQuantity.Value != PartStock.Qty(entity))
+                    PartStock.SetTo(db, entity, rq.InStockQuantity.Value, null, actor, "Sửa tồn trên màn cân đối kho");
             }
             if (rq.StockOutQuantity.HasValue)
             {
@@ -393,11 +406,12 @@ public class SerInvStockBalanceService(AppDbContext db) : ISerInvStockBalanceSer
                     return new(false, 400, "ErrCarSv.SerInvStockBalance_NegativeStockOut", "Số lượng đang xuất/giữ không được âm.", null);
                 entity.InShipmentQuantity = rq.StockOutQuantity.Value;
             }
-            entity.CouldUseQuantity = Math.Max(0m, entity.InStockQuantity - entity.InShipmentQuantity);
+            entity.CouldUseQuantity = Math.Max(0m, PartStock.Qty(entity) - entity.InShipmentQuantity);
 
             if (rq.LocationID is > 0)
             {
                 var loc = await db.SerMstLocations.AsNoTracking().FirstOrDefaultAsync(l => l.Id == rq.LocationID.Value);
+                if (loc == null) return new(false, 400, "ErrCarSv.SerInvStockBalance_LocationNotFound", "Vị trí kho không tồn tại.", null);
                 entity.LocationId = rq.LocationID.Value.ToString(CultureInfo.InvariantCulture);
                 entity.BalanceLocationId = entity.LocationId;
                 if (loc != null)
@@ -441,13 +455,15 @@ public class SerInvStockBalanceService(AppDbContext db) : ISerInvStockBalanceSer
         }
     }
 
-    public async Task<SerApiResult<object>> DeleteAsync(int partId, string? scopedDealer, string actor)
+    public Task<SerApiResult<object>> DeleteAsync(int partId, string? scopedDealer, string actor) => StockTx.RunAsync(db, () => DeleteCoreAsync(partId, scopedDealer, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> DeleteCoreAsync(int partId, string? scopedDealer, string actor)
     {
         if (partId <= 0)
-            return new(false, 400, "ErrCarSv.SerInvStockBalance_InvalidPartID", "PartID không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.SerInvStockBalance_InvalidPartID", "Phụ tùng không hợp lệ.", null);
 
         var dc = SerDebitPaymentCore.NormalizeDealer(scopedDealer);
-        await using var tx = await db.Database.BeginTransactionAsync();
+        await using var tx = await StockTx.BeginAsync(db);
         try
         {
             var entity = await db.Parts.FirstOrDefaultAsync(p => p.Id == partId);
@@ -458,24 +474,18 @@ public class SerInvStockBalanceService(AppDbContext db) : ISerInvStockBalanceSer
                 && !string.Equals(entity.DealerCode, dc, StringComparison.OrdinalIgnoreCase))
                 return new(false, 403, "ErrCarSv.Sys_Access_CheckDeny", $"Không có quyền trên phụ tùng đại lý {entity.DealerCode}.", null);
 
+            if (PartStock.Qty(entity) > 0)
+                return new(false, 409, "ErrCarSv.SerInvStockBalance_HasStock", $"Phụ tùng {entity.Code} còn tồn {PartStock.Qty(entity):0.##} {entity.Unit}, không xóa được. Hãy lập phiếu xuất hoặc kiểm kê.", null);
+
             var hasRefs = await db.Lines.AnyAsync(l => l.PartId == partId)
                        || await db.StockOuts.AnyAsync(s => s.PartId == partId)
-                       || await db.SerInvStockOutDetails.AnyAsync(d => d.PartId == partId);
-
+                       || await db.SerInvStockOutDetails.AnyAsync(d => d.PartId == partId)
+                       || await db.SerInvStockInDetails.AnyAsync(d => d.PartID == partId)
+                       || await db.SerInvStockOutOrderDetails.AnyAsync(d => d.PartID == partId)
+                       || await db.SerInvQuotePartItems.AnyAsync(d => d.PartId == partId)
+                       || await db.SerOrderPartDtls.AnyAsync(d => d.PartId == partId);
             if (hasRefs)
-            {
-                entity.InStockQuantity = 0m;
-                entity.InShipmentQuantity = 0m;
-                entity.CouldUseQuantity = 0m;
-                entity.InventoryQuantity = 0m;
-                entity.Quantity = 0m;
-                entity.OnHand = 0;
-                entity.LogLUDateTime = DateTime.Now;
-                entity.LogLUBy = actor;
-                await db.SaveChangesAsync();
-                await tx.CommitAsync();
-                return new(true, 200, "0", $"Đã đưa tồn kho phụ tùng {entity.Code} về 0.", new { partId, mode = "zeroed" });
-            }
+                return new(false, 409, "ErrCarSv.SerInvStockBalance_InUse", $"Phụ tùng {entity.Code} đã có chứng từ, không xóa được. Hãy khóa phụ tùng nếu không dùng nữa.", null);
 
             db.Parts.Remove(entity);
             await db.SaveChangesAsync();

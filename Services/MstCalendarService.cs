@@ -80,7 +80,7 @@ public class MstCalendarService(AppDbContext db) : IMstCalendarService
             return new(false, 400, "ErrCarSv.MstCalendar_ResetYear_InvalidInput", "Dữ liệu thiết lập lịch năm không hợp lệ.", null);
 
         if (string.IsNullOrWhiteSpace(rq.CalendarType))
-            return new(false, 400, "ErrCarSv.MstCalendar_ResetYear_CalendarTypeIsEmpty", "Loại lịch (CalendarType) không được trống.", null);
+            return new(false, 400, "ErrCarSv.MstCalendar_ResetYear_CalendarTypeIsEmpty", "Loại lịch không được trống.", null);
 
         if (string.IsNullOrWhiteSpace(rq.Year))
             return new(false, 400, "ErrCarSv.MstCalendar_ResetYear_YearIsEmpty", "Năm (Year) không được trống.", null);
@@ -138,7 +138,7 @@ public class MstCalendarService(AppDbContext db) : IMstCalendarService
     public async Task<SerApiResult<object>> UpdateStatusValueAsync(string? calendarType, string? date, string? statusValue, string actor)
     {
         if (string.IsNullOrWhiteSpace(calendarType))
-            return new(false, 400, "ErrCarSv.MstCalendar_UpdateStatusValue_CalendarTypeIsEmpty", "Loại lịch (CalendarType) không được trống.", null);
+            return new(false, 400, "ErrCarSv.MstCalendar_UpdateStatusValue_CalendarTypeIsEmpty", "Loại lịch không được trống.", null);
 
         if (string.IsNullOrWhiteSpace(date))
             return new(false, 400, "ErrCarSv.MstCalendar_UpdateStatusValue_DateIsEmpty", "Ngày (Date) không được trống.", null);
@@ -148,7 +148,7 @@ public class MstCalendarService(AppDbContext db) : IMstCalendarService
             return new(false, 400, "ErrCarSv.Mst_Calendar_UpdateStatusValue_InvalidDate", $"Ngày '{date}' không hợp lệ.", null);
 
         if (string.IsNullOrWhiteSpace(statusValue))
-            return new(false, 400, "ErrCarSv.MstCalendar_UpdateStatusValue_StatusValueIsEmpty", "Trạng thái (StatusValue) không được trống.", null);
+            return new(false, 400, "ErrCarSv.MstCalendar_UpdateStatusValue_StatusValueIsEmpty", "Trạng thái không được trống.", null);
 
         var calType = calendarType.Trim().ToUpperInvariant();
         var stdDate = parsedDate.ToString("yyyy-MM-dd");

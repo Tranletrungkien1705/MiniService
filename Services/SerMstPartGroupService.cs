@@ -143,9 +143,9 @@ public class SerMstPartGroupService(AppDbContext db) : ISerMstPartGroupService
         if (rq == null)
             return new(false, 400, "ErrCarSv.Ser_MST_PartGroup_Create", "Dữ liệu nhóm phụ tùng không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.GroupCode))
-            return new(false, 400, "ErrCarSv.Ser_MST_PartGroup_Create_InvalidGroupCode", "Mã nhóm phụ tùng (GroupCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_MST_PartGroup_Create_InvalidGroupCode", "Mã nhóm phụ tùng không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.GroupName))
-            return new(false, 400, "ErrCarSv.Ser_MST_PartGroup_Create_InvalidGroupName", "Tên nhóm phụ tùng (GroupName) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_MST_PartGroup_Create_InvalidGroupName", "Tên nhóm phụ tùng không được trống.", null);
 
         var code = rq.GroupCode.Trim().ToUpperInvariant();
         var dc = string.IsNullOrWhiteSpace(rq.DealerCode) ? "VNN054" : rq.DealerCode.Trim().ToUpperInvariant();
@@ -308,12 +308,12 @@ public class SerMstPartGroupService(AppDbContext db) : ISerMstPartGroupService
             if (string.IsNullOrWhiteSpace(r.GroupCode))
             {
                 await tx.RollbackAsync();
-                return new(false, 400, "ErrCarSv.Ser_MST_PartGroup_Import_InvalidGroupCode", "Mã nhóm phụ tùng (GroupCode) trong file import không được trống.", null);
+                return new(false, 400, "ErrCarSv.Ser_MST_PartGroup_Import_InvalidGroupCode", "Mã nhóm phụ tùng trong file import không được trống.", null);
             }
             if (string.IsNullOrWhiteSpace(r.GroupName))
             {
                 await tx.RollbackAsync();
-                return new(false, 400, "ErrCarSv.Ser_MST_PartGroup_Import_InvalidGroupName", "Tên nhóm phụ tùng (GroupName) trong file import không được trống.", null);
+                return new(false, 400, "ErrCarSv.Ser_MST_PartGroup_Import_InvalidGroupName", "Tên nhóm phụ tùng trong file import không được trống.", null);
             }
 
             var code = r.GroupCode.Trim().ToUpperInvariant();

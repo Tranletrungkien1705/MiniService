@@ -99,6 +99,7 @@ public class SerStockOutOrder : IOrgOwned
     public string StockOutType { get; set; } = "1"; // "1": Xuất dịch vụ (RO), "2": Xuất thường (Báo giá)
     public int? CusId { get; set; }               // CusID — FK khách hàng
     public string? CusName { get; set; }          // CusName — Tên khách hàng
+    public int? RequestOrderId { get; set; }      // Lệnh yêu cầu (SerInvStockOutOrder) đã sinh ra lệnh này
     public string Status { get; set; } = "CRE";   // CRE / FNS
     public string? Note { get; set; }
     public DateTime CreatedDate { get; set; } = DateTime.Now;
@@ -177,16 +178,5 @@ public static class SerRoStageCode
         _ => null
     };
 
-    public static string StatusNameVi(ROStatus s) => s switch
-    {
-        ROStatus.Created or ROStatus.Printed or ROStatus.HasRO => "Chờ sửa",
-        ROStatus.InGarage => "Đang sửa",
-        ROStatus.Repaired => "Sửa xong",
-        ROStatus.CheckEnd => "K.Tra C.Cùng",
-        ROStatus.Paid => "Thanh toán xong",
-        ROStatus.Finished => "Đã giao xe",
-        ROStatus.Rejected => "Lệnh hủy",
-        ROStatus.Wait4Part or ROStatus.HasPart or ROStatus.NotResponding => "Hủy, Hẹn lại",
-        _ => "Không xác định"
-    };
+    public static string StatusNameVi(ROStatus s) => Services.Ui.Status(s).text;
 }

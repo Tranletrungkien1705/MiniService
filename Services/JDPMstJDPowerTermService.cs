@@ -94,7 +94,7 @@ public class JDPMstJDPowerTermService(AppDbContext db) : IJDPMstJDPowerTermServi
     public async Task<SerApiResult<object>> GetByJDPTermCodeAsync(string? jdpTermCode)
     {
         if (string.IsNullOrWhiteSpace(jdpTermCode))
-            return new(false, 400, "ErrCarSv.JDP_Mst_JDPowerTerm_CheckDB_JDPTermCodeNotFound", "Mã kỳ khảo sát (JDPTermCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.JDP_Mst_JDPowerTerm_CheckDB_JDPTermCodeNotFound", "Mã kỳ khảo sát không được trống.", null);
 
         var code = jdpTermCode.Trim().ToUpperInvariant();
         var t = await db.JdpMstJDPowerTerms.AsNoTracking().Include(x => x.Details)
@@ -138,10 +138,10 @@ public class JDPMstJDPowerTermService(AppDbContext db) : IJDPMstJDPowerTermServi
         var name = (h.JDPTermName ?? "").Trim();
 
         if (code.Length < 4 || code.Length > 25)
-            return new(false, 400, "ErrCarSv.JDP_Mst_JDPowerTerm_Create_InvalidJDPTermCodeLength", "Mã kỳ khảo sát (JDPTermCode) phải từ 4 đến 25 ký tự.", null);
+            return new(false, 400, "ErrCarSv.JDP_Mst_JDPowerTerm_Create_InvalidJDPTermCodeLength", "Mã kỳ khảo sát phải từ 4 đến 25 ký tự.", null);
 
         if (name.Length < 4 || name.Length > 25)
-            return new(false, 400, "ErrCarSv.JDP_Mst_JDPowerTerm_Create_InvalidJDPTermNameLength", "Nội dung kỳ khảo sát (JDPTermName) phải từ 4 đến 25 ký tự.", null);
+            return new(false, 400, "ErrCarSv.JDP_Mst_JDPowerTerm_Create_InvalidJDPTermNameLength", "Nội dung kỳ khảo sát phải từ 4 đến 25 ký tự.", null);
 
         if (!h.JDPStartDate.HasValue || !h.JPDEndDate.HasValue || h.JDPStartDate.Value > h.JPDEndDate.Value)
             return new(false, 400, "ErrCarSv.JDP_Mst_JDPowerTerm_Create_InvalidDate", "Ngày bắt đầu không được lớn hơn ngày kết thúc.", null);
@@ -214,7 +214,7 @@ public class JDPMstJDPowerTermService(AppDbContext db) : IJDPMstJDPowerTermServi
         {
             var name = h.JDPTermName.Trim();
             if (name.Length < 4 || name.Length > 25)
-                return new(false, 400, "ErrCarSv.JDP_Mst_JDPowerTerm_Update_InvalidJDPTermNameLength", "Nội dung kỳ khảo sát (JDPTermName) phải từ 4 đến 25 ký tự.", null);
+                return new(false, 400, "ErrCarSv.JDP_Mst_JDPowerTerm_Update_InvalidJDPTermNameLength", "Nội dung kỳ khảo sát phải từ 4 đến 25 ký tự.", null);
             entity.JDPTermName = name;
         }
 

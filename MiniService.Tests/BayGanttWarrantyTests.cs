@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MiniService.Data;
 using MiniService.Endpoints;
+using MiniService.Models;
 using Xunit;
 
 namespace MiniService.Tests;
@@ -37,19 +38,24 @@ public class BayGanttWarrantyTests
                 new Claim(ClaimTypes.Role, "WorkshopForeman"),
                 new Claim("role", "WorkshopForeman")
             };
+            // Chỉ Hãng được thẩm định và duyệt tiền: yêu cầu có header này chạy bằng tài khoản Hãng.
+            if (Request.Headers.ContainsKey("X-Test-Hq"))
+                claims = [new Claim(ClaimTypes.Name, "Hãng"), new Claim("name", "Hãng"), new Claim("role", "Manager")];
             var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "Test"));
             return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, "Test")));
         }
     }
 
-    private static async Task<(WebApplication app, SqliteConnection cn, HttpClient client)> CreateTestServerAsync()
+    private static async Task<(WebApplication app, SqliteConnection cn, HttpClient client)> CreateTestServerAsync(bool withRos = false)
     {
-        var cn = new SqliteConnection("DataSource=:memory:");
-        await cn.OpenAsync();
+        // Tệp tạm, mỗi yêu cầu một kết nối như khi chạy thật: ca bấm cùng lúc không giẫm nhau trên một kết nối.
+        var file = Path.Combine(Path.GetTempPath(), $"baywarranty-{Guid.NewGuid():N}.db");
+        var cn = new SqliteConnection($"Data Source={file};Pooling=False");
+        cn.Disposed += (_, _) => File.Delete(file);
 
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(cn));
+        builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(cn.ConnectionString));
         builder.Services.AddScoped<ITenantContext, TenantContext>();
         builder.Services.AddAuthentication("Test")
             .AddScheme<AuthenticationSchemeOptions, BayWarrantyTestAuthHandler>("Test", _ => { });
@@ -60,6 +66,27 @@ public class BayGanttWarrantyTests
         app.UseAuthorization();
         app.MapBayGanttWarrantyEndpoints();
         await app.StartAsync();
+        using (var scope = app.Services.CreateScope())
+        {
+            // Có lệnh thật thì màn hình bỏ dữ liệu mẫu, nên chỉ ca nào cần lệnh mới thêm.
+            // Yêu cầu bồi hoàn phải gắn lệnh có thật và không vượt phần bảo hành ghi trên lệnh.
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.Database.EnsureCreatedAsync();
+            var cus = new Customer { Code = "K1", Name = "Khách", DealerCode = "VNN054" };
+            if (withRos) foreach (var (no, vin, labor, parts) in new[] { ("RO-2026-9001", "RLUAB81C8RN999001", 700_000m, 3_300_000m), ("RO-2026-9002", "RLUAB81C8RN999002", 560_000m, 1_440_000m) })
+                db.ROs.Add(new RepairOrder
+                {
+                    Code = no, FrameNo = vin, DealerCode = "VNN054", Status = ROStatus.CheckEnd, Customer = cus,
+                    Car = new Car { Plate = no, Vin = vin, Model = "Tucson", Customer = cus, DealerCode = "VNN054" },
+                    Lines =
+                    [
+                        new RepairLine { Type = LineType.Labor, Name = "Công", UnitPrice = labor, Quantity = 1, Factor = 1, VAT = 0, ExpenseType = "ROWARRANTY" },
+                        new RepairLine { Type = LineType.Part, Name = "PT", UnitPrice = parts, Quantity = 1, Factor = 1, VAT = 0, ExpenseType = "ROWARRANTY" },
+                        new RepairLine { Type = LineType.Part, Name = "Khách trả", UnitPrice = 9_000_000, Quantity = 1, Factor = 1, VAT = 0 }
+                    ]
+                });
+            await db.SaveChangesAsync();
+        }
 
         var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
         return (app, cn, client);
@@ -219,7 +246,8 @@ public class BayGanttWarrantyTests
             using var submitDoc = JsonDocument.Parse(await submitResp.Content.ReadAsStringAsync());
             Assert.Equal("SubmittedToOem", submitDoc.RootElement.GetProperty("item").GetProperty("oemStatus").GetString());
 
-            // 4. Approve reimbursement
+            // 4. Approve reimbursement (chỉ Hãng)
+            client.DefaultRequestHeaders.Add("X-Test-Hq", "1");
             var approveResp = await client.PostAsJsonAsync($"/api/v1/bay-warranty/warranty-claims/{claimId}/transition", new
             {
                 targetStatus = "ApprovedReimbursed",
@@ -251,9 +279,80 @@ public class BayGanttWarrantyTests
     }
 
     [Fact]
-    public async Task WarrantyClaim_CreateBatchSubmitAndWaiverOverride_WorkEndToEnd()
+    public async Task Boi_hoan_chi_Hang_duyet_khong_vuot_de_nghi_khong_trung_khong_bia_lenh()
+    {
+        var (app, cn, client) = await CreateTestServerAsync(withRos: true);
+        try
+        {
+            const string url = "/api/v1/bay-warranty/warranty-claims";
+            async Task<(HttpStatusCode code, JsonElement body)> Post(string path, object body, bool hq = false)
+            {
+                using var m = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) };
+                if (hq) m.Headers.Add("X-Test-Hq", "1");
+                using var r = await client.SendAsync(m);
+                return (r.StatusCode, await r.Content.ReadFromJsonAsync<JsonElement>());
+            }
+            object Claim(string ro = "RO-2026-9001", string vin = "RLUAB81C8RN999001", decimal labor = 100_000, decimal parts = 900_000, string serial = "S1") =>
+                new { roCode = ro, vin, defectCode = "P1", failedPartSerial = serial, laborFrtClaimedVnd = labor, partsClaimedVnd = parts, failedPartReturned = true };
+
+            Assert.Equal(HttpStatusCode.BadRequest, (await Post(url, Claim(ro: "RO-BIA"))).code);                 // lệnh không có thật
+            Assert.Equal(HttpStatusCode.BadRequest, (await Post(url, Claim(vin: "RLUAB81C8RN999002"))).code);     // sai xe
+            Assert.Equal(HttpStatusCode.BadRequest, (await Post(url, Claim(labor: -1))).code);
+            Assert.Equal("CLAIM_OVER_RO", (await Post(url, Claim(parts: 3_300_001))).body.GetProperty("errorCode").GetString());
+
+            var both = await Task.WhenAll(Post(url, Claim(serial: "S1")), Post(url, Claim(ro: "RO-2026-9002", vin: "RLUAB81C8RN999002", serial: "S2")));
+            Assert.All(both, x => Assert.Equal(HttpStatusCode.Created, x.code));                                  // lập cùng lúc không lỗi 500
+            Assert.StartsWith($"WC-{DateTime.UtcNow.AddHours(7):yyyy}-", both[0].body.GetProperty("item").GetProperty("claimCode").GetString());
+            Assert.Equal(HttpStatusCode.Conflict, (await Post(url, Claim())).code);                               // trùng y hệt
+            Assert.Equal(HttpStatusCode.BadRequest, (await Post(url, Claim(serial: "S3", parts: 2_500_000))).code); // vượt phần còn lại
+            var race = await Task.WhenAll(Post(url, Claim(serial: "S4", parts: 1_500_000)), Post(url, Claim(serial: "S5", parts: 1_500_000)));
+            Assert.Equal([HttpStatusCode.Created, HttpStatusCode.BadRequest], race.Select(x => x.code).Order());   // còn 2,4 triệu: chỉ một yêu cầu được nhận
+
+            var id = both[0].body.GetProperty("item").GetProperty("id").GetInt32();
+            var move = $"{url}/{id}/transition";
+            Assert.Equal(HttpStatusCode.Conflict, (await Post(move, new { targetStatus = "ApprovedReimbursed", approvedAmountVnd = 1 }, hq: true)).code); // chưa gửi
+            Assert.Equal(HttpStatusCode.OK, (await Post(move, new { targetStatus = "SubmittedToOem" })).code);
+            foreach (var to in new[] { "UnderReview", "ApprovedReimbursed", "RejectedNeedsEvidence" })
+                Assert.Equal(HttpStatusCode.Forbidden, (await Post(move, new { targetStatus = to, approvedAmountVnd = 1, note = "x" })).code);
+            Assert.Equal(HttpStatusCode.BadRequest, (await Post(move, new { targetStatus = "ApprovedReimbursed", approvedAmountVnd = 50_000_000 }, hq: true)).code);
+            Assert.Equal(HttpStatusCode.BadRequest, (await Post(move, new { targetStatus = "RejectedNeedsEvidence" }, hq: true)).code);                 // thiếu lý do
+            var zero = await Post(move, new { targetStatus = "ApprovedReimbursed", approvedAmountVnd = 0 }, hq: true);
+            Assert.Equal(HttpStatusCode.OK, zero.code);
+            Assert.Equal(0, zero.body.GetProperty("item").GetProperty("approvedAmountVnd").GetDecimal());         // 0 là 0
+        }
+        finally
+        {
+            client.Dispose();
+            await app.DisposeAsync();
+            await cn.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Gio_cong_la_gio_do_duoc_tu_luc_vao_khoang()
     {
         var (app, cn, client) = await CreateTestServerAsync();
+        try
+        {
+            var jobs = (await client.GetFromJsonAsync<JsonElement>("/api/v1/bay-warranty/bays?status=Scheduled")).GetProperty("items");
+            var url = $"/api/v1/bay-warranty/bays/{jobs[0].GetProperty("id").GetInt32()}/clock-action";
+            Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync(url, new { action = "pause" })).StatusCode);   // chưa vào khoang
+            Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(url, new { action = "clock_in" })).StatusCode);
+            var done = await (await client.PostAsJsonAsync(url, new { action = "complete" })).Content.ReadFromJsonAsync<JsonElement>();
+            Assert.InRange(done.GetProperty("item").GetProperty("actualHours").GetDouble(), 0.01, 0.05);   // vài giây, không phải 0,25 hay đúng định mức
+        }
+        finally
+        {
+            client.Dispose();
+            await app.DisposeAsync();
+            await cn.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task WarrantyClaim_CreateBatchSubmitAndWaiverOverride_WorkEndToEnd()
+    {
+        var (app, cn, client) = await CreateTestServerAsync(withRos: true);
         try
         {
             // Create Claim A (failedPartReturned = true)

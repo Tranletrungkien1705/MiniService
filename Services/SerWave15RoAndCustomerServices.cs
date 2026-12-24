@@ -391,9 +391,7 @@ public class StatusServiceAdminService(AppDbContext db) : IStatusServiceAdminSer
 
         var items = rows.Select(r =>
         {
-            var statusNew = r.FlagPause == "1"
-                ? (r.Status == ROStatus.InGarage ? "Đang sửa chữa" : "Chờ giao xe")
-                : "Tạm dừng";
+            var statusNew = r.FlagPause == "1" ? "Tạm dừng" : r.Status == ROStatus.InGarage ? "Đang sửa chữa" : "Chờ giao xe";
             return (object)new
             {
                 ROID = r.Id,
@@ -856,7 +854,7 @@ public class SerCustomerCarCanonicalService(AppDbContext db) : ISerCustomerCarCa
             return new(false, 400, "ErrCarSv.SerCustomerCar_SaveDL_InvalidFrameNo", "Số khung không hợp lệ.", null);
         if ((rq.FlagPlateNo ?? "1") == "1")
         {
-            if (string.IsNullOrWhiteSpace(rq.PlateNo) || !CarPlateRegex.IsMatch(rq.PlateNo.Trim().ToUpperInvariant()))
+            if (string.IsNullOrWhiteSpace(rq.PlateNo) || !CarPlateRegex.IsMatch(OrgUnique.PlateKey(rq.PlateNo)))
                 return new(false, 400, "ErridNCarService.SerCustomerCarSaveDL_InvalidPlateNo", "Biển số xe không hợp lệ.", null);
         }
         if (rq.WarrantyRegistrationDate.HasValue && rq.DateBuyCar.HasValue && rq.WarrantyRegistrationDate.Value.Date < rq.DateBuyCar.Value.Date)
@@ -940,6 +938,8 @@ public class SerCustomerCarCanonicalService(AppDbContext db) : ISerCustomerCarCa
             if (rq.CarID.HasValue && rq.CarID.Value > 0)
             {
                 car = await db.Cars.FirstOrDefaultAsync(c => c.Id == rq.CarID.Value && c.DealerCode == dc);
+                if (car != null && car.CustomerId != cus.Id)
+                    return new(false, 400, "ErrCarSv.SerCustomerCarSaveDL_CarNotOfCustomer", "Xe đang chọn thuộc khách hàng khác, không sửa được ở đây.", null);
                 if (car == null)
                     return new(false, 404, "ErrCarSv.SerCustomerCarSaveDL_TblSer_CarInvalid", $"Không tìm thấy xe CarID={rq.CarID.Value} thuộc đại lý {dc}.", null);
             }
@@ -947,6 +947,10 @@ public class SerCustomerCarCanonicalService(AppDbContext db) : ISerCustomerCarCa
             var plate = (rq.FlagPlateNo ?? "1") == "0"
                 ? $"{dc}{frameTrim}"
                 : (rq.PlateNo?.Trim().ToUpperInvariant() ?? frameTrim);
+            if (await OrgUnique.PlateTakenAsync(db, plate, car?.Id ?? 0))
+                return new(false, 400, "ErrCarSv.SerCustomerCarSaveDL_DuplicatePlateNo", $"Biển số {plate} đã thuộc xe khác.", null);
+            if (!string.Equals(car?.Vin, frameTrim, StringComparison.OrdinalIgnoreCase) && await OrgUnique.VinTakenAsync(db, frameTrim, car?.Id ?? 0))
+                return new(false, 400, "ErrCarSv.SerCustomerCarSaveDL_DuplicateFrameNo", $"Số khung {frameTrim} đã thuộc xe khác.", null);
             if (car == null)
             {
                 car = new Car

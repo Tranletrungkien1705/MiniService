@@ -130,27 +130,37 @@ public partial class SerMstLocationService(AppDbContext db) : ISerMstLocationSer
         return new(true, 200, "0", "OK", new { Lst_Ser_Mst_Location = rows.Select(Project).ToList() });
     }
 
-    public async Task<SerApiResult<object>> CreateAsync(SerMstLocationDto? rq, string actor)
+    private async Task<SerApiResult<object>?> MissingStockAsync(string stockNo, string dealer)
+    {
+        var no = stockNo.Trim().ToUpperInvariant();
+        return await db.SerInvStocks.AnyAsync(s => s.StockNo == no && s.DealerCode == dealer && s.IsActive == "1") ? null
+            : new(false, 400, "ErrCarSv.Ser_Mst_Location_StockNoNotFound", $"Kho '{no}' không có tại đại lý '{dealer}' hoặc đã ngừng dùng.", null);
+    }
+
+    public Task<SerApiResult<object>> CreateAsync(SerMstLocationDto? rq, string actor) => StockTx.RunAsync(db, () => CreateCoreAsync(rq, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> CreateCoreAsync(SerMstLocationDto? rq, string actor)
     {
         if (rq == null)
             return new(false, 400, "ErrCarSv.Ser_Mst_Location_Create", "Dữ liệu vị trí kho không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.LocationCode))
-            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Create_InvalidLocationCode", "Mã vị trí (LocationCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Create_InvalidLocationCode", "Mã vị trí không được trống.", null);
         var code = rq.LocationCode.Trim().ToUpperInvariant();
         if (!ValidCodeRegex().IsMatch(code))
-            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Create_LocationCodeInvalidCharacters", "Mã vị trí (LocationCode) chứa ký tự không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Create_LocationCodeInvalidCharacters", "Mã vị trí chứa ký tự không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.LocationName))
-            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Create_InvalidLocationName", "Tên vị trí (LocationName) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Create_InvalidLocationName", "Tên vị trí không được trống.", null);
         if ((rq.LocationType ?? 0) < 0)
-            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Create_LocationTypeNotPositivetInteger", "Loại vị trí (LocationType) phải là số nguyên >= 0.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Create_LocationTypeNotPositivetInteger", "Loại vị trí phải là số nguyên >= 0.", null);
         if ((rq.LocationSurface ?? 0) < 0)
-            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Create_LocationSurfaceNotPositiveInteger", "Diện tích vị trí (LocationSurface) phải là số nguyên >= 0.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Create_LocationSurfaceNotPositiveInteger", "Diện tích vị trí phải là số nguyên >= 0.", null);
         if ((rq.LocationHight ?? 0) < 0)
-            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Create_LocationHightNotPositiveInteger", "Chiều cao vị trí (LocationHight) phải là số nguyên >= 0.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Create_LocationHightNotPositiveInteger", "Chiều cao vị trí phải là số nguyên >= 0.", null);
         if (string.IsNullOrWhiteSpace(rq.StockNo))
-            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Create_InvalidStockNo", "Mã kho (StockNo) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Create_InvalidStockNo", "Mã kho không được trống.", null);
 
         var dc = string.IsNullOrWhiteSpace(rq.DealerCode) ? "VNN054" : rq.DealerCode.Trim().ToUpperInvariant();
+        if (await MissingStockAsync(rq.StockNo, dc) is { } stockErr) return stockErr;
         if (await db.SerMstLocations.AnyAsync(x => x.LocationCode == code && x.DealerCode == dc && x.IsActive == "1"))
             return new(false, 409, "ErrCarSv.Ser_Mst_Location_Create_LocationCodeExist", $"Mã vị trí '{code}' đã tồn tại tại đại lý '{dc}'.", null);
 
@@ -175,13 +185,18 @@ public partial class SerMstLocationService(AppDbContext db) : ISerMstLocationSer
         return new(true, 200, "0", "OK", Project(entity));
     }
 
-    public async Task<SerApiResult<object>> UpdateAsync(SerMstLocationDto? rq, string actor)
+    public Task<SerApiResult<object>> UpdateAsync(SerMstLocationDto? rq, string actor) => StockTx.RunAsync(db, () => UpdateCoreAsync(rq, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> UpdateCoreAsync(SerMstLocationDto? rq, string actor)
     {
         if (rq == null || rq.LocationID == null || rq.LocationID <= 0)
-            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Update", "ID vị trí (LocationID) không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Update", "ID vị trí không hợp lệ.", null);
 
+        var active = rq.IsActive?.Trim();
+        if (!string.IsNullOrEmpty(active) && active is not ("0" or "1"))
+            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Update_InvalidIsActive", "Trạng thái chỉ nhận 1 (đang dùng) hoặc 0 (ngừng).", null);
         var dcScope = string.IsNullOrWhiteSpace(rq.DealerCode) ? null : rq.DealerCode.Trim().ToUpperInvariant();
-        var q = db.SerMstLocations.Where(x => x.Id == rq.LocationID.Value && x.IsActive == "1");
+        var q = db.SerMstLocations.Where(x => x.Id == rq.LocationID.Value && (x.IsActive == "1" || active == "1"));
         if (dcScope != null) q = q.Where(x => x.DealerCode == dcScope);
         var entity = await q.FirstOrDefaultAsync();
         if (entity == null)
@@ -189,13 +204,13 @@ public partial class SerMstLocationService(AppDbContext db) : ISerMstLocationSer
 
         var newCode = string.IsNullOrWhiteSpace(rq.LocationCode) ? entity.LocationCode : rq.LocationCode.Trim().ToUpperInvariant();
         if (!ValidCodeRegex().IsMatch(newCode))
-            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Update_LocationCodeInvalidCharacters", "Mã vị trí (LocationCode) chứa ký tự không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Update_LocationCodeInvalidCharacters", "Mã vị trí chứa ký tự không hợp lệ.", null);
         if (rq.LocationType is < 0)
-            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Update_LocationTypeNotPositivetInteger", "Loại vị trí (LocationType) phải >= 0.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Update_LocationTypeNotPositivetInteger", "Loại vị trí phải >= 0.", null);
         if (rq.LocationSurface is < 0)
-            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Update_LocationSurfaceNotPositiveInteger", "Diện tích vị trí (LocationSurface) phải >= 0.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Update_LocationSurfaceNotPositiveInteger", "Diện tích vị trí phải >= 0.", null);
         if (rq.LocationHight is < 0)
-            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Update_LocationHightNotPositiveInteger", "Chiều cao vị trí (LocationHight) phải >= 0.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Update_LocationHightNotPositiveInteger", "Chiều cao vị trí phải >= 0.", null);
 
         if (await db.SerMstLocations.AnyAsync(x => x.Id != entity.Id && x.LocationCode == newCode && x.DealerCode == entity.DealerCode && x.IsActive == "1"))
             return new(false, 409, "ErrCarSv.Ser_Mst_Location_Update_LocationCodeExist", $"Mã vị trí '{newCode}' đã tồn tại tại đại lý '{entity.DealerCode}'.", null);
@@ -206,19 +221,25 @@ public partial class SerMstLocationService(AppDbContext db) : ISerMstLocationSer
         if (rq.LocationType != null) entity.LocationType = rq.LocationType.Value;
         if (rq.LocationSurface != null) entity.LocationSurface = rq.LocationSurface.Value;
         if (rq.LocationHight != null) entity.LocationHight = rq.LocationHight.Value;
-        if (!string.IsNullOrWhiteSpace(rq.StockNo)) entity.StockNo = rq.StockNo.Trim().ToUpperInvariant();
-        if (!string.IsNullOrWhiteSpace(rq.IsActive)) entity.IsActive = rq.IsActive.Trim();
+        if (!string.IsNullOrWhiteSpace(rq.StockNo) && rq.StockNo.Trim().ToUpperInvariant() != entity.StockNo)
+        {
+            if (await MissingStockAsync(rq.StockNo, entity.DealerCode) is { } stockErr) return stockErr;
+            entity.StockNo = rq.StockNo.Trim().ToUpperInvariant();
+        }
+        if (active == "1") entity.IsActive = "1";
         entity.LogLUDateTime = DateTime.Now;
         entity.LogLUBy = actor;
 
         await db.SaveChangesAsync();
+        // Ngừng dùng thì kiểm như khi xóa: còn tồn hoặc còn phiếu mở là không được.
+        if (active == "0" && entity.IsActive == "1") return await DeleteAsync(entity.Id, entity.DealerCode, actor);
         return new(true, 200, "0", "OK", Project(entity));
     }
 
     public async Task<SerApiResult<object>> DeleteAsync(int locationId, string? dealerCode, string actor)
     {
         if (locationId <= 0)
-            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Delete", "ID vị trí (LocationID) không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_Location_Delete", "ID vị trí không hợp lệ.", null);
 
         var q = db.SerMstLocations.Where(x => x.Id == locationId && x.IsActive == "1");
         if (!string.IsNullOrWhiteSpace(dealerCode))
@@ -231,7 +252,7 @@ public partial class SerMstLocationService(AppDbContext db) : ISerMstLocationSer
             return new(false, 404, "ErrCarSv.Ser_Mst_Location_NotExist", $"Không tìm thấy vị trí kho ID={locationId}.", null);
 
         var idStr = entity.Id.ToString();
-        var hasStock = await db.Parts.AnyAsync(p => (p.LocationCode == entity.LocationCode || p.LocationId == idStr) && p.InStockQuantity > 0);
+        var hasStock = await db.Parts.AnyAsync(p => (p.LocationCode == entity.LocationCode || p.LocationId == idStr) && p.DealerCode == entity.DealerCode && (p.Quantity > 0 || p.OnHand > 0));
         if (hasStock)
             return new(false, 409, "ErrCarSv.Ser_Mst_Location_Delete", $"Vị trí '{entity.LocationCode}' đang còn tồn kho phụ tùng, không được phép xóa.", null);
 
@@ -279,7 +300,7 @@ public partial class SerMstLocationService(AppDbContext db) : ISerMstLocationSer
             if (string.IsNullOrWhiteSpace(r.LocationCode))
             {
                 await tx.RollbackAsync();
-                return new(false, 400, "ErrCarSv.Ser_Mst_Location_Import_InvalidLocationCode", "Mã vị trí (LocationCode) không được trống.", null);
+                return new(false, 400, "ErrCarSv.Ser_Mst_Location_Import_InvalidLocationCode", "Mã vị trí không được trống.", null);
             }
             var code = r.LocationCode.Trim().ToUpperInvariant();
             if (!ValidCodeRegex().IsMatch(code))
@@ -295,7 +316,7 @@ public partial class SerMstLocationService(AppDbContext db) : ISerMstLocationSer
             if (string.IsNullOrWhiteSpace(r.StockNo))
             {
                 await tx.RollbackAsync();
-                return new(false, 400, "ErrCarSv.Ser_Mst_Location_Import_InvalidStockNo", $"Mã kho (StockNo) của '{code}' không được trống.", null);
+                return new(false, 400, "ErrCarSv.Ser_Mst_Location_Import_InvalidStockNo", $"Mã kho của '{code}' không được trống.", null);
             }
             if ((r.LocationType ?? 0) < 0)
             {

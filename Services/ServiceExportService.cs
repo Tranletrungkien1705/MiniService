@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
@@ -15,14 +16,20 @@ public sealed record TableExportRequest(
     string? Title,
     string? SheetName,
     List<string>? Columns,
-    List<List<object?>>? Rows);
+    List<List<object?>>? Rows)
+{
+    /// <summary>Tên đại lý in ở đầu trang, máy chủ tự điền theo phiên.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public string? Brand { get; set; }
+}
 
 public interface IServiceExportService
 {
     byte[] ExportTableXlsx(TableExportRequest req);
     byte[] ExportTablePdf(TableExportRequest req);
-    Task<byte[]> ExportRoWorkbookAsync(string? dealerCode = null, string? plateNo = null, string? roNo = null, string? cusName = null, CancellationToken ct = default);
+    Task<byte[]> ExportRoWorkbookAsync(string? dealerCode = null, string? plateNo = null, string? roNo = null, string? cusName = null, CancellationToken ct = default, string? status = null, DateTime? checkInFrom = null, DateTime? checkInTo = null);
     Task<byte[]?> ExportRoSlipPdfAsync(int roId, CancellationToken ct = default);
+    /// <summary>Phiếu in của lệnh. format: pdf, xlsx, doc. Lỗi nghiệp vụ trả qua error, status 404/409.</summary>
+    Task<(byte[]? Bytes, string ContentType, string FileName, int Status, string? Error)> ExportRoFormAsync(int roId, string form, string format = "pdf", string? accountNo = null, CancellationToken ct = default);
     Task<byte[]> ExportServiceSummaryPdfAsync(string? dealerCode = null, CancellationToken ct = default);
     Task<byte[]> ExportWarrantyWorkbookAsync(string? dealerCode = null, string? plateNo = null, string? frameNo = null, CancellationToken ct = default);
     Task<byte[]> ExportWorkshopBiWorkbookAsync(string? dealerCode = null, CancellationToken ct = default);
@@ -161,6 +168,8 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
         if (cols.Count == 0) cols.Add("DuLieu");
 
         var rows = (req.Rows ?? []).Take(MaxRows).ToList();
+        if (req.Rows?.Count > MaxRows) rows.Add([$"Tệp chỉ gồm {MaxRows:N0} trên {req.Rows.Count:N0} dòng. Lọc bớt rồi xuất tiếp phần còn lại."]);
+        if (req.Columns?.Count > MaxColumns) rows.Add([$"Tệp chỉ gồm {MaxColumns} trên {req.Columns.Count} cột."]);
         var sheetName = SanitizeSheetName(req.SheetName ?? req.Title ?? "Export");
 
         using var wb = new XLWorkbook();
@@ -189,12 +198,14 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
         using var pdf = new PdfBuilder(
             landscape: isLandscape,
             title: title,
-            subtitle: $"Tổng số dòng: {rows.Count:N0}",
+            subtitle: $"Tổng số dòng: {req.Rows?.Count ?? 0:N0}",
             brandAccent: BrandTeal,
-            brandLabel: "Hyundai Service Workshop Pro",
-            footerLabel: $"MiniService · {Truncate(title, 60)}");
+            brandLabel: string.IsNullOrWhiteSpace(req.Brand) ? "MiniService" : req.Brand,
+            footerLabel: $"MiniService · {Truncate(title, 60)}",
+            size: cols.Count > 28 ? PageSize.A2 : cols.Count > 14 ? PageSize.A3 : PageSize.A4);
 
-        var tableCols = cols.Select(c => (c, 1.0, false)).ToArray();
+        // Cột rộng theo nội dung thật (đo 200 dòng đầu) để chữ dài không bị ép vào cột hẹp.
+        var tableCols = cols.Select((c, i) => (c, Math.Clamp(rows.Take(200).Select(r => i < (r?.Count ?? 0) ? FormatPdfText(r![i]).Length : 0).DefaultIfEmpty(0).Max() / 10.0, Math.Clamp(c.Length / 10.0, 0.6, 1.4), 3.5), false)).ToArray();
         var tableRows = rows.Select(r =>
         {
             var arr = new string[cols.Count];
@@ -221,32 +232,34 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
             roQuery = roQuery.Where(r => r.DealerCode != null && r.DealerCode.ToUpper() == dc);
         }
 
-        var ros = await roQuery
-            .OrderByDescending(r => r.Id)
-            .Take(100)
+        // Tổng tính trên mọi lệnh bằng cùng công thức với bảng điều hành và BI; bảng chỉ liệt kê số dòng PDF chứa được.
+        var money = await roQuery.RevenueByDayAsync(DateTime.MinValue, DateTime.MaxValue, ct);
+        var roCount = money.Sum(d => d.Count);
+        var totalAfterVat = money.Sum(d => d.After);
+        var ros = (await roQuery.Include(r => r.Lines).Include(r => r.Car).Include(r => r.Customer).AsSplitQuery()
+            .OrderByDescending(r => r.Id).Take(PdfBuilder.MaxPdfRows).ToListAsync(ct))
             .Select(r => new
             {
                 r.Code,
                 r.DealerCode,
-                Plate = r.PlateNo ?? (r.Car != null ? r.Car.Plate : null),
-                Model = r.ModelName ?? (r.Car != null ? r.Car.Model : null),
-                CustomerName = r.CusName ?? (r.Customer != null ? r.Customer.Name : null),
+                Plate = r.PlateNo ?? r.Car?.Plate,
+                Model = r.ModelName ?? r.Car?.Model,
+                CustomerName = r.CusName ?? r.Customer?.Name,
                 IntakeTime = r.IntakeAt ?? r.CreatedAt,
-                r.LaborTotal,
-                r.PartTotal,
-                r.TotalAfterVat,
+                Labor = RoService.Revenue(r, l => l.Type == LineType.Labor),
+                Part = RoService.Revenue(r, l => l.Type != LineType.Labor),
+                Revenue = RoService.Revenue(r),
                 r.Status
             })
-            .ToListAsync(ct);
-        var totalAfterVat = ros.Sum(r => r.TotalAfterVat);
-        var dealerTitle = string.IsNullOrWhiteSpace(dealerCode) ? "Tất cả đại lý" : dealerCode.Trim().ToUpperInvariant();
+            .ToList();
+        var dealerTitle = await DealerNameAsync(dealerCode, ct) ?? "Tất cả đại lý";
 
         using var pdf = new PdfBuilder(
             landscape: true,
             title: "BÁO CÁO TỔNG HỢP LỆNH SỬA CHỮA & XƯỞNG DỊCH VỤ",
-            subtitle: $"Phạm vi: {dealerTitle} · Số lệnh RO: {ros.Count:N0} · Tổng doanh thu sau VAT: {FormatMoney(totalAfterVat)} đ",
+            subtitle: $"Phạm vi: {dealerTitle} · Số lệnh RO: {roCount:N0}{(roCount > ros.Count ? $" (liệt kê {ros.Count:N0} lệnh mới nhất)" : "")} · Tổng doanh thu sau VAT: {FormatMoney(totalAfterVat)} đ",
             brandAccent: BrandTeal,
-            brandLabel: "HYUNDAI SERVICE WORKSHOP PRO",
+            brandLabel: dealerTitle,
             footerLabel: $"Báo cáo tổng hợp xưởng dịch vụ ({dealerTitle})");
 
         var cols = new (string Header, double Weight, bool Right)[]
@@ -257,9 +270,9 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
             ("Model xe", 1.3, false),
             ("Khách hàng", 1.6, false),
             ("Ngày vào xưởng", 1.2, false),
-            ("Tiền công", 1.0, true),
-            ("Phụ tùng", 1.0, true),
-            ("Tổng sau VAT", 1.1, true),
+            ("Công (có VAT)", 1.0, true),
+            ("P.tùng (có VAT)", 1.0, true),
+            ("Doanh thu", 1.1, true),
             ("Trạng thái", 1.2, false)
         };
 
@@ -274,9 +287,9 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
                 r.Model ?? "—",
                 r.CustomerName ?? "—",
                 r.IntakeTime.ToString("dd/MM/yyyy HH:mm"),
-                FormatMoney(r.LaborTotal),
-                FormatMoney(r.PartTotal),
-                FormatMoney(r.TotalAfterVat),
+                FormatMoney(r.Labor),
+                FormatMoney(r.Part),
+                FormatMoney(r.Revenue),
                 $"{st.code} - {st.text}"
             };
         }).ToList();
@@ -290,7 +303,10 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
         string? plateNo = null,
         string? roNo = null,
         string? cusName = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? status = null,
+        DateTime? checkInFrom = null,
+        DateTime? checkInTo = null)
     {
         var roQuery = db.ROs.AsNoTracking()
             .Include(r => r.Car)
@@ -322,6 +338,14 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
                 (r.CusName != null && r.CusName.ToLower().Contains(cn)) ||
                 (r.Customer != null && r.Customer.Name.ToLower().Contains(cn)));
         }
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var st = Enum.GetValues<ROStatus>().Where(x => SerRoStageCode.ToCode(x) == status.Trim().ToUpperInvariant()).ToList();
+            roQuery = roQuery.Where(r => st.Contains(r.Status));
+        }
+        if (checkInFrom.HasValue) roQuery = roQuery.Where(r => (r.IntakeAt ?? r.CreatedAt) >= checkInFrom.Value.Date);
+        if (checkInTo.HasValue) { var end = checkInTo.Value.Date.AddDays(1); roQuery = roQuery.Where(r => (r.IntakeAt ?? r.CreatedAt) < end); }
 
         var ros = await roQuery.OrderByDescending(r => r.Id).Take(MaxRows).AsNoTracking().ToListAsync(ct);
 
@@ -480,7 +504,8 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
         var partVat = partLines.Sum(l => l.VatAmount);
         var subtotal = laborBefore + partBefore;
         var totalVat = laborVat + partVat;
-        var grandTotal = subtotal + totalVat;
+        var amountDue = RoService.AmountDue(ro);
+        var notMine = subtotal + totalVat - amountDue;   // hãng, bảo hiểm, nội bộ chịu và các khoản giảm
 
         var cusName = ro.CusName ?? ro.Customer?.Name ?? "—";
         var cusPhone = ro.CusMobile ?? ro.CusTel ?? ro.Customer?.Phone ?? ro.Customer?.Mobile ?? "—";
@@ -584,17 +609,54 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
             ("Tiền công sửa chữa (trước VAT):", FormatMoney(laborBefore) + " đ"),
             ("Tiền phụ tùng (trước VAT):", FormatMoney(partBefore) + " đ"),
             ("Tổng tiền trước thuế (Subtotal):", FormatMoney(subtotal) + " đ"),
-            ("Tổng tiền thuế VAT:", FormatMoney(totalVat) + " đ")
-        ], "TỔNG CỘNG THANH TOÁN:", FormatMoney(grandTotal) + " đ");
+            ("Tổng tiền thuế VAT:", FormatMoney(totalVat) + " đ"),
+            ("Hãng, bảo hiểm, nội bộ chịu và giảm giá:", FormatMoney(-notMine) + " đ")
+        ], "KHÁCH PHẢI TRẢ:", FormatMoney(amountDue) + " đ");
 
         pdf.DrawSignatures(
         [
-            ("CỐ VẤN DỊCH VỤ", ro.ServiceAdvisor ?? ro.CreatedBy),
-            ("KỸ THUẬT VIÊN", ro.Technician ?? ""),
-            ("KHÁCH HÀNG", cusName)
+            ("CỐ VẤN DỊCH VỤ", ""),
+            ("KỸ THUẬT VIÊN", ""),
+            ("KHÁCH HÀNG", "")
         ]);
 
         return pdf.SaveBytes();
+    }
+
+    private async Task<string?> DealerNameAsync(string? dealerCode, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(dealerCode)) return null;
+        var dc = dealerCode.Trim().ToUpperInvariant();
+        return await db.MstDealers.AsNoTracking().Where(d => d.DealerCode == dc).Select(d => d.DealerName).FirstOrDefaultAsync(ct) ?? dc;
+    }
+
+    public async Task<(byte[]? Bytes, string ContentType, string FileName, int Status, string? Error)> ExportRoFormAsync(int roId, string form, string format = "pdf", string? accountNo = null, CancellationToken ct = default)
+    {
+        if (!RoForms.Exists(form)) return (null, "", "", 404, "Không có mẫu in này.");
+        var ro = await db.ROs.AsNoTracking().Include(r => r.Car).Include(r => r.Customer).Include(r => r.Lines).FirstOrDefaultAsync(r => r.Id == roId, ct);
+        if (ro is null) return (null, "", "", 404, $"Không tìm thấy lệnh sửa chữa #{roId}.");
+        if (RoForms.NeedsPaid(form) && ro.Status is not (ROStatus.Paid or ROStatus.Finished))
+            return (null, "", "", 409, "Lệnh chưa quyết toán nên chưa in được phiếu này.");
+        if (form.Equals("EXIT-TICKET", StringComparison.OrdinalIgnoreCase) && await RecallLock.BlockReasonAsync(db, ro, ct) is { } locked)
+            return (null, "", "", 409, locked);
+
+        var dealer = await db.MstDealers.AsNoTracking().FirstOrDefaultAsync(d => d.DealerCode == ro.DealerCode, ct);
+        var f = RoForms.Build(ro, dealer, form, accountNo);
+        var name = $"{form.ToUpperInvariant()}_{ro.Code}";
+        if (format == "xlsx") return (f.ToXlsx(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", name + ".xlsx", 200, null);
+        if (format == "doc") return ([.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(f.ToHtml())], "application/msword", name + ".doc", 200, null);
+
+        using var pdf = new PdfBuilder(landscape: false, title: f.Title, subtitle: f.Subtitle, brandAccent: BrandTeal, brandLabel: f.DealerName, footerLabel: Truncate(f.DealerContact, 90));
+        pdf.DrawTwoColumnBoxes("KHÁCH HÀNG", f.Customer, "XE", f.Car);
+        pdf.DrawInfoLines(f.Notes);
+        foreach (var t in f.Tables)
+        {
+            pdf.DrawSectionTitle(t.Title);
+            pdf.DrawTable(t.Cols, t.Rows, t.Empty);
+        }
+        if (f.Grand is { } g) pdf.DrawTotalsBox([.. f.Totals], g.Label, g.Value);
+        pdf.DrawSignatures([.. f.Signers.Select(s => (s, ""))]);
+        return (pdf.SaveBytes(), "application/pdf", name + ".pdf", 200, null);
     }
 
     public async Task<byte[]> ExportWarrantyWorkbookAsync(
@@ -716,8 +778,8 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
             new() { "Công suất Xưởng", "Tổng số Lệnh sửa chữa (RO)", bi.TotalROs, bi.DealerScope },
             new() { "Công suất Xưởng", "RO đang mở tại xưởng", bi.ActiveWorkshopROs, "Đang xử lý" },
             new() { "Công suất Xưởng", "RO đã bàn giao xe (FNS)", bi.FinishedROs, "Hoàn tất" },
-            new() { "Chất lượng & SLA", "Tỷ lệ Sửa xong lần đầu (FTFR %)", bi.FirstTimeFixRatePct, "First-Time Fix Rate" },
-            new() { "Chất lượng & SLA", "Tỷ lệ Giao xe đúng hẹn (%)", bi.OnTimeDeliveryPct, "On-Time Delivery" },
+            new() { "Chất lượng & SLA", "Tỷ lệ Sửa xong lần đầu (FTFR %)", (object?)bi.FirstTimeFixRatePct ?? "Chưa có dữ liệu", "First-Time Fix Rate" },
+            new() { "Chất lượng & SLA", "Tỷ lệ Giao xe đúng hẹn (%)", (object?)bi.OnTimeDeliveryPct ?? "Chưa có dữ liệu", "On-Time Delivery" },
             new() { "Chất lượng & SLA", "Thời gian chu kỳ RO TB (giờ)", bi.AvgCycleHours, "Intake -> Finish" },
             new() { "Doanh thu Xưởng", "Tổng doanh thu quyết toán (sau VAT)", bi.TotalRevenueVnd, "PAID + FNS" },
             new() { "Bảo hành NPP/OEM", "Tổng Yêu cầu Bảo hành", bi.Warranty.TotalClaims, $"Chờ={bi.Warranty.PendingCount} / Gửi NPP={bi.Warranty.SentNppCount} / XN={bi.Warranty.ConfirmedCount}" },
@@ -761,9 +823,9 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
         using var pdf = new PdfBuilder(
             landscape: true,
             title: "BÁO CÁO BI HIỆU SUẤT XƯỞNG DỊCH VỤ & KỸ THUẬT VIÊN",
-            subtitle: $"Phạm vi: {bi.DealerScope}  |  RO: {bi.TotalROs} · FTFR: {bi.FirstTimeFixRatePct}% · Doanh thu: {FormatMoney(bi.TotalRevenueVnd)} đ",
+            subtitle: $"Phạm vi: {bi.DealerScope}  |  RO: {bi.TotalROs} · FTFR: {(bi.FirstTimeFixRatePct is { } ftfr ? ftfr + "%" : "chưa có dữ liệu")} · Doanh thu: {FormatMoney(bi.TotalRevenueVnd)} đ",
             brandAccent: BrandSky,
-            brandLabel: "Hyundai Service Workshop Pro · BI",
+            brandLabel: await DealerNameAsync(dealerCode, ct) ?? "MiniService",
             footerLabel: $"Báo cáo BI Xưởng Dịch vụ MiniService ({bi.DealerScope})");
 
         pdf.DrawSectionTitle("1. Phễu Công suất Lệnh Sửa chữa theo Trạng thái");
@@ -796,7 +858,7 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
                 t.CompletedTasks.ToString(CultureInfo.InvariantCulture),
                 FormatDec(t.StdManHours),
                 FormatDec(t.ActManHours),
-                $"{t.EfficiencyPct}%",
+                t.EfficiencyPct is { } eff ? $"{eff}%" : "-",
                 FormatMoney(t.LaborRevenue) + " đ"
             }).ToList(),
             "Chưa có dữ liệu phân công Kỹ thuật viên.");
@@ -840,6 +902,7 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
 
         private readonly PdfDocument _doc = new();
         private readonly bool _landscape;
+        private readonly PageSize _size;
         private readonly string _title;
         private readonly string _subtitle;
         private readonly XSolidBrush _bAccent;
@@ -869,8 +932,9 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
         private double _contentW;
         private double _y;
 
-        public PdfBuilder(bool landscape, string title, string subtitle, XColor brandAccent, string brandLabel, string footerLabel)
+        public PdfBuilder(bool landscape, string title, string subtitle, XColor brandAccent, string brandLabel, string footerLabel, PageSize size = PageSize.A4)
         {
+            _size = size;
             _landscape = landscape;
             _title = title;
             _subtitle = subtitle;
@@ -905,7 +969,7 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
         {
             _g?.Dispose();
             var page = _doc.AddPage();
-            page.Size = PageSize.A4;
+            page.Size = _size;
             page.Orientation = _landscape ? PageOrientation.Landscape : PageOrientation.Portrait;
             _pageW = page.Width.Point;
             _pageH = page.Height.Point;
@@ -954,9 +1018,10 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
             _y += h + 10;
         }
 
-        public void DrawInfoLines(IReadOnlyList<string> lines)
+        public void DrawInfoLines(IReadOnlyList<string> raw)
         {
-            if (lines.Count == 0) return;
+            if (raw.Count == 0) return;
+            var lines = raw.SelectMany(l => Wrap(l, _contentW - 16, _fBody, 8)).ToList();
             var h = lines.Count * 14 + 10;
             EnsureSpace(h + 6);
             _g!.DrawRectangle(PenRowLine075, XBrushes.White, _margin, _y, _contentW, h);
@@ -982,7 +1047,9 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
         {
             if (cols.Length == 0) return;
             var totalWeight = cols.Sum(c => Math.Max(0.5, c.Weight));
-            var colWidths = cols.Select(c => _contentW * (Math.Max(0.5, c.Weight) / totalWeight)).ToArray();
+            // Mỗi cột giữ một bề rộng tối thiểu rồi mới chia phần còn lại: cột hẹp hơn lề chữ làm XRect âm và hỏng cả tệp.
+            var minW = Math.Min(30, _contentW / cols.Length);
+            var colWidths = cols.Select(c => minW + (_contentW - minW * cols.Length) * (Math.Max(0.5, c.Weight) / totalWeight)).ToArray();
 
             void DrawTableHeader()
             {
@@ -1016,27 +1083,32 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
 
             for (var r = 0; r < rowLimit; r++)
             {
-                if (_y + 18 > BottomLimit)
+                var row = rows[r];
+                var cells = cols.Select((_, c) => Wrap(c < row.Length ? row[c] : "", colWidths[c] - 8, _fBody, 5)).ToArray();
+                var rowH = Math.Max(18.0, cells.Max(c => c.Count) * 11 + 7);
+                if (_y + rowH > BottomLimit)
                 {
                     NewPage();
                     DrawTableHeader();
                 }
 
                 var rowBrush = r % 2 == 1 ? BrushZebraBg : XBrushes.White;
-                _g!.DrawRectangle(rowBrush, _margin, _y, _contentW, 18);
-                _g.DrawLine(PenRowLine05, _margin, _y + 18, _margin + _contentW, _y + 18);
+                _g!.DrawRectangle(rowBrush, _margin, _y, _contentW, rowH);
+                _g.DrawLine(PenRowLine05, _margin, _y + rowH, _margin + _contentW, _y + rowH);
 
                 var x = _margin;
-                var row = rows[r];
                 for (var c = 0; c < cols.Length; c++)
                 {
-                    var val = c < row.Length ? row[c] : "";
                     var fmt = cols[c].Right ? XStringFormats.CenterRight : XStringFormats.CenterLeft;
-                    _g.DrawString(FitText(val, colWidths[c] - 8, _fBody), _fBody, BrushDarkInk,
-                        new XRect(x + 4, _y, colWidths[c] - 8, 18), fmt);
+                    var ly = _y + (rowH - cells[c].Count * 11) / 2;
+                    foreach (var line in cells[c])
+                    {
+                        _g.DrawString(line, _fBody, BrushDarkInk, new XRect(x + 4, ly, colWidths[c] - 8, 11), fmt);
+                        ly += 11;
+                    }
                     x += colWidths[c];
                 }
-                _y += 18;
+                _y += rowH;
             }
             _y += 10;
         }
@@ -1077,6 +1149,32 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
                 _g.DrawString(FitText(name, colW - 12, _fBold), _fBold, BrushDarkInk, new XRect(x, _y + 52, colW, 14), XStringFormats.TopCenter);
             }
             _y += 72;
+        }
+
+        /// <summary>Ngắt dòng theo từ, quá maxLines thì dòng cuối mới có dấu ba chấm.</summary>
+        private List<string> Wrap(string? raw, double maxWidth, XFont font, int maxLines)
+        {
+            if (string.IsNullOrEmpty(raw) || maxWidth <= 8) return [""];
+            if (raw.Length * font.Size * 0.85 <= maxWidth && !raw.Contains('\n')) return [raw];
+            var lines = new List<string>();
+            foreach (var para in raw.Replace("\r", "").Split('\n'))
+            {
+                var rest = para.Trim();
+                do
+                {
+                    if (lines.Count == maxLines - 1) { lines.Add(FitText(rest, maxWidth, font)); return lines; }
+                    int lo = 1, hi = rest.Length, fit = Math.Min(1, rest.Length);
+                    while (lo <= hi)
+                    {
+                        var mid = (lo + hi) >> 1;
+                        if (_g!.MeasureString(rest[..mid], font).Width <= maxWidth) { fit = mid; lo = mid + 1; } else hi = mid - 1;
+                    }
+                    if (fit < rest.Length && rest.LastIndexOf(' ', fit) is > 0 and var sp) fit = sp;
+                    lines.Add(rest[..fit].TrimEnd());
+                    rest = rest[fit..].TrimStart();
+                } while (rest.Length > 0);
+            }
+            return lines;
         }
 
         private string FitText(string? raw, double maxWidth, XFont font)
@@ -1168,6 +1266,8 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
                 : Math.Clamp(h.Length + 5, 12, 42);
         }
 
+        // Kẻ ô, nền, canh giữa chỉ dựng một lần cho dòng lẻ và dòng chẵn rồi gán lại: đặt từng thuộc tính cho từng ô làm 8.000 dòng mất 16 giây.
+        IXLStyle? plain = null, zebra = null;
         for (var r = 0; r < rows.Count; r++)
         {
             var rowData = rows[r];
@@ -1176,14 +1276,17 @@ public sealed class ServiceExportService(AppDbContext db) : IServiceExportServic
             {
                 var raw = c < rowData.Count ? rowData[c] : null;
                 var cell = ws.Cell(excelRow, c + 1);
+                var ready = r % 2 == 1 ? zebra : plain;
+                if (ready != null) cell.Style = ready;
+                else
+                {
+                    if (r % 2 == 1) cell.Style.Fill.BackgroundColor = ZebraRowColor;
+                    cell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+                    cell.Style.Border.OutsideBorderColor = BorderColor;
+                    cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+                    if (r % 2 == 1) zebra = cell.Style; else plain = cell.Style;
+                }
                 var textLen = SetTypedCellValue(cell, raw);
-
-                if (r % 2 == 1)
-                    cell.Style.Fill.BackgroundColor = ZebraRowColor;
-
-                cell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
-                cell.Style.Border.OutsideBorderColor = BorderColor;
-                cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
 
                 if (explicitWidths == null || c >= explicitWidths.Length)
                 {

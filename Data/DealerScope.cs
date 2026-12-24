@@ -14,6 +14,7 @@ public sealed class DealerScopeException(string message) : Exception(message);
 public partial class AppDbContext
 {
     public string? ScopeDealer => _tenant.DealerCode;
+    public Guid CurrentOrgId => _orgId;
 
     // Danh mục dùng chung: dòng của Hãng hiện cho mọi đại lý.
     private static readonly Regex Catalog = new("^(Mst|SerMst|TSTMst|Sys|MapSG|SerCampaign|BtlBulletin|SerTechnicalLibrary|SerServicePackage|SerInsurance|DlrMst|SerCustomerGroup$|Jdp)", RegexOptions.Compiled);

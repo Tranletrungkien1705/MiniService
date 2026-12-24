@@ -312,7 +312,7 @@ public class SerROWarrantyReportServiceItem : IOrgOwned
     public DateTime? LogLUDateTime { get; set; }
     public string? LogLUBy { get; set; }
 
-    public SerROWarrantyReport Report { get; set; } = null!;
+    [System.Text.Json.Serialization.JsonIgnore] public SerROWarrantyReport Report { get; set; } = null!;   // tránh vòng lặp khi trả JSON
 }
 
 /// <summary>
@@ -351,7 +351,7 @@ public class SerROWarrantyReportPartItem : IOrgOwned
     public DateTime? LogLUDateTime { get; set; }
     public string? LogLUBy { get; set; }
 
-    public SerROWarrantyReport Report { get; set; } = null!;
+    [System.Text.Json.Serialization.JsonIgnore] public SerROWarrantyReport Report { get; set; } = null!;   // tránh vòng lặp khi trả JSON
 }
 
 /// <summary>
@@ -369,7 +369,7 @@ public class SerROWarrantyReportTransaction : IOrgOwned
     public string? Note { get; set; }                 // Note — Ghi chú
     public string? CreatedBy { get; set; }
 
-    public SerROWarrantyReport Report { get; set; } = null!;
+    [System.Text.Json.Serialization.JsonIgnore] public SerROWarrantyReport Report { get; set; } = null!;   // tránh vòng lặp khi trả JSON
 }
 
 /// <summary>Mã trạng thái đơn đặt hàng NCC chuẩn (Const.Main.cs#L19327).</summary>
@@ -417,6 +417,7 @@ public static class SerWarrantyStatusCode
     public const string Accepted = "ACCE";    // Chấp thuận B.H
     public const string Rejected = "REJ";     // Không duyệt
     public const string HTCRevert = "REVERT"; // HTC Hoàn trả
+    public const string Cancelled = "CANC";   // Đại lý hủy sau khi đã gửi
 
     public static string ToTextVi(string? status) => (status ?? "").Trim().ToUpperInvariant() switch
     {
@@ -426,6 +427,7 @@ public static class SerWarrantyStatusCode
         Accepted => "Chấp thuận B.H",
         Rejected => "Không duyệt",
         HTCRevert => "HTC Hoàn trả",
+        Cancelled => "Đã hủy",
         _ => "Không xác định"
     };
 }

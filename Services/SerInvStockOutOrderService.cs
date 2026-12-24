@@ -244,20 +244,22 @@ public class SerInvStockOutOrderService(AppDbContext db) : ISerInvStockOutOrderS
         return new(true, 200, "0", "OK", new { Header = ProjectHeader(entity), Details = remainDetails });
     }
 
-    public async Task<SerApiResult<object>> CreateDLAsync(SerInvStockOutOrderDto? rq, string? scopedDealer, string actor)
+    public Task<SerApiResult<object>> CreateDLAsync(SerInvStockOutOrderDto? rq, string? scopedDealer, string actor) => StockTx.RunAsync(db, () => CreateDLCoreAsync(rq, scopedDealer, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> CreateDLCoreAsync(SerInvStockOutOrderDto? rq, string? scopedDealer, string actor)
     {
         if (rq == null || rq.Details == null || rq.Details.Count == 0)
             return new(false, 400, "ErrCarSv.SerInvStockOutOrderCreateDL_InvalidInput", "Dữ liệu lệnh xuất kho hoặc chi tiết phụ tùng không hợp lệ.", null);
 
         var dealer = !string.IsNullOrWhiteSpace(scopedDealer) ? scopedDealer.Trim().ToUpperInvariant() : (rq.DealerCode?.Trim().ToUpperInvariant() ?? "VNN054");
         var orderNo = string.IsNullOrWhiteSpace(rq.StockOutOrderNo)
-            ? $"LXK-{dealer}-{DateTime.Now:yyMMddHHmmss}"
+            ? $"LXK-{dealer}-{DateTime.Now:yyMMddHHmmssfff}"
             : rq.StockOutOrderNo.Trim().ToUpperInvariant();
 
         if (await db.SerInvStockOutOrders.AnyAsync(x => x.DealerCode == dealer && x.StockOutOrderNo == orderNo))
             return new(false, 409, "ErrCarSv.Ser_Inv_StockOutOrder_OneStockOut", $"Số lệnh xuất kho {orderNo} đã tồn tại.", null);
 
-        await using var tx = await db.Database.BeginTransactionAsync();
+        await using var tx = await StockTx.BeginAsync(db);
         try
         {
             var now = DateTime.Now;
@@ -291,7 +293,7 @@ public class SerInvStockOutOrderService(AppDbContext db) : ISerInvStockOutOrderS
                 {
                     await tx.RollbackAsync();
                     db.ChangeTracker.Clear();
-                    return new(false, 400, "ErrCarSv.SerInvStockOut_GetByStockOutOrderIDForCreateServiceDL_InvalidPartID", "PartID không hợp lệ.", null);
+                    return new(false, 400, "ErrCarSv.SerInvStockOut_GetByStockOutOrderIDForCreateServiceDL_InvalidPartID", "Phụ tùng không hợp lệ.", null);
                 }
                 if (d.OrderQuantity <= 0)
                 {
@@ -299,6 +301,8 @@ public class SerInvStockOutOrderService(AppDbContext db) : ISerInvStockOutOrderS
                     db.ChangeTracker.Clear();
                     return new(false, 400, "ErrCarSv.SerInvStockOut_GetByStockOutOrderIDForCreateServiceDL_InvalidQuantity", "Số lượng yêu cầu phải > 0.", null);
                 }
+                if (d.Price is < 0 || d.VAT is < 0 or > 100)
+                    return new(false, 400, "ErrCarSv.SerInvStockOut_GetByStockOutOrderIDForCreateServiceDL_InvalidPrice", "Giá phải từ 0 trở lên, VAT từ 0 đến 100.", null);
 
                 var part = await db.Parts.AsNoTracking().FirstOrDefaultAsync(p => p.Id == d.PartID && (p.DealerCode == dealer || p.DealerCode == null || p.DealerCode == ""));
                 if (part == null)
@@ -324,7 +328,7 @@ public class SerInvStockOutOrderService(AppDbContext db) : ISerInvStockOutOrderS
                     MSTPrice = part.Price,
                     MSTVAT = part.VAT,
                     FlagInTST = part.FlagInTST,
-                    InstockQuantity = part.InStockQuantity,
+                    InstockQuantity = PartStock.Qty(part),
                     BalanceLocationID = d.BalanceLocationID,
                     InStockLocationID = d.InStockLocationID,
                     Description = d.Description?.Trim()
@@ -344,7 +348,9 @@ public class SerInvStockOutOrderService(AppDbContext db) : ISerInvStockOutOrderS
         }
     }
 
-    public async Task<SerApiResult<object>> UpdateDLAsync(SerInvStockOutOrderDto? rq, string? scopedDealer, string actor)
+    public Task<SerApiResult<object>> UpdateDLAsync(SerInvStockOutOrderDto? rq, string? scopedDealer, string actor) => StockTx.RunAsync(db, () => UpdateDLCoreAsync(rq, scopedDealer, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> UpdateDLCoreAsync(SerInvStockOutOrderDto? rq, string? scopedDealer, string actor)
     {
         if (rq == null || !rq.StockOutOrderID.HasValue || rq.StockOutOrderID.Value <= 0)
             return new(false, 400, "ErrCarSv.SerInvStockOutOrderUpdateDL_InvalidInput", "StockOutOrderID không hợp lệ.", null);
@@ -366,7 +372,7 @@ public class SerInvStockOutOrderService(AppDbContext db) : ISerInvStockOutOrderS
         {
             foreach (var d in rq.Details)
             {
-                if (d.PartID <= 0 || d.OrderQuantity <= 0)
+                if (d.PartID <= 0 || d.OrderQuantity <= 0 || d.Price is < 0 || d.VAT is < 0 or > 100)
                     return new(false, 400, "ErrCarSv.SerInvStockOut_GetByStockOutOrderIDForCreateServiceDL_InvalidQuantity", "Chi tiết phụ tùng không hợp lệ.", null);
                 var part = await db.Parts.AsNoTracking().FirstOrDefaultAsync(p => p.Id == d.PartID && (p.DealerCode == entity.DealerCode || p.DealerCode == null || p.DealerCode == ""));
                 if (part == null)
@@ -387,7 +393,7 @@ public class SerInvStockOutOrderService(AppDbContext db) : ISerInvStockOutOrderS
                     MSTPrice = part.Price,
                     MSTVAT = part.VAT,
                     FlagInTST = part.FlagInTST,
-                    InstockQuantity = part.InStockQuantity,
+                    InstockQuantity = PartStock.Qty(part),
                     BalanceLocationID = d.BalanceLocationID,
                     InStockLocationID = d.InStockLocationID,
                     Description = d.Description?.Trim()
@@ -395,7 +401,7 @@ public class SerInvStockOutOrderService(AppDbContext db) : ISerInvStockOutOrderS
             }
         }
 
-        await using var tx = await db.Database.BeginTransactionAsync();
+        await using var tx = await StockTx.BeginAsync(db);
         try
         {
             if (rq.RequestDeliveryTime.HasValue) entity.RequestDeliveryTime = rq.RequestDeliveryTime;
@@ -407,6 +413,14 @@ public class SerInvStockOutOrderService(AppDbContext db) : ISerInvStockOutOrderS
 
             if (newDetails.Count > 0)
             {
+                // Giữ số đã xuất; không cho giảm xuống dưới số kho đã giao.
+                foreach (var old in entity.Details.Where(d => d.SOQuantity > 0))
+                {
+                    var next = newDetails.FirstOrDefault(d => d.PartID == old.PartID);
+                    if (next == null || next.OrderQuantity < old.SOQuantity)
+                        return new(false, 400, "ErrCarSv.Ser_Inv_StockOutOrder_BelowIssued", $"Phụ tùng {old.PartCode} đã xuất {old.SOQuantity:0.##}, không giảm thấp hơn số này được.", null);
+                    next.SOQuantity = old.SOQuantity;
+                }
                 db.SerInvStockOutOrderDetails.RemoveRange(entity.Details);
                 entity.Details.Clear();
                 foreach (var nd in newDetails) entity.Details.Add(nd);
@@ -426,7 +440,9 @@ public class SerInvStockOutOrderService(AppDbContext db) : ISerInvStockOutOrderS
         }
     }
 
-    public async Task<SerApiResult<object>> DeleteDLAsync(int stockOutOrderId, string? scopedDealer, string actor)
+    public Task<SerApiResult<object>> DeleteDLAsync(int stockOutOrderId, string? scopedDealer, string actor) => StockTx.RunAsync(db, () => DeleteDLCoreAsync(stockOutOrderId, scopedDealer, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> DeleteDLCoreAsync(int stockOutOrderId, string? scopedDealer, string actor)
     {
         if (stockOutOrderId <= 0)
             return new(false, 400, "ErrCarSv.SerInvStockOutOrderDeleteDL_StockOutOrderIDEmpty", "StockOutOrderID không được trống.", null);
@@ -443,12 +459,16 @@ public class SerInvStockOutOrderService(AppDbContext db) : ISerInvStockOutOrderS
         if (entity.Status is "5" or "6" or "7")
             return new(false, 400, "ErrCarSv.Ser_Inv_StockOutOrder_ExistStockOut", "Không thể xóa lệnh xuất kho đã chấp thuận, đã tạo phiếu xuất hoặc đã kết thúc.", null);
 
+        if (entity.Details.Any(d => d.SOQuantity > 0) || await db.SerStockOutOrders.AnyAsync(o => o.RequestOrderId == entity.Id))
+            return new(false, 400, "ErrCarSv.Ser_Inv_StockOutOrder_ExistStockOut", "Lệnh đã có phiếu xuất kho, không xóa được. Hãy hủy lệnh.", null);
         db.SerInvStockOutOrders.Remove(entity);
         await db.SaveChangesAsync();
         return new(true, 200, "0", "Deleted", new { StockOutOrderID = stockOutOrderId, DeletedBy = actor });
     }
 
-    public async Task<SerApiResult<object>> RejectDLAsync(int stockOutOrderId, string? scopedDealer, string? reason, string actor)
+    public Task<SerApiResult<object>> RejectDLAsync(int stockOutOrderId, string? scopedDealer, string? reason, string actor) => StockTx.RunAsync(db, () => RejectDLCoreAsync(stockOutOrderId, scopedDealer, reason, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> RejectDLCoreAsync(int stockOutOrderId, string? scopedDealer, string? reason, string actor)
     {
         if (stockOutOrderId <= 0)
             return new(false, 400, "ErrCarSv.SerInvStockOutOrderRejectDL_StockOutOrderIDEmpty", "StockOutOrderID không được trống.", null);

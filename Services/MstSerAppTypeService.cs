@@ -67,14 +67,14 @@ public class MstSerAppTypeService(AppDbContext db) : IMstSerAppTypeService
     public async Task<SerApiResult<object>> SaveAsync(MstSerAppTypeDto? rq)
     {
         if (rq == null || string.IsNullOrWhiteSpace(rq.AppTypeCode))
-            return new(false, 400, "ErrCarSv.Mst_Ser_AppType_Get", "Mã loại cuộc hẹn (AppTypeCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_Ser_AppType_Get", "Mã loại cuộc hẹn không được trống.", null);
 
         var code = rq.AppTypeCode.Trim().ToUpperInvariant();
         var entity = await db.MstSerAppTypes.FirstOrDefaultAsync(x => x.AppTypeCode == code);
         if (entity == null)
         {
             if (string.IsNullOrWhiteSpace(rq.AppTypeName))
-                return new(false, 400, "ErrCarSv.Mst_Ser_AppType_Get", "Tên loại cuộc hẹn (AppTypeName) không được trống.", null);
+                return new(false, 400, "ErrCarSv.Mst_Ser_AppType_Get", "Tên loại cuộc hẹn không được trống.", null);
 
             entity = new MstSerAppType
             {

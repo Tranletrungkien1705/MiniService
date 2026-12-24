@@ -12,6 +12,8 @@ public class SerRoCreateUpdateDto
     public List<SerRoPartItemDto>? Lst_Ser_ROPartItems { get; set; }
 }
 
+public record SerRoQcDto(int ItemID, bool Passed);
+
 public class SerRoHeaderDto
 {
     public int? ROID { get; set; }
@@ -48,6 +50,8 @@ public class SerRoHeaderDto
     public string? SerialNo { get; set; }
     public int? Km { get; set; }
     public DateTime? CheckInDate { get; set; }
+    public string? FuelLevel { get; set; }
+    public string? ReceptionChecklist { get; set; }
     public DateTime? ScheduleDate { get; set; }
     public DateTime? StartDate { get; set; }
     public DateTime? FinishedDate { get; set; }
@@ -62,6 +66,7 @@ public class SerRoHeaderDto
     public string? CarWashRequested { get; set; }
     public string? UseSHPart { get; set; }
     public string? PayByCard { get; set; }
+    public PayMethod? PayMethod { get; set; }   // Hình thức thu khi quyết toán; trống thì theo PayByCard
     public string? IsReRepair { get; set; }
     public string? IsCusPaymentAll { get; set; }
     public string? FlagOnlyPoint { get; set; }
@@ -226,7 +231,7 @@ public class SerMemberVoucherItemDto
 
 public interface ISerRoCanonicalService
 {
-    Task<SerPagedData<object>> SearchForStockOutOrderAsync(string? dealerCode, DateTime? checkInFrom, DateTime? checkInTo, string? plateNo, string? roNo, string? cusName, int pageIndex, int pageSize);
+    Task<SerPagedData<object>> SearchForStockOutOrderAsync(string? dealerCode, DateTime? checkInFrom, DateTime? checkInTo, string? plateNo, string? roNo, string? cusName, int pageIndex, int pageSize, string? status = null);
     Task<SerApiResult<object>> GetByRoIdAsync(int roId, string? callerDealerCode = null);
     Task<SerApiResult<object>> GetByKeyNoAsync(string? searchType, string? keyNo);
     Task<SerApiResult<object>> CopyByRoIdAsync(int roId, string actor);
@@ -238,6 +243,9 @@ public interface ISerRoCanonicalService
     Task<SerApiResult<object>> DeleteAsync(int roId);
     Task<SerApiResult<object>> UpdateStatusToRespondingAsync(int roId, string actor);
     Task<SerApiResult<object>> UpdateStatusToWait4PartAsync(int roId, string actor);
+    Task<SerApiResult<object>> MoveStatusAsync(int roId, ROStatus to, string? note, string actor);
+    Task<SerApiResult<object>> SaveQcAsync(int roId, List<SerRoQcDto> items, string actor);
+    Task<SerApiResult<object>> CheckEndAsync(int roId, string actor);
     Task<SerApiResult<object>> CreateROAsync(int roId, string actor);
     Task<SerApiResult<object>> UpdateROAsync(SerRoHeaderDto dto, string actor);
     Task<SerApiResult<object>> UpdateServiceItemsStatusAsync(int roId, List<SerRoServiceItemDto> items, string actor);
@@ -265,7 +273,6 @@ public interface ISerRoCanonicalService
     Task<SerApiResult<object>> CreateInsuranceAttachmentsAsync(SerInsuranceAttachmentCreateDto dto, string actor);
     Task<SerApiResult<object>> GetOrCreateStockOutOrderAsync(int roId, string actor);
     Task<SerApiResult<object>> BuildPrintDataAsync(int roId, string reportType, string? printType = null, string? accountNo = null);
-    Task<SerApiResult<string>> BuildExportCsvAsync(int roId, string reportType);
 }
 
 public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : ISerRoCanonicalService
@@ -302,50 +309,15 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
                 else insPay += after;
             }
             else if (exp == "ROWARRANTY") warPay += after;
-            else if (exp == "LOCAL") locPay += after;
+            else if (RoService.IsLocal(exp)) locPay += after;
             else cusPay += after;
         }
         return (RoundVnd(srvBefore), RoundVnd(srvVat), RoundVnd(prtBefore), RoundVnd(prtVat),
             RoundVnd(cusPay), RoundVnd(insPay), RoundVnd(warPay), RoundVnd(locPay));
     }
 
-    private static decimal ComputeDefaultDebitAmount(RepairOrder ro)
-    {
-        decimal partNoIns = 0, partTaxNoIns = 0, srvNoIns = 0, srvTaxNoIns = 0;
-        foreach (var l in ro.Lines)
-        {
-            var exp = (l.ExpenseType ?? "ROREPAIR").ToUpperInvariant();
-            var baseAmt = l.BeforeVatAmount;
-            var taxAmt = l.VatAmount;
-            if (l.Type == LineType.Part)
-            {
-                if (exp != "ROINSURANCE")
-                {
-                    partNoIns += baseAmt;
-                    partTaxNoIns += taxAmt;
-                }
-                else if (l.InsurancePrice > 0)
-                {
-                    partNoIns += baseAmt;
-                    partTaxNoIns += taxAmt - l.InsurancePrice;
-                }
-            }
-            else
-            {
-                if (exp != "ROINSURANCE")
-                {
-                    srvNoIns += baseAmt;
-                    srvTaxNoIns += taxAmt;
-                }
-                else if (l.InsurancePrice > 0)
-                {
-                    srvNoIns += baseAmt;
-                    srvTaxNoIns += taxAmt - l.InsurancePrice;
-                }
-            }
-        }
-        return RoundVnd(partNoIns) + RoundVnd(partTaxNoIns) + RoundVnd(srvNoIns) + RoundVnd(srvTaxNoIns) - ro.AmountFromMC;
-    }
+    // Mức ghi nợ tối đa = đúng số khách phải trả, cùng công thức với quyết toán.
+    private static decimal ComputeDefaultDebitAmount(RepairOrder ro) => RoService.AmountDue(ro);
 
     private static object ProjectRO(RepairOrder r, string? callerDealerCode = null)
     {
@@ -378,6 +350,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
                 cusWaiting = r.CusWaiting, carWashRequested = r.CarWashRequested, useSHPart = r.UseSHPart,
                 payByCard = r.PayByCard, isReRepair = r.IsReRepair, isCusPaymentAll = r.IsCusPaymentAll,
                 flagOnlyPoint = r.FlagOnlyPoint, flagBackLSC = r.FlagBackLSC,
+                fuelLevel = r.FuelLevel, receptionChecklist = r.ReceptionChecklist,
                 km = r.Odometer, status = SerRoStageCode.ToCode(r.Status), statusEnum = (int)r.Status,
                 statusName = SerRoStageCode.StatusNameVi(r.Status),
                 reminderMaintanceDate = r.ReminderMaintanceDate, reminderMaintanceKm = r.ReminderMaintanceKm,
@@ -407,7 +380,8 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
                 cardTypeInv = r.CardTypeInv, cardTypeExpectInv = r.CardTypeExpectInv,
                 pointTotal = r.PointTotal, pointEndInv = r.PointEndInv, amountEndInv = r.AmountEndInv,
                 pointRankTotalInv = r.PointRankTotalInv, pointConsumptionPrm = r.PointConsumptionPrm, pointVoucher = r.PointVoucher,
-                eInvoiceCode = r.EInvoiceCode, eInvoiceStatus = r.EInvoiceStatus, loyaltyInfo = r.LoyaltyInfo
+                eInvoiceCode = r.EInvoiceCode, eInvoiceStatus = r.EInvoiceStatus, loyaltyInfo = r.LoyaltyInfo,
+                stockWarning = PartStock.NoPartWarning(r.Lines)
             },
             lst_Ser_ROServiceItems = r.Lines.Where(l => l.Type == LineType.Labor).Select(l => new
             {
@@ -418,6 +392,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
                 camID = l.CamId, camMarketingNo = l.CamMarketingNo,
                 engineerID = l.EngineerId, engineerName = l.EngineerName, groupRID = l.GroupRId, groupRName = l.GroupRName,
                 flagAccrual = l.FlagAccrual, remark = l.Remark, status = l.Status,
+                qcPassed = l.QcAt != null, qcAt = l.QcAt, qcBy = l.QcBy,
                 flagWarranty = l.FlagWarranty, nguyenNhan = l.NguyenNhan, result = l.Result,
                 beforeVat = l.BeforeVatAmount, vatAmount = l.VatAmount, afterVat = l.AfterVatAmount
             }).ToList(),
@@ -439,52 +414,59 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
                 totalBeforeVat = totals.serviceBeforeVat + totals.partBeforeVat,
                 totalVat = totals.serviceVat + totals.partVat,
                 totalAfterVat = totals.serviceBeforeVat + totals.serviceVat + totals.partBeforeVat + totals.partVat,
-                totals.customerPayment, totals.insurancePayment, totals.warrantyPayment, totals.localPayment,
+                totals.customerPayment, insurancePayment = totals.insurancePayment - RoService.Deductible(r), totals.warrantyPayment, totals.localPayment,
+                insuranceDeductible = RoService.Deductible(r),
                 defaultDebitAmount = defaultDebit,
-                amountFinal = Math.Max(0, totals.customerPayment - r.AmountFromMC - r.AmountDiscountOther)
+                amountFinal = RoService.AmountDue(r)
             }
         };
     }
 
     public async Task<SerPagedData<object>> SearchForStockOutOrderAsync(
         string? dealerCode, DateTime? checkInFrom, DateTime? checkInTo, string? plateNo, string? roNo, string? cusName,
-        int pageIndex, int pageSize)
+        int pageIndex, int pageSize, string? status = null)
     {
         pageIndex = Math.Max(0, pageIndex);
         pageSize = pageSize <= 0 ? 10 : Math.Min(pageSize, 500);
 
-        var q = db.ROs.AsNoTracking().Include(r => r.Car).Include(r => r.Customer).Include(r => r.Lines).AsQueryable();
+        var q = db.ROs.AsNoTracking().Include(r => r.Car).Include(r => r.Customer).Include(r => r.Lines.OrderBy(l => l.Id)).AsQueryable();
         if (!string.IsNullOrWhiteSpace(dealerCode)) q = q.Where(r => r.DealerCode == dealerCode.Trim());
         if (checkInFrom.HasValue) q = q.Where(r => (r.IntakeAt ?? r.CreatedAt) >= checkInFrom.Value.Date);
         if (checkInTo.HasValue) q = q.Where(r => (r.IntakeAt ?? r.CreatedAt) < checkInTo.Value.Date.AddDays(1));
+        // Bảng điều hành gửi cả nhóm trạng thái của một khâu, ngăn cách bằng dấu phẩy.
+        var wanted = (status ?? "").Split(',').Select(SerRoStageCode.FromCode).OfType<ROStatus>().ToList();
+        if (wanted.Count > 0) q = q.Where(r => wanted.Contains(r.Status));
         if (!string.IsNullOrWhiteSpace(roNo))
         {
-            var clean = roNo.Trim();
-            if (clean.StartsWith("BG-", StringComparison.OrdinalIgnoreCase) || clean.StartsWith("LS-", StringComparison.OrdinalIgnoreCase))
-                clean = clean[3..];
-            q = q.Where(r => r.Code == clean);
+            var clean = roNo.Trim().ToUpperInvariant();
+            if (clean.StartsWith("BG-") || clean.StartsWith("LS-")) clean = clean[3..];
+            var pat = SerDebitPaymentCore.LikePattern(clean);
+            q = q.Where(r => EF.Functions.Like(r.Code.ToUpper(), pat, "\\"));
         }
         if (!string.IsNullOrWhiteSpace(cusName))
         {
-            var exactCus = cusName.Trim();
-            q = q.Where(r => (r.CusName ?? r.Customer.Name) == exactCus);
+            // SQLite không hạ chữ hoa có dấu: so cả nguyên văn lẫn chữ hoa.
+            var (raw, up) = (SerDebitPaymentCore.LikePattern(cusName), SerDebitPaymentCore.LikePattern(cusName.ToUpper()));
+            q = q.Where(r => EF.Functions.Like(r.CusName ?? r.Customer.Name, raw, "\\") || EF.Functions.Like((r.CusName ?? r.Customer.Name).ToUpper(), up, "\\"));
+        }
+        var normPlate = SerCustomerCarService.NormPlate(plateNo);
+        if (normPlate.Length > 0)
+        {
+            var pat = SerDebitPaymentCore.LikePattern(normPlate);
+            q = q.Where(r => EF.Functions.Like((r.PlateNo ?? r.Car.Plate).Replace(" ", "").Replace(".", "").Replace("-", "").Replace("_", "").ToUpper(), pat, "\\"));
         }
 
-        var list = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).AsNoTracking().ToListAsync();
-        var normPlate = SerCustomerCarService.NormPlate(plateNo);
-        if (!string.IsNullOrWhiteSpace(normPlate))
-            list = list.Where(r => string.Equals(SerCustomerCarService.NormPlate(r.PlateNo ?? r.Car.Plate), normPlate, StringComparison.OrdinalIgnoreCase)).ToList();
-
-        var total = list.Count;
+        var total = await q.CountAsync();
+        var list = await q.OrderByDescending(r => r.IntakeAt ?? r.CreatedAt).ThenByDescending(r => r.Id).Skip(pageIndex * pageSize).Take(pageSize).ToListAsync();
         var pageCount = (int)Math.Ceiling(total / (double)pageSize);
-        var items = list.Skip(pageIndex * pageSize).Take(pageSize).Select(r => (object)new
+        var items = list.Select(r => (object)new
         {
             roID = r.Id, roNo = r.Code, roRoNo = "BG-" + r.Code, dealerCode = r.DealerCode,
             plateNo = r.PlateNo ?? r.Car.Plate, frameNo = r.FrameNo ?? r.Car.Vin,
             cusID = r.CustomerId, cusName = r.CusName ?? r.Customer.Name,
             checkInDate = r.IntakeAt ?? r.CreatedAt, planedDeliveryDate = r.ExpectedDelivery,
             status = SerRoStageCode.ToCode(r.Status), statusName = SerRoStageCode.StatusNameVi(r.Status),
-            stockOutOrderID = r.StockOutOrderID,
+            modelName = r.ModelName ?? r.Car.Model, stockOutOrderID = r.StockOutOrderID,
             partCount = r.Lines.Count(l => l.Type == LineType.Part),
             serviceCount = r.Lines.Count(l => l.Type == LineType.Labor),
             totalAfterVat = r.TotalAfterVat
@@ -509,9 +491,9 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
     public async Task<SerApiResult<object>> GetByKeyNoAsync(string? searchType, string? keyNo)
     {
         if (string.IsNullOrWhiteSpace(searchType))
-            return Fail(400, "SerRO_GetByKeyNoDL_SearchTypeEmpty", "Thiếu loại tìm kiếm (SearchType).");
+            return Fail(400, "SerRO_GetByKeyNoDL_SearchTypeEmpty", "Thiếu loại tìm kiếm.");
         if (string.IsNullOrWhiteSpace(keyNo))
-            return Fail(400, "SerRO_GetByKeyNoDL_KeyNoEmpty", "Thiếu giá trị tìm kiếm (KeyNo).");
+            return Fail(400, "SerRO_GetByKeyNoDL_KeyNoEmpty", "Thiếu giá trị tìm kiếm.");
 
         var st = searchType.Trim().ToUpperInvariant();
         var k = keyNo.Trim();
@@ -586,7 +568,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         var car = await db.Cars.Include(c => c.Customer).FirstOrDefaultAsync(c => c.Id == h.CarID!.Value);
         if (car == null) return Fail(404, "SerRO_Create_CarNotFound", "Không tìm thấy xe.");
         if (car.CustomerId != h.CusID!.Value)
-            return Fail(400, "SerRO_Create_CarIDNotMatchCusID", "Xe (CarID) không thuộc khách hàng (CusID) đã chọn.");
+            return Fail(400, "SerRO_Create_CarIDNotMatchCusID", "Xe không thuộc khách hàng đã chọn.");
 
         var insWarErr = ValidateInsuranceAndWarranty(h, car, svcs, parts, isUpdate: false, existingRo: null);
         if (insWarErr != null) return insWarErr;
@@ -601,11 +583,49 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         ApplyRoHeader(ro, h, car, actor, isUpdate: false);
         ApplyRoLines(ro, svcs, parts);
 
+        SerApp? app = null;
+        if (!string.IsNullOrWhiteSpace(ro.AppId))
+        {
+            app = int.TryParse(ro.AppId, out var appId) ? await db.SerApps.AsNoTracking().FirstOrDefaultAsync(a => a.Id == appId) : null;
+            if (app == null) return Fail(404, "SerRO_Create_AppNotFound", "Không tìm thấy lịch hẹn.");
+            if (app.CarID != car.Id) return Fail(400, "SerRO_Create_AppCarNotMatch", "Lịch hẹn này của xe khác.");
+        }
+
         db.ROs.Add(ro);
-        await db.SaveChangesAsync();
-        await SyncServiceEngineersAsync(ro, actor);
+        for (var attempt = 1; ; attempt++)
+        {
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
+            {
+                await db.SaveChangesAsync();
+                // Một câu lệnh có điều kiện: hai người cùng tiếp nhận một lịch thì chỉ một lệnh được lập.
+                if (app != null && await db.SerApps
+                        .Where(a => a.Id == app.Id && a.ROID == null && a.AppStatus != SerAppStatusCode.Cancel && a.AppStatus != SerAppStatusCode.Approve)
+                        .ExecuteUpdateAsync(s => s.SetProperty(a => a.AppStatus, SerAppStatusCode.Approve).SetProperty(a => a.ROID, ro.Id)
+                            .SetProperty(a => a.RONo, ro.Code).SetProperty(a => a.LogLUDateTime, DateTime.Now).SetProperty(a => a.LogLUBy, actor)) == 0)
+                {
+                    await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
+                    return Fail(400, "SerRO_Create_AppStatusNotMatched", "Lịch hẹn đã hủy hoặc đã lập lệnh sửa chữa.");
+                }
+                await SyncServiceEngineersAsync(ro, actor);
+                await tx.CommitAsync();
+                break;
+            }
+            catch (DbUpdateException)
+            {
+                await tx.RollbackAsync();
+                if (!await db.ROs.IgnoreQueryFilters().AnyAsync(r => r.Code == ro.Code)) throw;
+                if (!string.IsNullOrWhiteSpace(h.RONo) || attempt >= 8)
+                {
+                    db.ChangeTracker.Clear();
+                    return Fail(409, "SerRO_Create_RONoExist", $"Số lệnh {ro.Code} đã tồn tại.");
+                }
+                ro.Code = await RoService.NextRoCodeAsync(db, ro.DealerCode);
+            }
+        }
         ro = await db.ROs.Include(r => r.Car).Include(r => r.Customer).Include(r => r.Lines).FirstAsync(r => r.Id == ro.Id);
-        return Ok(ProjectRO(ro), "Đã tạo báo giá / lệnh sửa chữa.");
+        return Ok(ProjectRO(ro), "Đã tạo báo giá / lệnh sửa chữa." + await WarrantyHintAsync(ro));
     }
 
     public async Task<SerApiResult<object>> UpdateAsync(SerRoCreateUpdateDto dto, string actor)
@@ -622,18 +642,22 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         var car = await db.Cars.Include(c => c.Customer).FirstOrDefaultAsync(c => c.Id == h.CarID!.Value);
         if (car == null) return Fail(404, "SerRO_Update_CarNotFound", "Không tìm thấy xe.");
         if (car.CustomerId != h.CusID!.Value)
-            return Fail(400, "SerRO_Update_CarIDNotMatchCusID", "Xe (CarID) không thuộc khách hàng (CusID) đã chọn.");
+            return Fail(400, "SerRO_Update_CarIDNotMatchCusID", "Xe không thuộc khách hàng đã chọn.");
 
         var insWarErr = ValidateInsuranceAndWarranty(h, car, svcs, parts, isUpdate: true, existingRo: ro);
         if (insWarErr != null) return insWarErr;
 
         ApplyRoHeader(ro, h, car, actor, isUpdate: true);
         UpsertRoLines(ro, svcs, parts);
+        // Phát sinh việc chưa làm sau khi đã sửa xong hoặc nghiệm thu: quay lại "đang sửa", không cho thu tiền việc chưa làm.
+        if (ro.Status is ROStatus.Repaired or ROStatus.CheckEnd
+            && ro.Lines.Any(l => l.Type == LineType.Labor && l.Status != "1"))
+            RoStatusFlow.Move(db, ro, ROStatus.InGarage, actor, "Phát sinh công việc mới, quay lại sửa chữa");
 
         await db.SaveChangesAsync();
         await SyncServiceEngineersAsync(ro, actor);
         ro = await db.ROs.Include(r => r.Car).Include(r => r.Customer).Include(r => r.Lines).FirstAsync(r => r.Id == ro.Id);
-        return Ok(ProjectRO(ro), "Đã cập nhật báo giá / lệnh sửa chữa.");
+        return Ok(ProjectRO(ro), "Đã cập nhật báo giá / lệnh sửa chữa." + await WarrantyHintAsync(ro));
     }
 
     public async Task<SerApiResult<object>> UpdateMaintanceAsync(SerRoHeaderDto dto, string actor)
@@ -663,13 +687,15 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         if (!dto.PlanedDeliveryDate.HasValue)
             return Fail(400, "SerRO_UpdatePlanedDeliveryDateDL_InvalidPlanedDeliveryDate", "Thiếu ngày giao xe dự kiến.");
         if (string.IsNullOrWhiteSpace(dto.SRPDDHRemark))
-            return Fail(400, "SerRO_UpdatePlanedDeliveryDateDL_InvalidRemark", "Bắt buộc nhập ghi chú lý do đổi ngày dự kiến giao xe (SRPDDHRemark).");
+            return Fail(400, "SerRO_UpdatePlanedDeliveryDateDL_InvalidRemark", "Bắt buộc nhập ghi chú lý do đổi ngày dự kiến giao xe.");
 
         var ro = await db.ROs.FirstOrDefaultAsync(r => r.Id == dto.ROID.Value);
         if (ro == null) return Fail(404, "SerRO_UpdatePlanedDeliveryDateDL_ROIDNotFound", "Không tìm thấy RO.");
         var checkIn = ro.IntakeAt ?? ro.CreatedAt;
         if (dto.PlanedDeliveryDate.Value < checkIn)
-            return Fail(400, "SerRO_UpdatePlanedDeliveryDateDL_InvalidPlanedDeliveryDateAfterCheckInDate", "Ngày giao xe dự kiến phải sau ngày vào xưởng (CheckInDate).");
+            return Fail(400, "SerRO_UpdatePlanedDeliveryDateDL_InvalidPlanedDeliveryDateAfterCheckInDate", "Ngày giao xe dự kiến phải sau ngày vào xưởng.");
+        if (ro.Status is ROStatus.Finished or ROStatus.Rejected)
+            return Fail(400, "SerRO_UpdatePlanedDeliveryDateDL_ROStatusNotMatched", "Xe đã giao hoặc lệnh đã hủy, không đổi được ngày giao dự kiến.");
         if (ro.ExpectedDelivery.HasValue && ro.ExpectedDelivery.Value == dto.PlanedDeliveryDate.Value)
             return Fail(400, "SerRO_UpdatePlanedDeliveryDateDL_PlanedDeliveryDateNotChange", "Ngày giao xe dự kiến mới trùng với ngày cũ.");
 
@@ -702,10 +728,9 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         if (roId <= 0) return Fail(400, "UpdateStatusToRespondingDL_InvalidROID", "Thiếu ROID.");
         var ro = await db.ROs.FirstOrDefaultAsync(r => r.Id == roId);
         if (ro == null) return Fail(404, "SerRO_UpdateStatusToRespondingDL_ROIDNotFound", "Không tìm thấy RO.");
-        if (ro.Status is ROStatus.Paid or ROStatus.Finished or ROStatus.Rejected)
+        if (!RoStatusFlow.Can(ro.Status, ROStatus.NotResponding))
             return Fail(400, "SerRO_UpdateStatusToRespondingDL_ROStatusNotMatched", "Không thể chuyển sang Không liên lạc được từ trạng thái này.");
-        ro.Status = ROStatus.NotResponding;
-        ro.ModifyDate = DateTime.Now; ro.ModifyBy = actor;
+        RoStatusFlow.Move(db, ro, ROStatus.NotResponding, actor);
         await db.SaveChangesAsync();
         return Ok(new { roID = ro.Id, status = SerRoStageCode.NotResponding, statusName = SerRoStageCode.StatusNameVi(ro.Status) }, "Đã chuyển sang Không liên lạc được (NORE).");
     }
@@ -715,10 +740,9 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         if (roId <= 0) return Fail(400, "SerRO_UpdateStatusToWait4PartDL_InvalidROID", "Thiếu ROID.");
         var ro = await db.ROs.FirstOrDefaultAsync(r => r.Id == roId);
         if (ro == null) return Fail(404, "SerRO_UpdateStatusToWait4PartDL_ROIDNotFound", "Không tìm thấy RO.");
-        if (ro.Status is ROStatus.Paid or ROStatus.Finished or ROStatus.Rejected)
+        if (!RoStatusFlow.Can(ro.Status, ROStatus.Wait4Part))
             return Fail(400, "SerRO_UpdateStatusToWait4PartDL_ROStatusNotMatched", "Không thể chuyển sang Đợi phụ tùng từ trạng thái này.");
-        ro.Status = ROStatus.Wait4Part;
-        ro.ModifyDate = DateTime.Now; ro.ModifyBy = actor;
+        RoStatusFlow.Move(db, ro, ROStatus.Wait4Part, actor);
         await db.SaveChangesAsync();
         return Ok(new { roID = ro.Id, status = SerRoStageCode.Wait4Part, statusName = SerRoStageCode.StatusNameVi(ro.Status) }, "Đã chuyển sang Đợi phụ tùng (W4P).");
     }
@@ -729,12 +753,9 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         var ro = await db.ROs.FirstOrDefaultAsync(r => r.Id == roId);
         if (ro == null) return Fail(404, "SerRO_CreateRODL_ROIDNotFound", "Không tìm thấy RO.");
         // Canonical SerROController L13963: chỉ cho phép từ CRE, PRT, NORE, W4P, HPA
-        if (ro.Status is not (ROStatus.Created or ROStatus.Printed or ROStatus.NotResponding or ROStatus.Wait4Part or ROStatus.HasPart))
+        if (!RoStatusFlow.Can(ro.Status, ROStatus.HasRO))
             return Fail(400, "SerRO_CreateRODL_ROStatusNotMatched", $"Không thể lập lệnh SC từ trạng thái {SerRoStageCode.ToCode(ro.Status)}.");
-        ro.Status = ROStatus.HasRO;
-        ro.ROCreateBy = actor;
-        ro.ROCreateDate = DateTime.Now;
-        ro.ModifyDate = DateTime.Now; ro.ModifyBy = actor;
+        RoStatusFlow.Move(db, ro, ROStatus.HasRO, actor);
         await db.SaveChangesAsync();
         return Ok(new { roID = ro.Id, status = SerRoStageCode.HasRO, roCreateBy = ro.ROCreateBy, roCreateDate = ro.ROCreateDate }, "Đã lập lệnh sửa chữa (HRO).");
     }
@@ -743,7 +764,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
     {
         if (dto == null || dto.ROID is null or <= 0) return Fail(400, "SerRO_UpdateRODL_InvalidROID", "Thiếu ROID.");
         if (string.IsNullOrWhiteSpace(dto.LevelOfInspection))
-            return Fail(400, "SerRO_UpdateRODL_InvalidLevelOfInspection", "Bắt buộc chọn phân cấp kiểm tra (LevelOfInspection).");
+            return Fail(400, "SerRO_UpdateRODL_InvalidLevelOfInspection", "Bắt buộc chọn phân cấp kiểm tra.");
 
         var ro = await db.ROs.FirstOrDefaultAsync(r => r.Id == dto.ROID.Value);
         if (ro == null) return Fail(404, "SerRO_UpdateRODL_ROIDNotFound", "Không tìm thấy RO.");
@@ -753,7 +774,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         var level = dto.LevelOfInspection.Trim();
         var receptionFNo = dto.ReceptionFNo?.Trim() ?? ro.ReceptionFNo;
         if (!string.IsNullOrWhiteSpace(receptionFNo) && level is not ("1" or "2" or "3"))
-            return Fail(400, "SerRO_UpdateRODL_InvalidLevelOfInspection", "Khi có phiếu tiếp nhận (ReceptionFNo), phân cấp kiểm tra (LevelOfInspection) chỉ nhận '1', '2' hoặc '3'.");
+            return Fail(400, "SerRO_UpdateRODL_InvalidLevelOfInspection", "Khi có phiếu tiếp nhận, phân cấp kiểm tra chỉ nhận '1', '2' hoặc '3'.");
 
         var nextHours = dto.TotalActHours ?? ro.TotalActHours;
         // Canonical: KHÔNG cho nhảy TargetStatus tự do; chỉ tiến tuần tự HRO -> INGA (StartDate) -> RPRD (FinishedDate)
@@ -780,9 +801,14 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         if (targetStatus is ROStatus.Repaired or ROStatus.Paid or ROStatus.Finished)
         {
             if (!nextHours.HasValue || nextHours.Value <= 0 || nextHours.Value > 999.99m)
-                return Fail(400, "SerRO_UpdateRODL_InvalidTotalActHours", "Tổng giờ công thực tế (TotalActHours) phải > 0 và <= 999.99.");
+                return Fail(400, "SerRO_UpdateRODL_InvalidTotalActHours", "Tổng giờ công thực tế phải > 0 và <= 999.99.");
         }
 
+        var start = dto.StartDate ?? ro.StartDate ?? ro.IntakeAt;
+        if (dto.FinishedDate.HasValue && start.HasValue && dto.FinishedDate.Value < start.Value)
+            return Fail(400, "SerRO_UpdateRODL_InvalidFinishedDate", "Giờ sửa xong phải sau giờ bắt đầu sửa.");
+
+        if (targetStatus != ro.Status) MoveTo(ro, targetStatus, actor);
         ro.LevelOfInspection = level;
         if (dto.StartDate.HasValue) { ro.StartDate = dto.StartDate; ro.IntakeAt ??= dto.StartDate; }
         if (dto.FinishedDate.HasValue) ro.FinishedDate = dto.FinishedDate;
@@ -792,7 +818,6 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         if (!string.IsNullOrWhiteSpace(dto.Operator)) ro.Operator = dto.Operator.Trim();
         if (!string.IsNullOrWhiteSpace(dto.QuanDoc)) ro.QuanDoc = dto.QuanDoc.Trim();
         if (!string.IsNullOrWhiteSpace(dto.FlagPause)) ro.FlagPause = dto.FlagPause.Trim();
-        ro.Status = targetStatus;
         ro.ModifyDate = DateTime.Now; ro.ModifyBy = actor;
         await db.SaveChangesAsync();
         return Ok(new { roID = ro.Id, status = SerRoStageCode.ToCode(ro.Status), ro.LevelOfInspection, ro.StartDate, ro.FinishedDate, ro.TotalActHours }, "Đã cập nhật tiến độ lệnh sửa chữa.");
@@ -822,14 +847,14 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
             if (!svcLines.TryGetValue(it.ItemID.Value, out var line))
                 return Fail(404, "SerRO_Update_ServiceItemsStatusRODL_Dtl_ItemIDNotFound", $"Không tìm thấy công việc ItemID={it.ItemID}.");
             line.Status = it.Status;
+            if (it.Status == "0") { line.QcAt = null; line.QcBy = null; }
             if (!string.IsNullOrWhiteSpace(it.NguyenNhan)) line.NguyenNhan = it.NguyenNhan.Trim();
             if (!string.IsNullOrWhiteSpace(it.Result)) line.Result = it.Result.Trim();
         }
 
         if (svcLines.Count > 0 && svcLines.Values.All(x => x.Status == "1") && ro.Status is ROStatus.HasRO or ROStatus.InGarage)
         {
-            ro.Status = ROStatus.Repaired;
-            ro.FinishedDate ??= DateTime.Now;
+            MoveTo(ro, ROStatus.Repaired, actor);
             ro.TotalActHours ??= Math.Max(0.5m, svcLines.Values.Sum(x => x.ActManHour));
         }
         ro.ModifyDate = DateTime.Now; ro.ModifyBy = actor;
@@ -851,14 +876,12 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         var svcLines = ro.Lines.Where(l => l.Type == LineType.Labor).ToList();
         if (svcLines.Count == 0)
             return Fail(400, "SerRO_Update_ServiceItemsStatusRODL_ServiceItemsEmpty", "RO chưa có hạng mục công việc.");
-        if (ro.Status != ROStatus.Repaired)
+        if (!RoStatusFlow.Can(ro.Status, ROStatus.CheckEnd))
             return Fail(400, "SerRO_UpdateStatusToCheckEndDL_ROStatusNotMatched", "RO phải ở trạng thái Sửa xong (RPRD) mới được Kiểm tra cuối cùng.");
         if (!svcLines.All(x => x.Status == "1"))
             return Fail(400, "SerRO_UpdateStatusToCheckEndDL_ServiceStatusNotMatched", "Tất cả hạng mục công việc phải có Status='1' (OK) trước khi kiểm tra cuối cùng.");
 
-        ro.Status = ROStatus.CheckEnd;
-        ro.CheckEndDate = DateTime.Now;
-        ro.ModifyDate = DateTime.Now; ro.ModifyBy = actor;
+        RoStatusFlow.Move(db, ro, ROStatus.CheckEnd, actor);
         await db.SaveChangesAsync();
         return Ok(new { roID = ro.Id, status = SerRoStageCode.CheckEnd, checkEndDate = ro.CheckEndDate }, "Đã hoàn tất Kiểm tra cuối cùng (CEND).");
     }
@@ -868,18 +891,21 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         if (dto == null) return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidInput", "Dữ liệu quyết toán rỗng.");
         if (dto.ROID is null or <= 0) return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidROID", "Thiếu ROID.");
         if (!string.IsNullOrWhiteSpace(dto.MemberNo) && string.IsNullOrWhiteSpace(dto.CardTypeExpectInv))
-            return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidCardTypeExpectInv", "Khi có mã hội viên (MemberNo) bắt buộc truyền hạng thẻ dự kiến (CardTypeExpectInv).");
+            return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidCardTypeExpectInv", "Khi có mã hội viên bắt buộc truyền hạng thẻ dự kiến.");
 
         if (dto.AmountDiscountOther is < 0) return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidAmountDiscountOther", "Giảm giá khác không được âm.");
         if (dto.AmountFromMC is < 0) return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidAmountFromMC", "Tiền dùng từ thẻ không được âm.");
         if (dto.InsuranceMienThuong is < 0) return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidInsuranceMienThuong", "Miễn thường không được âm.");
         if (dto.InsuranceCheTai is < 0) return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidInsuranceCheTai", "Chế tài không được âm.");
 
+        await using var tx = await StockTx.BeginAsync(db);
+        await RoService.LockRoAsync(db, dto.ROID.Value);
         var ro = await db.ROs.Include(r => r.Lines).Include(r => r.Car).Include(r => r.Customer)
             .FirstOrDefaultAsync(r => r.Id == dto.ROID.Value);
         if (ro == null) return Fail(404, "SerRO_UpdateStatusToPaidDL_ROIDNotFound", "Không tìm thấy RO.");
-        if (ro.Status != ROStatus.CheckEnd)
+        if (!RoStatusFlow.Can(ro.Status, ROStatus.Paid))
             return Fail(400, "SerRO_UpdateStatusToPaidDL_ROStatusNotMatched", "RO phải ở trạng thái Kiểm tra cuối cùng (CEND) mới được quyết toán (PAID).");
+        if (await RecallLock.BlockReasonAsync(db, ro) is { } lockMsg) return Fail(400, "SerRO_RecallLocked", lockMsg);
 
         // Canonical SerROController L12622: Chưa nhập nhắc bảo dưỡng thì không được thanh toán
         if (!ro.ReminderMaintanceDate.HasValue || !ro.ReminderMaintanceKm.HasValue || string.IsNullOrWhiteSpace(ro.WorkDoneSoon))
@@ -891,17 +917,16 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         var mienThuong = dto.InsuranceMienThuong ?? ro.InsuranceMienThuong;
         var cheTai = dto.InsuranceCheTai ?? ro.InsuranceCheTai;
         var deductible = mienThuong + cheTai;
+        if (amtMc > 0)
+            return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidAmountFromMC", RoService.CardUnavailable);
 
         var totals = ComputeTotals(ro);
-        if (totals.insurancePayment > 0)
-        {
-            if (mienThuong > totals.insurancePayment)
-                return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidInsuranceMienThuong", "Miễn thường vượt quá tổng tiền bảo hiểm.");
-            if (cheTai > totals.insurancePayment)
-                return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidInsuranceCheTai", "Chế tài vượt quá tổng tiền bảo hiểm.");
-            if (deductible > totals.insurancePayment)
-                return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidInsuranceDeductible", "Tổng miễn thường + chế tài vượt quá tổng tiền bảo hiểm.");
-        }
+        if (mienThuong > totals.insurancePayment)
+            return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidInsuranceMienThuong", "Miễn thường vượt quá tổng tiền bảo hiểm.");
+        if (cheTai > totals.insurancePayment)
+            return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidInsuranceCheTai", "Chế tài vượt quá tổng tiền bảo hiểm.");
+        if (deductible > totals.insurancePayment)
+            return Fail(400, "SerRO_UpdateStatusToPaidDL_InvalidInsuranceDeductible", "Tổng miễn thường + chế tài vượt quá tổng tiền bảo hiểm.");
 
         // Canonical SerROController.cs:13084: SumAfterAmountRoRepair + InsuranceDeductible
         var totalCusPayWithDeductible = totals.customerPayment + deductible;
@@ -923,53 +948,45 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         if (dto.PointTotal.HasValue) ro.PointTotal = dto.PointTotal.Value;
         if (dto.PointRankTotalInv.HasValue) ro.PointRankTotalInv = dto.PointRankTotalInv.Value;
         ro.InvoiceBy = actor;
-        ro.PaidCreatedDate = DateTime.Now;
-        ro.AmountEndInv = amountFinal;
         ro.ModifyDate = DateTime.Now; ro.ModifyBy = actor;
 
-        // Giao dịch quyết toán trọn gói: lưu tiền + chuyển PAID (+ HĐĐT/tích điểm) cùng commit, lỗi thì rollback.
-        await using var tx = await db.Database.BeginTransactionAsync();
-        string msg;
-        try
+        // Phiếu thu + PAID cùng một giao dịch; hóa đơn và tích điểm gọi sau khi đã commit để dịch vụ ngoài không giữ khóa.
+        var err = await RoService.CollectAsync(db, ro, dto.PayMethod ?? (ro.PayByCard == "1" ? PayMethod.Card : PayMethod.Cash), null);
+        if (err != null)
         {
-            await db.SaveChangesAsync();
-            // Gọi luồng quyết toán sẵn có để đồng bộ HĐĐT (MiniTVAN) & Tích điểm (MiniLoyalty)
-            var (ok, tmsg) = await legacyRoSvc.TransitionAsync(ro.Id, ROStatus.Paid);
-            if (!ok)
-            {
-                await tx.RollbackAsync();
-                return Fail(400, "SerRO_UpdateStatusToPaidDL_TransitionFailed", tmsg);
-            }
-            msg = tmsg;
-            await tx.CommitAsync();
+            db.ChangeTracker.Clear();
+            return Fail(400, "SerRO_UpdateStatusToPaidDL_TransitionFailed", err);
         }
-        catch
-        {
-            await tx.RollbackAsync();
-            throw;
-        }
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        await tx.DisposeAsync();
+        // Đồng bộ HĐĐT (MiniTVAN) & Tích điểm (MiniLoyalty). Lỗi ở đây không hoàn tác tiền đã thu, nhưng phải báo rõ.
+        var after = await legacyRoSvc.AfterPaidAsync(ro.Id);
+        var msg = RoService.PaidMsg(after);
 
         return Ok(new
         {
             roID = ro.Id, status = SerRoStageCode.Paid, paidCreatedDate = ro.PaidCreatedDate,
             insuranceDeductible = ro.InsuranceDeductible, amountDiscountOther = ro.AmountDiscountOther,
-            amountFromMC = ro.AmountFromMC, amountFinal, message = msg
+            amountFromMC = ro.AmountFromMC, amountFinal, eInvoiceOk = after.ok, message = msg
         }, msg);
     }
 
     public async Task<SerApiResult<object>> UpdateStatusToFinishedAsync(int roId, string actor)
     {
         if (roId <= 0) return Fail(400, "SerRO_UpdateStatusToFinishedDL_InvalidROID", "Thiếu ROID.");
-        var ro = await db.ROs.FirstOrDefaultAsync(r => r.Id == roId);
+        var ro = await db.ROs.Include(r => r.Car).Include(r => r.Customer).FirstOrDefaultAsync(r => r.Id == roId);
         if (ro == null) return Fail(404, "SerRO_UpdateStatusToFinishedDL_ROIDNotFound", "Không tìm thấy RO.");
-        if (ro.Status != ROStatus.Paid)
+        if (!RoStatusFlow.Can(ro.Status, ROStatus.Finished))
             return Fail(400, "SerRO_UpdateStatusToFinishedDL_ROStatusNotMatched", "RO phải ở trạng thái Đã thanh toán (PAID) mới được giao xe (FNS).");
         if (ro.CheckEndDate.HasValue && DateTime.Now < ro.CheckEndDate.Value)
-            return Fail(400, "SerRO_UpdateStatusToFinishedDL_InvalidCheckEndDate", "Thời điểm giao xe không được nhỏ hơn thời điểm kiểm tra cuối cùng (CheckEndDate).");
+            return Fail(400, "SerRO_UpdateStatusToFinishedDL_InvalidCheckEndDate", "Thời điểm giao xe không được nhỏ hơn thời điểm kiểm tra cuối cùng.");
 
-        ro.Status = ROStatus.Finished;
-        ro.FinishedAt = DateTime.Now;
-        ro.ModifyDate = DateTime.Now; ro.ModifyBy = actor;
+        if (await RecallLock.BlockReasonAsync(db, ro) is { } lockMsg) return Fail(400, "SerRO_RecallLocked", lockMsg);
+
+        RoStatusFlow.Move(db, ro, ROStatus.Finished, actor);
+        if (ro.Car != null && ro.Odometer > ro.Car.CurrentKm) ro.Car.CurrentKm = ro.Odometer;
+        await AddAfterServiceCareAsync(ro, actor);
         await db.SaveChangesAsync();
         return Ok(new { roID = ro.Id, status = SerRoStageCode.Finished, actualDeliveryDate = ro.FinishedAt }, "Đã giao xe & hoàn tất RO (FNS).");
     }
@@ -977,21 +994,115 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
     public async Task<SerApiResult<object>> UpdateStatusToRejectROAsync(int roId, DateTime? rejectDate, string? rejectNote, string actor)
     {
         if (roId <= 0) return Fail(400, "SerRO_UpdateStatusToRejectRODL_InvalidROID", "Thiếu ROID.");
-        if (!rejectDate.HasValue) return Fail(400, "SerRO_UpdateStatusToRejectRODL_InvalidRejectDate", "Thiếu ngày hủy lệnh (RejectDate).");
-        if (string.IsNullOrWhiteSpace(rejectNote)) return Fail(400, "SerRO_UpdateStatusToRejectRODL_InvalidRejectNote", "Thiếu lý do hủy lệnh (RejectNote).");
+        if (!rejectDate.HasValue) return Fail(400, "SerRO_UpdateStatusToRejectRODL_InvalidRejectDate", "Thiếu ngày hủy lệnh.");
+        if (string.IsNullOrWhiteSpace(rejectNote)) return Fail(400, "SerRO_UpdateStatusToRejectRODL_InvalidRejectNote", "Thiếu lý do hủy lệnh.");
 
         var ro = await db.ROs.FirstOrDefaultAsync(r => r.Id == roId);
         if (ro == null) return Fail(404, "SerRO_UpdateStatusToRejectRODL_ROIDNotFound", "Không tìm thấy RO.");
         // Canonical SerROController L15222: cấm hủy khi RPRD, PAID, FNS, CEND
-        if (ro.Status is ROStatus.Repaired or ROStatus.Paid or ROStatus.Finished or ROStatus.CheckEnd)
+        if (!RoStatusFlow.Can(ro.Status, ROStatus.Rejected))
             return Fail(400, "SerRO_UpdateStatusToRejectRODL_ServiceStatusNotReject", $"Không thể hủy RO ở trạng thái {SerRoStageCode.ToCode(ro.Status)}.");
 
-        ro.Status = ROStatus.Rejected;
+        if (rejectDate.Value.Date < ro.CreatedAt.Date || rejectDate.Value.Date > DateTime.Today)
+            return Fail(400, "SerRO_UpdateStatusToRejectRODL_InvalidRejectDate", "Ngày hủy phải từ ngày lập lệnh đến hôm nay.");
+
+        RoStatusFlow.Move(db, ro, ROStatus.Rejected, actor, rejectNote);
         ro.RejectDate = rejectDate.Value;
         ro.RejectNote = rejectNote.Trim();
-        ro.ModifyDate = DateTime.Now; ro.ModifyBy = actor;
         await db.SaveChangesAsync();
         return Ok(new { roID = ro.Id, status = SerRoStageCode.Reject, rejectDate = ro.RejectDate, rejectNote = ro.RejectNote }, "Đã hủy lệnh sửa chữa (REJ).");
+    }
+
+    /// <summary>HRO → RPRD đi qua INGA để nhật ký đủ bước.</summary>
+    private void MoveTo(RepairOrder ro, ROStatus to, string actor)
+    {
+        if (ro.Status == ROStatus.HasRO && to == ROStatus.Repaired) RoStatusFlow.Move(db, ro, ROStatus.InGarage, actor);
+        if (ro.Status != to) RoStatusFlow.Move(db, ro, to, actor);
+    }
+
+    /// <summary>Xe đã giao thì sinh việc gọi khách sau 24h, 72h và nhắc bảo dưỡng; mỗi lệnh chỉ một bộ.</summary>
+    private async Task AddAfterServiceCareAsync(RepairOrder ro, string actor)
+    {
+        var (c, car, dealer, now) = (ro.Customer, ro.Car, ro.DealerCode ?? "", DateTime.Now);
+        var frame = ro.FrameNo ?? car?.Vin; var plate = ro.PlateNo ?? car?.Plate; var model = ro.ModelName ?? car?.Model;
+        var tel = ro.CusTel ?? c?.Tel; var mobile = ro.CusMobile ?? c?.Mobile ?? c?.Phone; var name = ro.CusName ?? c?.Name;
+        var address = ro.CusAddress ?? c?.Address;
+        if (!await db.SerCustomerCare24hs.AnyAsync(x => x.ROID == ro.Id))
+            db.SerCustomerCare24hs.Add(new SerCustomerCare24h
+            {
+                DealerCode = dealer, CusID = ro.CustomerId, ROID = ro.Id, RONO = ro.Code, CusName = name, Address = address, Tel = tel, Mobile = mobile, Email = c?.Email,
+                CheckInDate = ro.IntakeAt, ActualDeliveryDate = ro.FinishedAt, FinishedDate = ro.FinishedDate, PlateNo = plate, FrameNo = frame,
+                TradeMarkCode = ro.TradeMarkCode, ModelName = model, LoaiDichVu = ro.ROType, CreatedBy = actor, LogLUBy = actor, LogLUDateTime = now
+            });
+        if (!await db.SerCustomerCare72hs.AnyAsync(x => x.ROID == ro.Id))
+            db.SerCustomerCare72hs.Add(new SerCustomerCare72h
+            {
+                DealerCode = dealer, CusID = ro.CustomerId, ROID = ro.Id, RONo = ro.Code, CusName = name, Address = address, Tel = tel, Mobile = mobile, Email = c?.Email,
+                CheckInDate = ro.IntakeAt, ActualDeliveryDate = ro.FinishedAt, FinishedDate = ro.FinishedDate, PlateNo = plate, FrameNo = frame,
+                TradeMarkCode = ro.TradeMarkCode, ModelName = model, LoaiDichVu = ro.ROType, CreatedBy = actor, LogLUBy = actor, LogLUDateTime = now
+            });
+        if (ro.ReminderMaintanceDate.HasValue && !await db.SerCustomerCareMaces.AnyAsync(x => x.ROID == ro.Id))
+            db.SerCustomerCareMaces.Add(new SerCustomerCareMace
+            {
+                DealerCode = dealer, CusID = ro.CustomerId, CarID = ro.CarId, ROID = ro.Id, RONo = ro.Code, CusName = name, Address = address, Tel = tel, Mobile = mobile, Email = c?.Email,
+                MaceTypeText = ro.ReminderMaintanceKm is > 0 ? $"Nhắc bảo dưỡng {ro.ReminderMaintanceKm:N0} Km" : "Nhắc bảo dưỡng", Km = ro.Odometer,
+                MaceRecomentDate = ro.ReminderMaintanceDate, Remark = ro.WorkDoneSoon, CheckInDate = ro.IntakeAt, ActualDeliveryDate = ro.FinishedAt,
+                PlateNo = plate, FrameNo = frame, TradeMarkCode = ro.TradeMarkCode, ModelName = model, StatusText = "Chưa liên hệ", CreatedBy = actor, LogLUBy = actor, LogLUDateTime = now
+            });
+    }
+
+    /// <summary>Đích duy nhất cho mọi đường ngoài màn RO (tablet, API cũ): mỗi bước vẫn qua đủ điều kiện của bước đó.</summary>
+    public async Task<SerApiResult<object>> MoveStatusAsync(int roId, ROStatus to, string? note, string actor)
+    {
+        switch (to)
+        {
+            case ROStatus.Wait4Part: return await UpdateStatusToWait4PartAsync(roId, actor);
+            case ROStatus.NotResponding: return await UpdateStatusToRespondingAsync(roId, actor);
+            case ROStatus.HasRO: return await CreateROAsync(roId, actor);
+            case ROStatus.CheckEnd: return await CheckEndAsync(roId, actor);
+            case ROStatus.Finished: return await UpdateStatusToFinishedAsync(roId, actor);
+            case ROStatus.Paid: return Fail(400, "SerRO_MoveStatus_PaidNotHere", "Quyết toán làm ở màn lệnh sửa chữa để tính đủ tiền và bảo hiểm.");
+            case ROStatus.Rejected: return await UpdateStatusToRejectROAsync(roId, DateTime.Now, note, actor);
+        }
+        var ro = await db.ROs.Include(r => r.Lines).FirstOrDefaultAsync(r => r.Id == roId);
+        if (ro == null) return Fail(404, "SerRO_ROIDNotFound", "Không tìm thấy RO.");
+        if (!RoStatusFlow.Can(ro.Status, to))
+            return Fail(400, "SerRO_MoveStatus_ROStatusNotMatched", $"Không thể chuyển từ {SerRoStageCode.StatusNameVi(ro.Status)} sang {SerRoStageCode.StatusNameVi(to)}.");
+        if (to == ROStatus.Repaired)
+        {
+            var labor = ro.Lines.Where(l => l.Type == LineType.Labor).ToList();
+            if (labor.Any(l => l.Status != "1")) return Fail(400, "SerRO_MoveStatus_ServiceNotDone", "Còn công việc chưa xong, đánh dấu xong từng việc trước.");
+            ro.TotalActHours ??= Math.Max(0.5m, labor.Sum(l => l.ActManHour));
+        }
+        RoStatusFlow.Move(db, ro, to, actor, note);
+        await db.SaveChangesAsync();
+        return Ok(new { roID = ro.Id, status = SerRoStageCode.ToCode(ro.Status), statusName = SerRoStageCode.StatusNameVi(ro.Status) }, $"Đã chuyển lệnh {ro.Code} sang {SerRoStageCode.StatusNameVi(ro.Status)}.");
+    }
+
+    /// <summary>Lưu kết quả "Đạt QC" từng công việc: ai kiểm, lúc nào.</summary>
+    public async Task<SerApiResult<object>> SaveQcAsync(int roId, List<SerRoQcDto> items, string actor)
+    {
+        var ro = await db.ROs.Include(r => r.Lines).FirstOrDefaultAsync(r => r.Id == roId);
+        if (ro == null) return Fail(404, "SerRO_ROIDNotFound", "Không tìm thấy RO.");
+        if (ro.Status != ROStatus.Repaired) return Fail(400, "SerRO_SaveQc_ROStatusNotMatched", "Chỉ kiểm tra QC khi lệnh ở trạng thái Sửa xong (RPRD).");
+        foreach (var it in items ?? [])
+        {
+            var line = ro.Lines.FirstOrDefault(l => l.Id == it.ItemID && l.Type == LineType.Labor);
+            if (line == null) return Fail(404, "SerRO_SaveQc_ItemIDNotFound", $"Không tìm thấy công việc ItemID={it.ItemID}.");
+            line.QcAt = it.Passed ? line.QcAt ?? DateTime.Now : null;
+            line.QcBy = it.Passed ? line.QcBy ?? actor : null;
+        }
+        await db.SaveChangesAsync();
+        return Ok(new { roID = ro.Id, qcPassed = ro.Lines.Where(l => l.Type == LineType.Labor).All(l => l.QcAt != null) }, "Đã lưu kết quả QC.");
+    }
+
+    /// <summary>Kiểm tra cuối cùng cho màn hình và tablet: mọi công việc phải có dấu "Đạt QC" đã lưu.</summary>
+    public async Task<SerApiResult<object>> CheckEndAsync(int roId, string actor)
+    {
+        var missing = await db.Lines.CountAsync(l => l.ROId == roId && l.Type == LineType.Labor && l.QcAt == null && l.RO.Status == ROStatus.Repaired);
+        return missing > 0
+            ? Fail(400, "SerRO_UpdateStatusToCheckEndDL_QcMissing", $"Còn {missing} công việc chưa đạt QC.")
+            : await UpdateStatusToCheckEndAsync(roId, actor);
     }
 
     public Task<SerApiResult<object>> GetInvoiceByRoIdAsync(int roId) => GetByRoIdAsync(roId);
@@ -1019,7 +1130,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
     public async Task<SerApiResult<object>> CheckCarExistCardAsync(string? plateNo, string? frameNo)
     {
         if (string.IsNullOrWhiteSpace(plateNo) && string.IsNullOrWhiteSpace(frameNo))
-            return Fail(400, "SerRO_CheckCarExistCard_InvalidInput", "Cần truyền biển số (PlateNo) hoặc số khung (FrameNo).");
+            return Fail(400, "SerRO_CheckCarExistCard_InvalidInput", "Cần truyền biển số hoặc số khung.");
         var cars = await db.Cars.Include(c => c.Customer).AsNoTracking().ToListAsync();
         var np = SerCustomerCarService.NormPlate(plateNo);
         var car = cars.FirstOrDefault(c =>
@@ -1054,7 +1165,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
     public async Task<SerApiResult<object>> GetMemberVoucherAsync(int roId, string? memberNo)
     {
         if (roId <= 0) return Fail(400, "SerRO_GetMemberVoucher_ROIDIsEmpty", "Thiếu ROID.");
-        if (string.IsNullOrWhiteSpace(memberNo)) return Fail(400, "SerRO_GetMemberVoucher_MemberNoIsEmpty", "Thiếu mã hội viên (MemberNo).");
+        if (string.IsNullOrWhiteSpace(memberNo)) return Fail(400, "SerRO_GetMemberVoucher_MemberNoIsEmpty", "Thiếu mã hội viên.");
         if (!await db.ROs.AnyAsync(r => r.Id == roId))
             return Fail(404, "SerRO_GetMemberVoucher_ROIDNotFound", "Không tìm thấy RO.");
 
@@ -1073,9 +1184,26 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
     {
         if (dto == null) return Fail(400, "SerRO_CreateDL_InvalidInput", "Dữ liệu đầu vào rỗng.");
         if (dto.ROID is null or <= 0) return Fail(400, "SerRO_SaveMemberVoucher_ROIDIsEmpty", "Thiếu ROID.");
-        if (string.IsNullOrWhiteSpace(dto.MemberNo)) return Fail(400, "SerRO_SaveMemberVoucher_MemberNoIsEmpty", "Thiếu mã hội viên (MemberNo).");
+        if (string.IsNullOrWhiteSpace(dto.MemberNo)) return Fail(400, "SerRO_SaveMemberVoucher_MemberNoIsEmpty", "Thiếu mã hội viên.");
         var ro = await db.ROs.FirstOrDefaultAsync(r => r.Id == dto.ROID.Value);
         if (ro == null) return Fail(404, "SerRO_GetMemberVoucher_ROIDNotFound", "Không tìm thấy RO.");
+        if (RoService.IsPaid(ro.Status) || ro.Status == ROStatus.Rejected)
+            return Fail(400, "SerRO_SaveMemberVoucher_ROStatusNotMatched", "RO đã thanh toán hoặc đã hủy — không đổi được voucher.");
+        var cardOfCar = (await db.Cars.AsNoTracking().FirstOrDefaultAsync(c => c.Id == ro.CarId))?.MemberCarID?.Trim();
+        if (!string.IsNullOrEmpty(cardOfCar) && !string.Equals(cardOfCar, dto.MemberNo.Trim(), StringComparison.OrdinalIgnoreCase))
+            return Fail(400, "SerRO_SaveMemberVoucher_InvalidMemberNo", "Mã hội viên không phải của xe trên lệnh này.");
+        var used = (dto.Lst_Ser_RO_MemberVoucher ?? []).Where(v => v.Check?.Trim() == "1").ToList();
+        foreach (var v in used)
+        {
+            var no = v.VoucherNo?.Trim();
+            if (string.IsNullOrEmpty(no)) return Fail(400, "SerRO_SaveMemberVoucher_VoucherNoIsEmpty", "Voucher được chọn chưa có mã.");
+            if (used.Count(x => string.Equals(x.VoucherNo?.Trim(), no, StringComparison.OrdinalIgnoreCase)) > 1)
+                return Fail(400, "SerRO_SaveMemberVoucher_Duplicated", $"Voucher {no} bị nhập hai lần.");
+            if (v.PointExpireDate is { } exp && exp.Date < DateTime.Today)
+                return Fail(400, "SerRO_SaveMemberVoucher_Expired", $"Voucher {no} đã hết hạn ngày {exp:dd/MM/yyyy}.");
+            if (v.PointVCUse <= 0 || v.PointVCUse > v.PointVCRemain || (v.PointVCLimit > 0 && v.PointVCUse > v.PointVCLimit))
+                return Fail(400, "SerRO_SaveMemberVoucher_InvalidPointVCUse", $"Số điểm dùng của voucher {no} phải lớn hơn 0 và không vượt số còn lại hoặc hạn mức.");
+        }
 
         var old = await db.SerROMemberVouchers.Where(v => v.ROId == ro.Id).ToListAsync();
         db.SerROMemberVouchers.RemoveRange(old);
@@ -1116,17 +1244,43 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
             return Fail(400, "SerRO_GetInvoiceDebitByROIDDL_ROStatusNotMatched", "RO phải ở trạng thái CEND/PAID/FNS để xem công nợ.");
 
         var debits = await db.SerCusDebits.Where(d => d.ROId == roId).OrderByDescending(d => d.Id).AsNoTracking().ToListAsync();
+        var collected = await CollectedAsync(debits.Select(d => d.Id));
+        var due = RoService.AmountDue(ro);
+        var paidAtDesk = await PaidAtDeskAsync(ro.Id);
+        var paidOnDebt = debits.Where(d => d.DebitType == "1").Sum(d => collected.GetValueOrDefault(d.Id));
         return Ok(new
         {
             roID = ro.Id, roNo = ro.Code, cusID = ro.CustomerId,
-            defaultDebitAmount = ComputeDefaultDebitAmount(ro),
+            defaultDebitAmount = await DebitRoomAsync(ro, "1"),
+            defaultInsuranceDebitAmount = await DebitRoomAsync(ro, "2"),
+            // Lệnh cũ thanh toán trước khi có phiếu thu: không có số thu tại quầy nên trả null thay vì báo còn nợ.
+            amountDue = due, amountPaid = paidAtDesk + paidOnDebt,
+            amountRemaining = RoService.IsPaid(ro.Status) && paidAtDesk == 0 && debits.Count == 0 ? (decimal?)null : due - paidAtDesk - paidOnDebt,
             debits = debits.Select(d => new
             {
                 cusDebitID = d.Id, dealerCode = d.DealerCode, cusID = d.CusId, roID = d.ROId,
-                debitAmount = d.DebitAmount, debitDate = d.DebitDate, note = d.Note,
+                debitAmount = d.DebitAmount, paidAmount = collected.GetValueOrDefault(d.Id), debitDate = d.DebitDate, note = d.Note,
                 insNo = d.InsNo, debitType = d.DebitType, roNo = d.RONo, plateNo = d.PlateNo
             }).ToList()
         });
+    }
+
+    private async Task<decimal> PaidAtDeskAsync(int roId)
+        => (await db.Payments.Where(p => p.ROId == roId).Select(p => p.Amount).ToListAsync()).Sum();
+
+    private async Task<Dictionary<int, decimal>> CollectedAsync(IEnumerable<int> debitIds)
+    {
+        var ids = debitIds.ToList();
+        return (await db.SerPaymentDetails.Where(p => ids.Contains(p.CusDebitID)).Select(p => new { p.CusDebitID, p.PaymentDetailAmount }).ToListAsync())
+            .GroupBy(p => p.CusDebitID).ToDictionary(g => g.Key, g => g.Sum(p => p.PaymentDetailAmount));
+    }
+
+    /// <summary>Số còn được ghi nợ: khách ("1") = phải trả - đã thu tại quầy - nợ khác; bảo hiểm ("2") = phần hãng trả sau miễn thường - nợ khác.</summary>
+    private async Task<decimal> DebitRoomAsync(RepairOrder ro, string type, int exceptId = 0)
+    {
+        var others = (await db.SerCusDebits.Where(d => d.ROId == ro.Id && d.DebitType == type && d.Id != exceptId).Select(d => d.DebitAmount).ToListAsync()).Sum();
+        var cap = type == "2" ? RoService.InsurancePayable(ro) - RoService.Deductible(ro) : RoService.AmountDue(ro) - await PaidAtDeskAsync(ro.Id);
+        return Math.Max(0m, cap - others);
     }
 
     public async Task<SerApiResult<object>> CreateInvoiceDebitAsync(SerInvoiceDebitDto dto, string actor)
@@ -1138,7 +1292,12 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         if (!dto.DebitDate.HasValue) return Fail(400, "SerRO_CreateInvoiceDebitDL_InvalidDebitDate", "Thiếu ngày công nợ.");
         if (!string.IsNullOrWhiteSpace(dto.Note) && dto.Note.Length > 500)
             return Fail(400, "SerRO_CreateInvoiceDebitDL_NoteIsMaxLength", "Ghi chú công nợ vượt quá 500 ký tự.");
+        if (dto.DebitAmount.Value % 1 != 0) return Fail(400, "SerRO_CreateInvoiceDebitDL_InvalidDebitAmount", "Số tiền công nợ phải là số nguyên đồng.");
+        var type = string.IsNullOrWhiteSpace(dto.DebitType) ? "1" : dto.DebitType.Trim();
+        if (type is not ("1" or "2")) return Fail(400, "SerRO_CreateInvoiceDebitDL_InvalidDebitType", "Loại công nợ của RO chỉ là khách hàng (1) hoặc bảo hiểm (2).");
 
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await RoService.LockRoAsync(db, dto.ROID.Value);
         var ro = await db.ROs.Include(r => r.Lines).Include(r => r.Car).FirstOrDefaultAsync(r => r.Id == dto.ROID.Value);
         if (ro == null) return Fail(404, "SerRO_CreateInvoiceDebitDL_ROIDNotFound", "Không tìm thấy RO.");
         if (ro.Status is not (ROStatus.CheckEnd or ROStatus.Paid or ROStatus.Finished))
@@ -1146,12 +1305,15 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         if (ro.CustomerId != dto.CusID.Value)
             return Fail(400, "SerRO_CreateInvoiceDebitDL_InvalidCusID", "CusID không khớp với khách hàng trên RO.");
 
-        var defaultDebit = ComputeDefaultDebitAmount(ro);
-        if (dto.DebitAmount.Value > defaultDebit)
-            return Fail(400, "SerRO_CreateInvoiceDebitDL_DebitAmountOver", $"Số tiền công nợ ({dto.DebitAmount:N0}) vượt quá số tiền sửa chữa cho phép ({defaultDebit:N0}).");
-
-        if (await db.SerCusDebits.AnyAsync(d => d.ROId == ro.Id))
+        if (await db.SerCusDebits.AnyAsync(d => d.ROId == ro.Id && d.DebitType == type))
             return Fail(400, "SerRO_CreateInvoiceDebitDL_ROExistCusDebit", "Báo giá/RO này đã tạo công nợ.");
+        var insNo = dto.InsNo?.Trim().ToUpperInvariant();
+        if (type == "2" && string.IsNullOrEmpty(insNo)) insNo = ro.InsNo?.Trim().ToUpperInvariant();
+        if (type == "2" && string.IsNullOrEmpty(insNo)) return Fail(400, "SerRO_CreateInvoiceDebitDL_InvalidInsNo", "Thiếu mã hãng bảo hiểm.");
+
+        var defaultDebit = await DebitRoomAsync(ro, type);
+        if (dto.DebitAmount.Value > defaultDebit)
+            return Fail(400, "SerRO_CreateInvoiceDebitDL_DebitAmountOver", $"Số tiền công nợ ({dto.DebitAmount:N0}) vượt quá số còn được ghi nợ ({defaultDebit:N0}).");
 
         var entity = new SerCusDebit
         {
@@ -1161,8 +1323,8 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
             DebitAmount = dto.DebitAmount.Value,
             DebitDate = dto.DebitDate.Value,
             Note = dto.Note?.Trim(),
-            InsNo = dto.InsNo?.Trim(),
-            DebitType = string.IsNullOrWhiteSpace(dto.DebitType) ? "1" : dto.DebitType.Trim(),
+            InsNo = insNo,
+            DebitType = type,
             RONo = ro.Code,
             PlateNo = ro.PlateNo ?? ro.Car?.Plate,
             CreatedDate = DateTime.Now,
@@ -1172,6 +1334,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         };
         db.SerCusDebits.Add(entity);
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
         return Ok(new { cusDebitID = entity.Id, roID = ro.Id, debitAmount = entity.DebitAmount, defaultDebitAmount = defaultDebit }, "Đã tạo công nợ khách hàng.");
     }
 
@@ -1183,7 +1346,10 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         if (dto.CusID is null or <= 0) return Fail(400, "SerRO_UpdateInvoiceDebitDL_InvalidCusID", "Thiếu CusID.");
         if (dto.DebitAmount is null or <= 0) return Fail(400, "SerRO_UpdateInvoiceDebitDL_InvalidDebitAmount", "Số tiền công nợ phải > 0.");
         if (!dto.DebitDate.HasValue) return Fail(400, "SerRO_UpdateInvoiceDebitDL_InvalidDebitDate", "Thiếu ngày công nợ.");
+        if (dto.DebitAmount.Value % 1 != 0) return Fail(400, "SerRO_UpdateInvoiceDebitDL_InvalidDebitAmount", "Số tiền công nợ phải là số nguyên đồng.");
 
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await RoService.LockRoAsync(db, dto.ROID.Value);
         var ro = await db.ROs.Include(r => r.Lines).FirstOrDefaultAsync(r => r.Id == dto.ROID.Value);
         if (ro == null) return Fail(404, "SerRO_UpdateInvoiceDebitDL_ROIDNotFound", "Không tìm thấy RO.");
         if (ro.Status is not (ROStatus.CheckEnd or ROStatus.Paid or ROStatus.Finished))
@@ -1191,19 +1357,27 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         if (ro.CustomerId != dto.CusID.Value)
             return Fail(400, "SerRO_UpdateInvoiceDebitDL_InvalidCusID", "CusID không khớp với RO.");
 
-        var defaultDebit = ComputeDefaultDebitAmount(ro);
-        if (dto.DebitAmount.Value > defaultDebit)
-            return Fail(400, "SerRO_UpdateInvoiceDebitDL_InvalidDebitAmount", $"Số tiền công nợ vượt quá {defaultDebit:N0}.");
-
         var entity = await db.SerCusDebits.FirstOrDefaultAsync(d => d.Id == dto.CusDebitID.Value && d.ROId == ro.Id);
         if (entity == null) return Fail(404, "SerRO_UpdateInvoiceDebitDL_RONotExistCusDebit", "Không tìm thấy bản ghi công nợ của RO.");
+        if (dto.DebitAmount.Value != entity.DebitAmount)
+        {
+            if (entity.DebitType == "1" && RoService.IsPaid(ro.Status))
+                return Fail(400, "SerRO_UpdateInvoiceDebitDL_ROStatusNotMatched", "Lệnh đã quyết toán theo khoản nợ này, chỉ sửa được ngày và ghi chú.");
+            var defaultDebit = await DebitRoomAsync(ro, entity.DebitType, entity.Id);
+            if (dto.DebitAmount.Value > defaultDebit)
+                return Fail(400, "SerRO_UpdateInvoiceDebitDL_InvalidDebitAmount", $"Số tiền công nợ vượt quá {defaultDebit:N0}.");
+            var got = (await CollectedAsync([entity.Id])).GetValueOrDefault(entity.Id);
+            if (dto.DebitAmount.Value < got)
+                return Fail(400, "SerRO_UpdateInvoiceDebitDL_InvalidDebitAmount", $"Khoản nợ đã thu {got:N0}đ, không giảm xuống thấp hơn số đó.");
+        }
 
         entity.DebitAmount = dto.DebitAmount.Value;
         entity.DebitDate = dto.DebitDate.Value;
-        entity.Note = dto.Note?.Trim();
+        if (dto.Note != null) entity.Note = dto.Note.Trim();
         entity.LogLUDateTime = DateTime.Now;
         entity.LogLUBy = actor;
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
         return Ok(new { cusDebitID = entity.Id, roID = ro.Id, debitAmount = entity.DebitAmount }, "Đã cập nhật công nợ.");
     }
 
@@ -1212,8 +1386,12 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         if (cusDebitId <= 0) return Fail(400, "SerRO_DeleteInvoiceDebitDL_InvalidCusDebitID", "Thiếu CusDebitID.");
         var entity = await db.SerCusDebits.FirstOrDefaultAsync(d => d.Id == cusDebitId);
         if (entity == null) return Fail(404, "SerRO_DeleteInvoiceDebitDL_NotFound", "Không tìm thấy công nợ.");
+        await using var tx = await db.Database.BeginTransactionAsync();
+        if (await SerDebitPaymentCore.WhyKeepDebitAsync(db, entity) is { } why)
+            return Fail(400, "SerRO_DeleteInvoiceDebitDL_StatusNotMatched", why);
         db.SerCusDebits.Remove(entity);
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
         return Ok(new { cusDebitID = cusDebitId, deleted = true }, "Đã xóa công nợ.");
     }
 
@@ -1253,6 +1431,9 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         }).ToList());
     }
 
+    private static readonly System.Text.RegularExpressions.Regex SafeImage = new(@"^data:image/(png|jpe?g|webp|gif);base64,",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
     public async Task<SerApiResult<object>> UploadAttachmentsAsync(SerROAttachmentUploadDto dto, string actor)
     {
         if (dto == null) return Fail(400, "SerRO_UpdateDL_InvalidInput", "Dữ liệu rỗng.");
@@ -1266,13 +1447,16 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         var added = new List<SerROAttachment>();
         foreach (var item in dto.Lst_Ser_ROAttachment)
         {
-            if (string.IsNullOrWhiteSpace(item.ImageName))
-                return Fail(400, "SerRO_AttachmentUploadDL_InvalidImageName", "Tên tệp đính kèm (ImageName) bắt buộc.");
+            if (string.IsNullOrWhiteSpace(item?.ImageName))
+                return Fail(400, "SerRO_AttachmentUploadDL_InvalidImageName", "Tên tệp đính kèm bắt buộc.");
+            var path = item.ImagePath?.Trim() ?? "";
+            if (path.Length == 0) return Fail(400, "SerRO_AttachmentUploadDL_InvalidImagePath", "Chưa chọn ảnh để tải lên.");
+            if (!IsStoredImage(path)) return Fail(400, "SerRO_AttachmentUploadDL_InvalidImagePath", "Chỉ nhận ảnh PNG, JPG, WEBP, GIF đã tải vào kho ảnh, hoặc ảnh nhúng tới khoảng 2 MB.");
             var att = new SerROAttachment
             {
                 ROId = ro.Id, RONo = ro.Code,
                 AttachmentType = item.AttachmentType?.Trim() ?? "RO",
-                ImagePath = item.ImagePath?.Trim() ?? $"/uploads/ro/{ro.Id}/{item.ImageName.Trim()}",
+                ImagePath = path,
                 ImageName = item.ImageName.Trim(),
                 ROWPTCode = item.ROWPTCode?.Trim(),
                 Remark = item.Remark?.Trim(),
@@ -1284,6 +1468,15 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         }
         await db.SaveChangesAsync();
         return Ok(added.Select(a => new { id = a.Id, roID = a.ROId, a.ImageName, a.ImagePath, a.AttachmentType, a.FlagHMC }).ToList(), "Đã tải tệp đính kèm.");
+    }
+
+    /// <summary>Chỉ nhận ảnh thật: tệp trong kho ảnh, liên kết https, hoặc ảnh nhúng tới khoảng 2 MB.</summary>
+    public static bool IsStoredImage(string? path)
+    {
+        var p = path?.Trim() ?? string.Empty;
+        if (p.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase)) return p.Length <= 2_900_000 && SafeImage.IsMatch(p);
+        return p.StartsWith("/api/v1/vina-media/file/", StringComparison.OrdinalIgnoreCase)
+            || Uri.TryCreate(p, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps;
     }
 
     public async Task<SerApiResult<object>> RemoveAttachmentAsync(int fileId)
@@ -1383,6 +1576,8 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
             .FirstOrDefaultAsync(r => r.Id == roId);
         if (ro == null) return Fail(404, "SerRO_Print_ROIDNotFound", "Không tìm thấy RO.");
 
+        if (reportType is "Ser_ROInvoiceReceipt" or "Ser_ROInvoiceExitTicket" && !RoService.IsPaid(ro.Status))
+            return Fail(400, "SerRO_Print_ROStatusNotMatched", "Lệnh chưa thanh toán nên chưa in được phiếu thu và phiếu ra cổng.");
         var watermark = ro.Status is ROStatus.Paid or ROStatus.Finished ? "" : "BẢN NHÁP / CHƯA QUYẾT TOÁN";
         return Ok(new
         {
@@ -1390,23 +1585,6 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
             printedAt = DateTime.Now,
             data = ProjectRO(ro)
         });
-    }
-
-    public async Task<SerApiResult<string>> BuildExportCsvAsync(int roId, string reportType)
-    {
-        if (roId <= 0) return new(false, 400, "SerRO_ExportDL_ROIDEmpty", "Thiếu ROID.", null);
-        var ro = await db.ROs.Include(r => r.Car).Include(r => r.Customer).Include(r => r.Lines)
-            .FirstOrDefaultAsync(r => r.Id == roId);
-        if (ro == null) return new(false, 404, "SerRO_ExportDL_ROIDNotFound", "Không tìm thấy RO.", null);
-
-        var sb = new StringBuilder();
-        sb.AppendLine($"ReportType,{reportType},RONo,{ro.Code},PlateNo,{ro.PlateNo ?? ro.Car.Plate},CusName,\"{ro.CusName ?? ro.Customer.Name}\",Status,{SerRoStageCode.ToCode(ro.Status)}");
-        sb.AppendLine("LineType,ItemCode,Name,Quantity,UnitPrice,Factor,VAT,ExpenseType,InsurancePrice,BeforeVat,AfterVat");
-        foreach (var l in ro.Lines)
-        {
-            sb.AppendLine($"{l.Type},{l.ItemCode},\"{l.Name.Replace("\"", "\"\"")}\",{l.Quantity},{l.UnitPrice},{l.Factor},{l.VAT},{l.ExpenseType},{l.InsurancePrice},{l.BeforeVatAmount},{l.AfterVatAmount}");
-        }
-        return new(true, 200, "0", null, sb.ToString());
     }
 
     private SerApiResult<object>? ValidateCreateOrUpdate(
@@ -1422,24 +1600,34 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         if (isUpdate && (h.ROID is null or <= 0)) return Fail(400, "SerRO_Update_InvalidROID", "Thiếu ROID.");
         if (h.CarID is null or <= 0) return Fail(400, $"{pfx}_InvalidCarID", "Thiếu CarID.");
         if (h.CusID is null or <= 0) return Fail(400, $"{pfx}_InvalidCusID", "Thiếu CusID.");
-        if (string.IsNullOrWhiteSpace(h.CusName)) return Fail(400, $"{pfx}_InvalidCusName", "Thiếu tên khách hàng (CusName).");
+        if (string.IsNullOrWhiteSpace(h.CusName)) return Fail(400, $"{pfx}_InvalidCusName", "Thiếu tên khách hàng.");
         if (h.ReminderMaintanceKm is < 0) return Fail(400, $"{pfx}_InvalidReminderMaintanceKm", "Số KM nhắc bảo dưỡng không được âm.");
-        if (string.IsNullOrWhiteSpace(h.FrameNo)) return Fail(400, $"{pfx}_InvalidFrameNo", "Thiếu số khung (FrameNo).");
-        if (string.IsNullOrWhiteSpace(h.PlateNo)) return Fail(400, $"{pfx}_InvalidPlateNo", "Thiếu biển số (PlateNo).");
+        if (string.IsNullOrWhiteSpace(h.FrameNo)) return Fail(400, $"{pfx}_InvalidFrameNo", "Thiếu số khung.");
+        if (string.IsNullOrWhiteSpace(h.PlateNo)) return Fail(400, $"{pfx}_InvalidPlateNo", "Thiếu biển số.");
         if (string.IsNullOrWhiteSpace(h.ModelID)) return Fail(400, $"{pfx}_InvalidModelID", "Thiếu ModelID.");
         if (h.Km is null or < 0) return Fail(400, $"{pfx}_InvalidKm", "Số Km phải >= 0.");
-        if (!h.CheckInDate.HasValue) return Fail(400, $"{pfx}_InvalidCheckInDate", "Thiếu ngày vào xưởng (CheckInDate).");
-        if (!h.PlanedDeliveryDate.HasValue) return Fail(400, $"{pfx}_InvalidPlanedDeliveryDate", "Thiếu ngày hẹn giao xe (PlanedDeliveryDate).");
+        if (!h.CheckInDate.HasValue) return Fail(400, $"{pfx}_InvalidCheckInDate", "Thiếu ngày vào xưởng.");
+        if (!h.PlanedDeliveryDate.HasValue) return Fail(400, $"{pfx}_InvalidPlanedDeliveryDate", "Thiếu ngày hẹn giao xe.");
         if (h.CheckInDate.Value > h.PlanedDeliveryDate.Value)
             return Fail(400, $"{pfx}_InvalidPlanedDeliveryDate_CheckInDate", "Ngày hẹn giao xe phải >= ngày vào xưởng.");
         if (!string.IsNullOrWhiteSpace(h.ROType) && !string.Equals(h.ROType.Trim(), "PDI", StringComparison.OrdinalIgnoreCase))
             return Fail(400, $"{pfx}_InvalidROType", "ROType chỉ chấp nhận rỗng hoặc 'PDI'.");
+        if (!string.IsNullOrWhiteSpace(h.FuelLevel) && h.FuelLevel.Trim() is not ("E" or "1/4" or "1/2" or "3/4" or "F"))
+            return Fail(400, $"{pfx}_InvalidFuelLevel", "Mức nhiên liệu không hợp lệ.");
+        if (h.ReceptionChecklist is { Length: > 200 }) return Fail(400, $"{pfx}_InvalidReceptionChecklist", "Checklist tiếp nhận không hợp lệ.");
         if (h.InsuranceMienThuong is < 0) return Fail(400, $"{pfx}_InvalidInsuranceMienThuong", "Miễn thường phải >= 0.");
         if (h.InsuranceCheTai is < 0) return Fail(400, $"{pfx}_InvalidInsuranceCheTai", "Chế tài phải >= 0.");
+        if (h.AmountDiscountOther is < 0) return Fail(400, $"{pfx}_InvalidAmountDiscountOther", "Giảm giá khác phải >= 0.");
         if (!string.IsNullOrWhiteSpace(h.CusRequest) && h.CusRequest.Length > 2000)
             return Fail(400, $"{pfx}_CusRequest_IsMaxLength", "Yêu cầu khách hàng vượt quá 2000 ký tự.");
         if (!string.IsNullOrWhiteSpace(h.CarStatus) && h.CarStatus.Length > 2000)
             return Fail(400, $"{pfx}_CarStatus_IsMaxLength", "Tình trạng xe vượt quá 2000 ký tự.");
+
+        foreach (var s in svcs) if (RoService.IsLocal(s.ExpenseType)) s.ExpenseType = "LOCAL";
+        foreach (var p in parts) if (RoService.IsLocal(p.ExpenseType)) p.ExpenseType = "LOCAL";
+        var odd = svcs.Select(s => s.ExpenseType).Concat(parts.Select(p => p.ExpenseType))
+            .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x) && x.Trim().ToUpperInvariant() is not ("ROREPAIR" or "ROWARRANTY" or "ROINSURANCE" or "LOCAL"));
+        if (odd != null) return Fail(400, $"{pfx}_InvalidExpenseType", $"Loại chi phí '{odd}' không hợp lệ.");
 
         if (svcs.Count == 0)
             return Fail(400, $"{pfx}_InvalidSer_ROServiceItems", "Báo giá phải có ít nhất 1 hạng mục công việc.");
@@ -1470,8 +1658,8 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
             if (p.InsurancePrice is > 0)
             {
                 var afterVat = (p.Price.Value * p.Quantity.Value * p.Factor.Value) * (1m + p.VAT.Value / 100m);
-                if (afterVat <= p.InsurancePrice.Value)
-                    return Fail(400, $"{pfx}_PartInsurancePriceNotMatch", "Giá bảo hiểm phụ tùng phải nhỏ hơn thành tiền sau VAT.");
+                if (afterVat < p.InsurancePrice.Value)
+                    return Fail(400, $"{pfx}_PartInsurancePriceNotMatch", "Giá bảo hiểm phụ tùng vượt quá thành tiền sau VAT.");
             }
             if (!hasSpk) p.FlagAccessory = "0";
         }
@@ -1498,6 +1686,16 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
             }
         }
         return null;
+    }
+
+    /// <summary>Báo sớm công việc bảo hành nằm ngoài danh mục. Chỉ nhắc, không chặn: chiến dịch và bản tin vẫn đòi được Hãng bằng loại báo cáo khác.</summary>
+    private async Task<string> WarrantyHintAsync(RepairOrder ro)
+    {
+        var codes = ro.Lines.Where(l => l.Type == LineType.Labor && string.Equals(l.ExpenseType, "ROWARRANTY", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(l.ItemCode)).Select(l => l.ItemCode!).Distinct().ToList();
+        if (codes.Count == 0) return "";
+        var known = await db.SerMstServices.AsNoTracking().Where(m => codes.Contains(m.SerCode)).Select(m => new { m.SerCode, m.FlagWarranty }).ToListAsync();
+        var outside = codes.Where(c => known.Any(m => m.SerCode == c) && !known.Any(m => m.SerCode == c && m.FlagWarranty == "1")).ToList();
+        return outside.Count == 0 ? "" : $" Lưu ý: {string.Join(", ", outside)} không thuộc danh mục công việc bảo hành, báo cáo bảo hành chuẩn sẽ bị từ chối. Đổi công việc hoặc đổi đối tượng thanh toán trước khi sửa xe.";
     }
 
     private SerApiResult<object>? ValidateInsuranceAndWarranty(
@@ -1531,7 +1729,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         {
             var insNo = h.InsNo?.Trim() ?? existingRo?.InsNo ?? car.InsNo;
             if (string.IsNullOrWhiteSpace(insNo))
-                return Fail(400, $"{pfx}_CarIDNotInforIns", "Xe chưa có thông tin hãng bảo hiểm (InsNo) để lập hạng mục ROINSURANCE.");
+                return Fail(400, $"{pfx}_CarIDNotInforIns", "Xe chưa có thông tin hãng bảo hiểm để lập hạng mục ROINSURANCE.");
             if (car.InsFinishedDate.HasValue && car.InsFinishedDate.Value.Date < DateTime.Today)
                 return Fail(400, $"{pfx}_InsNoIsExpired", "Hợp đồng bảo hiểm của xe đã hết hạn (InsFinishedDate < hôm nay).");
 
@@ -1614,6 +1812,8 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         ro.ROType = h.ROType != null ? (string.IsNullOrWhiteSpace(h.ROType) ? null : h.ROType.Trim().ToUpperInvariant()) : (isUpdate ? ro.ROType : null);
         ro.TermsOfRepair = h.TermsOfRepair != null ? h.TermsOfRepair.Trim() : (isUpdate ? ro.TermsOfRepair : null);
         ro.LevelOfInspection = h.LevelOfInspection?.Trim() ?? ro.LevelOfInspection;
+        ro.FuelLevel = h.FuelLevel != null ? h.FuelLevel.Trim() : (isUpdate ? ro.FuelLevel : null);
+        ro.ReceptionChecklist = h.ReceptionChecklist != null ? h.ReceptionChecklist.Trim() : (isUpdate ? ro.ReceptionChecklist : null);
         ro.InsNo = h.InsNo != null ? h.InsNo.Trim() : (isUpdate ? ro.InsNo : car.InsNo);
         ro.InsName = h.InsName != null ? h.InsName.Trim() : (isUpdate ? ro.InsName : car.InsName);
         ro.InsAddress = h.InsAddress != null ? h.InsAddress.Trim() : (isUpdate ? ro.InsAddress : car.InsAddress);
@@ -1622,6 +1822,7 @@ public class SerRoCanonicalService(AppDbContext db, IRoService legacyRoSvc) : IS
         ro.InsuranceMienThuong = h.InsuranceMienThuong ?? (isUpdate ? ro.InsuranceMienThuong : 0);
         ro.InsuranceCheTai = h.InsuranceCheTai ?? (isUpdate ? ro.InsuranceCheTai : 0);
         ro.InsuranceDeductible = ro.InsuranceMienThuong + ro.InsuranceCheTai;
+        if (h.AmountDiscountOther.HasValue) ro.AmountDiscountOther = h.AmountDiscountOther.Value;
         ro.AdvisoryCode = h.AdvisoryCode != null ? h.AdvisoryCode.Trim() : (isUpdate ? ro.AdvisoryCode : null);
         ro.AdvisoryPhone = h.AdvisoryPhone != null ? h.AdvisoryPhone.Trim() : (isUpdate ? ro.AdvisoryPhone : null);
         ro.AppId = h.AppId != null ? h.AppId.Trim() : (isUpdate ? ro.AppId : null);

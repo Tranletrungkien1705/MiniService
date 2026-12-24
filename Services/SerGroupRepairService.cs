@@ -141,14 +141,14 @@ public partial class SerGroupRepairService(AppDbContext db) : ISerGroupRepairSer
         if (rq == null)
             return new(false, 400, "ErrCarSv.Ser_GroupRepair_Create", "Dữ liệu tổ sửa chữa không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.GroupRNo))
-            return new(false, 400, "ErrCarSv.Ser_GroupRepair_Create_InvalidGroupRNo", "Mã tổ sửa chữa (GroupRNo) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_GroupRepair_Create_InvalidGroupRNo", "Mã tổ sửa chữa không được trống.", null);
         var no = rq.GroupRNo.Trim().ToUpperInvariant();
         if (!ValidCodeRegex().IsMatch(no))
-            return new(false, 400, "ErrCarSv.Ser_GroupRepair_Create_GroupRNoInvalidCharacters", "Mã tổ sửa chữa (GroupRNo) chứa ký tự không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.Ser_GroupRepair_Create_GroupRNoInvalidCharacters", "Mã tổ sửa chữa chứa ký tự không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.GroupRName))
-            return new(false, 400, "ErrCarSv.Ser_GroupRepair_Create_InvalidGroupRName", "Tên tổ sửa chữa (GroupRName) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_GroupRepair_Create_InvalidGroupRName", "Tên tổ sửa chữa không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.DealerCode))
-            return new(false, 400, "ErrCarSv.Ser_GroupRepair_DealerEmpty", "Mã đại lý (DealerCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_GroupRepair_DealerEmpty", "Mã đại lý không được trống.", null);
 
         var dc = rq.DealerCode.Trim().ToUpperInvariant();
         if (await db.SerGroupRepairs.AnyAsync(x => x.DealerCode == dc && x.GroupRNo == no))
@@ -175,7 +175,7 @@ public partial class SerGroupRepairService(AppDbContext db) : ISerGroupRepairSer
     public async Task<SerApiResult<object>> UpdateAsync(SerGroupRepairDto? rq, string actor, string? scopedDealer = null)
     {
         if (rq == null || rq.GroupRID == null || rq.GroupRID <= 0)
-            return new(false, 400, "ErrCarSv.Ser_GroupRepair_Update", "ID tổ sửa chữa (GroupRID) không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.Ser_GroupRepair_Update", "ID tổ sửa chữa không hợp lệ.", null);
 
         var q = db.SerGroupRepairs.Where(x => x.Id == rq.GroupRID.Value);
         if (!string.IsNullOrWhiteSpace(scopedDealer))
@@ -189,11 +189,11 @@ public partial class SerGroupRepairService(AppDbContext db) : ISerGroupRepairSer
 
         var newNo = string.IsNullOrWhiteSpace(rq.GroupRNo) ? entity.GroupRNo : rq.GroupRNo.Trim().ToUpperInvariant();
         if (!ValidCodeRegex().IsMatch(newNo))
-            return new(false, 400, "ErrCarSv.Ser_GroupRepair_Update_GroupRNoInvalidCharacters", "Mã tổ sửa chữa (GroupRNo) chứa ký tự không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.Ser_GroupRepair_Update_GroupRNoInvalidCharacters", "Mã tổ sửa chữa chứa ký tự không hợp lệ.", null);
 
         var newDealer = string.IsNullOrWhiteSpace(rq.DealerCode) ? entity.DealerCode : rq.DealerCode.Trim().ToUpperInvariant();
         if (string.IsNullOrWhiteSpace(newDealer))
-            return new(false, 400, "ErrCarSv.Ser_GroupRepair_DealerEmpty", "Mã đại lý (DealerCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_GroupRepair_DealerEmpty", "Mã đại lý không được trống.", null);
 
         if (await db.SerGroupRepairs.AnyAsync(x => x.Id != entity.Id && x.DealerCode == newDealer && x.GroupRNo == newNo && x.IsActive == "1"))
             return new(false, 409, "ErrCarSv.Ser_GroupRepairNo_Exist", $"Mã tổ sửa chữa '{newNo}' đã tồn tại tại đại lý '{newDealer}'.", null);
@@ -214,7 +214,7 @@ public partial class SerGroupRepairService(AppDbContext db) : ISerGroupRepairSer
     public async Task<SerApiResult<object>> DeleteAsync(int groupRId, string? dealerCode)
     {
         if (groupRId <= 0)
-            return new(false, 400, "ErrCarSv.Ser_GroupRepair_Delete", "ID tổ sửa chữa (GroupRID) không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.Ser_GroupRepair_Delete", "ID tổ sửa chữa không hợp lệ.", null);
 
         var q = db.SerGroupRepairs.Where(x => x.Id == groupRId);
         if (!string.IsNullOrWhiteSpace(dealerCode))
@@ -246,7 +246,7 @@ public partial class SerGroupRepairService(AppDbContext db) : ISerGroupRepairSer
             if (string.IsNullOrWhiteSpace(r.GroupRNo))
             {
                 await tx.RollbackAsync();
-                return new(false, 400, "ErrCarSv.Ser_GroupRepair_Import_InvalidGroupRNo", "Mã tổ sửa chữa (GroupRNo) trong file import không được trống.", null);
+                return new(false, 400, "ErrCarSv.Ser_GroupRepair_Import_InvalidGroupRNo", "Mã tổ sửa chữa trong file import không được trống.", null);
             }
             var no = r.GroupRNo.Trim().ToUpperInvariant();
             if (!ValidCodeRegex().IsMatch(no))

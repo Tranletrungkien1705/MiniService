@@ -353,10 +353,24 @@ public class OSHCCService(AppDbContext db) : IOSHCCService
         var frame = (s.FrameNo ?? rq.Lst_Ser_Car?.FirstOrDefault()?.FrameNo ?? "").Trim().ToUpperInvariant();
         var mobile = (s.Mobile ?? "").Trim();
 
+        if (string.IsNullOrWhiteSpace(mobile))
+            return new(false, 400, "ErrCarSv.OSHCCSerAppCreate_MobileNotEmpty", "Thiếu số di động của khách.", null);
+        if (string.IsNullOrWhiteSpace(plate) && string.IsNullOrWhiteSpace(frame))
+            return new(false, 400, "ErrCarSv.OSHCCSerAppCreate_PlateNoOrFrameNoNotEmpty", "Thiếu biển số hoặc số khung.", null);
         if (!DateTime.TryParse(s.AppDateTimeFrom, CultureInfo.InvariantCulture, DateTimeStyles.None, out var appFrom))
+        {
+            if (!string.IsNullOrWhiteSpace(s.AppDateTimeFrom))
+                return new(false, 400, "ErrCarSv.OSHCCSerAppCreate_InvalidAppDateTimeFrom", "Ngày hẹn không hợp lệ.", null);
             appFrom = DateTime.Now.Date.AddDays(1);
+        }
         if (!DateTime.TryParse(s.AppDateTime, CultureInfo.InvariantCulture, DateTimeStyles.None, out var appTo))
+        {
+            if (!string.IsNullOrWhiteSpace(s.AppDateTime))
+                return new(false, 400, "ErrCarSv.OSHCCSerAppCreate_InvalidAppDateTime", "Ngày dự kiến giao xe không hợp lệ.", null);
             appTo = appFrom;
+        }
+        if (appFrom.Date < DateTime.Now.Date || appTo.Date < appFrom.Date)
+            return new(false, 400, "ErrCarSv.OSHCCSerAppCreate_InvalidAppDateTime", "Ngày hẹn phải từ hôm nay và không sau ngày giao xe.", null);
 
         await using var tx = await db.Database.BeginTransactionAsync();
 
@@ -407,9 +421,19 @@ public class OSHCCService(AppDbContext db) : IOSHCCService
             await db.SaveChangesAsync();
         }
 
-        var appNo = string.IsNullOrWhiteSpace(s.AppNo)
-            ? $"HEN-{dc}-{DateTime.Now:yyMMdd}-{(await db.SerApps.CountAsync() + 1):D3}"
-            : s.AppNo.Trim().ToUpperInvariant();
+        if (await db.SerApps.AnyAsync(x => x.CarID == car.Id && x.AppDateTimeFrom.Date == appFrom.Date
+                && (x.AppStatus == SerAppStatusCode.Pending || x.AppStatus == SerAppStatusCode.Confirm || x.AppStatus == SerAppStatusCode.Contacted)))
+            return new(false, 400, "ErrCarSv.OSHCCSerAppCreate_Duplicate", $"Xe {car.Plate} đã có lịch hẹn chưa xử lý trong ngày {appFrom:dd/MM/yyyy}.", null);
+
+        var allApps = db.SerApps.IgnoreQueryFilters().Where(x => x.OrgId == db.CurrentOrgId);
+        var seq = await allApps.CountAsync() + 1;
+        var appNo = string.IsNullOrWhiteSpace(s.AppNo) ? $"HEN-{dc}-{DateTime.Now:yyMMdd}-{seq:D3}" : s.AppNo.Trim().ToUpperInvariant();
+        while (await allApps.AnyAsync(x => x.AppNo == appNo))
+        {
+            if (!string.IsNullOrWhiteSpace(s.AppNo))
+                return new(false, 400, "ErrCarSv.Ser_App_Exist", $"Số cuộc hẹn '{appNo}' đã tồn tại.", null);
+            appNo = $"HEN-{dc}-{DateTime.Now:yyMMdd}-{++seq:D3}";
+        }
 
         var app = new SerApp
         {
@@ -428,13 +452,13 @@ public class OSHCCService(AppDbContext db) : IOSHCCService
             ModelName = car.Model,
             Source = string.IsNullOrWhiteSpace(s.Source) ? "OSHCC" : s.Source.Trim(),
             CVDVCode = s.CVDVCode?.Trim(),
-            CavityID = "K01",
+            CavityID = "",   // tổng đài không biết khoang trống; quản đốc xếp sau
             AppTypeCode = string.IsNullOrWhiteSpace(s.AppTypeCode) ? "BDD" : s.AppTypeCode.Trim(),
             AppDateTimeFrom = appFrom,
             AppTimeFrom = string.IsNullOrWhiteSpace(s.AppTimeFrom) ? "08:00:00" : s.AppTimeFrom.Trim(),
             AppDateTime = appTo,
             AppTime = string.IsNullOrWhiteSpace(s.AppTime) ? "17:00:00" : s.AppTime.Trim(),
-            AppStatus = string.IsNullOrWhiteSpace(s.AppStatus) ? SerAppStatusCode.Pending : s.AppStatus.Trim(),
+            AppStatus = SerAppStatusCode.Pending,
             CusRequest = s.CusRequest?.Trim(),
             Creator = string.IsNullOrWhiteSpace(s.Creator) ? actor : s.Creator.Trim(),
             CreatedDate = DateTime.Now,
@@ -461,8 +485,17 @@ public class OSHCCService(AppDbContext db) : IOSHCCService
         if (app == null)
             return new(false, 404, "ErrCarSv.OSHCC_Ser_App_UpdAppStatusX_AppNoNotFound", $"Không tìm thấy lịch hẹn '{appNo}'.", null);
 
+        var next = s.AppStatus?.Trim();
+        if (!string.IsNullOrEmpty(next) && next != app.AppStatus)
+        {
+            // "3" (tiếp nhận) chỉ do lập lệnh sửa chữa đặt.
+            if (next is not (SerAppStatusCode.Pending or SerAppStatusCode.Confirm or SerAppStatusCode.Cancel or SerAppStatusCode.Contacted))
+                return new(false, 400, "ErrCarSv.OSHCC_Ser_App_UpdAppStatusX_InvalidAppStatus", $"Trạng thái lịch hẹn '{next}' không hợp lệ.", null);
+            if (app.AppStatus is SerAppStatusCode.Approve or SerAppStatusCode.Cancel)
+                return new(false, 400, "ErrCarSv.OSHCC_Ser_App_UpdAppStatusX_AppClosed", $"Lịch hẹn đã {SerAppStatusCode.ToTextVi(app.AppStatus).ToLowerInvariant()}, không đổi trạng thái được.", null);
+            app.AppStatus = next;
+        }
         // Partial PUT anti-wipe
-        if (!string.IsNullOrWhiteSpace(s.AppStatus)) app.AppStatus = s.AppStatus.Trim();
         if (DateTime.TryParse(s.AppDateTimeFrom, CultureInfo.InvariantCulture, DateTimeStyles.None, out var af)) app.AppDateTimeFrom = af;
         if (!string.IsNullOrWhiteSpace(s.AppTimeFrom)) app.AppTimeFrom = s.AppTimeFrom.Trim();
         if (DateTime.TryParse(s.AppDateTime, CultureInfo.InvariantCulture, DateTimeStyles.None, out var at)) app.AppDateTime = at;

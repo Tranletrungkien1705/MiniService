@@ -123,7 +123,7 @@ public class SerCustomerGroupService(AppDbContext db) : ISerCustomerGroupService
     public async Task<SerApiResult<object>> GetByCustomerGroupNoAsync(string? groupNo, string? dealerCode)
     {
         if (string.IsNullOrWhiteSpace(groupNo))
-            return new(false, 400, "ErrCarSv.SerCustomerGroup_CustomerGroupNoInvalid", "Mã khách đoàn (GroupNo) không được trống.", null);
+            return new(false, 400, "ErrCarSv.SerCustomerGroup_CustomerGroupNoInvalid", "Mã khách đoàn không được trống.", null);
         var code = groupNo.Trim().ToUpperInvariant();
         var q = db.SerCustomerGroups.AsNoTracking().Include(x => x.Customers).Where(x => x.GroupNo == code);
         if (!string.IsNullOrWhiteSpace(dealerCode))
@@ -179,9 +179,9 @@ public class SerCustomerGroupService(AppDbContext db) : ISerCustomerGroupService
         if (rq == null)
             return new(false, 400, "ErrCarSv.SerCustomerGroup_Create", "Dữ liệu đầu vào không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.GroupNo))
-            return new(false, 400, "ErrCarSv.SerCustomerGroup_Create_InvalidGroupNo", "Mã khách đoàn (GroupNo) không được trống.", null);
+            return new(false, 400, "ErrCarSv.SerCustomerGroup_Create_InvalidGroupNo", "Mã khách đoàn không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.GroupName))
-            return new(false, 400, "ErrCarSv.SerCustomerGroup_Create_InvalidGroupName", "Tên khách đoàn (GroupName) không được trống.", null);
+            return new(false, 400, "ErrCarSv.SerCustomerGroup_Create_InvalidGroupName", "Tên khách đoàn không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.Address))
             return new(false, 400, "ErrCarSv.SerCustomerGroup_Create_InvalidAddress", "Địa chỉ không được trống.", null);
 
@@ -233,9 +233,9 @@ public class SerCustomerGroupService(AppDbContext db) : ISerCustomerGroupService
         if (rq == null)
             return new(false, 400, "ErrCarSv.SerCustomerGroup_Update", "Dữ liệu đầu vào không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.GroupNo))
-            return new(false, 400, "ErrCarSv.SerCustomerGroup_Update_InvalidGroupNo", "Mã khách đoàn (GroupNo) không được trống.", null);
+            return new(false, 400, "ErrCarSv.SerCustomerGroup_Update_InvalidGroupNo", "Mã khách đoàn không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.GroupName))
-            return new(false, 400, "ErrCarSv.SerCustomerGroup_Update_InvalidGroupName", "Tên khách đoàn (GroupName) không được trống.", null);
+            return new(false, 400, "ErrCarSv.SerCustomerGroup_Update_InvalidGroupName", "Tên khách đoàn không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.Address))
             return new(false, 400, "ErrCarSv.SerCustomerGroup_Update_InvalidAddress", "Địa chỉ không được trống.", null);
 
@@ -293,7 +293,7 @@ public class SerCustomerGroupService(AppDbContext db) : ISerCustomerGroupService
     public async Task<SerApiResult<object>> DeleteAsync(string? groupNo, string? scopedDealer, string actor)
     {
         if (string.IsNullOrWhiteSpace(groupNo))
-            return new(false, 400, "ErrCarSv.SerCustomerGroup_CustomerGroupNoInvalid", "Mã khách đoàn (GroupNo) không được trống.", null);
+            return new(false, 400, "ErrCarSv.SerCustomerGroup_CustomerGroupNoInvalid", "Mã khách đoàn không được trống.", null);
         var code = groupNo.Trim().ToUpperInvariant();
         var q = db.SerCustomerGroups.Include(x => x.Customers).Where(x => x.GroupNo == code);
         if (!string.IsNullOrWhiteSpace(scopedDealer))

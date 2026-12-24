@@ -5,6 +5,8 @@ import { EnterpriseBarChart, Icon } from '../components/EnterprisePrimitives'
 import { Flash, Modal, Pager, PickerField, StatusBadge } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui'
 
+// Chưa có dữ liệu thì để trống, không hiện 0% hay 100%.
+const pct = v => (v == null ? '—' : `${v}%`)
 const WORKSHOP_BI_FIELD_LABELS = {
   engineerKey: 'Mã kỹ thuật viên',
   engineerName: 'Họ tên kỹ thuật viên',
@@ -102,13 +104,13 @@ export default function WorkshopBiPage() {
 
           <div className="kpi">
             <div className="kpi-top"><span className="kpi-label">Tỷ lệ sửa đạt ngay lần đầu</span><span className="kpi-icon"><Icon name="wrench" size={15} /></span></div>
-            <div className="kpi-val" style={{ color: 'var(--ok)' }}>{data?.firstTimeFixRatePct ?? 0}%</div>
+            <div className="kpi-val" style={{ color: 'var(--ok)' }}>{pct(data?.firstTimeFixRatePct)}</div>
             <div className="kpi-sub"><span>Sửa đạt ngay lần đầu</span><span>Thời gian TB: {data?.avgCycleHours ?? 0} giờ</span></div>
           </div>
 
           <div className="kpi">
             <div className="kpi-top"><span className="kpi-label">Giao xe đúng hẹn</span><span className="kpi-icon"><Icon name="car" size={15} /></span></div>
-            <div className="kpi-val" style={{ color: 'var(--brand)' }}>{data?.onTimeDeliveryPct ?? 0}%</div>
+            <div className="kpi-val" style={{ color: 'var(--brand)' }}>{pct(data?.onTimeDeliveryPct)}</div>
             <div className="kpi-sub"><span>Tổng doanh thu đã QToán</span><b>{fmtMoney(data?.totalRevenueVnd ?? 0)}</b></div>
           </div>
 
@@ -171,7 +173,7 @@ export default function WorkshopBiPage() {
               {loading && <tr><td colSpan={10} className="center muted" style={{ padding: 18 }}>Đang tải...</td></tr>}
               {!loading && techSlice.length === 0 && <tr><td colSpan={10} className="center muted" style={{ padding: 18 }}>Chưa có dữ liệu kỹ thuật viên.</td></tr>}
               {!loading && techSlice.map((t, i) => (
-                <tr key={t.engineerKey + '_' + i} className="clickable" onDoubleClick={() => setDetail({ title: 'Chi tiết kỹ thuật viên', row: t })} title="Nhấp đúp để xem chi tiết">
+                <tr key={t.engineerKey + '_' + i} className="clickable" data-no-row-detail="true" onDoubleClick={() => setDetail({ title: 'Chi tiết kỹ thuật viên', row: t })} title="Nhấp đúp để xem chi tiết">
                   <td className="mono">{t.engineerKey}</td>
                   <td><b>{t.engineerName}</b></td>
                   <td>{t.jobTitle || 'Kỹ thuật viên xưởng'}</td>
@@ -180,7 +182,7 @@ export default function WorkshopBiPage() {
                   <td className="right tnum">{fmtNum(t.completedTasks)}</td>
                   <td className="right tnum">{t.stdManHours}</td>
                   <td className="right tnum">{t.actManHours}</td>
-                  <td className="right tnum"><span className={`badge ${t.efficiencyPct >= 100 ? 'success' : t.efficiencyPct >= 80 ? 'info' : 'warning'}`}>{t.efficiencyPct}%</span></td>
+                  <td className="right tnum">{t.efficiencyPct == null ? '—' : <span className={`badge ${t.efficiencyPct >= 100 ? 'success' : t.efficiencyPct >= 80 ? 'info' : 'warning'}`}>{t.efficiencyPct}%</span>}</td>
                   <td className="right mono"><b>{fmtMoney(t.laborRevenue)}</b></td>
                 </tr>
               ))}
@@ -208,7 +210,7 @@ export default function WorkshopBiPage() {
             <tbody>
               {!loading && baySlice.length === 0 && <tr><td colSpan={7} className="center muted" style={{ padding: 18 }}>Chưa có khoang sửa chữa.</td></tr>}
               {!loading && baySlice.map(b => (
-                <tr key={b.cavityId} className="clickable" onDoubleClick={() => setDetail({ title: 'Chi tiết khoang sửa chữa', row: b })} title="Nhấp đúp để xem chi tiết">
+                <tr key={b.cavityId} className="clickable" data-no-row-detail="true" onDoubleClick={() => setDetail({ title: 'Chi tiết khoang sửa chữa', row: b })} title="Nhấp đúp để xem chi tiết">
                   <td className="mono"><b>{b.cavityNo}</b></td>
                   <td>{b.cavityName}</td>
                   <td>{b.cavityType}</td>

@@ -1,7 +1,7 @@
 /**
  * UiKit.jsx — Bộ điều khiển giao diện lõi: Flash thông báo, StatusBadge, Modal, Pager và PopupPickerModal.
  */
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useId, useRef, useState } from 'react'
 import { lookups } from '../api'
 
 export function Flash({ msg, onClose }) {
@@ -37,6 +37,7 @@ export function StatusBadge({ value, text }) {
     SENT: ['info', 'Đã gửi NPP (SENT)'],
     ACCE: ['success', 'Đã chấp nhận (ACCE)'],
     REVERT: ['warning', 'Hoàn lại (REVERT)'],
+    REJ: ['danger', 'Đã từ chối (REJ)'],
     CANC: ['danger', 'Đã hủy (CANC)'],
     P: ['warning', 'Chờ duyệt (P)'],
     A: ['success', 'Đã duyệt (A)'],
@@ -47,30 +48,90 @@ export function StatusBadge({ value, text }) {
   return <span className={`badge ${css}`}>{text || fallback}</span>
 }
 
+// Hộp mở sau cùng nhận phím; hộp nằm dưới đứng yên.
+const openModals = []
+
 export function Modal({ title, onClose, size = '', top = false, footer, children }) {
   const downOnBackdrop = useRef(false)
+  const box = useRef(null)
+  const titleId = useId()
+  // Đang nhập dở trong form thì hỏi lại trước khi Esc, bấm nền hay bấm Đóng làm mất dữ liệu.
+  const dirty = useRef(false)
+  const [askClose, setAskClose] = useState(false)
+  const tryClose = () => { if (askClose) setAskClose(false); else if (dirty.current) setAskClose(true); else onClose?.() }
+  const close = useRef(tryClose)
+  close.current = tryClose
+  const onInput = (e) => {
+    const form = e.target.closest('form')
+    if (form && e.currentTarget.contains(form) && e.target.closest('.modal') === e.currentTarget) dirty.current = true
+  }
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape' && onClose) onClose() }
+    const el = box.current
+    const before = document.activeElement
+    openModals.push(el)
+    if (!el.contains(before)) el.focus()
+    const onKey = (e) => {
+      if (openModals[openModals.length - 1] !== el) return
+      if (e.key === 'Escape') { close.current?.(); return }
+      if (e.key !== 'Tab') return
+      const items = [...el.querySelectorAll('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(x => !x.disabled && x.offsetParent)
+      if (!items.length) return
+      const first = items[0], last = items[items.length - 1], cur = document.activeElement
+      if (e.shiftKey && (cur === first || !el.contains(cur) || cur === el)) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && (cur === last || !el.contains(cur))) { e.preventDefault(); first.focus() }
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      openModals.splice(openModals.indexOf(el), 1)
+      if (before?.isConnected) before.focus?.()
+    }
+  }, [])
 
   return (
     <div
       className={`modal-bg ${top ? 'top' : ''}`}
       onMouseDown={e => { downOnBackdrop.current = e.target === e.currentTarget }}
-      onClick={e => { if (downOnBackdrop.current && e.target === e.currentTarget) onClose?.(); downOnBackdrop.current = false }}
+      onClick={e => { if (downOnBackdrop.current && e.target === e.currentTarget) tryClose(); downOnBackdrop.current = false }}
     >
-      <div className={`modal ${size}`} role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
+      <div ref={box} tabIndex={-1} className={`modal ${size}`} role="dialog" aria-modal="true" aria-labelledby={titleId} onInput={onInput} onClick={e => e.stopPropagation()}>
         <div className="modal-head">
-          <h2>{title}</h2>
-          <button type="button" className="btn gray sm" onClick={onClose} aria-label="Đóng hộp thoại">Đóng</button>
+          <h2 id={titleId}>{title}</h2>
+          <button type="button" className="btn gray sm" onClick={tryClose} aria-label="Đóng hộp thoại">Đóng</button>
         </div>
+        {askClose && (
+          <div className="flash err" role="alert" style={{ margin: '12px 20px 0' }}>
+            <span>Nội dung đang nhập chưa lưu. Đóng hộp này sẽ mất nội dung đó.</span>
+            <span className="row">
+              <button type="button" className="btn gray sm" autoFocus onClick={() => setAskClose(false)}>Nhập tiếp</button>
+              <button type="button" className="btn danger sm" onClick={onClose}>Bỏ, đóng</button>
+            </span>
+          </div>
+        )}
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}
       </div>
     </div>
   )
+}
+
+/** Hỏi lại trước thao tác khó lùi: const [ask, confirmUi] = useConfirm(); if (!await ask({ title, text, ok })) return */
+export function useConfirm() {
+  const [q, setQ] = useState(null)
+  const ask = (opts) => new Promise(resolve => setQ({ ...opts, resolve }))
+  const done = (v) => { q.resolve(v); setQ(null) }
+  const ui = q && (
+    <Modal title={q.title} top onClose={() => done(false)}
+      footer={
+        <>
+          <button type="button" className="btn gray" autoFocus onClick={() => done(false)}>Không, quay lại</button>
+          <button type="button" className={`btn ${q.safe ? '' : 'danger'}`} onClick={() => done(true)}>{q.ok}</button>
+        </>
+      }>
+      <p style={{ margin: 0 }}>{q.text}</p>
+    </Modal>
+  )
+  return [ask, ui]
 }
 
 export function Pager({ page, pageSize = 15, total, onPage, onPageSize }) {
@@ -165,6 +226,34 @@ export const PICKER_CONFIGS = {
       { k: 'quantity', l: 'Tồn' },
     ]
   },
+  stockInLine: {
+    title: 'Chọn dòng phiếu nhập cần trả',
+    fetch: lookups.stockInLines,
+    keyField: 'lineKey',
+    labelField: 'vieName',
+    cols: [
+      { k: 'stockInNo', l: 'Phiếu nhập' },
+      { k: 'supplierID', l: 'NCC' },
+      { k: 'partCode', l: 'Mã PT' },
+      { k: 'vieName', l: 'Tên phụ tùng' },
+      { k: 'stockInQty', l: 'SL nhập' },
+      { k: 'qtyInventory', l: 'Tồn' },
+      { k: 'price', l: 'Giá nhập' },
+    ]
+  },
+  quote: {
+    title: 'Chọn Báo giá phụ tùng',
+    fetch: lookups.quotes,
+    keyField: 'quoteID',
+    labelField: 'quoteNo',
+    cols: [
+      { k: 'quoteID', l: 'ID' },
+      { k: 'quoteNo', l: 'Số báo giá' },
+      { k: 'cusName', l: 'Khách hàng' },
+      { k: 'sumAmount', l: 'Tổng tiền' },
+      { k: 'statusText', l: 'Trạng thái' },
+    ]
+  },
   service: {
     title: 'Chọn Công việc sửa chữa',
     fetch: lookups.services,
@@ -257,6 +346,11 @@ export const PICKER_CONFIGS = {
   }
 }
 
+PICKER_CONFIGS.openStockOutOrder = {
+  ...PICKER_CONFIGS.stockOutOrder,
+  fetch: (q) => lookups.stockOutOrders(q).then(r => ({ ...r, items: r.items.filter(x => !['3', '7'].includes(String(x.status))) }))
+}
+
 export function PopupPickerModal({ type, multi = false, onSelect, onClose, title }) {
   const cfg = PICKER_CONFIGS[type]
   const [q, setQ] = useState('')
@@ -330,7 +424,7 @@ export function PopupPickerModal({ type, multi = false, onSelect, onClose, title
         <table>
           <thead>
             <tr>
-              {multi && <th style={{ width: 34 }}>Chọn</th>}
+              {multi && <th style={{ width: 56 }}>Chọn</th>}
               {cfg.cols.map(c => <th key={c.k}>{c.l}</th>)}
               {!multi && <th style={{ width: 76 }}>Thao tác</th>}
             </tr>

@@ -6,6 +6,8 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using MiniService.Data;
+using MiniService.Models;
+using MiniService.Services;
 using VinaCore.Core.Data;
 
 namespace MiniService.Endpoints;
@@ -27,11 +29,12 @@ public static class RecallCampaignEndpoints
             .WithTags("OEM Recall & TT25/2019")
             .RequireAuthorization();
 
-        group.MapGet("/summary", async (AppDbContext db, CancellationToken ct) =>
+        group.MapGet("/summary", async (HttpContext http, AppDbContext db, CancellationToken ct) =>
         {
             var conn = await EnsureReadyAsync(db, ct);
-            var campaigns = await QueryCampaignsInternalAsync(conn, null, null, null, ct);
-            var vins = await QueryVinsInternalAsync(conn, null, null, null, ct);
+            var scope = SvcScope.Of(http);
+            var campaigns = await QueryCampaignsInternalAsync(conn, scope, null, null, null, ct);
+            var vins = await QueryVinsInternalAsync(conn, scope, null, null, null, ct);
 
             var openCampaigns = campaigns.Count(c => string.Equals(c.Status, "Open", StringComparison.OrdinalIgnoreCase));
             var totalAffectedVins = vins.Count;
@@ -48,6 +51,7 @@ public static class RecallCampaignEndpoints
             return Results.Ok(new
             {
                 ok = true,
+                canManageCampaigns = scope.Dealer is null,
                 openCampaigns,
                 totalCampaigns = campaigns.Count,
                 totalAffectedVins,
@@ -66,11 +70,12 @@ public static class RecallCampaignEndpoints
             string? q,
             string? status,
             string? severity,
+            HttpContext http,
             AppDbContext db,
             CancellationToken ct) =>
         {
             var conn = await EnsureReadyAsync(db, ct);
-            var items = await QueryCampaignsInternalAsync(conn, q, status, severity, ct);
+            var items = await QueryCampaignsInternalAsync(conn, SvcScope.Of(http), q, status, severity, ct);
             return Results.Ok(new { ok = true, items, total = items.Count });
         });
 
@@ -80,6 +85,10 @@ public static class RecallCampaignEndpoints
             AppDbContext db,
             CancellationToken ct) =>
         {
+            var scope = SvcScope.Of(http);
+            if (scope.Dealer is not null)
+                return Results.Json(new { ok = false, errorCode = "HQ_ONLY", error = "Chỉ Hãng được lập chiến dịch triệu hồi. Đại lý chỉ xem và thực hiện." }, statusCode: StatusCodes.Status403Forbidden);
+
             if (req is null || string.IsNullOrWhiteSpace(req.CampaignCode) || string.IsNullOrWhiteSpace(req.Title))
             {
                 return Results.BadRequest(new
@@ -94,7 +103,21 @@ public static class RecallCampaignEndpoints
                 return Results.BadRequest(new { ok = false, error = "Mã chiến dịch tối đa 48 ký tự." });
 
             var severity = NormalizeSeverity(req.Severity);
+            if (severity is null)
+                return Results.BadRequest(new { ok = false, error = "Mức độ phải là Critical, High hoặc Advisory." });
             var status = string.IsNullOrWhiteSpace(req.Status) ? "Open" : req.Status.Trim();
+            if (status is not ("Open" or "Closed"))
+                return Results.BadRequest(new { ok = false, error = "Trạng thái chiến dịch phải là Open hoặc Closed." });
+            if (req.StandardLaborHours is <= 0 or > 100 || double.IsNaN(req.StandardLaborHours))
+                return Results.BadRequest(new { ok = false, error = "Giờ công định mức phải lớn hơn 0 và không quá 100." });
+            if (!string.IsNullOrWhiteSpace(req.IssuedDate)
+                && (!DateTime.TryParseExact(req.IssuedDate.Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var issued)
+                    || issued.Date > DateTime.UtcNow.AddHours(7).Date))
+                return Results.BadRequest(new { ok = false, error = "Ngày ban hành phải theo dạng yyyy-MM-dd và không ở tương lai." });
+            var vinList = (req.InitialVins ?? []).Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v.Trim().ToUpperInvariant()).Distinct().ToList();
+            var badVins = vinList.Where(v => !VinRegex.IsMatch(v)).ToList();
+            if (badVins.Count > 0)
+                return Results.BadRequest(new { ok = false, error = $"Số khung phải đủ 17 ký tự chữ và số, không có I, O, Q. Kiểm lại: {string.Join(", ", badVins.Take(5))}{(badVins.Count > 5 ? "..." : "")}" });
             var mandatoryLock = req.MandatorySafetyLock ?? string.Equals(severity, "Critical", StringComparison.OrdinalIgnoreCase);
             var issuedDate = string.IsNullOrWhiteSpace(req.IssuedDate)
                 ? DateTime.UtcNow.ToString("yyyy-MM-dd")
@@ -127,17 +150,17 @@ public static class RecallCampaignEndpoints
                 ins.CommandText = isPg
                     ? @"INSERT INTO SvcRecallCampaigns
                         (CampaignCode, Title, OemBulletinNo, Severity, MandatorySafetyLock, AffectedModels, RemedyAction,
-                         StandardLaborHours, PartKitCode, Status, IssuedDate, VrNoticeRef, CreatedBy, CreatedAtUtc)
+                         StandardLaborHours, PartKitCode, Status, IssuedDate, VrNoticeRef, CreatedBy, CreatedAtUtc, OrgId)
                         VALUES
                         (@code, @title, @bulletin, @severity, @lock, @models, @remedy,
-                         @hours, @partKit, @status, @issued, @vrRef, @createdBy, @createdAt)
+                         @hours, @partKit, @status, @issued, @vrRef, @createdBy, @createdAt, @org)
                         RETURNING Id;"
                     : @"INSERT INTO SvcRecallCampaigns
                         (CampaignCode, Title, OemBulletinNo, Severity, MandatorySafetyLock, AffectedModels, RemedyAction,
-                         StandardLaborHours, PartKitCode, Status, IssuedDate, VrNoticeRef, CreatedBy, CreatedAtUtc)
+                         StandardLaborHours, PartKitCode, Status, IssuedDate, VrNoticeRef, CreatedBy, CreatedAtUtc, OrgId)
                         VALUES
                         (@code, @title, @bulletin, @severity, @lock, @models, @remedy,
-                         @hours, @partKit, @status, @issued, @vrRef, @createdBy, @createdAt);
+                         @hours, @partKit, @status, @issued, @vrRef, @createdBy, @createdAt, @org);
                         SELECT last_insert_rowid();";
 
                 VinaDbUtil.AddParameter(ins, "@code", code);
@@ -147,25 +170,28 @@ public static class RecallCampaignEndpoints
                 VinaDbUtil.AddParameter(ins, "@lock", mandatoryLock ? 1 : 0);
                 VinaDbUtil.AddParameter(ins, "@models", (req.AffectedModels ?? "Đa dòng xe").Trim());
                 VinaDbUtil.AddParameter(ins, "@remedy", (req.RemedyAction ?? "Kiểm tra và khắc phục theo hướng dẫn kỹ thuật của Hãng.").Trim());
-                VinaDbUtil.AddParameter(ins, "@hours", req.StandardLaborHours > 0 ? req.StandardLaborHours : 1.0);
+                VinaDbUtil.AddParameter(ins, "@hours", req.StandardLaborHours);
                 VinaDbUtil.AddParameter(ins, "@partKit", (req.PartKitCode ?? string.Empty).Trim());
                 VinaDbUtil.AddParameter(ins, "@status", status);
                 VinaDbUtil.AddParameter(ins, "@issued", issuedDate);
                 VinaDbUtil.AddParameter(ins, "@vrRef", string.IsNullOrWhiteSpace(req.VrNoticeRef) ? $"VR-25/2019-{code}" : req.VrNoticeRef.Trim());
                 VinaDbUtil.AddParameter(ins, "@createdBy", actor);
                 VinaDbUtil.AddParameter(ins, "@createdAt", nowUtc);
+                VinaDbUtil.AddParameter(ins, "@org", scope.Org);
 
                 campaignId = Convert.ToInt32(await ins.ExecuteScalarAsync(ct));
             }
 
             // Optional initial VIN list attached at campaign creation
             var addedVins = 0;
-            if (req.InitialVins is { Count: > 0 })
+            if (vinList.Count > 0)
             {
-                var dealer = ResolveDealer(http);
-                foreach (var rawVin in req.InitialVins.Where(v => !string.IsNullOrWhiteSpace(v)).Distinct(StringComparer.OrdinalIgnoreCase))
+                // Lấy chủ xe, biển số, đại lý từ hồ sơ xe thật; xe chưa có hồ sơ thì để trống đại lý, Hãng phân sau.
+                var known = (await db.Cars.AsNoTracking().Include(c => c.Customer).Where(c => c.Vin != null && vinList.Contains(c.Vin.ToUpper())).ToListAsync(ct))
+                    .GroupBy(c => c.Vin!.Trim().ToUpperInvariant()).ToDictionary(g => g.Key, g => g.First());
+                foreach (var normVin in vinList)
                 {
-                    var normVin = rawVin.Trim().ToUpperInvariant();
+                    var car = known.GetValueOrDefault(normVin);
                     var initAudit = new List<RecallAuditEntry>
                     {
                         new(
@@ -185,16 +211,20 @@ public static class RecallCampaignEndpoints
                         INSERT INTO SvcRecallVinAlerts
                         (CampaignId, CampaignCode, Vin, PlateNo, ModelName, CustomerName, CustomerPhone,
                          DealerCode, Status, RoNo, IsRoLocked, TechnicianName, RemedyNotes,
-                         CompletedAtUtc, VrReportBatchNo, VrReportedAtUtc, AuditHistoryJson, UpdatedAtUtc)
+                         CompletedAtUtc, VrReportBatchNo, VrReportedAtUtc, AuditHistoryJson, UpdatedAtUtc, OrgId)
                         VALUES
-                        (@cid, @code, @vin, '', @model, 'Chưa định danh chủ xe', '',
+                        (@cid, @code, @vin, @plate, @model, @cust, @phone,
                          @dealer, 'PendingAlert', '', 0, '', '',
-                         NULL, '', NULL, @audit, @updated)";
+                         NULL, '', NULL, @audit, @updated, @org)";
+                    VinaDbUtil.AddParameter(vinCmd, "@plate", car?.Plate ?? "");
+                    VinaDbUtil.AddParameter(vinCmd, "@cust", car?.Customer?.Name ?? "Chưa định danh chủ xe");
+                    VinaDbUtil.AddParameter(vinCmd, "@phone", car?.Customer?.Phone ?? "");
+                    VinaDbUtil.AddParameter(vinCmd, "@org", scope.Org);
                     VinaDbUtil.AddParameter(vinCmd, "@cid", campaignId);
                     VinaDbUtil.AddParameter(vinCmd, "@code", code);
                     VinaDbUtil.AddParameter(vinCmd, "@vin", normVin);
-                    VinaDbUtil.AddParameter(vinCmd, "@model", (req.AffectedModels ?? "").Split(',')[0].Trim());
-                    VinaDbUtil.AddParameter(vinCmd, "@dealer", dealer);
+                    VinaDbUtil.AddParameter(vinCmd, "@model", car?.Model ?? (req.AffectedModels ?? "").Split(',')[0].Trim());
+                    VinaDbUtil.AddParameter(vinCmd, "@dealer", car?.DealerCode ?? "");
                     VinaDbUtil.AddParameter(vinCmd, "@audit", JsonSerializer.Serialize(initAudit, JsonOpts));
                     VinaDbUtil.AddParameter(vinCmd, "@updated", nowUtc);
                     try
@@ -209,7 +239,7 @@ public static class RecallCampaignEndpoints
                 }
             }
 
-            var created = (await QueryCampaignsInternalAsync(conn, code, null, null, ct))
+            var created = (await QueryCampaignsInternalAsync(conn, scope, code, null, null, ct))
                 .FirstOrDefault(c => c.Id == campaignId);
 
             return Results.Created($"/api/v1/recalls/campaigns/{campaignId}", new
@@ -221,30 +251,30 @@ public static class RecallCampaignEndpoints
             });
         });
 
-        group.MapGet("/check-vin/{vin}", async (
-            string vin,
-            bool? autoLockRo,
-            string? roNo,
-            HttpContext http,
-            AppDbContext db,
-            CancellationToken ct) =>
+        // Tra cứu chỉ đọc. Khóa lệnh là thao tác ghi nên đi đường POST bên dưới.
+        group.MapGet("/check-vin/{vin}", (string vin, HttpContext http, AppDbContext db, CancellationToken ct) => CheckVinAsync(vin, null, http, db, ct));
+
+        group.MapPost("/check-vin/{vin}/lock", (string vin, LockRoRecallRequest? req, HttpContext http, AppDbContext db, CancellationToken ct) =>
+            CheckVinAsync(vin, req?.RoNo ?? "", http, db, ct));
+
+        static async Task<IResult> CheckVinAsync(string? vin, string? lockRoNo, HttpContext http, AppDbContext db, CancellationToken ct)
         {
             var normalized = (vin ?? string.Empty).Trim().ToUpperInvariant();
             if (string.IsNullOrWhiteSpace(normalized))
                 return Results.BadRequest(new { ok = false, error = "Vui lòng nhập số khung (VIN) cần tra cứu." });
 
             var conn = await EnsureReadyAsync(db, ct);
-            var matched = await QueryVinsByVinOrPlateAsync(conn, normalized, ct);
+            var scope = SvcScope.Of(http);
+            var matched = await QueryVinsByVinOrPlateAsync(conn, scope, normalized, ct);
 
-            // Optional Auto-Lock RO when vehicle arrives at workshop gate
-            if (autoLockRo == true && matched.Count > 0)
+            if (lockRoNo is not null && matched.Count > 0)
             {
+                var (ro, roError) = await FindRoAsync(db, lockRoNo, matched[0].Vin, forLock: true, ct);
+                if (ro is null) return Results.BadRequest(new { ok = false, errorCode = "INVALID_RO", error = roError });
                 var actor = ResolveActor(http);
                 var role = ResolveActorRole(http);
                 var nowUtc = DateTime.UtcNow.ToString("O");
-                var targetRo = string.IsNullOrWhiteSpace(roNo)
-                    ? $"RO-LOCK-{DateTime.UtcNow:yyyyMMdd}-{Random.Shared.Next(100, 999)}"
-                    : roNo.Trim().ToUpperInvariant();
+                var targetRo = ro.Code;
 
                 foreach (var alert in matched.Where(a =>
                     string.Equals(a.Status, "PendingAlert", StringComparison.OrdinalIgnoreCase) &&
@@ -253,8 +283,12 @@ public static class RecallCampaignEndpoints
                     await LockAlertOnRoAsync(conn, alert, targetRo, actor, role, nowUtc, ct);
                 }
 
-                matched = await QueryVinsByVinOrPlateAsync(conn, normalized, ct);
+                matched = await QueryVinsByVinOrPlateAsync(conn, scope, normalized, ct);
             }
+
+            // Triệu hồi là thông tin an toàn nên mọi đại lý tra được, nhưng chủ xe của đại lý khác phải che.
+            matched = matched.Select(a => scope.Sees(a.DealerCode) ? a
+                : a with { CustomerName = "", CustomerPhone = "", PlateNo = "", RoNo = "", TechnicianName = "", RemedyNotes = "", AuditHistory = [] }).ToList();
 
             var openAlerts = matched.Where(a => IsOpenRecallStatus(a.Status)).ToList();
             var mustLockRo = openAlerts.Any(a =>
@@ -282,17 +316,18 @@ public static class RecallCampaignEndpoints
                 regulationRef = RegulationRef,
                 alerts = matched
             });
-        });
+        }
 
         group.MapGet("/vins", async (
             string? q,
             string? campaignCode,
             string? status,
+            HttpContext http,
             AppDbContext db,
             CancellationToken ct) =>
         {
             var conn = await EnsureReadyAsync(db, ct);
-            var items = await QueryVinsInternalAsync(conn, q, campaignCode, status, ct);
+            var items = await QueryVinsInternalAsync(conn, SvcScope.Of(http), q, campaignCode, status, ct);
             return Results.Ok(new { ok = true, items, total = items.Count });
         });
 
@@ -304,7 +339,8 @@ public static class RecallCampaignEndpoints
             CancellationToken ct) =>
         {
             var conn = await EnsureReadyAsync(db, ct);
-            var existing = await GetVinByIdAsync(conn, id, ct);
+            var scope = SvcScope.Of(http);
+            var existing = await GetVinByIdAsync(conn, scope, id, ct);
             if (existing is null)
                 return Results.NotFound(new { ok = false, error = $"Không tìm thấy bản ghi VIN triệu hồi #{id}." });
 
@@ -317,20 +353,20 @@ public static class RecallCampaignEndpoints
                 });
             }
 
-            var roNo = string.IsNullOrWhiteSpace(req?.RoNo)
-                ? (string.IsNullOrWhiteSpace(existing.RoNo) ? $"RO-2026-{id:D4}" : existing.RoNo)
-                : req!.RoNo!.Trim().ToUpperInvariant();
+            var (ro, roError) = await FindRoAsync(db, string.IsNullOrWhiteSpace(req?.RoNo) ? existing.RoNo : req.RoNo, existing.Vin, forLock: true, ct);
+            if (ro is null) return Results.BadRequest(new { ok = false, errorCode = "INVALID_RO", error = roError });
+            var roNo = ro.Code;
 
             var nowUtc = DateTime.UtcNow.ToString("O");
             var diff = await LockAlertOnRoAsync(conn, existing, roNo, ResolveActor(http), ResolveActorRole(http), nowUtc, ct);
-            var updated = await GetVinByIdAsync(conn, id, ct);
+            var updated = await GetVinByIdAsync(conn, scope, id, ct);
 
             return Results.Ok(new
             {
                 ok = true,
                 item = updated,
                 diff,
-                message = $"Đã kích hoạt khóa RO ({roNo}) cho số khung {existing.Vin}."
+                message = $"Đã khóa lệnh {roNo}: xe {existing.Vin} không quyết toán, không giao được cho đến khi hoàn thành triệu hồi."
             });
         });
 
@@ -342,7 +378,8 @@ public static class RecallCampaignEndpoints
             CancellationToken ct) =>
         {
             var conn = await EnsureReadyAsync(db, ct);
-            var existing = await GetVinByIdAsync(conn, id, ct);
+            var scope = SvcScope.Of(http);
+            var existing = await GetVinByIdAsync(conn, scope, id, ct);
             if (existing is null)
                 return Results.NotFound(new { ok = false, error = $"Không tìm thấy bản ghi VIN triệu hồi #{id}." });
 
@@ -354,18 +391,21 @@ public static class RecallCampaignEndpoints
                     error = $"VIN {existing.Vin} đã hoàn thành và đã gửi báo cáo Cục Đăng kiểm ({existing.VrReportBatchNo})."
                 });
             }
+            if (!IsOpenRecallStatus(existing.Status))
+                return Results.Conflict(new { ok = false, error = $"VIN {existing.Vin} đã hoàn thành triệu hồi trước đó ở lệnh {existing.RoNo}, không ghi đè." });
+
+            var (ro, roError) = await FindRoAsync(db, string.IsNullOrWhiteSpace(req?.RoNo) ? existing.RoNo : req.RoNo, existing.Vin, forLock: false, ct);
+            if (ro is null) return Results.BadRequest(new { ok = false, errorCode = "INVALID_RO", error = roError });
+            var nextTech = new[] { req?.TechnicianName, existing.TechnicianName, ro.Technician }.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))?.Trim();
+            if (nextTech is null)
+                return Results.BadRequest(new { ok = false, errorCode = "MISSING_TECHNICIAN", error = "Nhập tên kỹ thuật viên đã thực hiện khắc phục." });
 
             var actor = ResolveActor(http);
             var role = ResolveActorRole(http);
             var nowUtc = DateTime.UtcNow.ToString("O");
-            var nextRoNo = string.IsNullOrWhiteSpace(req?.RoNo)
-                ? (string.IsNullOrWhiteSpace(existing.RoNo) ? $"RO-RC-{DateTime.UtcNow:yyMMdd}-{id:D3}" : existing.RoNo)
-                : req!.RoNo!.Trim().ToUpperInvariant();
-            var nextTech = string.IsNullOrWhiteSpace(req?.TechnicianName)
-                ? (string.IsNullOrWhiteSpace(existing.TechnicianName) ? "KTV Nguyễn Văn Hùng" : existing.TechnicianName)
-                : req!.TechnicianName!.Trim();
+            var nextRoNo = ro.Code;
             var nextNotes = string.IsNullOrWhiteSpace(req?.RemedyNotes)
-                ? $"Đã hoàn tất khắc phục theo chiến dịch {existing.CampaignCode} và nghiệm thu KCS mở khóa RO."
+                ? $"Hoàn thành khắc phục theo chiến dịch {existing.CampaignCode}."
                 : req!.RemedyNotes!.Trim();
 
             var beforeSnapshot = BuildAuditSnapshot(existing);
@@ -407,7 +447,7 @@ public static class RecallCampaignEndpoints
                         CompletedAtUtc = @completedAt,
                         AuditHistoryJson = @audit,
                         UpdatedAtUtc = @updatedAt
-                    WHERE Id = @id";
+                    WHERE Id = @id AND Status IN ('PendingAlert', 'LockedOnRo', 'InProgress')";
                 VinaDbUtil.AddParameter(cmd, "@roNo", nextRoNo);
                 VinaDbUtil.AddParameter(cmd, "@tech", nextTech);
                 VinaDbUtil.AddParameter(cmd, "@notes", nextNotes);
@@ -415,10 +455,11 @@ public static class RecallCampaignEndpoints
                 VinaDbUtil.AddParameter(cmd, "@audit", JsonSerializer.Serialize(history, JsonOpts));
                 VinaDbUtil.AddParameter(cmd, "@updatedAt", nowUtc);
                 VinaDbUtil.AddParameter(cmd, "@id", id);
-                await cmd.ExecuteNonQueryAsync(ct);
+                if (await cmd.ExecuteNonQueryAsync(ct) == 0)
+                    return Results.Conflict(new { ok = false, error = $"VIN {existing.Vin} vừa được người khác xác nhận hoàn thành, vui lòng tải lại." });
             }
 
-            var updated = await GetVinByIdAsync(conn, id, ct);
+            var updated = await GetVinByIdAsync(conn, scope, id, ct);
             return Results.Ok(new
             {
                 ok = true,
@@ -443,14 +484,16 @@ public static class RecallCampaignEndpoints
                 });
             }
 
+            if (string.IsNullOrWhiteSpace(req.ReportBatchNo))
+                return Results.BadRequest(new { ok = false, errorCode = "MISSING_BATCH_NO", error = "Nhập số công văn hoặc mã hồ sơ đã nộp. Phần mềm chỉ ghi nhận, không tự gửi hồ sơ." });
+
             var conn = await EnsureReadyAsync(db, ct);
+            var scope = SvcScope.Of(http);
             var distinctIds = req.Ids.Distinct().ToList();
             var actor = ResolveActor(http);
             var role = ResolveActorRole(http);
             var nowUtc = DateTime.UtcNow.ToString("O");
-            var batchNo = string.IsNullOrWhiteSpace(req.ReportBatchNo)
-                ? $"VR-TT25-{DateTime.UtcNow:yyyyMMdd}-{Random.Shared.Next(100, 999)}"
-                : req.ReportBatchNo.Trim().ToUpperInvariant();
+            var batchNo = req.ReportBatchNo.Trim().ToUpperInvariant();
             var note = string.IsNullOrWhiteSpace(req.Note)
                 ? $"Nộp báo cáo kết quả thực hiện triệu hồi định kỳ lên Cục Đăng kiểm VN theo {RegulationRef}."
                 : req.Note.Trim();
@@ -461,8 +504,8 @@ public static class RecallCampaignEndpoints
 
             foreach (var id in distinctIds)
             {
-                var existing = await GetVinByIdAsync(conn, id, ct);
-                if (existing is null || !string.Equals(existing.Status, "Completed", StringComparison.OrdinalIgnoreCase))
+                var existing = await GetVinByIdAsync(conn, scope, id, ct);
+                if (existing is null || !scope.Sees(existing.DealerCode) || !string.Equals(existing.Status, "Completed", StringComparison.OrdinalIgnoreCase))
                 {
                     skippedIds.Add(id);
                     continue;
@@ -515,7 +558,7 @@ public static class RecallCampaignEndpoints
                 }
 
                 reportedIds.Add(id);
-                var fresh = await GetVinByIdAsync(conn, id, ct);
+                var fresh = await GetVinByIdAsync(conn, scope, id, ct);
                 if (fresh is not null) updatedItems.Add(fresh);
             }
 
@@ -539,11 +582,24 @@ public static class RecallCampaignEndpoints
                 reportedIds,
                 skippedIds,
                 items = updatedItems,
-                message = $"Đã gửi báo cáo {reportedIds.Count} xe lên Cục Đăng kiểm VN (Lô {batchNo} · {RegulationRef})."
+                message = $"Đã ghi nhận {reportedIds.Count} xe thuộc hồ sơ {batchNo}. Phần mềm không tự gửi: hồ sơ phải được nộp Cục Đăng kiểm VN bên ngoài."
             });
         });
 
         return app;
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex VinRegex = new("^[A-HJ-NPR-Z0-9]{17}$", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>Lệnh sửa chữa phải có thật, thuộc phạm vi người dùng và đúng số khung của xe triệu hồi.</summary>
+    private static async Task<(RepairOrder? ro, string? error)> FindRoAsync(AppDbContext db, string? roNo, string vin, bool forLock, CancellationToken ct)
+    {
+        var (ro, error) = await SvcScope.FindRoAsync(db, roNo, vin, ct);
+        if (ro is null) return (null, error);
+        if (forLock && ro.Status == ROStatus.Finished) return (null, $"Lệnh {ro.Code} đã giao xe.");
+        if (!forLock && ro.Status is ROStatus.Created or ROStatus.Printed or ROStatus.Wait4Part or ROStatus.HasPart)
+            return (null, $"Lệnh {ro.Code} mới ở bước báo giá, xe chưa vào sửa nên chưa thể hoàn thành triệu hồi.");
+        return (ro, null);
     }
 
     private static async Task<RecallAuditEntry> LockAlertOnRoAsync(
@@ -590,7 +646,7 @@ public static class RecallCampaignEndpoints
                 RoNo = @roNo,
                 AuditHistoryJson = @audit,
                 UpdatedAtUtc = @updatedAt
-            WHERE Id = @id";
+            WHERE Id = @id AND Status IN ('PendingAlert', 'LockedOnRo', 'InProgress')";
         VinaDbUtil.AddParameter(cmd, "@roNo", roNo);
         VinaDbUtil.AddParameter(cmd, "@audit", JsonSerializer.Serialize(history, JsonOpts));
         VinaDbUtil.AddParameter(cmd, "@updatedAt", nowUtc);
@@ -617,13 +673,13 @@ public static class RecallCampaignEndpoints
         string.Equals(status, "LockedOnRo", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(status, "InProgress", StringComparison.OrdinalIgnoreCase);
 
-    private static string NormalizeSeverity(string? raw)
+    private static string? NormalizeSeverity(string? raw) => (raw ?? string.Empty).Trim().ToLowerInvariant() switch
     {
-        var s = (raw ?? string.Empty).Trim();
-        if (s.Equals("High", StringComparison.OrdinalIgnoreCase)) return "High";
-        if (s.Equals("Advisory", StringComparison.OrdinalIgnoreCase)) return "Advisory";
-        return "Critical";
-    }
+        "" or "critical" => "Critical",
+        "high" => "High",
+        "advisory" => "Advisory",
+        _ => null
+    };
 
     private static string ResolveActor(HttpContext http) =>
         http.User.FindFirst("name")?.Value
@@ -636,11 +692,6 @@ public static class RecallCampaignEndpoints
         http.User.FindFirst("role")?.Value
         ?? http.User.FindFirst(ClaimTypes.Role)?.Value
         ?? "ServiceAdvisor";
-
-    private static string ResolveDealer(HttpContext http) =>
-        (http.User.FindFirst("DealerCode")?.Value
-         ?? http.User.FindFirst("dealer_code")?.Value
-         ?? "VNN054").Trim();
 
     private static bool IsPostgres(AppDbContext db, DbConnection conn) =>
         db.Database.ProviderName?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) == true
@@ -668,6 +719,8 @@ public static class RecallCampaignEndpoints
                 return conn;
 
             await CreateTablesAsync(conn, isPg, ct);
+            await SvcSchema.AddColumnAsync(conn, isPg, "SvcRecallCampaigns", "OrgId", SvcSchema.OrgDefault, ct);
+            await SvcSchema.AddColumnAsync(conn, isPg, "SvcRecallVinAlerts", "OrgId", SvcSchema.OrgDefault, ct);
             await SeedInitialDataAsync(conn, isPg, ct);
             InitializedDbs[key] = 1;
         }
@@ -1031,6 +1084,7 @@ public static class RecallCampaignEndpoints
 
     private static async Task<List<RecallCampaignDto>> QueryCampaignsInternalAsync(
         DbConnection conn,
+        SvcScope scope,
         string? q,
         string? status,
         string? severity,
@@ -1047,11 +1101,13 @@ public static class RecallCampaignEndpoints
                    SUM(CASE WHEN v.Status = 'LockedOnRo' THEN 1 ELSE 0 END) AS LockedVins,
                    SUM(CASE WHEN v.Status = 'ReportedToVr' THEN 1 ELSE 0 END) AS ReportedVins
             FROM SvcRecallCampaigns c
-            LEFT JOIN SvcRecallVinAlerts v ON v.CampaignCode = c.CampaignCode
+            LEFT JOIN SvcRecallVinAlerts v ON v.CampaignCode = c.CampaignCode AND v.OrgId = c.OrgId AND (@dealer = '' OR v.DealerCode = @dealer)
+            WHERE c.OrgId = @org
             GROUP BY c.Id, c.CampaignCode, c.Title, c.OemBulletinNo, c.Severity, c.MandatorySafetyLock,
                      c.AffectedModels, c.RemedyAction, c.StandardLaborHours, c.PartKitCode, c.Status,
                      c.IssuedDate, c.VrNoticeRef, c.CreatedBy, c.CreatedAtUtc
             ORDER BY c.Id DESC";
+        scope.Bind(cmd);
 
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -1118,6 +1174,7 @@ public static class RecallCampaignEndpoints
 
     private static async Task<List<RecallVinAlertDto>> QueryVinsInternalAsync(
         DbConnection conn,
+        SvcScope scope,
         string? q,
         string? campaignCode,
         string? status,
@@ -1125,7 +1182,8 @@ public static class RecallCampaignEndpoints
     {
         var list = new List<RecallVinAlertDto>();
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText = VinSelectSql + " ORDER BY CASE v.Status WHEN 'LockedOnRo' THEN 0 WHEN 'InProgress' THEN 1 WHEN 'PendingAlert' THEN 2 WHEN 'Completed' THEN 3 ELSE 4 END, v.Id DESC";
+        cmd.CommandText = VinSelectSql + " WHERE v.OrgId = @org AND (@dealer = '' OR v.DealerCode = @dealer) ORDER BY CASE v.Status WHEN 'LockedOnRo' THEN 0 WHEN 'InProgress' THEN 1 WHEN 'PendingAlert' THEN 2 WHEN 'Completed' THEN 3 ELSE 4 END, v.Id DESC";
+        scope.Bind(cmd);
 
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -1162,12 +1220,14 @@ public static class RecallCampaignEndpoints
 
     private static async Task<List<RecallVinAlertDto>> QueryVinsByVinOrPlateAsync(
         DbConnection conn,
+        SvcScope scope,
         string normalizedQuery,
         CancellationToken ct)
     {
         var list = new List<RecallVinAlertDto>();
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText = VinSelectSql + " WHERE UPPER(v.Vin) = UPPER(@q) OR UPPER(v.PlateNo) = UPPER(@q) ORDER BY v.Id DESC";
+        cmd.CommandText = VinSelectSql + " WHERE v.OrgId = @org AND (UPPER(v.Vin) = UPPER(@q) OR UPPER(v.PlateNo) = UPPER(@q)) ORDER BY v.Id DESC";
+        VinaDbUtil.AddParameter(cmd, "@org", scope.Org);
         VinaDbUtil.AddParameter(cmd, "@q", normalizedQuery);
 
         await using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -1177,10 +1237,11 @@ public static class RecallCampaignEndpoints
         return list;
     }
 
-    private static async Task<RecallVinAlertDto?> GetVinByIdAsync(DbConnection conn, int id, CancellationToken ct)
+    private static async Task<RecallVinAlertDto?> GetVinByIdAsync(DbConnection conn, SvcScope scope, int id, CancellationToken ct)
     {
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText = VinSelectSql + " WHERE v.Id = @id";
+        cmd.CommandText = VinSelectSql + " WHERE v.Id = @id AND v.OrgId = @org";
+        VinaDbUtil.AddParameter(cmd, "@org", scope.Org);
         VinaDbUtil.AddParameter(cmd, "@id", id);
 
         await using var reader = await cmd.ExecuteReaderAsync(ct);

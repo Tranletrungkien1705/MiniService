@@ -66,6 +66,10 @@ public class SerCampaignMarketingApiController(ISerCampaignMarketingService svc)
     public async Task<IActionResult> ApproveHQ(string? camMarketingNo, [FromBody] SerCampaignMarketingDto? dto)
         => ToActionResult(await svc.ApproveHQAsync(camMarketingNo ?? dto?.CamMarketingNo ?? "", Actor));
 
+    [HttpPost("{camMarketingNo}/stop-hq")]
+    public async Task<IActionResult> StopHQ(string camMarketingNo)
+        => ToActionResult(await svc.StopHQAsync(camMarketingNo, Actor));
+
     [HttpDelete("{camMarketingNo}")]
     public async Task<IActionResult> DeleteHQ(string camMarketingNo)
         => ToActionResult(await svc.DeleteHQAsync(camMarketingNo));

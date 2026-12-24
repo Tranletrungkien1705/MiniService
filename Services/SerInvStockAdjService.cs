@@ -174,7 +174,7 @@ public class SerInvStockAdjService(AppDbContext db) : ISerInvStockAdjService
                 var err = isFinish
                     ? "ErrCarSv.SerInvStockAdj_FinishDL_InvalidInStockLocationIDNullOrEmpty"
                     : (isUpdate ? "ErrCarSv.SerInvStockAdj_UpdateDL_InvalidInStockLocationIDNullOrEmpty" : "ErrCarSv.SerInvStockAdj_CreateDL_InvalidInStockLocationIDNullOrEmpty");
-                return (new(false, 400, err, "Vị trí chuyển tới (InStockLocationId) không được trống.", null), []);
+                return (new(false, 400, err, "Vị trí chuyển tới không được trống.", null), []);
             }
             if (d.InStockLocationId.Value <= 0)
             {
@@ -192,9 +192,13 @@ public class SerInvStockAdjService(AppDbContext db) : ISerInvStockAdjService
             if (part == null)
                 return (new(false, 404, "ErrCarSv.Ser_StockAdj_NotFound", $"Không tìm thấy phụ tùng ID {d.PartID}.", null), []);
 
-            var available = part.InStockQuantity > 0 ? part.InStockQuantity : part.OnHand;
-            if (available > 0 && d.Quantity.Value > available)
+            var available = PartStock.Qty(part);
+            if (d.Quantity.Value > available)
                 return (new(false, 400, "ErrCarSv.Ser_StockAdj_QtyChangeOverBalance", $"Số lượng chuyển ({d.Quantity.Value}) vượt tồn kho ({available}).", null), []);
+
+            var target = await db.SerMstLocations.AsNoTracking().FirstOrDefaultAsync(l => l.Id == d.InStockLocationId.Value && l.DealerCode == dealer);
+            if (target is not { IsActive: "1" })
+                return (new(false, 400, "ErrCarSv.Ser_StockAdj_LocationNotFound", $"Vị trí chuyển tới của '{part.Code}' không có tại đại lý hoặc đã ngừng dùng.", null), []);
 
             built.Add(new SerInvStockAdjDetail
             {
@@ -213,7 +217,9 @@ public class SerInvStockAdjService(AppDbContext db) : ISerInvStockAdjService
         return (null, built);
     }
 
-    public async Task<SerApiResult<object>> CreateDLAsync(SerInvStockAdjDto? rq, string? scopedDealer, string actor)
+    public Task<SerApiResult<object>> CreateDLAsync(SerInvStockAdjDto? rq, string? scopedDealer, string actor) => StockTx.RunAsync(db, () => CreateDLCoreAsync(rq, scopedDealer, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> CreateDLCoreAsync(SerInvStockAdjDto? rq, string? scopedDealer, string actor)
     {
         if (rq == null)
             return new(false, 400, "ErrCarSv.SerInvStockAdj_CreateDL_InvalidDetailTableNullOrEmpty", "Dữ liệu đầu vào không hợp lệ.", null);
@@ -223,10 +229,12 @@ public class SerInvStockAdjService(AppDbContext db) : ISerInvStockAdjService
         if (err != null) return err;
 
         var adjNo = string.IsNullOrWhiteSpace(rq.StockAdjNo)
-            ? $"DCK-{dealer}-{DateTime.Now:yyMMddHHmmss}"
+            ? $"DCK-{dealer}-{DateTime.Now:yyMMddHHmmssfff}"
             : rq.StockAdjNo.Trim().ToUpperInvariant();
+        if (await db.SerInvStockAdjs.AnyAsync(x => x.DealerCode == dealer && x.StockAdjNo == adjNo))
+            return new(false, 409, "ErrCarSv.Ser_StockAdj_Exist", $"Số phiếu điều chuyển {adjNo} đã tồn tại.", null);
 
-        await using var tx = await db.Database.BeginTransactionAsync();
+        await using var tx = await StockTx.BeginAsync(db);
         try
         {
             var now = DateTime.Now;
@@ -260,10 +268,10 @@ public class SerInvStockAdjService(AppDbContext db) : ISerInvStockAdjService
     }
 
     public async Task<SerApiResult<object>> UpdateDLAsync(SerInvStockAdjDto? rq, string? scopedDealer, string actor)
-        => await UpdateOrFinishCoreAsync(rq, scopedDealer, actor, finish: false);
+        => await StockTx.RunAsync(db, () => UpdateOrFinishCoreAsync(rq, scopedDealer, actor, finish: false), r => r.Ok);
 
     public async Task<SerApiResult<object>> FinishDLAsync(SerInvStockAdjDto? rq, string? scopedDealer, string actor)
-        => await UpdateOrFinishCoreAsync(rq, scopedDealer, actor, finish: true);
+        => await StockTx.RunAsync(db, () => UpdateOrFinishCoreAsync(rq, scopedDealer, actor, finish: true), r => r.Ok);
 
     private async Task<SerApiResult<object>> UpdateOrFinishCoreAsync(SerInvStockAdjDto? rq, string? scopedDealer, string actor, bool finish)
     {
@@ -291,10 +299,12 @@ public class SerInvStockAdjService(AppDbContext db) : ISerInvStockAdjService
             return new(false, 400, code, "Phiếu điều chuyển không ở trạng thái Mới tạo ('0').", null);
         }
 
-        var (err, built) = await ValidateAndBuildDetailsAsync(rq.Details, entity.DealerCode, actor, isUpdate: !finish, isFinish: finish);
+        var (err, built) = await ValidateAndBuildDetailsAsync(finish && rq.Details is not { Count: > 0 }
+            ? entity.Details.Select(d => new SerInvStockAdjDetailDto { PartID = d.PartID, Quantity = d.Quantity, BalanceLocationID = d.BalanceLocationID, InStockLocationId = d.InStockLocationId }).ToList()
+            : rq.Details, entity.DealerCode, actor, isUpdate: !finish, isFinish: finish);
         if (err != null) return err;
 
-        await using var tx = await db.Database.BeginTransactionAsync();
+        await using var tx = await StockTx.BeginAsync(db);
         try
         {
             if (rq.StockAdjDate.HasValue) entity.StockAdjDate = rq.StockAdjDate.Value;
@@ -327,7 +337,7 @@ public class SerInvStockAdjService(AppDbContext db) : ISerInvStockAdjService
             await db.SaveChangesAsync();
             await tx.CommitAsync();
             var locMap = await db.SerMstLocations.AsNoTracking().Where(l => l.DealerCode == entity.DealerCode).ToDictionaryAsync(l => l.Id, l => l.LocationCode);
-            return new(true, 200, "0", finish ? "Finished" : "Updated", new { Header = ProjectHeader(entity), Details = entity.Details.Select(d => ProjectDetail(d, locMap)).ToList() });
+            return new(true, 200, "0", finish ? "Đã kết thúc phiếu. Mỗi phụ tùng có một vị trí kho nên toàn bộ tồn được ghi ở vị trí mới." : "Updated", new { Header = ProjectHeader(entity), Details = entity.Details.Select(d => ProjectDetail(d, locMap)).ToList() });
         }
         catch
         {

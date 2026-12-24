@@ -19,7 +19,7 @@ public class SerROWarrantyReportNPPApiController(ISerROWarrantyReportNPPService 
     {
         200 => Ok(new { ok = true, errorCode = r.ErrorCode, message = r.Message, data = r.Data }),
         404 => NotFound(new { ok = false, errorCode = r.ErrorCode, error = r.Message }),
-        _ => BadRequest(new { ok = false, errorCode = r.ErrorCode, error = r.Message })
+        _ => StatusCode(r.HttpStatus, new { ok = false, errorCode = r.ErrorCode, error = r.Message })
     };
 
     [HttpGet("search-hq")]

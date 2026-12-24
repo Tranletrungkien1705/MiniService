@@ -101,20 +101,20 @@ public partial class MstVINModelOrginalService(AppDbContext db) : IMstVINModelOr
         if (rq == null)
             return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Create_InvalidInput", "Dữ liệu VIN-Model-Orginal không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.VINCode))
-            return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Create_VINCodeNotEmpty", "Đầu số VIN (VINCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Create_VINCodeNotEmpty", "Đầu số VIN không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.ModelCode))
-            return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Create_ModelCodeNotEmpty", "Mã Model (ModelCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Create_ModelCodeNotEmpty", "Mã Model không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.OrginalCode))
-            return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Create_OrginalCodeNotEmpty", "Mã nguồn gốc (OrginalCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Create_OrginalCodeNotEmpty", "Mã nguồn gốc không được trống.", null);
 
         var vin = rq.VINCode.Trim().ToUpperInvariant();
         if (vin.Length != 4 && vin.Length != 5)
-            return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Create_InvalidVINCode_Length", "Đầu số VIN (VINCode) phải có đúng 4 hoặc 5 ký tự.", null);
+            return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Create_InvalidVINCode_Length", "Đầu số VIN phải có đúng 4 hoặc 5 ký tự.", null);
         if (!AlphaNumRegex().IsMatch(vin))
-            return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Create_InvalidVINCode", "Đầu số VIN (VINCode) chỉ được chứa chữ và số.", null);
+            return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Create_InvalidVINCode", "Đầu số VIN chỉ được chứa chữ và số.", null);
         var model = rq.ModelCode.Trim();
         if (model.Length > 50)
-            return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Import_InvalidModelCode", "Mã Model (ModelCode) không được vượt quá 50 ký tự.", null);
+            return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Import_InvalidModelCode", "Mã Model không được vượt quá 50 ký tự.", null);
 
         var now = DateTime.Now;
         var entity = await db.MstVINModelOrginals.FirstOrDefaultAsync(x => x.VINCode == vin);
@@ -154,11 +154,11 @@ public partial class MstVINModelOrginalService(AppDbContext db) : IMstVINModelOr
         if (rq == null)
             return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Update_InvalidInput", "Dữ liệu cập nhật VIN-Model-Orginal không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.VINCode))
-            return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Update_VINCodeNotEmpty", "Đầu số VIN (VINCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Update_VINCodeNotEmpty", "Đầu số VIN không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.ModelCode))
-            return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Update_ModelCodeNotEmpty", "Mã Model (ModelCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Update_ModelCodeNotEmpty", "Mã Model không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.OrginalCode))
-            return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Update_OrginalCodeNotEmpty", "Mã nguồn gốc (OrginalCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Update_OrginalCodeNotEmpty", "Mã nguồn gốc không được trống.", null);
 
         var vin = rq.VINCode.Trim().ToUpperInvariant();
         var entity = await db.MstVINModelOrginals.FirstOrDefaultAsync(x => x.VINCode == vin);
@@ -167,7 +167,7 @@ public partial class MstVINModelOrginalService(AppDbContext db) : IMstVINModelOr
 
         var model = rq.ModelCode.Trim();
         if (model.Length > 50)
-            return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Import_InvalidModelCode", "Mã Model (ModelCode) không được vượt quá 50 ký tự.", null);
+            return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Import_InvalidModelCode", "Mã Model không được vượt quá 50 ký tự.", null);
 
         // Partial PUT anti-wipe: giữ CreatedDate/CreatedBy và Remark/FlagActive cũ nếu không truyền
         entity.ModelCode = model;
@@ -184,7 +184,7 @@ public partial class MstVINModelOrginalService(AppDbContext db) : IMstVINModelOr
     public async Task<SerApiResult<object>> DeleteAsync(string? vinCode)
     {
         if (string.IsNullOrWhiteSpace(vinCode))
-            return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Delete", "Đầu số VIN (VINCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Delete", "Đầu số VIN không được trống.", null);
 
         var vin = vinCode.Trim().ToUpperInvariant();
         var entity = await db.MstVINModelOrginals.FirstOrDefaultAsync(x => x.VINCode == vin);
@@ -241,7 +241,7 @@ public partial class MstVINModelOrginalService(AppDbContext db) : IMstVINModelOr
             if (string.IsNullOrWhiteSpace(r.VINCode))
             {
                 await tx.RollbackAsync();
-                return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Import_VinCodeNotEmpty", "Mã VIN (VINCode) không được trống.", null);
+                return new(false, 400, "ErrCarSv.Mst_VINModelOrginal_Import_VinCodeNotEmpty", "Mã VIN không được trống.", null);
             }
             if (string.IsNullOrWhiteSpace(r.ModelCode))
             {

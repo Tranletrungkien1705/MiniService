@@ -46,16 +46,19 @@ public class IntegrationService(IHttpClientFactory http, IConfiguration cfg) : I
         if (string.IsNullOrWhiteSpace(apiKey) || string.IsNullOrWhiteSpace(sellerMst))
             return new(false, "Error", null, "Thiếu cấu hình TVAN_APIKEY / SELLER_MST (config hoặc biến môi trường).");
 
-        // Chỉ xuất phần KH thực trả; VAT tính theo từng dòng (không hardcode thuế suất).
-        var (before, vat, after) = RoService.CustomerPayable(ro);
-        if (after <= 0)
+        // Chỉ xuất phần KH thực trả, sau giảm giá; mỗi dòng giữ thuế suất riêng.
+        var rows = RoService.InvoiceLines(ro);
+        if (rows.Count == 0)
             return new(false, "Error", null, "Không có phần khách hàng thanh toán để xuất hóa đơn.");
-        var effectiveRate = before > 0 ? Math.Round(vat / before * 100m, 2) : 0m;
-        var invLines = ro.Lines.Where(l => l.AfterVatAmount > 0).Select(l => new
+        decimal before = rows.Sum(x => x.Amount), vat = rows.Sum(x => x.VatAmount), after = rows.Sum(x => x.TotalAmount);
+        var byRate = rows.GroupBy(x => x.VatRate).OrderBy(g => g.Key)
+            .Select(g => new { vatRate = g.Key, amount = g.Sum(x => x.Amount), vatAmount = g.Sum(x => x.VatAmount) }).ToList();
+        // Nhiều thuế suất: vatBreakdown mới là số đúng, vatRate chỉ còn cho bên nhận kiểu cũ chỉ đọc một mức.
+        var headRate = byRate.Count == 1 ? byRate[0].vatRate : before > 0 ? Math.Round(vat / before * 100m, 2) : 0m;
+        var invLines = rows.Select(x => new
         {
-            name = l.Name, quantity = l.Type == LineType.Part ? l.Quantity : 1m,
-            unitPrice = l.UnitPrice, factor = l.Factor, vatRate = l.VAT,
-            expenseType = l.ExpenseType ?? "ROREPAIR"
+            name = x.Name, quantity = x.Quantity, unitPrice = Math.Round(x.Amount / x.Quantity, 2), factor = 1m,
+            vatRate = x.VatRate, amount = x.Amount, vatAmount = x.VatAmount, totalAmount = x.TotalAmount
         }).ToList();
 
         var payload = new
@@ -68,7 +71,8 @@ public class IntegrationService(IHttpClientFactory http, IConfiguration cfg) : I
             amount = before,
             vatAmount = vat,
             totalAmount = after,
-            vatRate = effectiveRate,
+            vatRate = headRate,
+            vatBreakdown = byRate,
             lines = invLines,
             docRef = ro.Code
         };
@@ -81,6 +85,11 @@ public class IntegrationService(IHttpClientFactory http, IConfiguration cfg) : I
             req.Headers.Add("X-Api-Key", apiKey);
             var res = await c.SendAsync(req);
             var body = await res.Content.ReadAsStringAsync();
+            // 502/503/504 là cổng phía trước trả trang HTML; phía sau có thể đã xử lý xong nên coi là chưa rõ.
+            if ((int)res.StatusCode is 502 or 503 or 504)
+                throw new HttpRequestException($"HTTP {(int)res.StatusCode}");
+            if (!res.IsSuccessStatusCode && !body.TrimStart().StartsWith('{'))
+                return new(false, "Error", null, $"MiniTVAN từ chối yêu cầu (HTTP {(int)res.StatusCode}).");
             using var doc = JsonDocument.Parse(body);
             var root = doc.RootElement;
             var tct = root.TryGetProperty("tctCode", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
@@ -90,9 +99,16 @@ public class IntegrationService(IHttpClientFactory http, IConfiguration cfg) : I
             var err = root.TryGetProperty("error", out var e) ? e.GetString() : $"HTTP {(int)res.StatusCode}";
             return new(false, status ?? "Error", tct, err);
         }
-        catch (Exception ex)
+        catch (HttpRequestException ex) when (ex.HttpRequestError is HttpRequestError.ConnectionError or HttpRequestError.NameResolutionError or HttpRequestError.SecureConnectionError)
         {
-            return new(false, "Error", null, "Không kết nối được MiniTVAN: " + ex.Message);
+            Serilog.Log.Warning(ex, "HĐĐT {Ro}: không kết nối được MiniTVAN.", ro.Code);
+            return new(false, "Error", null, "Không kết nối được MiniTVAN. Hóa đơn chưa được tạo, vui lòng thử lại sau.");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            // Yêu cầu đã đi nhưng không nhận được câu trả lời rõ ràng: có thể hóa đơn đã tạo, không được tự gửi lại.
+            Serilog.Log.Warning(ex, "HĐĐT {Ro}: không rõ kết quả từ MiniTVAN.", ro.Code);
+            return new(false, RoService.InvoiceUnknown, null, "MiniTVAN không trả lời rõ ràng, chưa biết hóa đơn đã tạo hay chưa. Kiểm tra trên MiniTVAN theo số " + ro.Code + " trước khi gửi lại.");
         }
     }
 
@@ -204,7 +220,7 @@ public class IntegrationService(IHttpClientFactory http, IConfiguration cfg) : I
             channel = "Email",
             to,
             subject = $"Hóa đơn dịch vụ {ro.Code}",
-            body = $"Kính gửi {ro.Customer?.Name},\nXe {ro.Car?.Plate} đã hoàn tất dịch vụ. Tổng thanh toán {RoService.CustomerPayable(ro).after:N0}đ."
+            body = $"Kính gửi {ro.Customer?.Name},\nXe {ro.Car?.Plate} đã hoàn tất dịch vụ. Tổng thanh toán {RoService.AmountDue(ro):N0}đ."
                  + (ro.EInvoiceCode != null ? $"\nMã tra cứu HĐĐT: {ro.EInvoiceCode}" : "")
         };
         try

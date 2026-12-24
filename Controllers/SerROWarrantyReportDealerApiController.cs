@@ -19,7 +19,7 @@ public class SerROWarrantyReportDealerApiController(ISerROWarrantyReportDealerSe
     {
         200 => Ok(new { ok = true, errorCode = r.ErrorCode, message = r.Message, data = r.Data }),
         404 => NotFound(new { ok = false, errorCode = r.ErrorCode, error = r.Message }),
-        _ => BadRequest(new { ok = false, errorCode = r.ErrorCode, error = r.Message })
+        _ => StatusCode(r.HttpStatus, new { ok = false, errorCode = r.ErrorCode, error = r.Message })
     };
 
     [HttpGet("meta")]
@@ -81,7 +81,7 @@ public class SerROWarrantyReportDealerApiController(ISerROWarrantyReportDealerSe
 
     [HttpDelete("{rowId:int}")]
     public async Task<IActionResult> DeleteDL(int rowId)
-        => ToActionResult(await svc.DeleteAsync(rowId));
+        => ToActionResult(await svc.DeleteAsync(rowId, Actor));
 
     // 11-12. ExportDL / ExportWHDL
     [HttpGet("export-dl")]

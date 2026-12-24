@@ -171,7 +171,9 @@ public class GapClosureParityAndTabletTests
             FrameNo = car.Vin,
             ModelName = car.Model,
             CreatedBy = "tester",
-            CreatedAt = DateTime.Now
+            CreatedAt = DateTime.Now,
+            // BCBH chỉ nhận dòng bảo hành có thật trên lệnh
+            Lines = [new MiniService.Models.RepairLine { Type = MiniService.Models.LineType.Labor, Name = svcItem.SerName, SerId = svcItem.SerId, ItemCode = svcItem.SerCode, Quantity = 1, Factor = 1, UnitPrice = 250000, VAT = 10, ExpenseType = "ROWARRANTY" }]
         };
         db.ROs.Add(ro);
         await db.SaveChangesAsync();
@@ -279,6 +281,10 @@ public class GapClosureParityAndTabletTests
         Assert.True(reqCreateJson.GetProperty("ok").GetBoolean());
         var stockReqId = reqCreateJson.GetProperty("data").GetProperty("stockRequisitionID").GetInt32();
 
+        // Bấm lần hai phải trả về đúng lệnh đang mở, không giữ hàng thêm lần nữa.
+        var again = await host.Client.PostAsJsonAsync($"/api/v1/tablet-ro/{Uri.EscapeDataString(roNo)}/stock-requisition", new { dealerCode = roDealer });
+        Assert.Equal(stockReqId, (await again.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").GetProperty("stockRequisitionID").GetInt32());
+
         var reqFinishResp = await host.Client.PostAsJsonAsync($"/api/v1/tablet-ro/{Uri.EscapeDataString(roNo)}/stock-requisition/finish", new
         {
             stockRequisitionID = stockReqId,
@@ -290,6 +296,20 @@ public class GapClosureParityAndTabletTests
 
         // 5. Warranty report V2
         var cand = await SeedWarrantyCandidateAsync(host);
+        int unpaidId;
+        using (var scope = host.App.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var done = await db.ROs.AsNoTracking().SingleAsync(r => r.Id == cand.RoId);
+            var unpaid = new MiniService.Models.RepairOrder { Code = "RO-UNPAID", DealerCode = done.DealerCode, CarId = done.CarId, CustomerId = done.CustomerId, Status = MiniService.Models.ROStatus.CheckEnd };
+            db.ROs.Add(unpaid);
+            await db.SaveChangesAsync();
+            unpaidId = unpaid.Id;
+        }
+        // Chưa thu tiền thì tablet không được chuyển sang Đã thanh toán.
+        var paid = await host.Client.PostAsJsonAsync($"/api/v1/tablet-ro/{unpaidId}/status", new { status = "PAID", dealerCode = cand.DealerCode });
+        Assert.False(paid.IsSuccessStatusCode);
+
         var warResp = await host.Client.PostAsJsonAsync("/api/v1/tablet-ro/warranty-report-v2", new
         {
             roID = cand.RoId,

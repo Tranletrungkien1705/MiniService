@@ -45,6 +45,7 @@ public class SerInvPartPrice : IOrgOwned
     public DateTime DateEffect { get; set; } = DateTime.Today; // DateEffect — Ngày hiệu lực
     public string? Remark { get; set; }                     // Remark — Ghi chú
     public string FlagInTST { get; set; } = "0";            // FlagInTST — Cờ phụ tùng TST ("1"/"0")
+    public string? FlagApplied { get; set; }                // "0" chờ tới ngày áp vào giá bán, "1" đã áp, null: dòng cũ, không áp
     public string IsActive { get; set; } = "1";             // IsActive — Trạng thái ("1"/"0")
     public DateTime CreatedDate { get; set; } = DateTime.Now; // CreatedDate — Ngày tạo
     public string? CreatedBy { get; set; }                  // CreatedBy — Người tạo

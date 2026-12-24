@@ -253,7 +253,11 @@ builder.Services.AddAuthorization(o =>
 {
     o.FallbackPolicy = lockedPolicy;
 });
-builder.Services.AddControllers(o => o.Filters.Add(new Microsoft.AspNetCore.Mvc.Authorization.AuthorizeFilter(lockedPolicy)));
+builder.Services.AddControllers(o =>
+{
+    o.Filters.Add(new Microsoft.AspNetCore.Mvc.Authorization.AuthorizeFilter(lockedPolicy));
+    o.Filters.Add(new CsvFileFilter());
+});
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -265,8 +269,9 @@ builder.Services.AddSwaggerGen(c => c.SwaggerDoc("v1", new() { Title = "MiniServ
 
 var app = builder.Build();
 
-static async Task InitializeDatabaseAsync(IServiceProvider services, Microsoft.Extensions.Logging.ILogger logger)
+static async Task InitializeDatabaseAsync(IServiceProvider services, Microsoft.Extensions.Logging.ILogger logger, string conn)
 {
+    await using var startupLock = await VinaCore.Core.Data.VinaSafeMigrator.LockStartupAsync(conn, "miniservice");
     using var scope = services.CreateScope();
     await Seeder.SeedAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     logger.LogInformation("Khởi tạo cơ sở dữ liệu MiniService hoàn tất.");
@@ -282,7 +287,7 @@ if (usePostgres && !app.Environment.IsEnvironment("Testing"))
             {
                 try
                 {
-                    await InitializeDatabaseAsync(app.Services, app.Logger);
+                    await InitializeDatabaseAsync(app.Services, app.Logger, conn);
                     return;
                 }
                 catch (Exception ex)
@@ -299,7 +304,7 @@ if (usePostgres && !app.Environment.IsEnvironment("Testing"))
 }
 else
 {
-    await InitializeDatabaseAsync(app.Services, app.Logger);
+    await InitializeDatabaseAsync(app.Services, app.Logger, conn);
 }
 
 app.UseForwardedHeaders();
@@ -327,12 +332,19 @@ app.UseSwaggerUI(c => { c.SwaggerEndpoint("/swagger/v1/swagger.json", "MiniServi
 app.UseVinaSsoSilentRefresh();
 app.UseAuthentication();
 app.UseAuthorization();
+app.Use((ctx, next) =>
+{
+    // Một trang tối đa 5000 dòng (mức xuất file), để một lần gọi không kéo cả bảng.
+    if (int.TryParse(ctx.Request.Query["ft_PageSize"], out var size) && size > 5000)
+        ctx.Request.Query = new QueryCollection(new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>(ctx.Request.Query, StringComparer.OrdinalIgnoreCase) { ["ft_PageSize"] = "5000" });
+    return next(ctx);
+});
 app.Use(async (ctx, next) =>
 {
     if (DealerClaim.Scope(ctx.User) != null && DealerClaim.IsHqOnly(ctx.Request.Method, ctx.Request.Path.Value ?? ""))
     {
         ctx.Response.StatusCode = 403;
-        await ctx.Response.WriteAsJsonAsync(new { ok = false, error = "HQ_ONLY", message = "Chức năng này chỉ dành cho Hãng." });
+        await ctx.Response.WriteAsJsonAsync(new { ok = false, errorCode = "HQ_ONLY", error = "Chức năng này chỉ dành cho Hãng.", message = "Chức năng này chỉ dành cho Hãng." });
         return;
     }
     try { await next(); }
@@ -341,6 +353,13 @@ app.Use(async (ctx, next) =>
         ctx.Response.Clear();
         ctx.Response.StatusCode = 403;
         await ctx.Response.WriteAsJsonAsync(new { ok = false, error = "DEALER_FORBIDDEN", message = ex.Message });
+    }
+    catch (DbUpdateConcurrencyException) when (!ctx.Response.HasStarted)
+    {
+        const string msg = "Dữ liệu vừa được người khác cập nhật, vui lòng tải lại rồi thao tác tiếp.";
+        ctx.Response.Clear();
+        ctx.Response.StatusCode = 409;
+        await ctx.Response.WriteAsJsonAsync(new { ok = false, errorCode = "CONFLICT", error = msg, message = msg });
     }
 });
 
@@ -403,22 +422,31 @@ app.MapPost("/api/import/customers", async (List<ImportCustomerDto> items, AppDb
 {
     if (items == null || items.Count == 0) return Results.BadRequest(new { error = "Danh sách rỗng." });
     int added = 0, skipped = 0;
+    var next = int.Parse((await OrgUnique.NextCustomerCodeAsync(db))[2..]);
+    var codes = (await db.Customers.IgnoreQueryFilters().Where(c => c.OrgId == db.CurrentOrgId).Select(c => c.Code).ToListAsync()).ToHashSet();
     var existing = await db.Customers.AsNoTracking().Select(c => c.Phone).ToListAsync();
     var seen = new HashSet<string>(existing.Where(p => p != null)!);
+    var errors = new List<string>();
+    var row = 0;
     foreach (var it in items)
     {
-        if (string.IsNullOrWhiteSpace(it.Name)) { skipped++; continue; }
-        if (!string.IsNullOrWhiteSpace(it.Phone) && !seen.Add(it.Phone)) { skipped++; continue; }
+        row++;
+        void Skip(string why) { skipped++; errors.Add($"Dòng {row}: {why}"); }
+        if (string.IsNullOrWhiteSpace(it.Name)) { Skip("thiếu tên khách hàng."); continue; }
+        if (!string.IsNullOrWhiteSpace(it.Phone) && !seen.Add(it.Phone)) { Skip($"số điện thoại {it.Phone} đã có."); continue; }
+        var dealer = db.ScopeDealer ?? it.DealerCode?.Trim();
+        var code = $"{dealer}-{it.Phone}";
+        if (string.IsNullOrWhiteSpace(dealer) || string.IsNullOrWhiteSpace(it.Phone) || !codes.Add(code)) code = $"KH{next++:D5}";
         db.Customers.Add(new Customer
         {
-            Code = string.IsNullOrWhiteSpace(it.DealerCode) ? "KH" + (added + 1).ToString("D5") : $"{it.DealerCode}-{it.Phone}",
+            Code = code,
             Name = it.Name.Trim(), Phone = it.Phone, Email = it.Email,
-            Address = it.Address, TaxCode = it.TaxCode, DealerCode = it.DealerCode
+            Address = it.Address, TaxCode = it.TaxCode, DealerCode = dealer
         });
         added++;
     }
     await db.SaveChangesAsync();
-    return Results.Ok(new { added, skipped, total = items.Count });
+    return Results.Ok(new { added, skipped, total = items.Count, errors });
 }).RequireAuthorization();
 
 // Nhập xe + chủ xe thật từ CarService.Ser_Car (kèm tạo/khớp khách theo SĐT).
@@ -426,7 +454,7 @@ app.MapPost("/api/import/cars", async (List<ImportCarDto> items, AppDbContext db
 {
     if (items == null || items.Count == 0) return Results.BadRequest(new { error = "Danh sách rỗng." });
     var res = await BulkImportService.ImportCarsAsync(items, db);
-    return Results.Ok(new { cars = res.Cars, customersAdded = res.CustomersAdded, skipped = res.Skipped, total = res.Total });
+    return Results.Ok(new { cars = res.Cars, customersAdded = res.CustomersAdded, skipped = res.Skipped, total = res.Total, errors = res.Errors });
 }).RequireAuthorization();
 
 // Nhập RO thật từ Ser_RO (khớp/ tạo xe+khách theo biển số; 1 dòng tổng chi phí; trạng thái = Đã giao).
@@ -436,28 +464,34 @@ app.MapPost("/api/import/ros", async (List<ImportRoDto> items, AppDbContext db) 
     int ros = 0, skipped = 0;
     var carByPlate = await db.Cars.AsNoTracking().ToDictionaryAsync(c => c.Plate, c => c);
     var custByPhone = (await db.Customers.AsNoTracking().Where(c => c.Phone != null).ToListAsync()).GroupBy(c => c.Phone!).ToDictionary(g => g.Key, g => g.First().Id);
-    var existingCodes = (await db.ROs.AsNoTracking().Select(r => r.Code).ToListAsync()).ToHashSet();
+    var existingCodes = (await db.ROs.IgnoreQueryFilters().AsNoTracking().Select(r => r.Code).ToListAsync()).ToHashSet();
+    var errors = new List<string>();
+    var row = 0;
     foreach (var it in items)
     {
-        if (string.IsNullOrWhiteSpace(it.RoNo) || string.IsNullOrWhiteSpace(it.Plate)) { skipped++; continue; }
-        if (!existingCodes.Add(it.RoNo)) { skipped++; continue; }
+        row++;
+        void Skip(string why) { skipped++; errors.Add($"Dòng {row}: {why}"); }
+        if (string.IsNullOrWhiteSpace(it.RoNo) || string.IsNullOrWhiteSpace(it.Plate)) { Skip("thiếu số lệnh hoặc biển số."); continue; }
+        if (it.Total < 0) { Skip($"lệnh {it.RoNo} có số tiền âm."); continue; }
+        if (it.CreatedAt != default && (it.CreatedAt > DateTime.Now.AddDays(1) || it.CreatedAt.Year < 1990)) { Skip($"lệnh {it.RoNo} có ngày không hợp lệ ({it.CreatedAt:dd/MM/yyyy})."); continue; }
+        if (!existingCodes.Add(it.RoNo.Trim())) { Skip($"số lệnh {it.RoNo} đã có."); continue; }
         // khách
         int custId;
         if (!string.IsNullOrWhiteSpace(it.OwnerPhone) && custByPhone.TryGetValue(it.OwnerPhone, out var cid)) custId = cid;
-        else { var cus = new Customer { Code = "KH-" + (it.OwnerPhone ?? Guid.NewGuid().ToString("N")[..6]), Name = it.OwnerName ?? "Khách", Phone = it.OwnerPhone }; db.Customers.Add(cus); await db.SaveChangesAsync(); custId = cus.Id; if (it.OwnerPhone != null) custByPhone[it.OwnerPhone] = custId; }
+        else { var cus = new Customer { Code = "KH-" + (it.OwnerPhone ?? Guid.NewGuid().ToString("N")[..6]), Name = it.OwnerName ?? "Khách", Phone = it.OwnerPhone, DealerCode = it.DealerCode }; db.Customers.Add(cus); await db.SaveChangesAsync(); custId = cus.Id; if (it.OwnerPhone != null) custByPhone[it.OwnerPhone] = custId; }
         // xe
         if (!carByPlate.TryGetValue(it.Plate.Trim(), out var car))
         { car = new Car { Plate = it.Plate.Trim(), Model = it.Model ?? "", CustomerId = custId }; db.Cars.Add(car); await db.SaveChangesAsync(); carByPlate[car.Plate] = car; }
         var ro = new RepairOrder
         {
             Code = it.RoNo.Trim(), CarId = car.Id, CustomerId = car.CustomerId, Status = ROStatus.Finished,
-            CreatedBy = "import", CreatedAt = it.CreatedAt == default ? DateTime.Now : it.CreatedAt, FinishedAt = it.CreatedAt,
+            DealerCode = it.DealerCode, CreatedBy = "import", CreatedAt = it.CreatedAt == default ? DateTime.Now : it.CreatedAt, FinishedAt = it.CreatedAt == default ? DateTime.Now : it.CreatedAt,
             Lines = it.Total > 0 ? new() { new RepairLine { Type = LineType.Labor, Name = "Chi phí dịch vụ (nhập từ CarService)", Quantity = 1, UnitPrice = it.Total } } : new()
         };
         db.ROs.Add(ro); ros++;
     }
     await db.SaveChangesAsync();
-    return Results.Ok(new { ros, skipped, total = items.Count });
+    return Results.Ok(new { ros, skipped, total = items.Count, errors });
 }).RequireAuthorization();
 
 app.MapPost("/api/orgs/register", async (RegisterOrgDto dto, AppDbContext db) =>
@@ -468,78 +502,12 @@ app.MapPost("/api/orgs/register", async (RegisterOrgDto dto, AppDbContext db) =>
     return Results.Ok(new { orgId = org.Id, apiKey = org.ApiKey });
 }).RequireAuthorization(p => p.RequireRole("Admin", "SuperAdmin"));
 
-app.MapPost("/api/v1/auth/session", async (
-    WorkshopSessionReq req,
-    HttpContext http,
-    IDataProtectionProvider dp,
-    VinaConsentStore consentStore,
-    CancellationToken ct) =>
-{
-    var check = VinaConsentValidator.ValidateRegistration(req.ConsentProfileAndLogin);
-    if (!check.IsValid)
-    {
-        return Results.BadRequest(new { error = check.ErrorCode, message = check.Message });
-    }
-
-    // P0-2: KHÔNG tin req.Role / req.DealerCode từ client. Role & dealer chỉ lấy từ claims đã xác thực; mặc định Advisor (dealer).
-    var principal = http.User;
-    var authed = principal.Identity?.IsAuthenticated == true;
-    var user = authed
-        ? (principal.FindFirst("name")?.Value ?? principal.Identity?.Name ?? principal.FindFirst("sub")?.Value ?? "user")
-        : (string.IsNullOrWhiteSpace(req.UserName) ? "user" : req.UserName.Trim());
-    var dealer = (authed ? (principal.FindFirst("DealerCode")?.Value ?? principal.FindFirst("dealer_code")?.Value) : null) is { Length: > 0 } dc
-        ? dc.Trim() : "VNN054";
-    var role = "dealer";   // quyền thực (Admin/HQ...) do JWT/MiniSSO cấp, không bao giờ do cookie phiên tự khai
-    var email = authed && !string.IsNullOrWhiteSpace(principal.FindFirst("email")?.Value)
-        ? principal.FindFirst("email")!.Value
-        : string.IsNullOrWhiteSpace(req.Email)
-            ? $"{user.ToLowerInvariant().Replace(" ", "")}@miniservice.vn"
-            : req.Email.Trim();
-
-    var ip = http.Request.Headers["X-Forwarded-For"].FirstOrDefault()?.Split(',')[0].Trim()
-        ?? http.Connection.RemoteIpAddress?.ToString();
-    var ua = http.Request.Headers.UserAgent.ToString();
-    await consentStore.AcceptAsync(new AcceptConsentRequest(
-        UserId: user,
-        Email: email,
-        FullName: user,
-        Role: role,
-        SystemCode: "MiniService",
-        ConsentProfileAndLogin: true,
-        ConsentPreferencesAndAiHistory: req.ConsentPreferencesAndAiHistory), ip, ua, ct);
-
-    var token = WorkshopCopilotPlatformExtensions.ProtectSessionCookie(dp, user, email, dealer, role);
-    http.Response.Cookies.Append(WorkshopCopilotPlatformExtensions.SessionCookieName, token, new CookieOptions
-    {
-        HttpOnly = true,
-        SameSite = SameSiteMode.Lax,
-        Secure = http.Request.IsHttps,
-        Path = "/",
-        Expires = DateTimeOffset.UtcNow.AddHours(12)
-    });
-
-    return Results.Ok(new
-    {
-        ok = true,
-        userName = user,
-        email,
-        dealerCode = dealer,
-        role,
-        roles = WorkshopCopilotPlatformExtensions.MapAppRole(role)
-    });
-}).AllowAnonymous();
-
-app.MapPost("/api/v1/auth/logout", (HttpContext http) =>
-{
-    http.Response.Cookies.Delete(WorkshopCopilotPlatformExtensions.SessionCookieName, new CookieOptions { Path = "/" });
-    return Results.Ok(new { ok = true });
-}).AllowAnonymous();
-
 app.MapControllers();   // API v1 ([ApiController]) cho SPA — khóa bởi FallbackPolicy + AuthorizeFilter
 app.MapExportEndpoints();
 app.MapRecallCampaignEndpoints();
 app.MapBayGanttWarrantyEndpoints();
 app.UseVinaCorePlatform();
+app.Map("/api/{**rest}", () => Results.Json(new { ok = false, error = "NOT_FOUND", message = "Không có đường dẫn API này." }, statusCode: 404)).AllowAnonymous();
 app.MapFallbackToFile("index.html").AllowAnonymous();   // SPA shell công khai
 
 // Bản quyền: tự báo cáo về MiniSSO khi khởi động (công khai, fire-and-forget, không chặn app nếu MiniSSO offline).
@@ -563,7 +531,6 @@ finally { Log.CloseAndFlush(); }
 
 record RegisterOrgDto(string Name);
 record ImportCustomerDto(string? Name, string? Phone, string? Email, string? Address, string? TaxCode, string? DealerCode);
-record ImportRoDto(string? RoNo, string? Plate, string? Model, string? OwnerName, string? OwnerPhone, decimal Total, DateTime CreatedAt);
-record WorkshopSessionReq(string? UserName, string? Email, string? DealerCode, string? Role, bool ConsentProfileAndLogin = false, bool ConsentPreferencesAndAiHistory = false);
+record ImportRoDto(string? RoNo, string? Plate, string? Model, string? OwnerName, string? OwnerPhone, decimal Total, DateTime CreatedAt, string? DealerCode = null);
 
 public partial class Program { }

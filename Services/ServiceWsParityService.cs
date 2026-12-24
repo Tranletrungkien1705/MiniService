@@ -319,7 +319,8 @@ public class ServiceWsParityService(
     ISerAppService appSvc,
     ISerMstFilePathVideoService videoSvc,
     ISerMstModelAudImageService audImageSvc,
-    ISerMstROComplaintDiagnosticErrorService diagErrSvc) : IServiceWsParityService
+    ISerMstROComplaintDiagnosticErrorService diagErrSvc,
+    IServiceProvider services) : IServiceWsParityService
 {
     private static readonly ConcurrentDictionary<string, WsSessionRecord> Sessions = new(StringComparer.OrdinalIgnoreCase);
 
@@ -384,6 +385,12 @@ public class ServiceWsParityService(
                 {
                     await tx.RollbackAsync();
                     return new(false, 404, "ErrCarSv.Ser_ROWarrantyReport_NotFound", $"Không tìm thấy báo cáo bảo hành ROWID={it.ROWID} / ROWNo={it.ROWNo}.", null);
+                }
+
+                if (r.WarrantyStatus == SerWarrantyStatusCode.Cancelled)
+                {
+                    await tx.RollbackAsync();
+                    return new(false, 400, "ErrCarSv.Ser_WarrantyReport_AlreadyCancelled", $"Báo cáo bảo hành {r.ROWNo} đã hủy, không duyệt được.", null);
                 }
 
                 r.WarrantyStatus = SerWarrantyStatusCode.Accepted;
@@ -1099,7 +1106,7 @@ public class ServiceWsParityService(
             return new(false, 400, "ErrCarSv.Ser_ROStockRequisition_Create_InvalidROID", "ROID không hợp lệ.", null);
 
         var dc = SerDebitPaymentCore.NormalizeDealer(scopedDealer ?? rq.DealerCode);
-        await using var tx = await db.Database.BeginTransactionAsync();
+        await using var tx = await StockTx.BeginAsync(db);
         try
         {
             var roQ = db.ROs.Include(r => r.Lines).Where(r => r.Id == rq.ROID);
@@ -1108,11 +1115,34 @@ public class ServiceWsParityService(
             if (ro == null)
                 return new(false, 404, "ErrCarSv.Ser_RO_NotFound", $"Không tìm thấy ROID={rq.ROID}.", null);
 
+            // Mỗi RO chỉ có một lệnh đang mở; bấm lại thì trả về lệnh đó, không giữ hàng hai lần.
+            var open = await PartStock.OpenRequests(db).Include(o => o.Details).FirstOrDefaultAsync(o => o.ROID == ro.Id);
+            if (open != null)
+                return new(true, 200, "0", $"Lệnh {ro.Code} đã có lệnh {open.StockOutOrderNo} đang chờ kho.", RequisitionData(open, ro));
+
+            var partLines = ro.Lines.Where(l => l.Type == LineType.Part && l.Quantity > 0).ToList();
+            var lineIds = partLines.Where(l => l.PartId.HasValue).Select(l => l.PartId!.Value).ToList();
+            var lineCodes = partLines.Where(l => !l.PartId.HasValue && !string.IsNullOrWhiteSpace(l.ItemCode)).Select(l => l.ItemCode!.Trim()).ToList();
+            var parts = await db.Parts.Where(p => lineIds.Contains(p.Id) || (lineCodes.Contains(p.Code) && p.DealerCode == ro.DealerCode)).ToListAsync();
+            var issuedQty = await PartStock.IssuedForRoAsync(db, ro.Id);
+            var need = new List<(Part part, RepairLine line, decimal qty)>();
+            foreach (var g in partLines.GroupBy(l => parts.FirstOrDefault(p => l.PartId.HasValue ? p.Id == l.PartId : p.Code == l.ItemCode?.Trim())?.Id ?? 0))
+            {
+                if (g.Key == 0) continue;
+                var left = g.Sum(l => l.Quantity) - issuedQty.GetValueOrDefault(g.Key);
+                if (left > 0) need.Add((parts.First(p => p.Id == g.Key), g.First(), left));
+            }
+            if (need.Count == 0)
+                return new(false, 400, "ErrCarSv.Ser_ROStockRequisition_Create_NoPart", partLines.Count == 0
+                    ? $"Lệnh {ro.Code} chưa có dòng phụ tùng nào để yêu cầu xuất kho."
+                    : $"Lệnh {ro.Code} không còn phụ tùng nào cần xuất, hoặc phụ tùng không có trong danh mục kho.", null);
+
             var effDealer = string.IsNullOrWhiteSpace(dc) ? (ro.DealerCode ?? "VNN054") : dc;
             var day = DateTime.Now.ToString("yyMMdd", CultureInfo.InvariantCulture);
             var prefix = $"LXK-{effDealer}-{day}-";
-            var count = await db.SerInvStockOutOrders.CountAsync(x => x.StockOutOrderNo.StartsWith(prefix));
-            var orderNo = $"{prefix}{(count + 1):D3}";
+            var last = (await db.SerInvStockOutOrders.Where(x => x.StockOutOrderNo.StartsWith(prefix)).Select(x => x.StockOutOrderNo).ToListAsync())
+                .Select(no => int.TryParse(no[prefix.Length..], out var n) ? n : 0).DefaultIfEmpty().Max();
+            var orderNo = $"{prefix}{(last + 1):D3}";
 
             var order = new SerInvStockOutOrder
             {
@@ -1137,19 +1167,19 @@ public class ServiceWsParityService(
                 LogLUBy = actor
             };
 
-            foreach (var pl in ro.Lines.Where(l => l.Type == LineType.Part && l.PartId.HasValue))
+            foreach (var (part, pl, qty) in need)
             {
                 order.Details.Add(new SerInvStockOutOrderDetail
                 {
                     OrgId = ro.OrgId,
                     StockOutOrderNo = orderNo,
-                    PartID = pl.PartId!.Value,
-                    PartCode = pl.ItemCode ?? "",
+                    PartID = part.Id,
+                    PartCode = part.Code,
                     VieName = pl.Name,
                     Unit = pl.Unit ?? "cái",
-                    OrderQuantity = pl.Quantity,
-                    Quantity = pl.Quantity,
-                    SOOQuantity = pl.Quantity,
+                    OrderQuantity = qty,
+                    Quantity = qty,
+                    SOOQuantity = qty,
                     Price = pl.UnitPrice,
                     VAT = pl.VAT,
                     Description = pl.Note
@@ -1159,23 +1189,17 @@ public class ServiceWsParityService(
             db.SerInvStockOutOrders.Add(order);
             await db.SaveChangesAsync();
 
-            ro.StockOutOrderID = order.Id.ToString(CultureInfo.InvariantCulture);
+            // Không ghi ro.StockOutOrderID: cột đó trỏ SerStockOutOrders, ghi ID lệnh này sẽ mở nhầm RO khác.
             ro.ModifyDate = DateTime.Now;
             ro.ModifyBy = actor;
             await db.SaveChangesAsync();
             await tx.CommitAsync();
 
-            return new(true, 200, "0", "Đã tạo lệnh yêu cầu xuất kho theo RO.", new
-            {
-                stockRequisitionID = order.Id,
-                stockOutOrderID = order.Id,
-                order.StockOutOrderNo,
-                order.DealerCode,
-                roID = ro.Id,
-                roNo = ro.Code,
-                order.Status,
-                detailCount = order.Details.Count
-            });
+            var held = await PartStock.ReservedByOthersAsync(db, need.Select(n => n.part.Id).ToList(), ro.Id, null, order.Id);
+            var lack = need.Select(n => (n.part, n.qty, free: Math.Max(0m, PartStock.Qty(n.part) - held.GetValueOrDefault(n.part.Id)))).Where(n => n.free < n.qty)
+                .Select(n => $"{n.part.Code} cần {n.qty:0.##}, có thể xuất {n.free:0.##}").ToList();
+            return new(true, 200, "0", $"Đã gửi lệnh {orderNo} sang kho, giữ {need.Count} phụ tùng."
+                + (lack.Count == 0 ? "" : $" Thiếu tồn: {string.Join("; ", lack)}."), RequisitionData(order, ro));
         }
         catch
         {
@@ -1191,7 +1215,7 @@ public class ServiceWsParityService(
             return new(false, 400, "ErrCarSv.Ser_ROStockRequisition_Finish_InvalidID", "StockRequisitionID không hợp lệ.", null);
 
         var dc = SerDebitPaymentCore.NormalizeDealer(scopedDealer ?? rq.DealerCode);
-        await using var tx = await db.Database.BeginTransactionAsync();
+        await using var tx = await StockTx.BeginAsync(db);
         try
         {
             var q = db.SerInvStockOutOrders.Where(x => x.Id == rq.StockRequisitionID);
@@ -1200,13 +1224,18 @@ public class ServiceWsParityService(
             if (order == null)
                 return new(false, 404, "ErrCarSv.SerInvStockOutOrder_NotFound", $"Không tìm thấy lệnh yêu cầu xuất kho ID={rq.StockRequisitionID}.", null);
 
-            order.Status = "7"; // Kết thúc
+            // Lệnh chỉ kết thúc khi kho đã xuất đủ; còn thiếu thì giữ mở để kho xuất tiếp.
+            await db.Entry(order).Collection(o => o.Details).LoadAsync();
+            if (order.Status == "3")
+                return new(false, 400, "ErrCarSv.Ser_ROStockRequisition_Finish_Closed", $"Lệnh {order.StockOutOrderNo} đã hủy.", null);
+            var done = order.Status == "7" || order.Details.All(d => d.SOQuantity >= d.OrderQuantity);
+            if (done) order.Status = "7";
             order.LogLUDateTime = DateTime.Now;
             order.LogLUBy = actor;
             await db.SaveChangesAsync();
             await tx.CommitAsync();
 
-            return new(true, 200, "0", "Đã hoàn tất lệnh yêu cầu xuất kho.", new
+            return new(true, 200, "0", done ? "Đã hoàn tất lệnh yêu cầu xuất kho." : $"Kho chưa xuất đủ, lệnh {order.StockOutOrderNo} vẫn đang mở.", new
             {
                 stockRequisitionID = order.Id,
                 order.StockOutOrderNo,
@@ -1223,6 +1252,18 @@ public class ServiceWsParityService(
             throw;
         }
     }
+
+    private static object RequisitionData(SerInvStockOutOrder order, RepairOrder ro) => new
+    {
+        stockRequisitionID = order.Id,
+        stockOutOrderID = order.Id,
+        order.StockOutOrderNo,
+        order.DealerCode,
+        roID = ro.Id,
+        roNo = ro.Code,
+        order.Status,
+        detailCount = order.Details.Count
+    };
 
     public Task<SerApiResult<object>> SerRoWarrantyReportHtcRluuGetWHAsync(
         string? dealerCode, int? rowId, int? roId, DateTime? fromDate, DateTime? toDate, string? status, string? frameNo, string? plateNo, int pageIndex, int pageSize)
@@ -1310,7 +1351,8 @@ public class ServiceWsParityService(
         var dc = SerDebitPaymentCore.NormalizeDealer(filter?.DealerCode);
 
         var q = db.ROs.AsNoTracking().Include(r => r.Lines).Include(r => r.Car).Include(r => r.Customer)
-            .Where(r => r.CreatedAt >= from && r.CreatedAt <= to);
+            .Where(r => (r.Status == ROStatus.Paid || r.Status == ROStatus.Finished)
+                && (r.PaidCreatedDate ?? r.FinishedAt ?? r.CreatedAt) >= from && (r.PaidCreatedDate ?? r.FinishedAt ?? r.CreatedAt) <= to);
         if (!string.IsNullOrWhiteSpace(dc) && dc != "ALL")
             q = q.Where(r => r.DealerCode == dc);
 
@@ -1358,6 +1400,8 @@ public class ServiceWsParityService(
             technician = r.Technician,
             status = SerRoStageCode.ToCode(r.Status),
             statusName = SerRoStageCode.StatusNameVi(r.Status),
+            nextStatus = RoStatusFlow.Next(r.Status).Where(s => s is ROStatus.HasPart or ROStatus.HasRO or ROStatus.InGarage or ROStatus.Repaired or ROStatus.CheckEnd)
+                .Select(s => new { code = SerRoStageCode.ToCode(s), name = SerRoStageCode.StatusNameVi(s) }),
             flagPause = r.FlagPause ?? "0",
             intakeAt = r.IntakeAt ?? r.CreatedAt,
             expectedDelivery = r.ExpectedDelivery,
@@ -1392,8 +1436,8 @@ public class ServiceWsParityService(
                 g.Key.ROType,
                 g.Key.ExpenseType,
                 QtyRO = g.Count(),
-                RevenueBeforeVat = Math.Round(g.Sum(x => x.Lines.Sum(l => l.BeforeVatAmount)), 0),
-                RevenueAfterVat = Math.Round(g.Sum(x => x.Lines.Sum(l => l.AfterVatAmount)), 0)
+                RevenueBeforeVat = Math.Round(g.Sum(x => RoService.Revenue(x, beforeVat: true)), 0),
+                RevenueAfterVat = Math.Round(g.Sum(x => RoService.Revenue(x)), 0)
             })
             .OrderByDescending(x => x.RevenueAfterVat)
             .ToList();
@@ -1417,8 +1461,8 @@ public class ServiceWsParityService(
                 g.Key.ROType,
                 g.Key.ExpenseType,
                 QtyRO = g.Count(),
-                RevenueBeforeVat = Math.Round(g.Sum(x => x.Lines.Sum(l => l.BeforeVatAmount)), 0),
-                RevenueAfterVat = Math.Round(g.Sum(x => x.Lines.Sum(l => l.AfterVatAmount)), 0)
+                RevenueBeforeVat = Math.Round(g.Sum(x => RoService.Revenue(x, beforeVat: true)), 0),
+                RevenueAfterVat = Math.Round(g.Sum(x => RoService.Revenue(x)), 0)
             })
             .OrderByDescending(x => x.RevenueAfterVat)
             .ToList();
@@ -1434,19 +1478,19 @@ public class ServiceWsParityService(
         var items = ros
             .GroupBy(r => reportType switch
             {
-                "DAY" => (r.IntakeAt ?? r.CreatedAt).ToString("yyyy-MM-dd"),
+                "DAY" => RoService.RevenueDate(r).ToString("yyyy-MM-dd"),
                 "EXPENSE" => r.Lines.FirstOrDefault()?.ExpenseType ?? "ROREPAIR",
                 "ROTYPE" => string.IsNullOrWhiteSpace(r.ROType) ? "SCC" : r.ROType!,
-                _ => (r.IntakeAt ?? r.CreatedAt).ToString("yyyy-MM")
+                _ => RoService.RevenueDate(r).ToString("yyyy-MM")
             })
             .Select(g => new
             {
                 PeriodKey = g.Key,
                 ReportType = reportType,
                 QtyRO = g.Count(),
-                LaborAfterVat = Math.Round(g.Sum(x => x.Lines.Where(l => l.Type == LineType.Labor).Sum(l => l.AfterVatAmount)), 0),
-                PartAfterVat = Math.Round(g.Sum(x => x.Lines.Where(l => l.Type == LineType.Part).Sum(l => l.AfterVatAmount)), 0),
-                RevenueAfterVat = Math.Round(g.Sum(x => x.Lines.Sum(l => l.AfterVatAmount)), 0)
+                LaborAfterVat = Math.Round(g.Sum(x => RoService.Revenue(x, l => l.Type == LineType.Labor)), 0),
+                PartAfterVat = Math.Round(g.Sum(x => RoService.Revenue(x, l => l.Type == LineType.Part)), 0),
+                RevenueAfterVat = Math.Round(g.Sum(x => RoService.Revenue(x)), 0)
             })
             .OrderBy(x => x.PeriodKey)
             .ToList();
@@ -1468,10 +1512,10 @@ public class ServiceWsParityService(
                 g.Key.DealerCode,
                 g.Key.CVDV,
                 QtyRO = g.Count(),
-                LaborRevenue = Math.Round(g.Sum(x => x.Lines.Where(l => l.Type == LineType.Labor).Sum(l => l.AfterVatAmount)), 0),
-                PartRevenue = Math.Round(g.Sum(x => x.Lines.Where(l => l.Type == LineType.Part).Sum(l => l.AfterVatAmount)), 0),
-                RevenueBeforeVat = Math.Round(g.Sum(x => x.Lines.Sum(l => l.BeforeVatAmount)), 0),
-                RevenueAfterVat = Math.Round(g.Sum(x => x.Lines.Sum(l => l.AfterVatAmount)), 0)
+                LaborRevenue = Math.Round(g.Sum(x => RoService.Revenue(x, l => l.Type == LineType.Labor)), 0),
+                PartRevenue = Math.Round(g.Sum(x => RoService.Revenue(x, l => l.Type == LineType.Part)), 0),
+                RevenueBeforeVat = Math.Round(g.Sum(x => RoService.Revenue(x, beforeVat: true)), 0),
+                RevenueAfterVat = Math.Round(g.Sum(x => RoService.Revenue(x)), 0)
             })
             .OrderByDescending(x => x.RevenueAfterVat)
             .ToList();
@@ -1490,10 +1534,10 @@ public class ServiceWsParityService(
                 DealerCode = g.Key,
                 DealerName = dealerNames.TryGetValue(g.Key, out var dn) ? dn : g.Key,
                 QtyRO = g.Count(),
-                LaborRevenue = Math.Round(g.Sum(x => x.Lines.Where(l => l.Type == LineType.Labor).Sum(l => l.AfterVatAmount)), 0),
-                PartRevenue = Math.Round(g.Sum(x => x.Lines.Where(l => l.Type == LineType.Part).Sum(l => l.AfterVatAmount)), 0),
-                RevenueBeforeVat = Math.Round(g.Sum(x => x.Lines.Sum(l => l.BeforeVatAmount)), 0),
-                RevenueAfterVat = Math.Round(g.Sum(x => x.Lines.Sum(l => l.AfterVatAmount)), 0)
+                LaborRevenue = Math.Round(g.Sum(x => RoService.Revenue(x, l => l.Type == LineType.Labor)), 0),
+                PartRevenue = Math.Round(g.Sum(x => RoService.Revenue(x, l => l.Type == LineType.Part)), 0),
+                RevenueBeforeVat = Math.Round(g.Sum(x => RoService.Revenue(x, beforeVat: true)), 0),
+                RevenueAfterVat = Math.Round(g.Sum(x => RoService.Revenue(x)), 0)
             })
             .OrderByDescending(x => x.RevenueAfterVat)
             .ToList();
@@ -1505,7 +1549,7 @@ public class ServiceWsParityService(
     {
         var (ros, from, to) = await LoadTabletRosAsync(filter);
         var allPartLines = ros
-            .SelectMany(r => r.Lines.Where(l => l.Type == LineType.Part).Select(l => new { r.DealerCode, Line = l }))
+            .SelectMany(r => r.Lines.Where(l => l.Type == LineType.Part).Select(l => new { r.DealerCode, Line = l, Before = RoService.Revenue(r, x => x == l, beforeVat: true), After = RoService.Revenue(r, x => x == l) }))
             .ToList();
         var oilLines = allPartLines
             .Where(x =>
@@ -1532,8 +1576,8 @@ public class ServiceWsParityService(
                 g.Key.PartName,
                 g.Key.Unit,
                 TotalQty = Math.Round(g.Sum(x => x.Line.Quantity), 2),
-                RevenueBeforeVat = Math.Round(g.Sum(x => x.Line.BeforeVatAmount), 0),
-                RevenueAfterVat = Math.Round(g.Sum(x => x.Line.AfterVatAmount), 0)
+                RevenueBeforeVat = Math.Round(g.Sum(x => x.Before), 0),
+                RevenueAfterVat = Math.Round(g.Sum(x => x.After), 0)
             })
             .OrderByDescending(x => x.RevenueAfterVat)
             .Take(50)
@@ -1571,7 +1615,7 @@ public class ServiceWsParityService(
                 return new(false, 404, "ErrCarSv.Ser_RO_NotFound", $"Không tìm thấy ROID={rq.ROID}.", null);
 
             if (ro.Status is ROStatus.Finished or ROStatus.Rejected)
-                return new(false, 409, "ErrCarSv.Ser_RO_UpdateFlagPause_LockedStatus", $"RO {ro.Code} đang ở trạng thái {SerRoStageCode.ToCode(ro.Status)} không thể tạm dừng.", null);
+                return new(false, 409, "ErrCarSv.Ser_RO_UpdateFlagPause_LockedStatus", $"Lệnh {ro.Code} đang ở trạng thái {SerRoStageCode.ToCode(ro.Status)} không thể tạm dừng.", null);
 
             ro.FlagPause = pauseFlag;
             ro.ModifyDate = DateTime.Now;
@@ -1624,60 +1668,10 @@ public class ServiceWsParityService(
             return new(false, 400, "ErrCarSv.Ser_RO_UpdateStatus_ForTab_InvalidStatus", $"Mã trạng thái '{rq.Status}' không hợp lệ.", null);
 
         var dc = SerDebitPaymentCore.NormalizeDealer(scopedDealer ?? rq.DealerCode);
-        await using var tx = await db.Database.BeginTransactionAsync();
-        try
-        {
-            var roQ = db.ROs.Where(r => r.Id == rq.ROID);
-            if (!string.IsNullOrWhiteSpace(dc) && dc != "ALL") roQ = roQ.Where(r => r.DealerCode == dc);
-            var ro = await roQ.FirstOrDefaultAsync();
-            if (ro == null)
-                return new(false, 404, "ErrCarSv.Ser_RO_NotFound", $"Không tìm thấy ROID={rq.ROID}.", null);
-
-            ro.Status = nextStatus.Value;
-            ro.FlagPause = "0";
-            var now = DateTime.Now;
-            if (nextStatus.Value == ROStatus.InGarage && ro.StartDate == null) ro.StartDate = now;
-            if (nextStatus.Value == ROStatus.Repaired && ro.FinishedDate == null) ro.FinishedDate = now;
-            if (nextStatus.Value == ROStatus.CheckEnd && ro.CheckEndDate == null) ro.CheckEndDate = now;
-            if (nextStatus.Value == ROStatus.Paid && ro.PaidCreatedDate == null) ro.PaidCreatedDate = now;
-            if (nextStatus.Value == ROStatus.Finished && ro.FinishedAt == null) ro.FinishedAt = now;
-            ro.ModifyDate = now;
-            ro.ModifyBy = actor;
-
-            db.SerROHistories.Add(new SerROHistory
-            {
-                OrgId = ro.OrgId,
-                DealerCode = ro.DealerCode ?? "VNN054",
-                ROID = ro.Id,
-                RONo = ro.Code,
-                Status = SerRoStageCode.ToCode(ro.Status),
-                HistoryDate = now,
-                Note = rq.Note ?? $"Tablet chuyển trạng thái -> {SerRoStageCode.ToCode(ro.Status)}",
-                CreatedBy = actor,
-                CreatedDate = now
-            });
-
-            await db.SaveChangesAsync();
-            await tx.CommitAsync();
-
-            return new(true, 200, "0", $"Đã chuyển lệnh {ro.Code} sang {SerRoStageCode.StatusNameVi(ro.Status)}.", new
-            {
-                roID = ro.Id,
-                roNo = ro.Code,
-                ro.DealerCode,
-                ro.FlagPause,
-                status = SerRoStageCode.ToCode(ro.Status),
-                statusName = SerRoStageCode.StatusNameVi(ro.Status),
-                ro.ModifyDate,
-                ro.ModifyBy
-            });
-        }
-        catch
-        {
-            await tx.RollbackAsync();
-            db.ChangeTracker.Clear();
-            throw;
-        }
+        var ro = await db.ROs.AsNoTracking().FirstOrDefaultAsync(r => r.Id == rq.ROID && (string.IsNullOrWhiteSpace(dc) || dc == "ALL" || r.DealerCode == dc));
+        if (ro == null)
+            return new(false, 404, "ErrCarSv.Ser_RO_NotFound", $"Không tìm thấy ROID={rq.ROID}.", null);
+        return await services.GetRequiredService<ISerRoCanonicalService>().MoveStatusAsync(ro.Id, nextStatus.Value, rq.Note, actor);
     }
 
     public IReadOnlyList<object> GetParityManifest() => new object[]

@@ -3,10 +3,11 @@
  * Hỗ trợ phân loại theo nghiệp vụ (RO & Xưởng, Kho & Phụ tùng, Bảo hành, Khách hàng & Tài chính),
  * chọn chế độ Đại lý / Hãng (HQ), xem trực tiếp bảng số liệu và xuất CSV.
  */
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { addDaysIso, api, exportTablePdf, exportTableXlsx, extractList, getSession, monthIso, todayIso } from '../api'
+import { api, exportTablePdf, exportTableXlsx, getSession } from '../api'
 import { REPORTS_CATALOG } from '../data/reportsCatalog'
+import { MAX_ROWS, MODE_LABELS, defaultFilters, exportCell, fieldLabel, filterOptions, formatCell, isRequired, missingFilters, reportColumns, reportParams, reportTables } from '../utils/reportFields'
 import { Flash, Modal, Pager, PickerField } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui'
 
@@ -39,30 +40,6 @@ function detectRptPicker(name = '') {
   return null
 }
 
-function buildDefaultFilters(rpt, defaultDealer) {
-  const init = {}
-  if (!rpt) return init
-  const d30 = addDaysIso(-30)
-  const today = todayIso()
-  const ym = monthIso()
-  for (const f of rpt.filters || []) {
-    const nl = f.name.toLowerCase()
-    if (nl === 'dealercode') init[f.name] = defaultDealer || 'VNN054'
-    else if (nl === 'flagdatawh') init[f.name] = '0'
-    else if (nl === 'typereport') init[f.name] = '1'
-    else if (nl === 'top') init[f.name] = '10'
-    else if (nl === 'datecount') init[f.name] = '90'
-    else if (nl === 'datereport' || nl === 'periodmonth') init[f.name] = ym
-    else if (nl === 'frommonth') init[f.name] = ym
-    else if (nl === 'tomonth') init[f.name] = ym
-    else if (f.type === 'date' && (nl.includes('from') || nl.includes('start'))) init[f.name] = d30
-    else if (f.type === 'date' && (nl.includes('to') || nl.includes('end'))) init[f.name] = today
-    else if (f.type === 'date') init[f.name] = today
-    else if (f.type === 'number') init[f.name] = '10'
-  }
-  return init
-}
-
 export default function ReportsHubPage() {
   const sess = getSession()
   const defaultDealer = sess?.dealerCode || 'VNN054'
@@ -73,9 +50,11 @@ export default function ReportsHubPage() {
   const [modeIdx, setModeIdx] = useState(0)
   const [filters, setFilters] = useState({})
   const [result, setResult] = useState(null)
+  const [tableIdx, setTableIdx] = useState(0)
   const [loading, setLoading] = useState(false)
   const [err, setErr] = useState('')
   const [detailRow, setDetailRow] = useState(null)
+  const resultRef = useRef(null)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(15)
 
@@ -91,7 +70,7 @@ export default function ReportsHubPage() {
     return REPORTS_CATALOG.filter(r => {
       if (category !== 'ALL' && classifyReport(r) !== category) return false
       if (!q) return true
-      return r.code.toLowerCase().includes(q) || r.title.toLowerCase().includes(q) || r.path.toLowerCase().includes(q)
+      return r.code.toLowerCase().includes(q) || r.title.toLowerCase().includes(q)
     })
   }, [search, category])
 
@@ -100,7 +79,8 @@ export default function ReportsHubPage() {
   // Backend trả 403 cho đại lý ở endpoint Hãng (HQ) nên không mời chọn chế độ đó.
   const isDealer = Boolean(sess?.dealerCode) && sess.dealerCode.toUpperCase() !== 'HTC'
   const modes = useMemo(() => {
-    const all = active?.searchModes || []
+    // Chế độ export-* là đường tải tệp, không phải cách xem; xuất tệp dùng nút Xuất trên thanh tiêu đề.
+    const all = (active?.searchModes || []).filter(m => !m.label.startsWith('export'))
     const allowed = isDealer ? all.filter(m => !/-hq$/.test(m.path)) : all
     return allowed.length > 0 ? allowed : all
   }, [active, isDealer])
@@ -112,9 +92,11 @@ export default function ReportsHubPage() {
 
   const runReport = async (rpt = active, flt = filters, p = activePath) => {
     if (!rpt || !p) return
-    setLoading(true); setErr(''); setPage(1)
+    const missing = missingFilters(rpt, flt)
+    if (missing.length > 0) { setResult(null); setErr(`Hãy nhập ${missing.map(fieldLabel).join(', ').toLowerCase()} rồi bấm Chạy báo cáo.`); return }
+    setLoading(true); setErr(''); setPage(1); setTableIdx(0)
     try {
-      const data = await api.report(p, flt)
+      const data = await api.report(p, reportParams(flt, p))
       setResult(data)
     } catch (e) { setErr(e.message); setResult(null) }
     finally { setLoading(false) }
@@ -122,24 +104,22 @@ export default function ReportsHubPage() {
 
   useEffect(() => {
     setModeIdx(0)
-    const def = buildDefaultFilters(active, defaultDealer)
+    const def = defaultFilters(active, defaultDealer)
     setFilters(def); setResult(null); setErr('')
-    if (active) {
+    // Báo cáo cần nhập điều kiện trước thì chờ người dùng, không mở ra lỗi.
+    if (active && missingFilters(active, def).length === 0) {
       const p0 = modes[0]?.path || active.path
       runReport(active, def, p0)
     }
   }, [active?.id])
 
-  const rows = useMemo(() => {
-    if (!result) return []
-    const ext = extractList(result)
-    return ext.items || []
-  }, [result])
+  const tables = useMemo(() => (result ? reportTables(result) : []), [result])
+  const rows = tables[tableIdx]?.rows || []
+  const cols = useMemo(() => reportColumns(rows), [rows])
 
-  const cols = useMemo(() => {
-    if (rows.length === 0) return []
-    return Object.keys(rows[0]).filter(k => rows[0][k] === null || typeof rows[0][k] !== 'object').slice(0, 14)
-  }, [rows])
+  // Máy chủ chỉ trả một phần số dòng: báo trên màn và ghi ngay trong tệp xuất.
+  const warning = (result?.data ?? result)?.warning
+  const note = warning ? [[warning, ...cols.slice(1).map(() => '')]] : []
 
   const rptExport = useMemo(() => ({
     title: active ? `${active.title} (${active.code})` : 'Báo cáo Quản trị Dịch vụ',
@@ -148,17 +128,17 @@ export default function ReportsHubPage() {
       title: active?.title || 'Báo cáo Dịch vụ',
       sheetName: active?.code || 'BaoCao',
       fileName: active?.code || 'BaoCao',
-      columns: cols.length > 0 ? cols : ['Dữ liệu'],
-      rows: cols.length > 0 ? rows.map(r => cols.map(c => r[c])) : []
+      columns: cols.length > 0 ? cols.map(fieldLabel) : ['Dữ liệu'],
+      rows: [...note, ...rows.map(r => cols.map(c => exportCell(c, r[c])))]
     }),
     onExportPdf: () => exportTablePdf({
       title: active?.title || 'Báo cáo Dịch vụ',
       sheetName: active?.code || 'BaoCao',
       fileName: active?.code || 'BaoCao',
-      columns: cols.length > 0 ? cols : ['Dữ liệu'],
-      rows: cols.length > 0 ? rows.map(r => cols.map(c => r[c])) : []
+      columns: cols.length > 0 ? cols.map(fieldLabel) : ['Dữ liệu'],
+      rows: [...note, ...rows.map(r => cols.map(c => formatCell(c, r[c])))]
     })
-  }), [active, cols, rows])
+  }), [active, cols, rows, warning])
   useVinaPageExport(rptExport, [rptExport])
 
   return (
@@ -166,7 +146,8 @@ export default function ReportsHubPage() {
       <div className="card" style={{ padding: 12, position: 'sticky', top: 68, maxHeight: 'calc(100vh - 90px)', display: 'flex', flexDirection: 'column' }}>
         <h3 className="card-title" style={{ marginBottom: 8 }}>{REPORTS_CATALOG.length} Báo cáo Quản trị Dịch vụ</h3>
         <input
-          placeholder="Tìm tên hoặc mã báo cáo..."
+          placeholder="Tìm báo cáo..."
+          aria-label="Tìm báo cáo"
           value={search}
           onChange={e => setSearch(e.target.value)}
           style={{ marginBottom: 8 }}
@@ -183,7 +164,7 @@ export default function ReportsHubPage() {
             <button
               key={r.id}
               type="button"
-              onClick={() => setSelectedId(r.id)}
+              onClick={() => { setSelectedId(r.id); if (window.innerWidth <= 900) resultRef.current?.scrollIntoView({ behavior: 'smooth' }) }}
               style={{
                 textAlign: 'left', padding: '7px 9px', borderRadius: 6, border: '1px solid',
                 borderColor: active?.id === r.id ? 'var(--brand)' : 'transparent',
@@ -191,25 +172,24 @@ export default function ReportsHubPage() {
                 cursor: 'pointer'
               }}
             >
-              <div className="mono" style={{ fontWeight: 700, fontSize: 12, color: active?.id === r.id ? 'var(--brand)' : 'var(--text)' }}>{r.code}</div>
-              <div className="muted" style={{ fontSize: 11.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.title}</div>
+              <div style={{ fontWeight: 600, fontSize: 13, color: active?.id === r.id ? 'var(--brand)' : 'var(--text)' }}>{r.title}</div>
             </button>
           ))}
         </div>
       </div>
 
-      <div>
+      <div ref={resultRef} style={{ minWidth: 0 }}>
         {active && (
           <div className="card">
             <div className="card-header">
               <div>
-                <h2 className="card-title">{active.title} <span className="pill">{active.code}</span></h2>
-                <div className="muted">Mã báo cáo: <span className="mono">{active.code}</span> · Bấm dòng để xem chi tiết chỉ số</div>
+                <h2 className="card-title">{active.title}</h2>
+                <div className="muted">Nhấp đúp vào dòng để xem đủ chỉ số</div>
               </div>
               <div className="row">
                 {modes.length > 1 && (
                   <select value={modeIdx} onChange={e => { const idx = Number(e.target.value); setModeIdx(idx); runReport(active, filters, modes[idx].path) }}>
-                    {modes.map((m, i) => <option key={m.path} value={i}>{m.label}</option>)}
+                    {modes.map((m, i) => <option key={m.path} value={i}>{MODE_LABELS[m.label] || 'Đại lý'}</option>)}
                   </select>
                 )}
                 <button type="button" className="btn sm" onClick={() => runReport(active, filters, activePath)}>Chạy báo cáo</button>
@@ -218,20 +198,33 @@ export default function ReportsHubPage() {
 
             {active.filters.length > 0 && (
               <div className="filter-bar">
-                {active.filters.map(f => {
+                {active.filters.filter(f => f.name !== 'reportType').map(f => {
                   const pk = detectRptPicker(f.name)
+                  const label = (fieldLabel(f.name) || 'Điều kiện') + (isRequired(active, f.name) ? ' *' : '')
+                  const options = filterOptions(f.name)
                   if (pk) {
                     return (
                       <div className="f-item" key={f.name} style={{ minWidth: 185 }}>
-                        <PickerField label={f.label} type={pk} value={filters[f.name] || ''}
+                        <PickerField label={label} type={pk} value={filters[f.name] || ''}
                           onChange={v => setFilters(p => ({ ...p, [f.name]: v }))} />
+                      </div>
+                    )
+                  }
+                  if (options) {
+                    return (
+                      <div className="f-item" key={f.name}>
+                        <label htmlFor={`rf-${f.name}`}>{label}</label>
+                        <select id={`rf-${f.name}`} value={filters[f.name] ?? ''} onChange={e => setFilters(p => ({ ...p, [f.name]: e.target.value }))}>
+                          {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
+                        </select>
                       </div>
                     )
                   }
                   return (
                     <div className="f-item" key={f.name}>
-                      <label>{f.label}</label>
+                      <label htmlFor={`rf-${f.name}`}>{label}</label>
                       <input
+                        id={`rf-${f.name}`}
                         type={f.type === 'date' ? 'date' : f.type === 'month' ? 'month' : f.type === 'number' ? 'number' : 'text'}
                         value={filters[f.name] || ''}
                         onChange={e => setFilters(p => ({ ...p, [f.name]: e.target.value }))}
@@ -243,27 +236,35 @@ export default function ReportsHubPage() {
             )}
 
             {err && <Flash msg={{ ok: false, text: err }} onClose={() => setErr('')} />}
+            {!loading && warning && <div className="flash err" role="status">{warning}</div>}
 
             <div className="muted" style={{ marginBottom: 8 }}>
-              {loading ? 'Đang truy vấn dữ liệu báo cáo...' : `Kết quả: ${rows.length} dòng hiển thị.`}
+              {tables.length > 1 && !loading && (
+                <span className="row" style={{ display: 'inline-flex', gap: 4, marginRight: 10 }}>
+                  {tables.map((t, i) => (
+                    <button key={i} type="button" className={`btn xs ${i === tableIdx ? '' : 'gray'}`} onClick={() => { setTableIdx(i); setPage(1) }}>{t.label} ({t.rows.length})</button>
+                  ))}
+                </span>
+              )}
+              {loading ? 'Đang tải số liệu...' : result && `${rows.length.toLocaleString('vi-VN')} dòng${rows.length >= MAX_ROWS ? ' đầu tiên, hãy lọc hẹp hơn để xem đủ' : ''}`}
             </div>
 
             <div className="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    {cols.length > 0 ? cols.map(c => <th key={c}>{c}</th>) : <th>Dữ liệu</th>}
+                    {cols.length > 0 ? cols.map(c => <th key={c} className={typeof rows[0][c] === 'number' ? 'right' : ''} style={{ whiteSpace: 'nowrap' }}>{fieldLabel(c)}</th>) : <th>Dữ liệu</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {!loading && rows.length === 0 && (
                     <tr><td colSpan={Math.max(1, cols.length)} className="center muted" style={{ padding: 20 }}>
-                      Không có bản ghi nào khớp điều kiện lọc hiện tại.
+                      {result ? 'Không có dòng nào khớp điều kiện lọc.' : 'Chưa có kết quả.'}
                     </td></tr>
                   )}
                   {rows.slice((page - 1) * pageSize, page * pageSize).map((r, i) => (
-                    <tr key={i} className="clickable" onDoubleClick={() => setDetailRow(r)} title="Nhấp đúp để xem chi tiết">
-                      {cols.map(c => <td key={c}>{r[c] === null || r[c] === undefined ? '—' : String(r[c])}</td>)}
+                    <tr key={i} className="clickable" data-no-row-detail="true" onDoubleClick={() => setDetailRow(r)} title="Nhấp đúp để xem chi tiết">
+                      {cols.map(c => <td key={c} className={typeof r[c] === 'number' ? 'right tnum' : ''} style={String(r[c] ?? '').length <= 40 ? { whiteSpace: 'nowrap' } : { minWidth: 260 }}>{formatCell(c, r[c])}</td>)}
                     </tr>
                   ))}
                 </tbody>
@@ -278,11 +279,11 @@ export default function ReportsHubPage() {
         <Modal title={`Chi tiết dòng báo cáo — ${active?.title || ''}`} size="wide" onClose={() => setDetailRow(null)}>
           <div className="dl">
             {Object.entries(detailRow)
-              .filter(([_, v]) => v === null || typeof v !== 'object')
+              .filter(([k, v]) => fieldLabel(k) && (v === null || typeof v !== 'object'))
               .map(([k, v]) => (
                 <div className="dl-item" key={k}>
-                  <span className="k">{k}</span>
-                  <span className="v">{v === null || v === undefined || v === '' ? '—' : String(v)}</span>
+                  <span className="k">{fieldLabel(k)}</span>
+                  <span className="v">{formatCell(k, v)}</span>
                 </div>
               ))}
           </div>

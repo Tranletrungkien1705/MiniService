@@ -109,7 +109,7 @@ public class MstDealerTargetService(AppDbContext db) : IMstDealerTargetService
     public async Task<SerApiResult<object>> GetByTargetYearHQAsync(string? targetYear)
     {
         if (string.IsNullOrWhiteSpace(targetYear))
-            return new(false, 400, "ErrCarSv.MstDealerTarget_GetByTargetYearHQ_TargetYearEmpty", "Năm chỉ tiêu (TargetYear) không được trống.", null);
+            return new(false, 400, "ErrCarSv.MstDealerTarget_GetByTargetYearHQ_TargetYearEmpty", "Năm chỉ tiêu không được trống.", null);
 
         var yr = targetYear.Trim();
         var headers = await db.MstDealerTargets.AsNoTracking()
@@ -146,7 +146,7 @@ public class MstDealerTargetService(AppDbContext db) : IMstDealerTargetService
             return new(false, 400, "ErrCarSv.MstDealerTarget_SaveHQ_InvalidInput", "Dữ liệu chỉ tiêu đại lý không hợp lệ.", null);
 
         if (string.IsNullOrWhiteSpace(rq.Mst_DealerTarget.TargetYear))
-            return new(false, 400, "ErrCarSv.MstDealerTarget_SaveHQ_TargetYearIsEmpty", "Năm chỉ tiêu (TargetYear) không được trống.", null);
+            return new(false, 400, "ErrCarSv.MstDealerTarget_SaveHQ_TargetYearIsEmpty", "Năm chỉ tiêu không được trống.", null);
 
         var targetYearStr = rq.Mst_DealerTarget.TargetYear.Trim();
         if (!int.TryParse(targetYearStr, out var yrInt) || yrInt < 1900 || yrInt > 2100)
@@ -167,14 +167,14 @@ public class MstDealerTargetService(AppDbContext db) : IMstDealerTargetService
         foreach (var row in rq.Lst_Mst_DealerTargetDetail)
         {
             if (string.IsNullOrWhiteSpace(row.DealerCode))
-                return new(false, 400, "ErrCarSv.MstDealerTarget_SaveHQ_DealerCodeIsEmpty", "Mã đại lý (DealerCode) không được trống.", null);
+                return new(false, 400, "ErrCarSv.MstDealerTarget_SaveHQ_DealerCodeIsEmpty", "Mã đại lý không được trống.", null);
 
             var dc = row.DealerCode.Trim().ToUpperInvariant();
             if (!dealers.TryGetValue(dc, out var dealerName))
                 return new(false, 400, "ErrCarSv.MstDealerTarget_Import_DealerCodeNotFound", $"Mã đại lý '{dc}' không tồn tại hoặc ngừng hoạt động.", null);
 
             if (string.IsNullOrWhiteSpace(row.TargetMonth))
-                return new(false, 400, "ErrCarSv.MstDealerTarget_SaveHQ_TargetMonthIsEmpty", "Tháng chỉ tiêu (TargetMonth) không được trống.", null);
+                return new(false, 400, "ErrCarSv.MstDealerTarget_SaveHQ_TargetMonthIsEmpty", "Tháng chỉ tiêu không được trống.", null);
 
             if (!TryParseTargetMonth(row.TargetMonth, out var tmDate, out var normMonth))
                 return new(false, 400, "ErrCarSv.MstDealerTarget_SaveHQ_InvalidTargetMonth", $"Tháng chỉ tiêu '{row.TargetMonth}' không hợp lệ.", null);
@@ -183,17 +183,17 @@ public class MstDealerTargetService(AppDbContext db) : IMstDealerTargetService
                 return new(false, 400, "ErrCarSv.Mst_DealerTarget_Save_Detail_TargetMonthNotMatch", $"Tháng '{normMonth}' không thuộc năm '{yrInt}'.", null);
 
             if (string.IsNullOrWhiteSpace(row.TargetTypeCode))
-                return new(false, 400, "ErrCarSv.MstDealerTarget_SaveHQ_TargetTypeCodeIsEmpty", "Mã loại chỉ tiêu (TargetTypeCode) không được trống.", null);
+                return new(false, 400, "ErrCarSv.MstDealerTarget_SaveHQ_TargetTypeCodeIsEmpty", "Mã loại chỉ tiêu không được trống.", null);
 
             var ttc = row.TargetTypeCode.Trim().ToUpperInvariant();
             if (!activeTypes.Contains(ttc))
                 return new(false, 400, "ErrHTC.Mst_DealerTargetType_CheckDB_TargetTypeCodeNotFound", $"Loại chỉ tiêu '{ttc}' không tồn tại hoặc ngừng hoạt động.", null);
 
             if (!row.TargetValue.HasValue)
-                return new(false, 400, "ErrCarSv.MstDealerTarget_SaveHQ_TargetValueIsEmpty", "Giá trị chỉ tiêu (TargetValue) không được trống.", null);
+                return new(false, 400, "ErrCarSv.MstDealerTarget_SaveHQ_TargetValueIsEmpty", "Giá trị chỉ tiêu không được trống.", null);
 
             if (row.TargetValue.Value < 0)
-                return new(false, 400, "ErrCarSv.MstDealerTarget_SaveHQ_InvalidTargetValue", "Giá trị chỉ tiêu (TargetValue) phải >= 0.", null);
+                return new(false, 400, "ErrCarSv.MstDealerTarget_SaveHQ_InvalidTargetValue", "Giá trị chỉ tiêu phải >= 0.", null);
 
             normalizedDetails.Add((dc, string.IsNullOrWhiteSpace(row.DealerName) ? dealerName : row.DealerName.Trim(), normMonth, ttc, row.TargetValue.Value));
         }
@@ -263,11 +263,11 @@ public class MstDealerTargetService(AppDbContext db) : IMstDealerTargetService
     public async Task<SerApiResult<object>> DeleteDetailAsync(string? targetYear, string? dealerCode, string? targetMonth)
     {
         if (string.IsNullOrWhiteSpace(targetYear))
-            return new(false, 400, "ErrCarSv.MstDealerTarget_DeleteDetail_TargetYearIsEmpty", "Năm chỉ tiêu (TargetYear) không được trống.", null);
+            return new(false, 400, "ErrCarSv.MstDealerTarget_DeleteDetail_TargetYearIsEmpty", "Năm chỉ tiêu không được trống.", null);
         if (string.IsNullOrWhiteSpace(dealerCode))
-            return new(false, 400, "ErrCarSv.MstDealerTarget_DeleteDetail_DealerCodeIsEmpty", "Mã đại lý (DealerCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.MstDealerTarget_DeleteDetail_DealerCodeIsEmpty", "Mã đại lý không được trống.", null);
         if (string.IsNullOrWhiteSpace(targetMonth))
-            return new(false, 400, "ErrCarSv.MstDealerTarget_DeleteDetail_TargetMonthIsEmpty", "Tháng chỉ tiêu (TargetMonth) không được trống.", null);
+            return new(false, 400, "ErrCarSv.MstDealerTarget_DeleteDetail_TargetMonthIsEmpty", "Tháng chỉ tiêu không được trống.", null);
 
         var yr = targetYear.Trim();
         var dc = dealerCode.Trim().ToUpperInvariant();

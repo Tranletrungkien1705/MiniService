@@ -79,7 +79,7 @@ public class SerMstPartApiController(ISerMstPartService svc) : ControllerBase
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
     {
         if (string.IsNullOrWhiteSpace(partTypeID))
-            return BadRequest(new { ok = false, errorCode = "SerMstPart_SearchForSerOrderPartDL_PartTypeIDNullOrEmpty", error = "Thiếu mã loại hàng (PartTypeID)." });
+            return BadRequest(new { ok = false, errorCode = "SerMstPart_SearchForSerOrderPartDL_PartTypeIDNullOrEmpty", error = "Thiếu mã loại hàng." });
         return Ok(await svc.SearchAsync(null, null, partCode, null, vieName, null, null, "1", partGroupID, partTypeID, true, false, ft_PageIndex, ft_PageSize));
     }
 
@@ -90,7 +90,7 @@ public class SerMstPartApiController(ISerMstPartService svc) : ControllerBase
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 10)
     {
         if (string.IsNullOrWhiteSpace(partCode))
-            return BadRequest(new { ok = false, errorCode = "SerMSTPartGetForSerROWarrantyReport_InvalidPartCode", error = "Thiếu mã phụ tùng (PartCode)." });
+            return BadRequest(new { ok = false, errorCode = "SerMSTPartGetForSerROWarrantyReport_InvalidPartCode", error = "Thiếu mã phụ tùng." });
         return Ok(await svc.SearchAsync(null, null, partCode, null, vieName, null, null, "1", null, null, true, false, ft_PageIndex, ft_PageSize));
     }
 

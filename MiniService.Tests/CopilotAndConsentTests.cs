@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -39,6 +41,8 @@ public sealed class CopilotAndConsentTests
             var builder = WebApplication.CreateBuilder();
             builder.WebHost.UseUrls("http://127.0.0.1:0");
             builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(connStr));
+            builder.Services.AddDataProtection();
+            builder.Services.AddHttpContextAccessor();
             builder.Services.AddScoped<ITenantContext, TenantContext>();
             builder.Services.AddHttpClient();
             builder.Services.AddSingleton<ICache, RedisCache>();
@@ -73,11 +77,14 @@ public sealed class CopilotAndConsentTests
                 await Seeder.SeedAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
             }
 
-            app.MapPost("/api/v1/auth/test-session", (TestSessionReq req, HttpContext http, Microsoft.AspNetCore.DataProtection.IDataProtectionProvider dp) =>
+            // Thay cho token MiniSSO đã kiểm chữ ký và bước chọn tổ chức của Program.cs.
+            app.Use(async (http, next) =>
             {
-                var token = WorkshopCopilotPlatformExtensions.ProtectSessionCookie(dp, req.UserName, $"{req.UserName}@miniservice.vn", "VNN054", req.Role);
-                http.Response.Cookies.Append(WorkshopCopilotPlatformExtensions.SessionCookieName, token, new CookieOptions { Path = "/" });
-                return Results.Ok(new { ok = true });
+                if (Uri.UnescapeDataString(http.Request.Headers["X-Test-User"].ToString()).Split('|') is [var name, var role, var dealer])
+                    http.User = new ClaimsPrincipal(new ClaimsIdentity([new("sub", name), new("name", name), new("role", role), new("dealerCode", dealer)], "test"));
+                if (http.Request.Headers["X-Api-Key"].FirstOrDefault() is { } key)
+                    http.RequestServices.GetRequiredService<ITenantContext>().OrgId = await http.RequestServices.GetRequiredService<AppDbContext>().Orgs.Where(o => o.ApiKey == key).Select(o => o.Id).FirstAsync();
+                await next(http);
             });
             app.UseVinaCorePlatform();
             await app.StartAsync();
@@ -98,7 +105,113 @@ public sealed class CopilotAndConsentTests
         }
     }
 
-    private sealed record TestSessionReq(string UserName, string Role);
+    private static void SignIn(PlatformTestHost host, string user, string role, string dealer = "VNN054", string? orgKey = null)
+    {
+        host.Client.DefaultRequestHeaders.Remove("X-Test-User");
+        host.Client.DefaultRequestHeaders.Remove("X-Api-Key");
+        host.Client.DefaultRequestHeaders.Add("X-Test-User", Uri.EscapeDataString($"{user}|{role}|{dealer}"));
+        if (orgKey != null) host.Client.DefaultRequestHeaders.Add("X-Api-Key", orgKey);
+    }
+
+    private static async Task<(HttpStatusCode code, JsonElement body)> SendAsync(PlatformTestHost host, string path, object? body = null)
+    {
+        var res = await host.Client.PostAsJsonAsync("/api/v1/copilot/" + path, body ?? new { });
+        return (res.StatusCode, await res.Content.ReadFromJsonAsync<JsonElement>());
+    }
+
+    private static async Task<(HttpStatusCode code, JsonElement body)> ChatAndConfirmAsync(PlatformTestHost host, string message)
+    {
+        var (_, draft) = await SendAsync(host, "chat", new { message });
+        return await SendAsync(host, "confirm/" + draft.GetProperty("pendingAction").GetProperty("actionId").GetString());
+    }
+
+    [Fact]
+    public async Task Copilot_khach_va_cookie_tu_khai_deu_401()
+    {
+        await using var host = await PlatformTestHost.CreateAsync();
+        // Cookie của bản cũ, ký đúng bằng khóa của máy chủ, không còn được nhận.
+        var old = host.App.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("MiniService.CopilotSession.v1")
+            .Protect(JsonSerializer.Serialize(new { UserName = "giam-doc", Email = "giam-doc@vinacore.vn", DealerCode = "VNN054", Role = "dealer", Exp = DateTimeOffset.UtcNow.AddHours(12).ToUnixTimeSeconds() }));
+        host.Client.DefaultRequestHeaders.Add("Cookie", "msv_session=" + old);
+        host.Client.DefaultRequestHeaders.Add("X-Tenant-Id", TenantContext.DefaultOrgId.ToString());
+
+        foreach (var path in new[] { "chat", "confirm/ABC", "cancel/ABC" })
+            Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync(host, path, new { message = "Tra cứu RO danh sách hiện có", role = "Admin" })).code);
+        foreach (var path in new[] { "history", "audit", "apis" })
+            Assert.Equal(HttpStatusCode.Unauthorized, (await host.Client.GetAsync("/api/v1/copilot/" + path)).StatusCode);
+        Assert.False((await host.Client.GetFromJsonAsync<JsonElement>("/api/v1/copilot/meta")).GetProperty("authenticated").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Copilot_hai_to_chuc_khong_thay_va_khong_ghi_du_lieu_cua_nhau()
+    {
+        await using var host = await PlatformTestHost.CreateAsync();
+        const string keyB = "svc_test_org_b";
+        using (var s = host.App.Services.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Orgs.Add(new Org { Name = "Tổ chức B", ApiKey = keyB });
+            await db.SaveChangesAsync();
+        }
+        async Task<int> CountAsync()
+        {
+            using var s = host.App.Services.CreateScope();
+            return await s.ServiceProvider.GetRequiredService<AppDbContext>().ROs.IgnoreQueryFilters().CountAsync();
+        }
+        var before = await CountAsync();
+
+        SignIn(host, "quan-tri", "Admin");
+        var (_, seenByA) = await SendAsync(host, "chat", new { message = "Tra cứu RO danh sách hiện có" });
+        Assert.Contains("ROSEED-001", seenByA.ToString());
+        var (_, draftA) = await SendAsync(host, "chat", new { message = "Lập nháp RO mới cho xe 51G-678.90" });
+        var actionA = draftA.GetProperty("pendingAction").GetProperty("actionId").GetString();
+
+        // Cùng một người, chuyển sang tổ chức B.
+        SignIn(host, "quan-tri", "Admin", orgKey: keyB);
+        var (_, ros) = await SendAsync(host, "chat", new { message = "Tra cứu RO danh sách hiện có" });
+        Assert.Equal("search_ro_by_plate_vin", ros.GetProperty("toolExecuted").GetString());
+        Assert.DoesNotContain("ROSEED", ros.ToString());
+        var (_, stock) = await SendAsync(host, "chat", new { message = "Kiểm tra tồn kho phụ tùng" });
+        Assert.Equal("check_parts_stock_balance", stock.GetProperty("toolExecuted").GetString());
+        Assert.Equal(JsonValueKind.Null, stock.GetProperty("table").ValueKind);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(host, "confirm/" + actionA)).code);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await ChatAndConfirmAsync(host, "Lập nháp RO mới cho xe 51G-678.90")).code);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await ChatAndConfirmAsync(host, "Tạm dừng lệnh sửa chữa ROSEED-001")).code);
+        Assert.Equal(before, await CountAsync());
+    }
+
+    [Fact]
+    public async Task Copilot_ghi_theo_vai_va_dai_ly_nhu_API_thuong()
+    {
+        await using var host = await PlatformTestHost.CreateAsync();
+        string? foreign;
+        using (var s = host.App.Services.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDbContext>();
+            var ro = await db.ROs.FirstAsync(r => r.Code == "ROSEED-001");
+            ro.DealerCode = "VNN054"; ro.FlagPause = "0";
+            foreign = ro.Code;
+            await db.SaveChangesAsync();
+        }
+        async Task<string?> FlagAsync()
+        {
+            using var s = host.App.Services.CreateScope();
+            return (await s.ServiceProvider.GetRequiredService<AppDbContext>().ROs.AsNoTracking().FirstAsync(r => r.Code == foreign)).FlagPause;
+        }
+
+        SignIn(host, "tu-dang-ky", "User", "VinaCore");
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(host, "chat", new { message = "Tạm dừng lệnh sửa chữa ROSEED-001" })).code);
+
+        SignIn(host, "dai-ly-khac", "Dealer", "VNN001");
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await ChatAndConfirmAsync(host, "Tạm dừng lệnh sửa chữa ROSEED-001")).code);
+        Assert.Equal("0", await FlagAsync());
+
+        SignIn(host, "dai-ly", "Dealer");
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await ChatAndConfirmAsync(host, "Tạm dừng RO")).code);   // không nêu số lệnh thì không đoán
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await ChatAndConfirmAsync(host, "Lập nháp RO mới")).code);
+        Assert.Equal(HttpStatusCode.OK, (await ChatAndConfirmAsync(host, "Tạm dừng lệnh sửa chữa ROSEED-001")).code);
+        Assert.Equal("1", await FlagAsync());
+    }
 
     [Fact]
     public async Task ConsentEndpoints_ReturnPolicy_Enforce400_AndAccept200()
@@ -151,7 +264,7 @@ public sealed class CopilotAndConsentTests
         Assert.Equal(HttpStatusCode.Unauthorized, guestMutate.StatusCode);
 
         // Đăng nhập role hợp lệ (Cố vấn dịch vụ) cho bước đọc RO
-        await host.Client.PostAsJsonAsync("/api/v1/auth/test-session", new TestSessionReq("cvdv-nam", "dealer"));
+        SignIn(host, "cvdv-nam", "Cố vấn dịch vụ");
         var roSearch = await host.Client.PostAsJsonAsync("/api/v1/copilot/chat", new { message = "Tra cứu RO biển số 30A-123.45" });
         Assert.Equal(HttpStatusCode.OK, roSearch.StatusCode);
         var roJson = await roSearch.Content.ReadFromJsonAsync<JsonElement>();
@@ -166,12 +279,12 @@ public sealed class CopilotAndConsentTests
         // 2. RBAC: Guest blocked from mutating RO tools — đã kiểm tra ở bước 1 (trước khi đăng nhập)
 
         // 3. RBAC: KTV blocked from create_ro_draft (403)
-        await host.Client.PostAsJsonAsync("/api/v1/auth/test-session", new TestSessionReq("ktv-hung", "ktv"));
+        SignIn(host, "ktv-hung", "KTV");
         var ktvBlocked = await host.Client.PostAsJsonAsync("/api/v1/copilot/chat", new { message = "Lập nháp RO mới cho xe 51G-678.90" });
         Assert.Equal(HttpStatusCode.Forbidden, ktvBlocked.StatusCode);
 
         // 4. Service Advisor: create_ro_draft stages PendingAction without DB insert, then Confirm executes real DB insert!
-        await host.Client.PostAsJsonAsync("/api/v1/auth/test-session", new TestSessionReq("cvdv-nam", "dealer"));
+        SignIn(host, "cvdv-nam", "Cố vấn dịch vụ");
         int roCountBefore;
         using (var s1 = host.App.Services.CreateScope())
         {

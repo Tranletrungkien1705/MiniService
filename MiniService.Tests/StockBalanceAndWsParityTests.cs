@@ -219,6 +219,9 @@ public class StockBalanceAndWsParityTests
         var updJson = await updResp.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(32m, updJson.GetProperty("data").GetProperty("availableQuantity").GetDecimal());
 
+        // Còn tồn thì không được xóa; đưa tồn về 0 rồi mới xóa.
+        Assert.Equal(HttpStatusCode.Conflict, (await host.Client.DeleteAsync($"/api/v1/ser-inv-stock-balance/{newPartId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await host.Client.PutAsJsonAsync("/api/v1/ser-inv-stock-balance/update", new { partID = newPartId, inStockQuantity = 0 })).StatusCode);
         var delResp = await host.Client.DeleteAsync($"/api/v1/ser-inv-stock-balance/{newPartId}");
         Assert.Equal(HttpStatusCode.OK, delResp.StatusCode);
 

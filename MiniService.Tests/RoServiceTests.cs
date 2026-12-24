@@ -95,6 +95,7 @@ public class RoServiceTests
     {
         var (svc, db) = NewSvc();
         var roId = await SeedRoAsync(svc, db);
+        (await db.ROs.FirstAsync()).Status = ROStatus.Paid; await db.SaveChangesAsync();   // chỉ lệnh đã thanh toán mới xuất được
         await svc.IssueEInvoiceAsync(roId);                       // lần 1 OK
         var (ok, msg) = await svc.IssueEInvoiceAsync(roId);       // lần 2 chặn
         Assert.False(ok);

@@ -274,8 +274,10 @@ public class Wave16CanonicalTests
         Assert.Equal(new DateTime(2024, 5, 1), roReload.WarrantyRegistrationDate);
         Assert.Equal(100000, roReload.WarrantyKM);
 
-        // 4. StatusServiceAdmin FlagPause == "1" active vs "0" paused
+        // 4. StatusServiceAdmin: FlagPause "1" = tạm dừng (cùng nghĩa với tablet), "0" = đang làm
         var statusAdmin = new StatusServiceAdminService(env.Db);
+        Assert.NotEqual("Tạm dừng", Prop<string>((await statusAdmin.SearchDLAsync("VNN054", 0, 10)).Items[0], "statusNew"));
+        await env.Db.ROs.ExecuteUpdateAsync(s => s.SetProperty(r => r.FlagPause, "1"));
         var pausedPage = await statusAdmin.SearchDLAsync("VNN054", 0, 10);
         Assert.Equal("Tạm dừng", Prop<string>(pausedPage.Items[0], "statusNew"));
 

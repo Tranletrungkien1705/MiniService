@@ -125,7 +125,7 @@ public class TurboBWave4ReportTests
         var roToday54 = new RepairOrder
         {
             Code = "RO-W4-TODAY-54", DealerCode = "VNN054", CarId = car54.Id, CustomerId = cus54.Id,
-            Status = ROStatus.InGarage, FlagPause = "1", Odometer = 25100, ROType = "SCC",
+            Status = ROStatus.InGarage, FlagPause = "0", Odometer = 25100, ROType = "SCC",
             ServiceAdvisor = "CVDV W4", CreatedBy = "cvdv.w4",
             IntakeAt = today.AddHours(8), ExpectedDelivery = today.AddHours(17),
             CusName = cus54.Name, PlateNo = car54.Plate, FrameNo = car54.Vin,

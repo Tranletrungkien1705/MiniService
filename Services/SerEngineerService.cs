@@ -154,7 +154,7 @@ public class SerEngineerService(AppDbContext db) : ISerEngineerService
     private async Task<SerApiResult<object>> GetByNoInternalAsync(string? engineerNo, string? dealerCode)
     {
         if (string.IsNullOrWhiteSpace(engineerNo))
-            return new(false, 400, "ErrCarSv.Ser_Engineer_EngineerNoEmpty", "Mã kỹ thuật viên (EngineerNo) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Engineer_EngineerNoEmpty", "Mã kỹ thuật viên không được trống.", null);
         var no = engineerNo.Trim().ToUpperInvariant();
         var q = db.SerEngineers.AsNoTracking().Where(x => x.EngineerNo == no);
         if (!string.IsNullOrWhiteSpace(dealerCode))
@@ -211,17 +211,17 @@ public class SerEngineerService(AppDbContext db) : ISerEngineerService
         if (rq == null)
             return new(false, 400, "ErrCarSv.Ser_Engineer_Create_InvalidInput", "Dữ liệu nhân sự kỹ thuật không hợp lệ.", null);
         if (rq.GroupRID == null || rq.GroupRID <= 0)
-            return new(false, 400, "ErrCarSv.Ser_Engineer_Create_InvalidGroupRID", "Tổ sửa chữa (GroupRID) không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.Ser_Engineer_Create_InvalidGroupRID", "Tổ sửa chữa không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.EngineerNo))
-            return new(false, 400, "ErrCarSv.Ser_Engineer_Create_InvalidEngineerNo", "Mã kỹ thuật viên (EngineerNo) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Engineer_Create_InvalidEngineerNo", "Mã kỹ thuật viên không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.EngineerName))
-            return new(false, 400, "ErrCarSv.Ser_Engineer_Create_InvalidEngineerName", "Tên kỹ thuật viên (EngineerName) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Engineer_Create_InvalidEngineerName", "Tên kỹ thuật viên không được trống.", null);
         if (rq.StartWorkDate == null)
-            return new(false, 400, "ErrCarSv.Ser_Engineer_Create_InvalidStartWorkDate", "Ngày bắt đầu làm việc (StartWorkDate) không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.Ser_Engineer_Create_InvalidStartWorkDate", "Ngày bắt đầu làm việc không hợp lệ.", null);
         if (rq.FinishWorkDate != null && rq.FinishWorkDate < rq.StartWorkDate)
             return new(false, 400, "ErrCarSv.Ser_Engineer_Create_InvalidFinishWorkDate", "Ngày nghỉ việc không được nhỏ hơn ngày bắt đầu làm việc.", null);
         if (string.IsNullOrWhiteSpace(rq.DealerCode))
-            return new(false, 400, "ErrCarSv.Ser_Engineer_Create_InvalidDealerCode", "Mã đại lý (DealerCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Engineer_Create_InvalidDealerCode", "Mã đại lý không được trống.", null);
 
         var dc = rq.DealerCode.Trim().ToUpperInvariant();
         var no = rq.EngineerNo.Trim().ToUpperInvariant();
@@ -264,7 +264,7 @@ public class SerEngineerService(AppDbContext db) : ISerEngineerService
         if (rq == null)
             return new(false, 400, "ErrCarSv.Ser_Engineer_Update_InvalidInput", "Dữ liệu cập nhật nhân sự không hợp lệ.", null);
         if (rq.EngineerID == null || rq.EngineerID <= 0)
-            return new(false, 400, "ErrCarSv.Ser_Engineer_Update_InvalidEngineerID", "ID nhân sự (EngineerID) không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.Ser_Engineer_Update_InvalidEngineerID", "ID nhân sự không hợp lệ.", null);
 
         var q = db.SerEngineers.Where(x => x.Id == rq.EngineerID.Value);
         if (!string.IsNullOrWhiteSpace(scopedDealer))
@@ -279,7 +279,7 @@ public class SerEngineerService(AppDbContext db) : ISerEngineerService
         var newNo = string.IsNullOrWhiteSpace(rq.EngineerNo) ? entity.EngineerNo : rq.EngineerNo.Trim().ToUpperInvariant();
         var newDealer = string.IsNullOrWhiteSpace(rq.DealerCode) ? entity.DealerCode : rq.DealerCode.Trim().ToUpperInvariant();
         if (string.IsNullOrWhiteSpace(newDealer))
-            return new(false, 400, "ErrCarSv.Ser_Engineer_Update_InvalidDealerCode", "Mã đại lý (DealerCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Engineer_Update_InvalidDealerCode", "Mã đại lý không được trống.", null);
 
         var newStart = rq.StartWorkDate ?? entity.StartWorkDate;
         var newFinish = rq.FinishWorkDate ?? entity.FinishWorkDate;
@@ -289,7 +289,7 @@ public class SerEngineerService(AppDbContext db) : ISerEngineerService
         if (rq.GroupRID != null)
         {
             if (rq.GroupRID <= 0)
-                return new(false, 400, "ErrCarSv.Ser_Engineer_Update_InvalidGroupRID", "Tổ sửa chữa (GroupRID) không hợp lệ.", null);
+                return new(false, 400, "ErrCarSv.Ser_Engineer_Update_InvalidGroupRID", "Tổ sửa chữa không hợp lệ.", null);
             var group = await db.SerGroupRepairs.AsNoTracking().FirstOrDefaultAsync(g => g.Id == rq.GroupRID.Value);
             if (group == null)
                 return new(false, 404, "ErrCarSv.Ser_GroupRepairNo_NotFound", $"Không tìm thấy tổ sửa chữa GroupRID={rq.GroupRID}.", null);
@@ -329,7 +329,7 @@ public class SerEngineerService(AppDbContext db) : ISerEngineerService
     public async Task<SerApiResult<object>> DeleteAsync(int engineerId, string? dealerCode, string actor)
     {
         if (engineerId <= 0)
-            return new(false, 400, "ErrCarSv.Ser_Engineer_Update_InvalidEngineerID", "ID nhân sự (EngineerID) không hợp lệ.", null);
+            return new(false, 400, "ErrCarSv.Ser_Engineer_Update_InvalidEngineerID", "ID nhân sự không hợp lệ.", null);
 
         var q = db.SerEngineers.Where(x => x.Id == engineerId && x.IsActive == "1");
         if (!string.IsNullOrWhiteSpace(dealerCode))

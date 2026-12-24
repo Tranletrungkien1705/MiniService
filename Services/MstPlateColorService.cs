@@ -69,14 +69,14 @@ public class MstPlateColorService(AppDbContext db) : IMstPlateColorService
     public async Task<SerApiResult<object>> SaveAsync(MstPlateColorDto? rq)
     {
         if (rq == null || string.IsNullOrWhiteSpace(rq.PlateColorCode))
-            return new(false, 400, "ErrCarSv.Mst_PlateColor_Get", "Mã màu biển số (PlateColorCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_PlateColor_Get", "Mã màu biển số không được trống.", null);
 
         var code = rq.PlateColorCode.Trim().ToUpperInvariant();
         var entity = await db.MstPlateColors.FirstOrDefaultAsync(x => x.PlateColorCode == code);
         if (entity == null)
         {
             if (string.IsNullOrWhiteSpace(rq.PlateColorName))
-                return new(false, 400, "ErrCarSv.Mst_PlateColor_Get", "Tên màu biển số (PlateColorName) không được trống.", null);
+                return new(false, 400, "ErrCarSv.Mst_PlateColor_Get", "Tên màu biển số không được trống.", null);
 
             entity = new MstPlateColor
             {

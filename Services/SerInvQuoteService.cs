@@ -196,7 +196,7 @@ public class SerInvQuoteService(AppDbContext db) : ISerInvQuoteService
         var itemsDto = dto?.Lst_Ser_Inv_QuotePartItems;
 
         if (h == null || h.CusID is null or <= 0)
-            return Fail(400, "ErridNCarService.SerInvQuote_CreateDL_InvalidCusIDNullOrEmpty", "Bắt buộc chọn khách hàng (CusID).");
+            return Fail(400, "ErridNCarService.SerInvQuote_CreateDL_InvalidCusIDNullOrEmpty", "Bắt buộc chọn khách hàng.");
         if (itemsDto == null || itemsDto.Count == 0)
             return Fail(400, "ErridNCarService.SerInvQuote_CreateDL_InvalidTableDetailNullOrEmpty", "Danh sách phụ tùng báo giá không được rỗng.");
 
@@ -260,7 +260,7 @@ public class SerInvQuoteService(AppDbContext db) : ISerInvQuoteService
         if (h == null || h.QuoteID is null or <= 0)
             return Fail(400, "ErridNCarService.SerInvQuote_UpdateDL_QuoteIDNotFound", "Thiếu QuoteID.");
         if (h.CusID is null or <= 0)
-            return Fail(400, "ErridNCarService.SerInvQuote_UpdateDL_InvalidCusIDNullOrEmpty", "Bắt buộc chọn khách hàng (CusID).");
+            return Fail(400, "ErridNCarService.SerInvQuote_UpdateDL_InvalidCusIDNullOrEmpty", "Bắt buộc chọn khách hàng.");
         if (itemsDto == null || itemsDto.Count == 0)
             return Fail(400, "ErridNCarService.SerInvQuote_UpdateDL_InvalidTableDetailNullOrEmpty", "Danh sách phụ tùng báo giá không được rỗng.");
 
@@ -378,7 +378,9 @@ public class SerInvQuoteService(AppDbContext db) : ISerInvQuoteService
         return Ok(new { quoteID = quote.Id, quoteNo = quote.QuoteNo, status = quote.Status, statusText = quote.StatusText }, "Đã hủy báo giá.");
     }
 
-    public async Task<SerApiResult<object>> CreateStockOutOrderAsync(int quoteId, string actor)
+    public Task<SerApiResult<object>> CreateStockOutOrderAsync(int quoteId, string actor) => StockTx.RunAsync(db, () => CreateStockOutOrderCoreAsync(quoteId, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> CreateStockOutOrderCoreAsync(int quoteId, string actor)
     {
         if (quoteId <= 0)
             return Fail(400, "ErridNCarService.SerInvQuote_GetByQuoteID_InvalidQuoteID", "Thiếu QuoteID.");
@@ -389,6 +391,8 @@ public class SerInvQuoteService(AppDbContext db) : ISerInvQuoteService
             return Fail(400, "ErridNCarService.SerInvStockOut_GetByQuoteIDForCreateDL_SerInvQuotePartItems_NullOrEmpty", "Báo giá chưa có danh sách phụ tùng.");
         if (quote.Status == SerInvQuoteStatusCode.Rejected)
             return Fail(400, "ErridNCarService.SerInvQuote_UpdateDL_StatusValueNotMatch", "Báo giá đã hủy — không thể tạo phiếu yêu cầu xuất kho.");
+        if (quote.ROId.HasValue)
+            return Fail(400, "ErridNCarService.SerInvQuote_AlreadyConvertedToRO", $"Báo giá đã chuyển sang RO {quote.RONo}. Hãy xuất kho theo RO.");
 
         SerStockOutOrder? order = null;
         if (quote.StockOutOrderID.HasValue)
@@ -433,7 +437,9 @@ public class SerInvQuoteService(AppDbContext db) : ISerInvQuoteService
         }, $"Đã sẵn sàng lệnh yêu cầu xuất kho {order.OrderNo}.");
     }
 
-    public async Task<SerApiResult<object>> ConvertToRoAsync(int quoteId, int carId, string actor)
+    public Task<SerApiResult<object>> ConvertToRoAsync(int quoteId, int carId, string actor) => StockTx.RunAsync(db, () => ConvertToRoCoreAsync(quoteId, carId, actor), r => r.Ok);
+
+    private async Task<SerApiResult<object>> ConvertToRoCoreAsync(int quoteId, int carId, string actor)
     {
         if (quoteId <= 0)
             return Fail(400, "ErridNCarService.SerInvQuote_GetByQuoteID_InvalidQuoteID", "Thiếu QuoteID.");
@@ -445,11 +451,18 @@ public class SerInvQuoteService(AppDbContext db) : ISerInvQuoteService
         if (quote.ROId.HasValue)
             return Fail(400, "ErridNCarService.SerInvQuote_AlreadyConvertedToRO", $"Báo giá đã được chuyển sang RO {quote.RONo}.");
 
+        // Đã lập phiếu xuất theo báo giá thì lên RO sẽ xuất hàng hai lần.
+        if (await db.SerInvStockOuts.AnyAsync(s => (s.QuoteId == quoteId || (s.StockOutOrderID != null && s.StockOutOrderID == quote.StockOutOrderID)) && s.Status != SerInvStockOutStatusCode.Reject))
+            return Fail(400, "ErridNCarService.SerInvQuote_ConvertToRO_HasStockOut", $"Báo giá {quote.QuoteNo} đã có phiếu xuất kho. Hãy hủy phiếu xuất trước khi chuyển sang RO.");
+
         Car? car = carId > 0
             ? await db.Cars.Include(c => c.Customer).FirstOrDefaultAsync(c => c.Id == carId)
             : await db.Cars.Include(c => c.Customer).FirstOrDefaultAsync(c => c.CustomerId == quote.CusId && c.IsActive == "1");
         if (car == null)
             return Fail(404, "ErridNCarService.SerInvQuote_ConvertToRO_CarNotFound", "Không tìm thấy xe hợp lệ để chuyển báo giá thành RO.");
+
+        if (quote.CusId > 0 && car.CustomerId != quote.CusId)
+            return Fail(400, "ErridNCarService.SerInvQuote_ConvertToRO_CarNotMatchCustomer", $"Xe {car.Plate} không phải của khách trong báo giá {quote.QuoteNo}.");
 
         var roPrefix = $"ROBG-{DateTime.Now:yyMMdd}-";
         var existingRoCodes = await db.ROs
@@ -502,10 +515,10 @@ public class SerInvQuoteService(AppDbContext db) : ISerInvQuoteService
                 Unit = it.Unit ?? "cái",
                 Quantity = it.Quantity,
                 Need = it.Quantity,
-                UnitPrice = it.Price,
+                UnitPrice = Math.Round(it.Price * (1m - it.DiscountRate / 100m), 2, MidpointRounding.AwayFromZero),
                 Factor = it.Factor,
                 VAT = it.VAT,
-                Note = it.Note,
+                Note = it.DiscountRate > 0 ? $"{it.Note} (đã giảm {it.DiscountRate:0.##}% theo báo giá)".Trim() : it.Note,
                 FlagInTST = it.FlagInTST,
                 InventoryQuantity = it.InventoryQuantity,
                 ExpenseType = "ROREPAIR"
@@ -580,7 +593,7 @@ public class SerInvQuoteService(AppDbContext db) : ISerInvQuoteService
         foreach (var it in itemsDto)
         {
             if (it.PartID is null or <= 0)
-                return (Fail(400, $"ErridNCarService.{pfx}_PartIDNotFound", "PartID không hợp lệ."), [], 0, 0, 0);
+                return (Fail(400, $"ErridNCarService.{pfx}_PartIDNotFound", "Phụ tùng không hợp lệ."), [], 0, 0, 0);
             if (!seen.Add(it.PartID.Value))
                 return (Fail(400, $"ErridNCarService.{pfx}_DuplicatePartID", $"Trùng mã phụ tùng PartID={it.PartID.Value} trong cùng báo giá."), [], 0, 0, 0);
             if (it.Quantity is null or <= 0)
@@ -596,6 +609,7 @@ public class SerInvQuoteService(AppDbContext db) : ISerInvQuoteService
             partIds.Add(it.PartID.Value);
         }
 
+        await PartStock.ApplyDuePricesAsync(db);
         var parts = await db.Parts.Where(p => partIds.Contains(p.Id) && p.IsActive == "1").ToDictionaryAsync(p => p.Id);
         if (parts.Count == 0)
             return (Fail(400, $"ErridNCarService.{pfx}_AllPartIDNotFound", "Tất cả phụ tùng đều không tìm thấy hoặc đã khóa."), [], 0, 0, 0);

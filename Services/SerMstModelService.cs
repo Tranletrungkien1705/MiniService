@@ -148,11 +148,11 @@ public class SerMstModelService(AppDbContext db) : ISerMstModelService
     public async Task<SerApiResult<object>> CreateDLAsync(SerMstModelDto? rq, string actor)
     {
         if (rq == null || string.IsNullOrWhiteSpace(rq.ModelCode))
-            return new(false, 400, "ErrCarSv.Ser_Mst_Model_CreateDL_ModelCodeNotEmty", "Mã model tiêu chuẩn (ModelCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_Model_CreateDL_ModelCodeNotEmty", "Mã model tiêu chuẩn không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.TradeMarkCode))
-            return new(false, 400, "ErrCarSv.Ser_Mst_Model_CreateDL_TradeMarkCodeNotEmty", "Mã hiệu xe (TradeMarkCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_Model_CreateDL_TradeMarkCodeNotEmty", "Mã hiệu xe không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.ModelName))
-            return new(false, 400, "ErrCarSv.Ser_Mst_Model_CreateDL_ModelNameNotEmty", "Tên model (ModelName) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_Model_CreateDL_ModelNameNotEmty", "Tên model không được trống.", null);
 
         var dc = string.IsNullOrWhiteSpace(rq.DealerCode) ? "VNN054" : rq.DealerCode.Trim();
         var tm = rq.TradeMarkCode.Trim().ToUpperInvariant();

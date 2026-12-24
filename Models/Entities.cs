@@ -193,6 +193,8 @@ public class RepairOrder : IOrgOwned
     public string? ROType { get; set; }                 // Loại BG (null hoặc "PDI")
     public string? TermsOfRepair { get; set; }          // Điều khoản sửa chữa
     public string? LevelOfInspection { get; set; }      // Phân cấp kiểm tra (bắt buộc ở UpdateRODL)
+    public string? FuelLevel { get; set; }              // Mức nhiên liệu lúc nhận xe: E, 1/4, 1/2, 3/4, F
+    public string? ReceptionChecklist { get; set; }     // Các mục đã kiểm lúc nhận xe, cách nhau dấu phẩy
     // Bảo hiểm trên RO
     public string? InsNo { get; set; }                  // Mã hãng bảo hiểm
     public string? InsName { get; set; }                // Tên hãng bảo hiểm
@@ -301,6 +303,8 @@ public class RepairLine : IOrgOwned
     public string? TypeName { get; set; }         // TypeName — Tên loại
     public string? NguyenNhan { get; set; }       // NguyenNhan — Nguyên nhân hư hỏng
     public string? Result { get; set; }           // Result — Kết quả kiểm tra/sửa chữa
+    public DateTime? QcAt { get; set; }           // Thời điểm đánh dấu "Đạt QC" (null = chưa đạt)
+    public string? QcBy { get; set; }             // Người đánh dấu "Đạt QC"
 
     public decimal Amount => Quantity * UnitPrice;
     public decimal BeforeVatAmount => Type == LineType.Labor
@@ -365,7 +369,7 @@ public class Part : IOrgOwned
     public string? LogLUBy { get; set; }          // LogLUBy — Người cập nhật cuối
 
     public bool LowStock => OnHand <= MinStock;
-    public decimal StockValue => OnHand * Price;
+    public decimal StockValue => OnHand * Cost;   // theo giá vốn
 }
 
 /// <summary>Phiếu xuất kho — giảm tồn, gắn với RO nếu xuất cho sửa chữa.</summary>
@@ -396,5 +400,7 @@ public class Payment : IOrgOwned
     public decimal Amount { get; set; }
     public PayMethod Method { get; set; }
     public string? Note { get; set; }
+    /// <summary>Lần thu thứ mấy của lệnh. Duy nhất theo lệnh trên DB, chặn hai phiếu thu cùng lúc; phiếu cũ để trống.</summary>
+    public int? SettleNo { get; set; }
     public DateTime PaidAt { get; set; } = DateTime.Now;
 }

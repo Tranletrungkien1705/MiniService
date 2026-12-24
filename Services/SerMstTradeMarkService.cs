@@ -94,7 +94,7 @@ public partial class SerMstTradeMarkService(AppDbContext db) : ISerMstTradeMarkS
     public async Task<SerApiResult<object>> GetByTradeMarkCodeDLAsync(string? tradeMarkCode, string? dealerCode)
     {
         if (string.IsNullOrWhiteSpace(tradeMarkCode))
-            return new(false, 400, "ErrCarSv.Mst_MstTradeMark_GetByTradeMarkCodeDL_TradeMarkCode_MustBeNotNull", "Mã hiệu xe (TradeMarkCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_MstTradeMark_GetByTradeMarkCodeDL_TradeMarkCode_MustBeNotNull", "Mã hiệu xe không được trống.", null);
         var code = tradeMarkCode.Trim().ToUpperInvariant();
         var q = db.SerMstTradeMarks.AsNoTracking().Where(x => x.TradeMarkCode == code);
         if (!string.IsNullOrWhiteSpace(dealerCode))
@@ -163,9 +163,9 @@ public partial class SerMstTradeMarkService(AppDbContext db) : ISerMstTradeMarkS
     public async Task<SerApiResult<object>> UpdateAsync(SerMstTradeMarkDto? rq, string actor)
     {
         if (rq == null || string.IsNullOrWhiteSpace(rq.TradeMarkName))
-            return new(false, 400, "ErrCarSv.Mst_MstTradeMark_Update_TradeMarkName_MustBeNotNull", "Tên hiệu xe (TradeMarkName) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_MstTradeMark_Update_TradeMarkName_MustBeNotNull", "Tên hiệu xe không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.TradeMarkCode))
-            return new(false, 400, "ErrCarSv.Mst_MstTradeMark_Update_TradeMarkCode_MustBeNotNull", "Mã hiệu xe (TradeMarkCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_MstTradeMark_Update_TradeMarkCode_MustBeNotNull", "Mã hiệu xe không được trống.", null);
 
         var code = rq.TradeMarkCode.Trim().ToUpperInvariant();
         var dc = string.IsNullOrWhiteSpace(rq.DealerCode) ? "VNN054" : rq.DealerCode.Trim().ToUpperInvariant();

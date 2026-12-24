@@ -83,7 +83,7 @@ public class SerMstServiceTypeService(AppDbContext db) : ISerMstServiceTypeServi
         if (rq == null)
             return new(false, 400, "ErrCarSv.Ser_Mst_ServiceType_Create", "Dữ liệu loại công việc không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.TypeName))
-            return new(false, 400, "ErrCarSv.Ser_Mst_ServiceType_Create_InvalidTypeName", "Tên loại công việc (TypeName) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_ServiceType_Create_InvalidTypeName", "Tên loại công việc không được trống.", null);
 
         var name = rq.TypeName.Trim();
         var dc = string.IsNullOrWhiteSpace(rq.DealerCode) ? "VNN054" : rq.DealerCode.Trim().ToUpperInvariant();
@@ -117,9 +117,9 @@ public class SerMstServiceTypeService(AppDbContext db) : ISerMstServiceTypeServi
         if (rq == null)
             return new(false, 400, "ErrCarSv.Ser_Mst_ServiceType_Update", "Dữ liệu cập nhật loại công việc không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.TypeID))
-            return new(false, 400, "ErrCarSv.Ser_Mst_ServiceType_Update_InvalidTypeID", "Mã loại công việc (TypeID) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_ServiceType_Update_InvalidTypeID", "Mã loại công việc không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.TypeName))
-            return new(false, 400, "ErrCarSv.Ser_Mst_ServiceType_Update_InvalidTypeName", "Tên loại công việc (TypeName) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_ServiceType_Update_InvalidTypeName", "Tên loại công việc không được trống.", null);
 
         var tid = rq.TypeID.Trim().ToUpperInvariant();
         var q = db.SerMstServiceTypes.Where(x => x.TypeID == tid);
@@ -149,7 +149,7 @@ public class SerMstServiceTypeService(AppDbContext db) : ISerMstServiceTypeServi
     public async Task<SerApiResult<object>> DeleteAsync(string? typeId, string? dealerCode)
     {
         if (string.IsNullOrWhiteSpace(typeId))
-            return new(false, 400, "ErrCarSv.Ser_Mst_ServiceType_Update_InvalidTypeID", "Mã loại công việc (TypeID) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Mst_ServiceType_Update_InvalidTypeID", "Mã loại công việc không được trống.", null);
 
         var tid = typeId.Trim().ToUpperInvariant();
         var q = db.SerMstServiceTypes.Where(x => x.TypeID == tid);
@@ -188,7 +188,7 @@ public class SerMstServiceTypeService(AppDbContext db) : ISerMstServiceTypeServi
             if (string.IsNullOrWhiteSpace(r.TypeName))
             {
                 await tx.RollbackAsync();
-                return new(false, 400, "ErrCarSv.Ser_Mst_ServiceType_Import_InvalidTypeName", "Tên loại công việc (TypeName) trong file import không được trống.", null);
+                return new(false, 400, "ErrCarSv.Ser_Mst_ServiceType_Import_InvalidTypeName", "Tên loại công việc trong file import không được trống.", null);
             }
             var name = r.TypeName.Trim();
             var dc = !string.IsNullOrWhiteSpace(dealerScope)

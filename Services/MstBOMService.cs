@@ -262,13 +262,13 @@ public class MstBOMService(AppDbContext db) : IMstBOMService
         foreach (var r in rows)
         {
             if (string.IsNullOrWhiteSpace(r.PartCode))
-                return new(false, 400, "ErrCarSv.Mst_BOM_Import_PartCodeNotEmpty", "Mã phụ tùng (PartCode) không được trống.", null);
+                return new(false, 400, "ErrCarSv.Mst_BOM_Import_PartCodeNotEmpty", "Mã phụ tùng không được trống.", null);
             if (string.IsNullOrWhiteSpace(r.PartName))
-                return new(false, 400, "ErrCarSv.Mst_BOM_Import_PartNameNotEmpty", "Tên phụ tùng (PartName) không được trống.", null);
+                return new(false, 400, "ErrCarSv.Mst_BOM_Import_PartNameNotEmpty", "Tên phụ tùng không được trống.", null);
             if (string.IsNullOrWhiteSpace(r.Unit))
                 return new(false, 400, "ErrCarSv.Mst_BOM_Import_UnitNotEmpty", "Đơn vị tính (Unit) không được trống.", null);
             if (!r.QtyMin.HasValue)
-                return new(false, 400, "ErrCarSv.Mst_BOM_Import_QtyMinNotEmpty", "Số lượng tối thiểu (QtyMin) không được trống.", null);
+                return new(false, 400, "ErrCarSv.Mst_BOM_Import_QtyMinNotEmpty", "Số lượng tối thiểu không được trống.", null);
             if (r.QtyMin.Value <= 0)
                 return new(false, 400, "ErrCarSv.Mst_BOM_Import_InvalidQtyMin", $"Số lượng tối thiểu ({r.QtyMin.Value}) phải > 0.", null);
 

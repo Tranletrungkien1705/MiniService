@@ -109,10 +109,10 @@ public class MstCarModelStdService(AppDbContext db) : IMstCarModelStdService
             return new(false, 400, "ErrCarSv.Mst_CarModelStd_Create", "Dữ liệu tạo model tiêu chuẩn không hợp lệ.", null);
 
         if (string.IsNullOrWhiteSpace(rq.ModelCode))
-            return new(false, 400, "ErrCarSv.Mst_CarModelStd_Create_InvalidModelCode", "Mã model (ModelCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_CarModelStd_Create_InvalidModelCode", "Mã model không được trống.", null);
 
         if (string.IsNullOrWhiteSpace(rq.ModelName))
-            return new(false, 400, "ErrCarSv.Mst_CarModelStd_Create_InvalidModelName", "Tên model (ModelName) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_CarModelStd_Create_InvalidModelName", "Tên model không được trống.", null);
 
         var code = rq.ModelCode.Trim().ToUpperInvariant();
         if (await db.MstCarModelStds.AnyAsync(x => x.ModelCode == code))
@@ -138,10 +138,10 @@ public class MstCarModelStdService(AppDbContext db) : IMstCarModelStdService
             return new(false, 400, "ErrCarSv.Mst_CarModelStd_Update", "Dữ liệu cập nhật model không hợp lệ.", null);
 
         if (string.IsNullOrWhiteSpace(rq.ModelCode))
-            return new(false, 400, "ErrCarSv.Mst_CarModelStd_Update_InvalidModelCode", "Mã model (ModelCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_CarModelStd_Update_InvalidModelCode", "Mã model không được trống.", null);
 
         if (string.IsNullOrWhiteSpace(rq.ModelName))
-            return new(false, 400, "ErrCarSv.Mst_CarModelStd_Update_InvalidModelName", "Tên model (ModelName) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_CarModelStd_Update_InvalidModelName", "Tên model không được trống.", null);
 
         var code = rq.ModelCode.Trim().ToUpperInvariant();
         var entity = await db.MstCarModelStds.FirstOrDefaultAsync(x => x.ModelCode == code);

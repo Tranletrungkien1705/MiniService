@@ -4,7 +4,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api, downloadExportFile, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, getSession } from '../api'
-import { Flash, Modal, Pager, StatusBadge } from '../components/UiKit'
+import { useConfirm, Flash, Modal, Pager, StatusBadge } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui'
 
 const TAB_REPORTS = [
@@ -28,7 +28,7 @@ export default function WorkshopTabletStockPage() {
       setSection(qSection)
     }
   }, [qSection])
-  const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4500) }
+  const flash = (ok, text) => { const m = { ok, text }; setMsg(m); if (ok) setTimeout(() => setMsg(cur => (cur === m ? null : cur)), 4500) }
 
   // === 1. Stock Balance State ===
   const [sbRows, setSbRows] = useState([])
@@ -39,6 +39,7 @@ export default function WorkshopTabletStockPage() {
   const [sbFilters, setSbFilters] = useState({ partCode: '', locationCode: '', keyword: '' })
   const [sbLoading, setSbLoading] = useState(false)
   const [sbRecalcing, setSbRecalcing] = useState(false)
+  const [ask, confirmUi] = useConfirm()
   const [sbModal, setSbModal] = useState(null) // { mode: 'create'|'edit', row }
 
   // === 2. Workshop Tablet RO Queue State ===
@@ -188,7 +189,7 @@ export default function WorkshopTabletStockPage() {
         dealerCode: row.dealerCode,
         description: `Yêu cầu xuất kho Tablet cho RO ${row.roNo}`
       })
-      flash(true, `Đã tạo phiếu yêu cầu xuất kho ${res?.data?.stockOutOrderNo || ''} cho RO ${row.roNo}!`)
+      flash(true, res?.message || `Đã tạo phiếu yêu cầu xuất kho ${res?.data?.stockOutOrderNo || ''} cho RO ${row.roNo}!`)
     } catch (e) {
       flash(false, e.message)
     }
@@ -210,6 +211,7 @@ export default function WorkshopTabletStockPage() {
   }
 
   const handleDeleteStock = async (row) => {
+    if (!await ask({ title: `Xóa phụ tùng ${row.partCode}`, text: `Xóa hẳn mã ${row.partCode} — ${row.vieName} khỏi danh mục phụ tùng?`, ok: 'Xóa phụ tùng' })) return
     try {
       const res = await api.stockBalanceDelete(row.partID, row.dealerCode)
       flash(true, res?.message || `Đã xử lý tồn kho mã ${row.partCode}.`)
@@ -334,7 +336,7 @@ export default function WorkshopTabletStockPage() {
                   className="btn sm"
                   onClick={() => setSbModal({
                     mode: 'create',
-                    row: { dealerCode: sess?.dealerCode || 'VNN054', unit: 'cái', inStockQuantity: 10, stockOutQuantity: 0, vat: 10, price: 0 }
+                    row: { dealerCode: sess?.dealerCode || 'VNN054', unit: 'cái', inStockQuantity: 0, stockOutQuantity: 0, vat: 10, price: 0 }
                   })}
                 >
                   + Điều chỉnh / Thêm tồn kho
@@ -380,8 +382,8 @@ export default function WorkshopTabletStockPage() {
                   <div className="kpi-val" style={{ color: '#b45309' }}>{Number(sbSummary.totalStockOut || 0).toLocaleString('vi-VN')}</div>
                 </div>
                 <div className="kpi">
-                  <div className="kpi-label">Giá trị tồn khả dụng</div>
-                  <div className="kpi-val">{fmtMoney(sbSummary.totalValue || 0)} đ</div>
+                  <div className="kpi-label">Giá trị tồn (giá vốn)</div>
+                  <div className="kpi-val">{fmtMoney(sbSummary.totalValue || 0)}</div>
                 </div>
               </div>
             )}
@@ -450,7 +452,7 @@ export default function WorkshopTabletStockPage() {
                   {sbLoading && <tr><td colSpan={15} className="center muted" style={{ padding: 20 }}>Đang tải dữ liệu tồn kho...</td></tr>}
                   {!sbLoading && sbRows.length === 0 && <tr><td colSpan={15} className="center muted" style={{ padding: 20 }}>Chưa có bản ghi tồn kho phù hợp.</td></tr>}
                   {!sbLoading && sbRows.map(r => (
-                    <tr key={r.partID} className="clickable" onDoubleClick={() => setSbModal({ mode: 'edit', row: r })} title="Nhấp đúp để xem chi tiết">
+                    <tr key={r.partID} className="clickable" data-no-row-detail="true" onDoubleClick={() => setSbModal({ mode: 'edit', row: r })} title="Nhấp đúp để xem chi tiết">
                       <td className="mono">{r.partID}</td>
                       <td className="mono"><b>{r.partCode}</b></td>
                       <td>{r.vieName}</td>
@@ -461,7 +463,7 @@ export default function WorkshopTabletStockPage() {
                       <td className="right">{r.stockOutPeriodQuantity ?? 0}</td>
                       <td className="right"><b>{r.closingQuantity ?? r.inStockQuantity}</b></td>
                       <td className="right">
-                        <span className={`badge ${r.availableQuantity > 0 ? 'success' : 'danger'}`}>{r.availableQuantity}</span>
+                        <span className={`badge ${r.availableQuantity <= 0 ? 'danger' : r.availableQuantity < r.minQuantity ? 'warning' : 'success'}`} title={r.availableQuantity < r.minQuantity ? `Dưới định mức tối thiểu ${r.minQuantity}` : ''}>{r.availableQuantity}{r.availableQuantity < r.minQuantity ? ` / ${r.minQuantity}` : ''}</span>
                       </td>
                       <td className="right">{r.stockOutQuantity}</td>
                       <td className="right">{r.qtyPay}</td>
@@ -470,7 +472,7 @@ export default function WorkshopTabletStockPage() {
                       <td>
                         <div className="row" style={{ gap: 4 }}>
                           <button type="button" className="btn ghost xs" onClick={() => setSbModal({ mode: 'edit', row: r })}>Sửa tồn</button>
-                          <button type="button" className="btn danger xs" onClick={() => handleDeleteStock(r)}>Xóa/Về 0</button>
+                          <button type="button" className="btn danger xs" disabled={r.inStockQuantity > 0} title={r.inStockQuantity > 0 ? 'Còn tồn kho nên không xóa được. Hãy xuất hết hoặc kiểm kê về 0 trước.' : ''} onClick={() => handleDeleteStock(r)}>Xóa</button>
                         </div>
                       </td>
                     </tr>
@@ -547,7 +549,7 @@ export default function WorkshopTabletStockPage() {
                     const isPaused = r.flagPause === '1'
                     const locked = r.status === 'FNS' || r.status === 'REJ'
                     return (
-                      <tr key={r.roID} className="clickable" onDoubleClick={() => setRoDetail(r)} title="Nhấp đúp để xem chi tiết">
+                      <tr key={r.roID} className="clickable" data-no-row-detail="true" onDoubleClick={() => setRoDetail(r)} title="Nhấp đúp để xem chi tiết">
                         <td className="mono"><b>{r.roNo}</b><div className="muted" style={{ fontSize: 11 }}>{r.dealerCode}</div></td>
                         <td><b>{r.plateNo || '—'}</b><div className="muted" style={{ fontSize: 11 }}>{r.modelName || r.frameNo || ''}</div></td>
                         <td>{r.cusName || '—'}</td>
@@ -559,7 +561,7 @@ export default function WorkshopTabletStockPage() {
                             {isPaused ? 'Đang tạm dừng (1)' : 'Đang vận hành (0)'}
                           </span>
                         </td>
-                        <td className="right"><b>{fmtMoney(r.totalAfterVat ?? 0)} đ</b></td>
+                        <td className="right"><b>{fmtMoney(r.totalAfterVat ?? 0)}</b></td>
                         <td>
                           <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
                             <button
@@ -573,16 +575,12 @@ export default function WorkshopTabletStockPage() {
                             <select
                               aria-label={`Chuyển trạng thái ${r.roNo}`}
                               value=""
-                              disabled={locked}
+                              disabled={!r.nextStatus?.length}
                               onChange={e => handleStageChange(r, e.target.value)}
                               style={{ width: 'auto', padding: '2px 6px', fontSize: 11 }}
                             >
                               <option value="">Chuyển bước...</option>
-                              <option value="INGA">→ Đang sửa (INGA)</option>
-                              <option value="RPRD">→ Sửa xong (RPRD)</option>
-                              <option value="CEND">→ KCS xong (CEND)</option>
-                              <option value="PAID">→ Thanh toán (PAID)</option>
-                              <option value="FNS">→ Giao xe (FNS)</option>
+                              {(r.nextStatus || []).map(s => <option key={s.code} value={s.code}>→ {s.name}</option>)}
                             </select>
                             <button
                               type="button"
@@ -645,7 +643,7 @@ export default function WorkshopTabletStockPage() {
                   {rptLoading && <tr><td colSpan={6} className="center muted" style={{ padding: 16 }}>Đang tổng hợp báo cáo Tablet...</td></tr>}
                   {!rptLoading && rptRows.length === 0 && <tr><td colSpan={6} className="center muted" style={{ padding: 16 }}>Chưa có dữ liệu phát sinh trong kỳ báo cáo.</td></tr>}
                   {!rptLoading && rptRows.map((row, idx) => (
-                    <tr key={idx} className="clickable" onDoubleClick={() => setRptDetail(row)} title="Nhấp đúp để xem chi tiết">
+                    <tr key={idx} className="clickable" data-no-row-detail="true" onDoubleClick={() => setRptDetail(row)} title="Nhấp đúp để xem chi tiết">
                       {Object.entries(row).map(([k, v]) => (
                         <td key={k} className={typeof v === 'number' ? 'right' : ''}>
                           {typeof v === 'number' ? v.toLocaleString('vi-VN') : String(v ?? '—')}
@@ -722,6 +720,7 @@ export default function WorkshopTabletStockPage() {
         </Modal>
       )}
 
+      {confirmUi}
       {sbModal && (
         <StockBalanceEditModal
           mode={sbModal.mode}

@@ -165,11 +165,11 @@ public class BtlBulletinService(AppDbContext db) : IBtlBulletinService
 
         var h = rq.Btl_Bulletin;
         if (string.IsNullOrWhiteSpace(h.BulletinNo))
-            return new(false, 400, $"ErrCarSv.{p}_InvalidBulletinNoNullOrEmpty", "Số bản tin (BulletinNo) không được trống.", null);
+            return new(false, 400, $"ErrCarSv.{p}_InvalidBulletinNoNullOrEmpty", "Số bản tin không được trống.", null);
         if (!SafeBulletinNo.IsMatch(h.BulletinNo.Trim()))
             return new(false, 400, $"ErrCarSv.{p}_InvalidBulletinNoContainSpecialCharacter", "Số bản tin không được chứa ký tự đặc biệt.", null);
         if (!isUpdate && !h.DateExpired.HasValue)
-            return new(false, 400, "ErrCarSv.BtlBulletin_CreateHQ_InvalidDateExpiredNullOrEmpty", "Ngày hết hạn bản tin (DateExpired) không được trống.", null);
+            return new(false, 400, "ErrCarSv.BtlBulletin_CreateHQ_InvalidDateExpiredNullOrEmpty", "Ngày hết hạn bản tin không được trống.", null);
         if (string.IsNullOrWhiteSpace(h.BulletinNoHMC))
             return new(false, 400, $"ErrCarSv.{p}_InvalidBulletinNoHMCNullOrEmpty", "Số bản tin HMC không được trống.", null);
         if (!hasExistingFile && string.IsNullOrWhiteSpace(h.FileNameAttachment) && string.IsNullOrWhiteSpace(h.FileAttachmentBase64))
@@ -195,7 +195,7 @@ public class BtlBulletinService(AppDbContext db) : IBtlBulletinService
         foreach (var d in rq.Lst_Btl_BulletinDtl)
         {
             if (string.IsNullOrWhiteSpace(d.SerCode))
-                return new(false, 400, $"ErrCarSv.{p}_InvalidSerCodeNullOrEmpty", "Mã công việc (SerCode) không được trống.", null);
+                return new(false, 400, $"ErrCarSv.{p}_InvalidSerCodeNullOrEmpty", "Mã công việc không được trống.", null);
             var key = $"{d.SerCode.Trim().ToUpperInvariant()}|{(d.PartCode ?? "").Trim().ToUpperInvariant()}";
             if (!dtlSet.Add(key))
                 return new(false, 400, $"ErrCarSv.{p}_InvalidSerCodeAndPartCodeDuplicate", $"Cặp SerCode/PartCode '{key}' bị trùng lặp.", null);

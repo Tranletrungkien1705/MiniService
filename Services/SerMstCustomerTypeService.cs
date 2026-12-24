@@ -96,14 +96,14 @@ public class SerMstCustomerTypeService(AppDbContext db) : ISerMstCustomerTypeSer
     public async Task<SerApiResult<object>> CreateAsync(SerMstCustomerTypeDto? rq, string actor)
     {
         if (rq == null || string.IsNullOrWhiteSpace(rq.DealerCode))
-            return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Create_InvalidDealerCode", "Mã đại lý (DealerCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Create_InvalidDealerCode", "Mã đại lý không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.CusTypeName))
-            return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Create_InvalidCusTypeName", "Tên loại khách hàng (CusTypeName) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Create_InvalidCusTypeName", "Tên loại khách hàng không được trống.", null);
         var personType = rq.CusPersonType?.Trim();
         if (personType != "1" && personType != "2")
-            return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Create_InvalidCusPersonType", "Đối tượng khách hàng (CusPersonType) chỉ nhận '1' (Cá nhân) hoặc '2' (Tổ chức).", null);
+            return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Create_InvalidCusPersonType", "Đối tượng khách hàng chỉ nhận '1' (Cá nhân) hoặc '2' (Tổ chức).", null);
         if (rq.CusFactor == null || rq.CusFactor <= 0)
-            return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Create_InvalidCusFactor", "Hệ số giá (CusFactor) phải > 0.", null);
+            return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Create_InvalidCusFactor", "Hệ số giá phải > 0.", null);
 
         var dc = rq.DealerCode.Trim();
         var name = rq.CusTypeName.Trim();
@@ -130,16 +130,16 @@ public class SerMstCustomerTypeService(AppDbContext db) : ISerMstCustomerTypeSer
         if (rq == null || rq.CusTypeID == null || rq.CusTypeID <= 0)
             return new(false, 400, "ErrCarSv.Ser_MST_CustomerTypeID_NotFound", "CusTypeID không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.DealerCode))
-            return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Update_InvalidDealerCode", "Mã đại lý (DealerCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Update_InvalidDealerCode", "Mã đại lý không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.CusTypeName))
-            return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Update_InvalidCusTypeName", "Tên loại khách hàng (CusTypeName) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Update_InvalidCusTypeName", "Tên loại khách hàng không được trống.", null);
         if (rq.CusFactor != null && rq.CusFactor <= 0)
-            return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Update_InvalidCusFactor", "Hệ số giá (CusFactor) phải > 0.", null);
+            return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Update_InvalidCusFactor", "Hệ số giá phải > 0.", null);
         if (rq.CusPersonType != null)
         {
             var pt = rq.CusPersonType.Trim();
             if (pt != "1" && pt != "2")
-                return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Update_InvalidCusPersonType", "Đối tượng khách hàng (CusPersonType) chỉ nhận '1' hoặc '2'.", null);
+                return new(false, 400, "ErrCarSv.Ser_MST_CustomerType_Update_InvalidCusPersonType", "Đối tượng khách hàng chỉ nhận '1' hoặc '2'.", null);
         }
 
         var dc = rq.DealerCode.Trim();

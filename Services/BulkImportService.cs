@@ -16,7 +16,7 @@ public record ImportCarDto(
     string? OwnerPhone,
     string? DealerCode);
 
-public record ImportCarsResult(int Cars, int CustomersAdded, int Skipped, int Total);
+public record ImportCarsResult(int Cars, int CustomersAdded, int Skipped, int Total, List<string> Errors);
 
 public static class BulkImportService
 {
@@ -27,11 +27,17 @@ public static class BulkImportService
             .GroupBy(c => c.Phone!)
             .ToDictionary(g => g.Key, g => g.First().Id);
         var existingPlates = (await db.Cars.AsNoTracking().Select(c => c.Plate).ToListAsync()).ToHashSet();
+        var errors = new List<string>();
+        var row = 0;
         foreach (var it in items)
         {
-            if (string.IsNullOrWhiteSpace(it.Plate)) { skipped++; continue; }
+            row++;
+            void Skip(string why) { skipped++; errors.Add($"Dòng {row}: {why}"); }
+            if (string.IsNullOrWhiteSpace(it.Plate)) { Skip("thiếu biển số."); continue; }
             var plate = it.Plate.Trim();
-            if (!existingPlates.Add(plate)) { skipped++; continue; }
+            if (it.CurrentKm < 0) { Skip($"xe {plate} có số km âm."); continue; }
+            if (it.Year != 0 && (it.Year < 1950 || it.Year > DateTime.Today.Year + 1)) { Skip($"xe {plate} có năm sản xuất không hợp lệ ({it.Year})."); continue; }
+            if (!existingPlates.Add(plate)) { Skip($"biển số {plate} đã có."); continue; }
             int custId;
             if (!string.IsNullOrWhiteSpace(it.OwnerPhone) && custByPhone.TryGetValue(it.OwnerPhone, out var cid)) custId = cid;
             else
@@ -63,6 +69,6 @@ public static class BulkImportService
             cars++;
         }
         await db.SaveChangesAsync();
-        return new ImportCarsResult(cars, custAdded, skipped, items.Count);
+        return new ImportCarsResult(cars, custAdded, skipped, items.Count, errors);
     }
 }

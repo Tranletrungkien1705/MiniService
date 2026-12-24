@@ -145,9 +145,9 @@ public class MstParamService(AppDbContext db) : IMstParamService
         foreach (var r in rows)
         {
             if (string.IsNullOrWhiteSpace(r.ParamCode))
-                return new(false, 400, "ErrCarSv.Mst_Param_Import_InvalidParamCode", "Mã tham số (ParamCode) không được trống.", null);
+                return new(false, 400, "ErrCarSv.Mst_Param_Import_InvalidParamCode", "Mã tham số không được trống.", null);
             if (string.IsNullOrWhiteSpace(r.ParamValue))
-                return new(false, 400, "ErrCarSv.Mst_Param_Import_InvalidParamValue", "Giá trị tham số (ParamValue) không được trống.", null);
+                return new(false, 400, "ErrCarSv.Mst_Param_Import_InvalidParamValue", "Giá trị tham số không được trống.", null);
 
             var pc = r.ParamCode.Trim();
             if (!seen.Add(pc))

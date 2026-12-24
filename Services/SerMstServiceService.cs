@@ -121,15 +121,15 @@ public class SerMstServiceService(AppDbContext db) : ISerMstServiceService
             return new(false, 400, "ErrCarSv.Ser_Mst_ServiceType_Update_InvalidSerID", "SerID không được trống.", null);
 
         if (string.IsNullOrWhiteSpace(dto.SerCode))
-            return new(false, 400, $"ErrCarSv.{p}_InvalidSerCode", "Mã công việc (SerCode) không được trống.", null);
+            return new(false, 400, $"ErrCarSv.{p}_InvalidSerCode", "Mã công việc không được trống.", null);
         if (!SafeSerCode.IsMatch(dto.SerCode.Trim()))
             return new(false, 400, $"ErrCarSv.{p}_SerCodeInvalidCharacters", "Mã công việc không được chứa ký tự đặc biệt.", null);
         if (string.IsNullOrWhiteSpace(dto.SerName))
-            return new(false, 400, $"ErrCarSv.{p}_InvalidSerName", "Tên công việc (SerName) không được trống.", null);
+            return new(false, 400, $"ErrCarSv.{p}_InvalidSerName", "Tên công việc không được trống.", null);
         if (!dto.StdManHour.HasValue)
-            return new(false, 400, $"ErrCarSv.{p}_InvalidStdManHour", "Giờ định mức (StdManHour) không được trống.", null);
+            return new(false, 400, $"ErrCarSv.{p}_InvalidStdManHour", "Giờ định mức không được trống.", null);
         if (dto.StdManHour.Value < 0)
-            return new(false, 400, $"ErrCarSv.{p}_StdManHourNotInteger", "Giờ định mức (StdManHour) không được âm.", null);
+            return new(false, 400, $"ErrCarSv.{p}_StdManHourNotInteger", "Giờ định mức không được âm.", null);
         if (!isCommonDl && !dto.Cost.HasValue)
             return new(false, 400, $"ErrCarSv.{p}_InvalidCost", "Giá định mức (Cost) không được trống.", null);
         if (dto.Cost.HasValue && dto.Cost.Value < 0)
@@ -143,9 +143,9 @@ public class SerMstServiceService(AppDbContext db) : ISerMstServiceService
         if (dto.VAT.Value < 0 || dto.VAT.Value > 100)
             return new(false, 400, $"ErrCarSv.{p}_VATNotInteger", "Thuế suất VAT phải từ 0 đến 100.", null);
         if (string.IsNullOrWhiteSpace(dto.ROType))
-            return new(false, 400, $"ErrCarSv.{p}_ROTypeIsEmpty", "Loại dịch vụ (ROType) không được trống.", null);
+            return new(false, 400, $"ErrCarSv.{p}_ROTypeIsEmpty", "Loại dịch vụ không được trống.", null);
         if (!ValidROTypes.Contains(dto.ROType.Trim()))
-            return new(false, 400, $"ErrCarSv.{p}_InvalidROType", "Loại dịch vụ (ROType) phải thuộc BDD/SCC/SCD/SCS/PDI/SPK.", null);
+            return new(false, 400, $"ErrCarSv.{p}_InvalidROType", "Loại dịch vụ phải thuộc BDD/SCC/SCD/SCS/PDI/SPK.", null);
 
         return null;
     }

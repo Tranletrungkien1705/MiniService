@@ -3,9 +3,10 @@
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, fmtNum, getSession } from '../api'
+import { api, fetchAllPages, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, fmtNum, getSession } from '../api'
 import { Flash, Modal, Pager, PickerField, StatusBadge, getPropCI } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui'
+import { ConfirmModal } from './GenericModulePage'
 
 export default function CustomersCarsPage() {
   const sess = getSession()
@@ -13,6 +14,7 @@ export default function CustomersCarsPage() {
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
   const [filter, setFilter] = useState({ cusName: '', phone: '', plateNo: '', frameNo: '', dealerCode: '', isActive: '', ft_PageIndex: 0, ft_PageSize: 15 })
+  const [applied, setApplied] = useState({})
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)
   const [detailRow, setDetailRow] = useState(null)
@@ -20,13 +22,13 @@ export default function CustomersCarsPage() {
   const [carModal, setCarModal] = useState(null) // null | { mode: 'create'|'edit', data }
   const [extraModal, setExtraModal] = useState(null) // { title, kind, data, row }
 
-  const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4500) }
+  const flash = (ok, text) => { const m = { ok, text }; setMsg(m); if (ok) setTimeout(() => setMsg(cur => (cur === m ? null : cur)), 4500) }
 
   const load = async (f = filter) => {
     setLoading(true)
     try {
       const r = await api.customerCarsSearch(f)
-      setRows(r.items); setTotal(r.total)
+      setRows(r.items); setTotal(r.total); setApplied(f)
     } catch (e) { flash(false, e.message) }
     finally { setLoading(false) }
   }
@@ -41,6 +43,8 @@ export default function CustomersCarsPage() {
       load(filter)
     } catch (e) { flash(false, e.message) }
   }
+
+  const [lockRow, setLockRow] = useState(null)
 
   const openDebit = async (row) => {
     try {
@@ -61,24 +65,25 @@ export default function CustomersCarsPage() {
     navigate('/repair-orders', { state: { fromCustomerCar: row } })
   }
 
+  const allRows = () => fetchAllPages(p => api.customerCarsSearch({ ...applied, ...p }))
   const cusCarExport = useMemo(() => ({
     title: 'Hồ sơ Khách hàng & Xe dịch vụ',
     fileNameBase: 'MiniService-KhachHang-Xe',
-    onExportExcel: () => exportTableXlsx({
+    onExportExcel: async () => exportTableXlsx({
       title: 'Danh bạ Khách hàng & Xe dịch vụ',
       sheetName: 'KhachHangXe',
       fileName: 'MiniService-KhachHang-Xe',
       columns: ['Mã KH', 'Khách hàng', 'SĐT', 'Biển số', 'Số khung (VIN)', 'Model', 'Đại lý', 'Địa chỉ', 'Trạng thái'],
-      rows: rows.map(r => [r.cusID, r.cusName || '', r.mobile || r.tel || '', r.plateNo || '', r.frameNo || '', r.modelName || r.modelID || '', r.dealerCode || '', r.address || '', r.isActive === '1' ? 'Hoạt động' : 'Khóa'])
+      rows: (await allRows()).map(r => [r.cusID, r.cusName || '', r.mobile || r.tel || '', r.plateNo || '', r.frameNo || '', r.modelName || r.modelID || '', r.dealerCode || '', r.address || '', r.isActive === '1' ? 'Hoạt động' : 'Khóa'])
     }),
-    onExportPdf: () => exportTablePdf({
+    onExportPdf: async () => exportTablePdf({
       title: 'Danh bạ Khách hàng & Xe dịch vụ',
       sheetName: 'KhachHangXe',
       fileName: 'MiniService-KhachHang-Xe',
       columns: ['Mã KH', 'Khách hàng', 'SĐT', 'Biển số', 'Số khung (VIN)', 'Model', 'Đại lý'],
-      rows: rows.map(r => [r.cusID, r.cusName || '', r.mobile || r.tel || '—', r.plateNo || '—', r.frameNo || '—', r.modelName || r.modelID || '—', r.dealerCode || ''])
+      rows: (await allRows()).map(r => [r.cusID, r.cusName || '', r.mobile || r.tel || '—', r.plateNo || '—', r.frameNo || '—', r.modelName || r.modelID || '—', r.dealerCode || ''])
     })
-  }), [rows])
+  }), [applied])
   useVinaPageExport(cusCarExport, [cusCarExport])
 
   return (
@@ -92,7 +97,7 @@ export default function CustomersCarsPage() {
           <div className="row">
             <button className="btn ghost sm" onClick={() => setCarModal({
               mode: 'create',
-              data: { cusID: '', dealerCode: sess?.dealerCode || 'VNN054', plateNo: '', frameNo: '', engineNo: '', modelID: 'ACCENT', modelName: 'Hyundai Accent', tradeMarkCode: 'HYUNDAI', tradeMarkName: 'Hyundai', productYear: 2024, currentKm: 10000, colorCode: 'TRANG', flagPlateNo: '1', isActive: '1' }
+              data: { cusID: '', dealerCode: sess?.dealerCode || 'VNN054', plateNo: '', frameNo: '', engineNo: '', modelID: '', modelName: '', tradeMarkCode: 'HYUNDAI', tradeMarkName: 'Hyundai', productYear: new Date().getFullYear(), currentKm: 0, colorCode: '', flagPlateNo: '1', isActive: '1' }
             })}>+ Thêm Xe mới</button>
             <button className="btn sm" onClick={() => setCusModal({
               mode: 'create',
@@ -138,26 +143,26 @@ export default function CustomersCarsPage() {
               {loading && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Đang tải...</td></tr>}
               {!loading && rows.length === 0 && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Chưa có dữ liệu khách hàng / xe.</td></tr>}
               {!loading && rows.map((r, idx) => (
-                <tr key={`${r.cusID}_${r.carID || 'noc'}_${idx}`} className="clickable" onDoubleClick={() => setDetailRow(r)} title="Nhấp đúp để xem chi tiết">
+                <tr key={`${r.cusID}_${r.carID || 'noc'}_${idx}`} className="clickable" data-no-row-detail="true" onDoubleClick={() => setDetailRow(r)} title="Nhấp đúp để xem chi tiết">
                   <td className="mono">{r.cusID}</td>
                   <td><b>{r.cusName}</b><div className="muted" style={{ fontSize: 11.5 }}>{r.address || ''}</div></td>
-                  <td className="mono">{r.mobile || r.tel || '—'}</td>
-                  <td className="mono"><b>{r.plateNo || '—'}</b></td>
-                  <td className="mono">{r.frameNo || '—'}</td>
+                  <td className="mono" style={{ whiteSpace: 'nowrap' }}>{r.mobile || r.tel || '—'}</td>
+                  <td className="mono" style={{ whiteSpace: 'nowrap' }}><b>{r.plateNo || '—'}</b></td>
+                  <td className="mono" style={{ whiteSpace: 'nowrap' }}>{r.frameNo || '—'}</td>
                   <td>{r.modelName || r.modelID || '—'}</td>
-                  <td className="mono">{r.dealerCode}</td>
-                  <td><StatusBadge value={r.isActive} /></td>
+                  <td className="mono" style={{ whiteSpace: 'nowrap' }}>{r.dealerCode}</td>
+                  <td>{r.isActive === '1' ? <span className="badge success">Hoạt động</span> : <span className="badge danger">Đã khóa</span>}</td>
                   <td>
                     <div className="row" style={{ flexWrap: 'wrap', gap: 4 }} onClick={e => e.stopPropagation()}>
                       <button className="btn ghost xs" onClick={() => setCusModal({ mode: 'edit', data: { ...r } })}>Sửa KH</button>
                       {r.carID ? (
                         <button className="btn ghost xs" onClick={() => setCarModal({ mode: 'edit', data: { ...r } })}>Sửa Xe</button>
                       ) : (
-                        <button className="btn xs" onClick={() => setCarModal({ mode: 'create', data: { cusID: String(r.cusID), dealerCode: r.dealerCode || 'VNN054', plateNo: '', frameNo: '', engineNo: '', modelID: 'ACCENT', modelName: 'Hyundai Accent', tradeMarkCode: 'HYUNDAI', tradeMarkName: 'Hyundai', productYear: 2024, currentKm: 0, flagPlateNo: '1', isActive: '1' } })}>+ Thêm Xe</button>
+                        <button className="btn xs" onClick={() => setCarModal({ mode: 'create', data: { cusID: String(r.cusID), dealerCode: r.dealerCode || 'VNN054', plateNo: '', frameNo: '', engineNo: '', modelID: '', modelName: '', tradeMarkCode: 'HYUNDAI', tradeMarkName: 'Hyundai', productYear: new Date().getFullYear(), currentKm: 0, flagPlateNo: '1', isActive: '1' } })}>+ Thêm Xe</button>
                       )}
                       <button className="btn gray xs" onClick={() => openDebit(r)}>Công nợ</button>
                       <button className="btn gray xs" onClick={() => openHistory(r)}>Lịch sử RO</button>
-                      <button className={`btn xs ${r.isActive === '1' ? 'danger' : 'success'}`} onClick={() => toggleActive(r)}>
+                      <button className={`btn xs ${r.isActive === '1' ? 'danger' : 'success'}`} onClick={() => r.isActive === '1' ? setLockRow(r) : toggleActive(r)}>
                         {r.isActive === '1' ? 'Khóa' : 'Mở'}
                       </button>
                     </div>
@@ -187,7 +192,7 @@ export default function CustomersCarsPage() {
               {detailRow.carID ? (
                 <button className="btn ghost sm" onClick={() => { const r = detailRow; setDetailRow(null); setCarModal({ mode: 'edit', data: { ...r } }) }}>✎ Sửa thông tin Xe</button>
               ) : (
-                <button className="btn ghost sm" onClick={() => { const r = detailRow; setDetailRow(null); setCarModal({ mode: 'create', data: { cusID: String(r.cusID), dealerCode: r.dealerCode || 'VNN054', plateNo: '', frameNo: '', engineNo: '', modelID: 'ACCENT', modelName: 'Hyundai Accent', tradeMarkCode: 'HYUNDAI', tradeMarkName: 'Hyundai', productYear: 2024, currentKm: 0, flagPlateNo: '1', isActive: '1' } }) }}>+ Thêm Xe</button>
+                <button className="btn ghost sm" onClick={() => { const r = detailRow; setDetailRow(null); setCarModal({ mode: 'create', data: { cusID: String(r.cusID), dealerCode: r.dealerCode || 'VNN054', plateNo: '', frameNo: '', engineNo: '', modelID: '', modelName: '', tradeMarkCode: 'HYUNDAI', tradeMarkName: 'Hyundai', productYear: new Date().getFullYear(), currentKm: 0, flagPlateNo: '1', isActive: '1' } }) }}>+ Thêm Xe</button>
               )}
               <button className="btn gray sm" onClick={() => { const r = detailRow; setDetailRow(null); openDebit(r) }}>Công nợ</button>
               <button className="btn gray sm" onClick={() => { const r = detailRow; setDetailRow(null); openHistory(r) }}>Lịch sử RO</button>
@@ -258,6 +263,7 @@ export default function CustomersCarsPage() {
           )}
         </Modal>
       )}
+      {lockRow && <ConfirmModal title="Khóa khách hàng" danger okLabel="Khóa" target={`Khóa ${lockRow.cusName}? Khách bị khóa sẽ không đặt được lịch hẹn.`} onClose={() => setLockRow(null)} onOk={() => { toggleActive(lockRow); setLockRow(null) }} />}
     </div>
   )
 }
@@ -342,23 +348,16 @@ function CustomerDebitView({ data, onOpenRo }) {
         <table>
           <thead>
             <tr>
-              <th>Mã TT</th><th>Số RO</th><th>Ngày thanh toán</th><th className="right">Số tiền thanh toán</th><th>Ghi chú</th>
+              <th>Số phiếu thu</th><th>Ngày thanh toán</th><th className="right">Số tiền thanh toán</th><th>Ghi chú</th>
             </tr>
           </thead>
           <tbody>
             {payments.length === 0 && (
-              <tr><td colSpan={5} className="center muted" style={{ padding: 16 }}>Chưa có lịch sử thanh toán.</td></tr>
+              <tr><td colSpan={4} className="center muted" style={{ padding: 16 }}>Chưa có lịch sử thanh toán.</td></tr>
             )}
             {payments.map((p, i) => (
-              <tr key={p.paymentID || i} className={p.roID ? 'clickable' : ''} onClick={() => p.roID && onOpenRo(p.roID)}>
-                <td className="mono">#{p.paymentID}</td>
-                <td>
-                  {p.roID ? (
-                    <button type="button" className="link-chip" onClick={e => { e.stopPropagation(); onOpenRo(p.roID) }}>
-                      {p.roCode || `RO #${p.roID}`} →
-                    </button>
-                  ) : '—'}
-                </td>
+              <tr key={p.paymentID || i}>
+                <td className="mono">{p.paymentNo || `#${p.paymentID}`}</td>
                 <td className="mono">{fmtDate(p.payDate)}</td>
                 <td className="right mono" style={{ color: 'var(--ok)' }}><b>{fmtMoney(p.paymentAmount)}</b></td>
                 <td>{p.note || '—'}</td>
@@ -502,7 +501,8 @@ function CarFormModal({ mode, initial, onClose, onSaved }) {
   const submit = async (e) => {
     e.preventDefault(); setErr('')
     if (!f.cusID) return setErr('Vui lòng chọn Chủ xe.')
-    if (!f.plateNo?.trim() && !f.frameNo?.trim()) return setErr('Vui lòng nhập Biển số hoặc Số khung VIN.')
+    if (!f.frameNo?.trim()) return setErr('Vui lòng nhập Số khung VIN.')
+    if (!f.modelID && !f.modelName) return setErr('Vui lòng chọn Dòng xe.')
     setSaving(true)
     try {
       const payload = {
@@ -512,11 +512,11 @@ function CarFormModal({ mode, initial, onClose, onSaved }) {
         plateNo: f.plateNo?.trim() || '',
         frameNo: f.frameNo?.trim() || '',
         engineNo: f.engineNo?.trim() || '',
-        modelID: f.modelID || f.modelName || 'ACCENT',
-        modelName: f.modelName || f.modelID || 'Hyundai Accent',
+        modelID: f.modelID || f.modelName,
+        modelName: f.modelName || f.modelID,
         tradeMarkCode: f.tradeMarkCode || 'HYUNDAI',
         tradeMarkName: f.tradeMarkName || 'Hyundai',
-        productYear: Number(f.productYear) || 2024,
+        productYear: Number(f.productYear) || new Date().getFullYear(),
         currentKm: Number(f.currentKm) || 0,
         colorCode: f.colorCode || '',
         flagPlateNo: f.plateNo?.trim() ? '1' : '0',
@@ -544,7 +544,7 @@ function CarFormModal({ mode, initial, onClose, onSaved }) {
             onPickRow={row => setF(p => ({ ...p, cusID: String(getPropCI(row, 'cusID') ?? p.cusID), dealerCode: getPropCI(row, 'dealerCode') || p.dealerCode }))} />
           <PickerField label="Đại lý" type="dealer" value={f.dealerCode} onChange={v => setF({ ...f, dealerCode: v })} />
           <div><label>Biển số xe *</label><input required value={f.plateNo || ''} onChange={e => setF({ ...f, plateNo: e.target.value })} placeholder="30K-888.99" /></div>
-          <div><label>Số khung (VIN)</label><input value={f.frameNo || ''} onChange={e => setF({ ...f, frameNo: e.target.value })} placeholder="KMH..." /></div>
+          <div><label>Số khung (VIN) *</label><input required value={f.frameNo || ''} onChange={e => setF({ ...f, frameNo: e.target.value })} placeholder="KMH..." /></div>
           <div><label>Số máy</label><input value={f.engineNo || ''} onChange={e => setF({ ...f, engineNo: e.target.value })} /></div>
           <PickerField label="Model xe" type="model" value={f.modelID}
             onChange={v => setF({ ...f, modelID: v })}

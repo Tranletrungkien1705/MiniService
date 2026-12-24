@@ -96,9 +96,9 @@ public class SerPartOOService(AppDbContext db) : ISerPartOOService
     public async Task<SerApiResult<object>> GetByKeyAsync(string? dealerCode, string? plateNo, string? partCode)
     {
         if (string.IsNullOrWhiteSpace(plateNo))
-            return new(false, 400, "ErridNCarService.SerPartOO_CreateDL_InvalidOOPlateNoNullOrEmpty", "Biển số xe (OOPlateNo) không được trống.", null);
+            return new(false, 400, "ErridNCarService.SerPartOO_CreateDL_InvalidOOPlateNoNullOrEmpty", "Biển số xe không được trống.", null);
         if (string.IsNullOrWhiteSpace(partCode))
-            return new(false, 400, "ErridNCarService.SerPartOO_CreateDL_InvalidPartCodeNullOrEmpty", "Mã phụ tùng (PartCode) không được trống.", null);
+            return new(false, 400, "ErridNCarService.SerPartOO_CreateDL_InvalidPartCodeNullOrEmpty", "Mã phụ tùng không được trống.", null);
 
         var pl = plateNo.Trim().ToUpperInvariant();
         var pc = partCode.Trim().ToUpperInvariant();
@@ -114,16 +114,16 @@ public class SerPartOOService(AppDbContext db) : ISerPartOOService
         return new(true, 200, "0", "OK", Project(row));
     }
 
-    private static readonly Regex PlateRegex = new(@"^(?:([1-9]{1}[0-9]{0,1}[A-Z]{1,2}[-]{1}[0-9]{4,5})|([A-Z]{2}[-]{1}[0-9]{4,5}))$", RegexOptions.Compiled);
+    private static readonly Regex PlateRegex = new(@"^(?:([1-9]{1}[0-9]{0,1}[A-Z]{1,2}[-]{1}(?:[0-9]{4,5}|[0-9]{3}[.][0-9]{2}))|([A-Z]{2}[-]{1}(?:[0-9]{4,5}|[0-9]{3}[.][0-9]{2})))$", RegexOptions.Compiled);
 
     private static SerApiResult<object>? ValidateQuantities(SerPartOODto rq, bool isUpdate, bool isImport = false)
     {
         if (string.IsNullOrWhiteSpace(rq.OOPlateNo))
-            return new(false, 400, isImport ? "ErridNCarService.SerPartOO_ImportDL_InvalidOOPlateNoNullOrEmpty" : (isUpdate ? "ErridNCarService.SerPartOO_UpdateDL_InvalidOOPlateNoNullOrEmpty" : "ErridNCarService.SerPartOO_CreateDL_InvalidOOPlateNoNullOrEmpty"), "Biển số xe (OOPlateNo) không được trống.", null);
+            return new(false, 400, isImport ? "ErridNCarService.SerPartOO_ImportDL_InvalidOOPlateNoNullOrEmpty" : (isUpdate ? "ErridNCarService.SerPartOO_UpdateDL_InvalidOOPlateNoNullOrEmpty" : "ErridNCarService.SerPartOO_CreateDL_InvalidOOPlateNoNullOrEmpty"), "Biển số xe không được trống.", null);
         if (!PlateRegex.IsMatch(rq.OOPlateNo.Trim().ToUpperInvariant()))
-            return new(false, 400, isImport ? "ErridNCarService.SerPartOO_ImportDL_InvalidOOPlateNoValue" : (isUpdate ? "ErridNCarService.SerPartOO_UpdateDL_InvalidOOPlateNoValue" : "ErridNCarService.SerPartOO_CreateDL_InvalidOOPlateNoValue"), "Biển số xe (OOPlateNo) không đúng định dạng.", null);
+            return new(false, 400, isImport ? "ErridNCarService.SerPartOO_ImportDL_InvalidOOPlateNoValue" : (isUpdate ? "ErridNCarService.SerPartOO_UpdateDL_InvalidOOPlateNoValue" : "ErridNCarService.SerPartOO_CreateDL_InvalidOOPlateNoValue"), "Biển số xe không đúng định dạng.", null);
         if (string.IsNullOrWhiteSpace(rq.PartCode))
-            return new(false, 400, isImport ? "ErridNCarService.SerPartOO_ImportDL_InvalidPartCodeNullOrEmpty" : "ErridNCarService.SerPartOO_CreateDL_InvalidPartCodeNullOrEmpty", "Mã phụ tùng (PartCode) không được trống.", null);
+            return new(false, 400, isImport ? "ErridNCarService.SerPartOO_ImportDL_InvalidPartCodeNullOrEmpty" : "ErridNCarService.SerPartOO_CreateDL_InvalidPartCodeNullOrEmpty", "Mã phụ tùng không được trống.", null);
         if (!isUpdate && !rq.SoLuongNo.HasValue)
             return new(false, 400, isImport ? "ErridNCarService.SerPartOO_ImportDL_InvalidSoLuongNoNullOrEmpty" : "ErridNCarService.SerPartOO_CreateDL_InvalidSoLuongNoNullOrEmpty", "Số lượng nợ không được trống.", null);
         if (rq.SoLuongNo.HasValue && rq.SoLuongNo.Value <= 0)
@@ -350,6 +350,11 @@ public class SerMstPartSPService(AppDbContext db) : ISerMstPartSPService
         x.Unit, x.Remark, x.CreatedDate, x.CreatedBy, x.LogLUDateTime, x.LogLUBy
     };
 
+    // Tồn ở bảng chậm luân chuyển là bản chép; lấy lại số thật trước khi lọc hoặc chia sẻ.
+    private Task<int> SyncStockAsync()
+        => db.SerMstPartSPs.Where(x => db.Parts.Any(p => p.Id == x.PartID && p.Quantity != x.InStockQuantity))
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.InStockQuantity, x => db.Parts.Where(p => p.Id == x.PartID).Select(p => p.Quantity).FirstOrDefault()));
+
     private IQueryable<SerMstPartSP> BuildQuery(string? dealerCode, string? partCode, string? vieName, int? notRotateFrom, bool isWarehouse, int? notRotateTo)
     {
         var q = db.SerMstPartSPs.AsNoTracking().AsQueryable();
@@ -381,6 +386,7 @@ public class SerMstPartSPService(AppDbContext db) : ISerMstPartSPService
     {
         if (pageSize <= 0) pageSize = 10;
         if (pageIndex < 0) pageIndex = 0;
+        await SyncStockAsync();
         var q = BuildQuery(dealerCode, partCode, vieName, notRotateFrom, isWarehouse, notRotateTo);
         var total = await q.CountAsync();
         var rows = await q.OrderByDescending(x => x.KLuanChuyen).ThenBy(x => x.Id).Skip(pageIndex * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
@@ -394,11 +400,12 @@ public class SerMstPartSPService(AppDbContext db) : ISerMstPartSPService
 
         var dealer = SerDebitPaymentCore.NormalizeDealer(scopedDealer ?? rq.DealerCode);
         if (string.IsNullOrWhiteSpace(dealer)) dealer = "VNN054";
+        await SyncStockAsync();
         var seenParts = new HashSet<int>();
         foreach (var item in rq.Lst_SP_SharePart_Detail)
         {
             if (item.PartID <= 0)
-                return new(false, 400, "ErridNCarService.SerMstPartSP_CreateDL_InvalidPartIDNullOrEmpty", "PartID không hợp lệ.", null);
+                return new(false, 400, "ErridNCarService.SerMstPartSP_CreateDL_InvalidPartIDNullOrEmpty", "Phụ tùng không hợp lệ.", null);
             if (!seenParts.Add(item.PartID))
                 return new(false, 400, "ErridNCarService.SP_SharePart_Create_DuplicateKeyDetail", $"PartID {item.PartID} bị trùng trong danh sách chia sẻ.", null);
         }

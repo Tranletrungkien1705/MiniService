@@ -2,18 +2,22 @@
  * RepairOrdersPage.jsx — Danh sách Lệnh sửa chữa & Báo giá xưởng (Ser_RO).
  * Mọi thao tác Tạo mới / Xem chi tiết / Xử lý điều hướng thẳng sang không gian Toàn trang 6-Tab (/repair-orders/new & /repair-orders/:roId).
  */
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   api,
   downloadExportFile,
   exportTablePdf,
+  fetchAllPages,
   fetchExportBlob,
   fmtMoney,
   roStatusLabel
 } from '../api'
 import { Flash, Pager, PickerField, StatusBadge } from '../components/UiKit'
 import { openVinaPdfPreview, useVinaPageExport } from '../vinacore-ui'
+
+const EMPTY = { plateNo: '', roNo: '', cusName: '', dealerCode: '', status: '', checkInDateFrom: '', checkInDateTo: '' }
+const STATUSES = ['CRE', 'PRT', 'NORE', 'W4P', 'HPA', 'HRO', 'INGA', 'RPRD', 'CEND', 'PAID', 'FNS', 'REJ']
 
 export default function RepairOrdersPage() {
   const location = useLocation()
@@ -22,22 +26,15 @@ export default function RepairOrdersPage() {
 
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
-  const [filter, setFilter] = useState({
-    plateNo: '',
-    roNo: '',
-    cusName: '',
-    dealerCode: '',
-    checkInDateFrom: '',
-    checkInDateTo: '',
-    ft_PageIndex: 0,
-    ft_PageSize: 15
-  })
+  const [filter, setFilter] = useState({ ...EMPTY, status: searchParams.get('status') || '', ft_PageIndex: 0, ft_PageSize: 15 }) // đang áp dụng; ?status= mở từ bảng điều hành
+  const [draft, setDraft] = useState({ ...EMPTY, status: searchParams.get('status') || '' }) // đang gõ, chỉ áp dụng khi bấm Tìm kiếm
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)
 
   const flash = (ok, text) => {
-    setMsg({ ok, text })
-    if (ok) setTimeout(() => setMsg(cur => (cur?.text === text ? null : cur)), 5000)
+    const m = { ok, text }
+    setMsg(m)
+    if (ok) setTimeout(() => setMsg(cur => (cur === m ? null : cur)), 5000)
   }
 
   // Giữ tương thích ngược 100% cho các deep-link cũ (?roId=, ?fromApp=, location.state) -> chuyển thẳng sang Full-Page
@@ -59,23 +56,26 @@ export default function RepairOrdersPage() {
     }
   }, [location.state, searchParams, navigate])
 
+  const reqRef = useRef(0)
   const load = async (f = filter) => {
+    const id = ++reqRef.current
     setLoading(true)
     try {
       const r = await api.roSearch(f)
+      if (id !== reqRef.current) return
       setRows(r.items || [])
       setTotal(r.total || 0)
     } catch (e) {
-      flash(false, e.message)
+      if (id === reqRef.current) flash(false, e.message)
     } finally {
-      setLoading(false)
+      if (id === reqRef.current) setLoading(false)
     }
   }
 
   useEffect(() => {
     load(filter)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter.ft_PageIndex, filter.ft_PageSize])
+  }, [filter])
 
   const roExport = useMemo(() => ({
     title: 'Danh sách Lệnh sửa chữa & Báo giá xưởng',
@@ -86,16 +86,17 @@ export default function RepairOrdersPage() {
       roNo: filter.roNo,
       cusName: filter.cusName,
       checkInDateFrom: filter.checkInDateFrom,
-      checkInDateTo: filter.checkInDateTo
+      checkInDateTo: filter.checkInDateTo,
+      status: filter.status
     }, 'LenhSuaChua_RO.xlsx'),
     onExportPdf: async () => {
-      const all = await api.roSearch({ ...filter, ft_PageIndex: 0, ft_PageSize: 5000 })
+      const all = await fetchAllPages(p => api.roSearch({ ...filter, ...p }))
       return exportTablePdf({
         title: 'Danh sách Lệnh Sửa Chữa & Báo Giá Xưởng',
         sheetName: 'LenhSuaChua_RO',
         fileName: 'MiniService-LenhSuaChua-RO',
         columns: ['ID', 'Số RO', 'Biển số', 'Khách hàng', 'Model', 'Đại lý', 'Tổng sau VAT', 'Trạng thái'],
-        rows: (all.items || []).map(r => [
+        rows: all.map(r => [
           r.roID,
           r.roNo || '',
           r.plateNo || '',
@@ -107,7 +108,7 @@ export default function RepairOrdersPage() {
         ])
       })
     }
-  }), [filter.dealerCode, filter.plateNo, filter.roNo, filter.cusName, filter.checkInDateFrom, filter.checkInDateTo])
+  }), [filter])
   useVinaPageExport(roExport, [roExport])
 
   const openSlipPdf = async (r) => {
@@ -136,16 +137,17 @@ export default function RepairOrdersPage() {
 
         <Flash msg={msg} onClose={() => setMsg(null)} />
 
-        <div className="filter-bar">
-          <div className="f-item"><label>Biển số</label><input value={filter.plateNo} onChange={e => setFilter({ ...filter, plateNo: e.target.value })} placeholder="30A-..." /></div>
-          <div className="f-item"><label>Số RO</label><input value={filter.roNo} onChange={e => setFilter({ ...filter, roNo: e.target.value })} placeholder="RO-..." /></div>
-          <div className="f-item"><label>Tên khách hàng</label><input value={filter.cusName} onChange={e => setFilter({ ...filter, cusName: e.target.value })} /></div>
-          <div className="f-item" style={{ minWidth: 185 }}><PickerField label="Đại lý" type="dealer" value={filter.dealerCode} onChange={v => setFilter({ ...filter, dealerCode: v })} /></div>
-          <div className="f-item"><label>Từ ngày</label><input type="date" value={filter.checkInDateFrom} onChange={e => setFilter({ ...filter, checkInDateFrom: e.target.value })} /></div>
-          <div className="f-item"><label>Đến ngày</label><input type="date" value={filter.checkInDateTo} onChange={e => setFilter({ ...filter, checkInDateTo: e.target.value })} /></div>
-          <button type="button" className="btn sm" onClick={() => { const nf = { ...filter, ft_PageIndex: 0 }; setFilter(nf); load(nf) }}>Tìm kiếm</button>
-          <button type="button" className="btn gray sm" onClick={() => { const nf = { plateNo: '', roNo: '', cusName: '', dealerCode: '', checkInDateFrom: '', checkInDateTo: '', ft_PageIndex: 0, ft_PageSize: 15 }; setFilter(nf); load(nf) }}>Làm mới</button>
-        </div>
+        <form className="filter-bar" onSubmit={e => { e.preventDefault(); setFilter({ ...draft, ft_PageIndex: 0, ft_PageSize: filter.ft_PageSize }) }}>
+          <div className="f-item"><label>Biển số</label><input value={draft.plateNo} onChange={e => setDraft({ ...draft, plateNo: e.target.value })} placeholder="30A-..." /></div>
+          <div className="f-item"><label>Số RO</label><input value={draft.roNo} onChange={e => setDraft({ ...draft, roNo: e.target.value })} placeholder="RO-..." /></div>
+          <div className="f-item"><label>Tên khách hàng</label><input value={draft.cusName} onChange={e => setDraft({ ...draft, cusName: e.target.value })} /></div>
+          <div className="f-item" style={{ minWidth: 185 }}><PickerField label="Đại lý" type="dealer" value={draft.dealerCode} onChange={v => setDraft({ ...draft, dealerCode: v })} /></div>
+          <div className="f-item"><label>Từ ngày</label><input type="date" value={draft.checkInDateFrom} onChange={e => setDraft({ ...draft, checkInDateFrom: e.target.value })} /></div>
+          <div className="f-item"><label>Đến ngày</label><input type="date" value={draft.checkInDateTo} onChange={e => setDraft({ ...draft, checkInDateTo: e.target.value })} /></div>
+          <div className="f-item"><label htmlFor="ro-status">Trạng thái</label><select id="ro-status" value={draft.status} onChange={e => setDraft({ ...draft, status: e.target.value })}><option value="">Tất cả</option>{draft.status.includes(',') && <option value={draft.status}>{draft.status.split(',').map(s => roStatusLabel(s)).join(', ')}</option>}{STATUSES.map(s => <option key={s} value={s}>{roStatusLabel(s)}</option>)}</select></div>
+          <button type="submit" className="btn sm">Tìm kiếm</button>
+          <button type="button" className="btn gray sm" onClick={() => { setDraft(EMPTY); setFilter({ ...EMPTY, ft_PageIndex: 0, ft_PageSize: 15 }) }}>Làm mới</button>
+        </form>
 
         <div className="table-wrap" data-no-row-detail="true">
           <table>

@@ -98,7 +98,7 @@ public class MstProvinceService(AppDbContext db) : IMstProvinceService
     public async Task<SerApiResult<object>> SaveAsync(MstProvinceDto? rq, string actor)
     {
         if (rq == null || string.IsNullOrWhiteSpace(rq.ProvinceCode))
-            return new(false, 400, "ErrCarSv.Mst_Province_Check_ExistProvinceCode", "Mã tỉnh/thành phố (ProvinceCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Mst_Province_Check_ExistProvinceCode", "Mã tỉnh/thành phố không được trống.", null);
 
         var code = rq.ProvinceCode.Trim();
         var now = DateTime.Now;
@@ -106,7 +106,7 @@ public class MstProvinceService(AppDbContext db) : IMstProvinceService
         if (entity == null)
         {
             if (string.IsNullOrWhiteSpace(rq.ProvinceName))
-                return new(false, 400, "ErrCarSv.MyCheckExist_ProvinceNotFound", "Tên tỉnh/thành phố (ProvinceName) không được trống.", null);
+                return new(false, 400, "ErrCarSv.MyCheckExist_ProvinceNotFound", "Tên tỉnh/thành phố không được trống.", null);
 
             entity = new MstProvince
             {

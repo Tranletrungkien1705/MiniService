@@ -110,7 +110,7 @@ public class SerInsuranceContractService(AppDbContext db) : ISerInsuranceContrac
     public async Task<SerApiResult<object>> GetByInsNoForRODLAsync(string? insNo, int? cusId, int? carId, decimal? insuranceAmount, string? dealerCode)
     {
         if (string.IsNullOrWhiteSpace(insNo))
-            return new(false, 400, "ErrCarSv.SerInsuranceContract_GetByInsNoDL_InsNoEmpty", "Mã hãng bảo hiểm (InsNo) không được trống.", null);
+            return new(false, 400, "ErrCarSv.SerInsuranceContract_GetByInsNoDL_InsNoEmpty", "Mã hãng bảo hiểm không được trống.", null);
         if (!cusId.HasValue || cusId.Value <= 0)
             return new(false, 400, "ErrCarSv.SerInsuranceContract_GetByInsNoForRODL_CusIDEmpty", "CusID không được trống.", null);
         if (!carId.HasValue || carId.Value <= 0)
@@ -160,11 +160,11 @@ public class SerInsuranceContractService(AppDbContext db) : ISerInsuranceContrac
         if (rq == null)
             return new(false, 400, "ErrCarSv.Ser_InsuranceContract_Create_InvalidInput", "Dữ liệu đầu vào không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.InContractCode))
-            return new(false, 400, "ErrCarSv.Ser_InsuranceContract_CreateDL_InvalidInContractCode", "Mã hợp đồng bảo hiểm (InContractCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_InsuranceContract_CreateDL_InvalidInContractCode", "Mã hợp đồng bảo hiểm không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.InContractNo))
-            return new(false, 400, "ErrCarSv.Ser_InsuranceContract_CreateDL_InvalidInContractNo", "Số hợp đồng bảo hiểm (InContractNo) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_InsuranceContract_CreateDL_InvalidInContractNo", "Số hợp đồng bảo hiểm không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.InsNo))
-            return new(false, 400, "ErrCarSv.Ser_InsuranceContract_CreateDL_InvalidInsNo", "Mã hãng bảo hiểm (InsNo) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_InsuranceContract_CreateDL_InvalidInsNo", "Mã hãng bảo hiểm không được trống.", null);
         if (!rq.StartDate.HasValue)
             return new(false, 400, "ErrCarSv.Ser_InsuranceContract_CreateDL_InvalidStartDate", "Ngày bắt đầu không được trống.", null);
         if (!rq.FinishDate.HasValue)

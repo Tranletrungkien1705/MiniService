@@ -264,7 +264,7 @@ public class SerTechnicalLibraryService(AppDbContext db) : ISerTechnicalLibraryS
     public async Task<SerApiResult<object>> ApproveHQAsync(string? technicalLibraryCode, string? remark, string? callerDealerCode, string actor)
     {
         if (string.IsNullOrWhiteSpace(technicalLibraryCode))
-            return Fail(400, "ErrCarSv.SerTechnicalLibraryApproveHQ_TechnicalLibraryCodeEmpty", "Mã kỹ thuật (TechnicalLibraryCode) không được trống.");
+            return Fail(400, "ErrCarSv.SerTechnicalLibraryApproveHQ_TechnicalLibraryCodeEmpty", "Mã kỹ thuật không được trống.");
         if (!string.Equals(callerDealerCode?.Trim(), "HTC", StringComparison.OrdinalIgnoreCase))
             return Fail(400, "ErrCarSv.SerTechnicalLibraryApproveHQ_DealerCodeUnAuthorize", "Chỉ tài khoản HTC mới có quyền duyệt Thư viện kỹ thuật.");
 

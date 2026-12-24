@@ -18,7 +18,7 @@ public interface IInventoryService
     Task<InvDash> DashboardAsync();
 }
 
-public class InventoryService(AppDbContext db, ILogger<InventoryService> log) : IInventoryService
+public class InventoryService(AppDbContext db, ILogger<InventoryService> log, IRoService ros) : IInventoryService
 {
     public Task<List<Part>> PartsAsync(string? q)
     {
@@ -31,39 +31,54 @@ public class InventoryService(AppDbContext db, ILogger<InventoryService> log) : 
         return query.OrderBy(p => p.Code).AsNoTracking().ToListAsync();
     }
 
-    public async Task<(bool ok, string msg, int id)> CreatePartAsync(Part p)
+    public Task<(bool ok, string msg, int id)> CreatePartAsync(Part p) => StockTx.RunAsync(db, () => CreatePartCoreAsync(p), r => r.ok);
+
+    private async Task<(bool ok, string msg, int id)> CreatePartCoreAsync(Part p)
     {
         if (string.IsNullOrWhiteSpace(p.Name)) return (false, "Cần tên phụ tùng.", 0);
+        if (p.Price < 0 || p.Cost < 0 || p.OnHand < 0 || p.VAT is < 0 or > 100) return (false, "Giá, giá vốn, tồn không được âm; VAT từ 0 đến 100.", 0);
         if (string.IsNullOrWhiteSpace(p.Code)) p.Code = "PT" + (await db.Parts.CountAsync() + 1).ToString("D3");
         if (await db.Parts.AnyAsync(x => x.Code == p.Code)) return (false, "Mã phụ tùng đã tồn tại.", 0);
+        if (p.Price is < 0 or > PartStock.MaxPrice || p.Cost is < 0 or > PartStock.MaxPrice) return (false, "Giá bán và giá vốn phải từ 0 trở lên.", 0);
+        var opening = PartStock.Qty(p);
+        if (opening is < 0 or > PartStock.MaxQty) return (false, "Số tồn không hợp lệ.", 0);
+        p.Quantity = 0; p.OnHand = 0;
         db.Parts.Add(p); await db.SaveChangesAsync();
+        PartStock.SetTo(db, p, opening, null, p.CreatedBy, "Tồn đầu khi thêm phụ tùng"); await db.SaveChangesAsync();
         return (true, "Đã thêm phụ tùng.", p.Id);
     }
 
-    public async Task<(bool ok, string msg)> ReceiveAsync(int partId, int qty)
+    public Task<(bool ok, string msg)> ReceiveAsync(int partId, int qty) => StockTx.RunAsync(db, () => ReceiveCoreAsync(partId, qty), r => r.ok);
+
+    private async Task<(bool ok, string msg)> ReceiveCoreAsync(int partId, int qty)
     {
         if (qty <= 0) return (false, "Số lượng phải > 0.");
+        if (qty > PartStock.MaxQty) return (false, $"Số lượng tối đa mỗi lần là {PartStock.MaxQty:N0}.");
         var p = await db.Parts.FirstOrDefaultAsync(x => x.Id == partId);
         if (p == null) return (false, "Không tìm thấy phụ tùng.");
-        p.OnHand += qty; await db.SaveChangesAsync();
-        return (true, $"Đã nhập {qty} {p.Unit}. Tồn: {p.OnHand}.");
+        PartStock.Move(db, p, qty, StockMoveKind.Receive, null, null, note: "Nhập nhanh"); await db.SaveChangesAsync();
+        return (true, $"Đã nhập {qty} {p.Unit}. Tồn: {PartStock.Qty(p):0.##}.");
     }
 
-    private static string NextStockOutCode() => $"XK{DateTime.Now:yyMMddHHmmss}-{Guid.NewGuid().ToString("N")[..6]}";
-
     // Xuất kho: KHÔNG cho âm tồn.
-    public async Task<(bool ok, string msg)> IssueStockAsync(int partId, int qty, int? roId, string? reason)
+    public Task<(bool ok, string msg)> IssueStockAsync(int partId, int qty, int? roId, string? reason) => StockTx.RunAsync(db, () => IssueStockCoreAsync(partId, qty, roId, reason), r => r.ok);
+
+    private async Task<(bool ok, string msg)> IssueStockCoreAsync(int partId, int qty, int? roId, string? reason)
     {
         if (qty <= 0) return (false, "Số lượng phải > 0.");
         var p = await db.Parts.FirstOrDefaultAsync(x => x.Id == partId);
         if (p == null) return (false, "Không tìm thấy phụ tùng.");
-        if (p.OnHand < qty) return (false, $"Tồn kho không đủ (còn {p.OnHand} {p.Unit}, cần {qty}).");
+        var stock = PartStock.Qty(p);
+        if (stock < qty) return (false, $"Tồn kho không đủ (còn {stock:0.##} {p.Unit}, cần {qty}).");
+        var held = (await PartStock.ReservedByOthersAsync(db, [partId], roId, null, null)).GetValueOrDefault(partId);
+        if (stock - held < qty) return (false, $"Tồn kho không đủ: còn {stock:0.##} {p.Unit} nhưng đang giữ {held:0.##} cho lệnh khác, cần {qty}.");
         string? roCode = null;
         if (roId.HasValue) roCode = (await db.ROs.FirstOrDefaultAsync(r => r.Id == roId))?.Code;
-        p.OnHand -= qty;
+        var code = PartStock.NextOutCode();
+        PartStock.Move(db, p, -qty, StockMoveKind.Out, code, null, roId, reason);
         db.StockOuts.Add(new StockOut
         {
-            Code = NextStockOutCode(), PartId = p.Id, PartName = p.Name,
+            Code = code, PartId = p.Id, PartName = p.Name,
             Quantity = qty, UnitPrice = p.Price, ROId = roId, ROCode = roCode, Reason = reason
         });
         await db.SaveChangesAsync();
@@ -81,53 +96,23 @@ public class InventoryService(AppDbContext db, ILogger<InventoryService> log) : 
     // Quyết toán RO: ghi nhận thanh toán (tính cả Factor & VAT) + tự xuất kho phụ tùng + cập nhật trạng thái RO trong 1 transaction.
     public async Task<(bool ok, string msg, decimal total, int issued)> SettleAsync(int roId, PayMethod method, string? note)
     {
+        var r = await StockTx.RunAsync(db, () => SettleCoreAsync(roId, method, note), x => x.ok);
+        // Sau commit, để dịch vụ hóa đơn và tích điểm không giữ khóa kho.
+        return r.ok ? r with { msg = $"{RoService.PaidMsg(await ros.AfterPaidAsync(roId))} {r.msg}" } : r;
+    }
+
+    private async Task<(bool ok, string msg, decimal total, int issued)> SettleCoreAsync(int roId, PayMethod method, string? note)
+    {
+        await RoService.LockRoAsync(db, roId);
         var ro = await db.ROs.Include(r => r.Lines).FirstOrDefaultAsync(r => r.Id == roId);
         if (ro == null) return (false, "Không tìm thấy RO.", 0, 0);
         if (ro.Status is ROStatus.Rejected or ROStatus.NotResponding) return (false, "RO đã hủy — không quyết toán.", 0, 0);
-        if (await db.Payments.AnyAsync(p => p.ROId == roId)) return (false, "RO đã được quyết toán.", 0, 0);
-        var total = ro.Lines.Sum(l => l.AfterVatAmount);
-        if (total <= 0) return (false, "RO chưa có chi phí.", 0, 0);
-
-        await using var tx = db.Database.IsRelational()
-            ? await db.Database.BeginTransactionAsync()
-            : null;
-        try
-        {
-            // Tự xuất kho cho dòng phụ tùng gắn mã kho (nếu đủ tồn).
-            int issued = 0;
-            foreach (var l in ro.Lines.Where(x => x.Type == LineType.Part && x.PartId.HasValue))
-            {
-                var qty = (int)Math.Ceiling(l.Quantity);
-                if (qty <= 0) continue;
-                var p = await db.Parts.FirstOrDefaultAsync(x => x.Id == l.PartId!.Value);
-                if (p == null || p.OnHand < qty) continue;
-                p.OnHand -= qty;
-                db.StockOuts.Add(new StockOut
-                {
-                    Code = NextStockOutCode(),
-                    PartId = p.Id,
-                    PartName = p.Name,
-                    Quantity = qty,
-                    UnitPrice = p.Price,
-                    ROId = roId,
-                    ROCode = ro.Code,
-                    Reason = "Quyết toán RO " + ro.Code
-                });
-                issued++;
-            }
-            db.Payments.Add(new Payment { ROId = roId, ROCode = ro.Code, Amount = total, Method = method, Note = note });
-            if (ro.Status != ROStatus.Finished) ro.Status = ROStatus.Paid;
-            ro.PaidCreatedDate ??= DateTime.Now;
-            await db.SaveChangesAsync();
-            if (tx != null) await tx.CommitAsync();
-            log.LogInformation("Quyết toán RO {RO}: {Total}, xuất kho {Issued} dòng", ro.Code, total, issued);
-            return (true, $"Đã quyết toán {total:N0}đ ({method}). Xuất kho {issued} dòng phụ tùng.", total, issued);
-        }
-        catch
-        {
-            if (tx != null) await tx.RollbackAsync();
-            throw;
-        }
+        if (ro.Lines.Sum(l => l.AfterVatAmount) <= 0) return (false, "RO chưa có chi phí.", 0, 0);
+        if (await RoService.CollectAsync(db, ro, method, note) is { } err) return (false, err, 0, 0);
+        var issued = db.ChangeTracker.Entries<StockOut>().Count(e => e.State == EntityState.Added);
+        await db.SaveChangesAsync();
+        log.LogInformation("Quyết toán RO {RO}: {Total}, xuất kho {Issued} dòng", ro.Code, ro.AmountEndInv, issued);
+        return (true, $"Số khách phải trả {ro.AmountEndInv:N0}đ ({method}). Xuất kho {issued} dòng phụ tùng.", ro.AmountEndInv, issued);
     }
 
     public Task<List<Payment>> PaymentsAsync(int roId) =>
@@ -135,12 +120,13 @@ public class InventoryService(AppDbContext db, ILogger<InventoryService> log) : 
 
     public async Task<InvDash> DashboardAsync()
     {
-        var parts = await db.Parts.AsNoTracking().ToListAsync();
         var today = DateTime.Today;
-        return new InvDash(
-            parts.Count,
-            parts.Count(p => p.OnHand <= p.MinStock),
-            parts.Sum(p => p.OnHand * p.Price),
-            await db.StockOuts.CountAsync(s => s.CreatedAt >= today));
+        int count = 0, low = 0; decimal value = 0;
+        await foreach (var p in db.Parts.AsNoTracking().Select(p => new { p.Quantity, p.OnHand, p.MinStock, p.Cost }).AsAsyncEnumerable())
+        {
+            count++; value += (p.Quantity > 0m || p.OnHand <= 0 ? p.Quantity : p.OnHand) * p.Cost;
+            if (Math.Max(p.Quantity, p.OnHand) <= p.MinStock) low++;
+        }
+        return new InvDash(count, low, value, await db.StockOuts.CountAsync(s => s.CreatedAt >= today));
     }
 }

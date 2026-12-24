@@ -528,7 +528,7 @@ public class SerReceptionFService(AppDbContext db) : ISerReceptionFService
     public async Task<SerApiResult<object>> GetROForCreateDLAsync(string? receptionFNo, string? dealerCode)
     {
         if (string.IsNullOrWhiteSpace(receptionFNo))
-            return new(false, 400, "ErrCarSv.SerReceptionF_GetROForCreateDL_ReceptionFNoEmpty", "Số phiếu tiếp nhận (ReceptionFNo) không được trống.", null);
+            return new(false, 400, "ErrCarSv.SerReceptionF_GetROForCreateDL_ReceptionFNoEmpty", "Số phiếu tiếp nhận không được trống.", null);
         var no = receptionFNo.Trim().ToUpperInvariant();
         var q = db.SerReceptionFs.AsNoTracking().Where(x => x.ReceptionFNo == no);
         if (!string.IsNullOrWhiteSpace(dealerCode))
@@ -752,7 +752,7 @@ public class SerCarUpdateWarrantyDateService(AppDbContext db) : ISerCarUpdateWar
         foreach (var item in rq.Lst_Ser_Car)
         {
             if (string.IsNullOrWhiteSpace(item.FrameNo))
-                return new(false, 400, isImport ? "ErridNCarService.SerCarUpdateWarrantyDate_ImportExcelHQ_InvalidFrameNoNullOrEmpty" : "ErridNCarService.SerCarUpdateWarrantyDate_UpdateHQ_InvalidFrameNoNullOrEmpty", "Số VIN (FrameNo) không được trống.", null);
+                return new(false, 400, isImport ? "ErridNCarService.SerCarUpdateWarrantyDate_ImportExcelHQ_InvalidFrameNoNullOrEmpty" : "ErridNCarService.SerCarUpdateWarrantyDate_UpdateHQ_InvalidFrameNoNullOrEmpty", "Số VIN không được trống.", null);
             var vin = item.FrameNo.Trim().ToUpperInvariant();
             if (!seen.Add(vin))
                 return new(false, 400, isImport ? "ErridNCarService.SerCarUpdateWarrantyDate_ImportExcelHQ_InvalidDuplicateFrameNo" : "ErridNCarService.SerCarUpdateWarrantyDate_UpdateHQ_InvalidDuplicateFrameNo", $"Số VIN '{vin}' bị trùng trong danh sách.", null);
@@ -819,7 +819,7 @@ public class SerCarUpdateWarrantyDateService(AppDbContext db) : ISerCarUpdateWar
                 if (string.IsNullOrWhiteSpace(item.FrameNo))
                 {
                     await tx.RollbackAsync();
-                    return new(false, 400, "ErridNCarService.SerCarUpdateWarrantyDate_UpdateHQ_InvalidFrameNoNullOrEmpty", "Số VIN (FrameNo) không được trống.", null);
+                    return new(false, 400, "ErridNCarService.SerCarUpdateWarrantyDate_UpdateHQ_InvalidFrameNoNullOrEmpty", "Số VIN không được trống.", null);
                 }
                 var vin = item.FrameNo.Trim().ToUpperInvariant();
                 var q = db.Cars.Where(x => x.Vin == vin);

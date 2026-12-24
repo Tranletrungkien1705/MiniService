@@ -132,7 +132,7 @@ public class SerInvStockService(AppDbContext db) : ISerInvStockService
     private async Task<SerApiResult<object>> GetByStockNoCoreAsync(string? stockNo, string? dealerCode)
     {
         if (string.IsNullOrWhiteSpace(stockNo))
-            return new(false, 400, "ErrCarSv.Ser_Inv_Stock_StockNoNotFound", "Mã kho (StockNo) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Inv_Stock_StockNoNotFound", "Mã kho không được trống.", null);
         var code = stockNo.Trim().ToUpperInvariant();
         var q = db.SerInvStocks.AsNoTracking().Where(x => x.StockNo == code);
         if (!string.IsNullOrWhiteSpace(dealerCode))
@@ -151,13 +151,13 @@ public class SerInvStockService(AppDbContext db) : ISerInvStockService
         if (rq == null)
             return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Create_InvalidInput", "Dữ liệu đầu vào không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.StockNo))
-            return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Create_InvalidStockNo", "Mã kho (StockNo) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Create_InvalidStockNo", "Mã kho không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.StockName))
-            return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Create_InvalidStockName", "Tên kho (StockName) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Create_InvalidStockName", "Tên kho không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.Address))
             return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Create_InvalidAddress", "Địa chỉ kho (Address) không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.DealerCode))
-            return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Create_InvalidDealerCode", "Mã đại lý (DealerCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Create_InvalidDealerCode", "Mã đại lý không được trống.", null);
 
         var stockNo = rq.StockNo.Trim().ToUpperInvariant();
         var dealer = rq.DealerCode.Trim().ToUpperInvariant();
@@ -195,14 +195,14 @@ public class SerInvStockService(AppDbContext db) : ISerInvStockService
         if (rq == null)
             return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Update_InvalidInput", "Dữ liệu đầu vào không hợp lệ.", null);
         if (string.IsNullOrWhiteSpace(rq.StockNo))
-            return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Update_InvalidStockNo", "Mã kho (StockNo) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Update_InvalidStockNo", "Mã kho không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.StockName))
-            return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Update_InvalidStockName", "Tên kho (StockName) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Update_InvalidStockName", "Tên kho không được trống.", null);
         if (string.IsNullOrWhiteSpace(rq.Address))
             return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Update_InvalidAddress", "Địa chỉ kho (Address) không được trống.", null);
         var dealer = (!string.IsNullOrWhiteSpace(scopedDealer) ? scopedDealer.Trim() : rq.DealerCode?.Trim())?.ToUpperInvariant();
         if (string.IsNullOrWhiteSpace(dealer))
-            return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Update_InvalidDealerCode", "Mã đại lý (DealerCode) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Update_InvalidDealerCode", "Mã đại lý không được trống.", null);
 
         var stockNo = rq.StockNo.Trim().ToUpperInvariant();
         // Bắt buộc lọc DealerCode ngay trong query để chặn thao tác chéo đại lý
@@ -219,17 +219,41 @@ public class SerInvStockService(AppDbContext db) : ISerInvStockService
         if (rq.Mobi != null) entity.Mobi = rq.Mobi.Trim();
         if (rq.Manager != null) entity.Manager = rq.Manager.Trim();
         if (rq.Description != null) entity.Description = rq.Description.Trim();
-        if (!string.IsNullOrWhiteSpace(rq.IsActive)) entity.IsActive = rq.IsActive.Trim();
+        if (!string.IsNullOrWhiteSpace(rq.IsActive))
+        {
+            var active = rq.IsActive.Trim();
+            if (active is not ("0" or "1"))
+                return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Update_InvalidIsActive", "Trạng thái chỉ nhận 1 (đang dùng) hoặc 0 (ngừng).", null);
+            if (active == "0" && await StopErrAsync(entity) is { } stopErr)
+            {
+                db.ChangeTracker.Clear();
+                return stopErr;
+            }
+            entity.IsActive = active;
+        }
         entity.LogLUDateTime = DateTime.Now;
         entity.LogLUBy = actor;
         await db.SaveChangesAsync();
         return new(true, 200, "0", "Updated", Project(entity));
     }
 
+    /// <summary>Lý do không được xóa hoặc ngừng kho; null là được.</summary>
+    private async Task<SerApiResult<object>?> StopErrAsync(SerInvStock entity)
+    {
+        // BizCarSv.Inventory.Master.cs:1174-1197 — không được xóa kho duy nhất còn hoạt động & không xóa khi có vị trí kho đang hoạt động
+        var activeCount = await db.SerInvStocks.CountAsync(x => x.DealerCode == entity.DealerCode && x.IsActive == "1");
+        if (activeCount <= 1 && entity.IsActive == "1")
+            return new(false, 400, "ErrCarSv.Ser_Inv_Stock_NotDeleteOnlyOneStock", "Không thể xóa hoặc ngừng kho duy nhất của đại lý.", null);
+
+        if (await db.SerMstLocations.AnyAsync(x => x.StockNo == entity.StockNo && x.DealerCode == entity.DealerCode && x.IsActive == "1"))
+            return new(false, 400, "ErrCarSv.Ser_Inv_StockNoInLocation_Exist", $"Kho {entity.StockNo} đang có vị trí lưu kho hoạt động, không thể xóa hoặc ngừng.", null);
+        return null;
+    }
+
     public async Task<SerApiResult<object>> DeleteAsync(string? stockNo, string? dealerCode, string actor)
     {
         if (string.IsNullOrWhiteSpace(stockNo))
-            return new(false, 400, "ErrCarSv.Ser_Inv_Stock_StockNoNotFound", "Mã kho (StockNo) không được trống.", null);
+            return new(false, 400, "ErrCarSv.Ser_Inv_Stock_StockNoNotFound", "Mã kho không được trống.", null);
         var code = stockNo.Trim().ToUpperInvariant();
 
         var q = db.SerInvStocks.Where(x => x.StockNo == code);
@@ -242,13 +266,7 @@ public class SerInvStockService(AppDbContext db) : ISerInvStockService
         if (entity == null)
             return new(false, 404, "ErrCarSv.Ser_Inv_Stock_NotExist", $"Không tìm thấy kho {code}.", null);
 
-        // BizCarSv.Inventory.Master.cs:1174-1197 — không được xóa kho duy nhất còn hoạt động & không xóa khi có vị trí kho đang hoạt động
-        var activeCount = await db.SerInvStocks.CountAsync(x => x.DealerCode == entity.DealerCode && x.IsActive == "1");
-        if (activeCount <= 1 && entity.IsActive == "1")
-            return new(false, 400, "ErrCarSv.Ser_Inv_Stock_NotDeleteOnlyOneStock", "Không thể xóa kho duy nhất của đại lý.", null);
-
-        if (await db.SerMstLocations.AnyAsync(x => x.StockNo == entity.StockNo && x.DealerCode == entity.DealerCode && x.IsActive == "1"))
-            return new(false, 400, "ErrCarSv.Ser_Inv_StockNoInLocation_Exist", $"Kho {entity.StockNo} đang có vị trí lưu kho hoạt động, không thể xóa.", null);
+        if (await StopErrAsync(entity) is { } stopErr) return stopErr;
 
         db.SerInvStocks.Remove(entity);
         await db.SaveChangesAsync();
@@ -273,19 +291,19 @@ public class SerInvStockService(AppDbContext db) : ISerInvStockService
                 {
                     await tx.RollbackAsync();
                     db.ChangeTracker.Clear();
-                    return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Import_InvalidDealerCode", "Thiếu mã đại lý (DealerCode).", null);
+                    return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Import_InvalidDealerCode", "Thiếu mã đại lý.", null);
                 }
                 if (string.IsNullOrWhiteSpace(r.StockNo))
                 {
                     await tx.RollbackAsync();
                     db.ChangeTracker.Clear();
-                    return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Import_InvalidStockNo", "Thiếu mã kho (StockNo).", null);
+                    return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Import_InvalidStockNo", "Thiếu mã kho.", null);
                 }
                 if (string.IsNullOrWhiteSpace(r.StockName))
                 {
                     await tx.RollbackAsync();
                     db.ChangeTracker.Clear();
-                    return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Import_InvalidStockName", "Thiếu tên kho (StockName).", null);
+                    return new(false, 400, "ErrCarSv.Ser_Inv_Stock_Import_InvalidStockName", "Thiếu tên kho.", null);
                 }
                 if (string.IsNullOrWhiteSpace(r.Address))
                 {

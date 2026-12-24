@@ -10,6 +10,7 @@ import {
   exportTablePdf,
   fmtDateTime,
   fmtMoney,
+  getSession,
   warStatusLabel
 } from '../api'
 import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
@@ -17,9 +18,11 @@ import { Flash, Modal, PickerField, PopupPickerModal, StatusBadge, getPropCI } f
 import { useVinaPageExport } from '../vinacore-ui'
 import {
   ATTACHMENT_TYPE_LABELS,
-  readImageFileAsDataUrl,
-  resolveAttachmentImageSrc
+  resolveAttachmentImageSrc,
+  uploadMediaFile
 } from '../utils/attachmentPreview'
+import { MediaThumb } from '../components/MediaThumb'
+import { IMAGE_ACCEPT } from '../vinacore-ui'
 
 const WARRANTY_STEPS = [
   '1. Khởi tạo',
@@ -32,7 +35,7 @@ const WARRANTY_STEPS = [
 function warrantyStepIdx(status = '', hmcSynced = false) {
   const s = String(status).toUpperCase()
   if (hmcSynced) return 4
-  if (s === 'ACCE') return 3
+  if (['ACCE', 'REVERT', 'REJ'].includes(s)) return 3
   if (s === 'CONF') return 2
   if (s === 'SENT') return 1
   return 0
@@ -40,14 +43,14 @@ function warrantyStepIdx(status = '', hmcSynced = false) {
 
 const emptyWarSvc = () => ({
   itemID: null,
-  serID: 'SV01',
-  serCode: 'BH01',
-  serName: 'Công việc kiểm tra & thay thế bảo hành',
+  serID: '',
+  serCode: '',
+  serName: '',
   rowSerType: 'CVC',
   stdManHour: 1,
   actManHour: 1,
   factor: 1,
-  price: 250000,
+  price: 0,
   vat: 10
 })
 
@@ -60,7 +63,7 @@ const emptyWarPart = () => ({
   need: 1,
   quantity: 1,
   factor: 1,
-  price: 120000,
+  price: 0,
   vat: 10,
   partOrderType: 'OTHER',
   partOrderNo: ''
@@ -101,31 +104,34 @@ export default function WarrantyDetailPage() {
     errorCodePN: 'PN01',
     errorCodeCD: 'CD01',
     partIDError: '',
-    cusRequest: 'Xe có tiếng kêu bất thường cần kiểm tra bảo hành',
-    carStatus: 'Đạt điều kiện bảo hành chính hãng',
+    cusRequest: '',
+    carStatus: '',
     naturalCode: '',
     causeCode: '',
-    userPhone: '0901234567',
+    userPhone: '',
     note: ''
   })
-  const [svcItems, setSvcItems] = useState([emptyWarSvc()])
+  const [svcItems, setSvcItems] = useState([])
   const [partItems, setPartItems] = useState([])
 
   // Tab 4 photo upload state
   const [newPhotoName, setNewPhotoName] = useState('')
   const [newPhotoType, setNewPhotoType] = useState('WARRANTY_PART')
   const [newPhotoRemark, setNewPhotoRemark] = useState('')
-  const [newPhotoDataUrl, setNewPhotoDataUrl] = useState('')
+  const [newPhotoFile, setNewPhotoFile] = useState(null)
+  const [photoProgress, setPhotoProgress] = useState(0)
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
   const photoInputRef = useRef(null)
 
+  const isHq = ['', 'HTC'].includes((getSession()?.dealerCode || '').toUpperCase())   // thẩm định là việc của Hãng, máy chủ trả 403 cho đại lý
   // Reject / Revert reason dialog
   const [reasonDlg, setReasonDlg] = useState(null) // null | 'reject' | 'REVERT'
   const [reasonText, setReasonText] = useState('')
 
   const flash = useCallback((ok, text) => {
-    setMsg({ ok, text })
-    if (ok) setTimeout(() => setMsg(cur => (cur?.text === text ? null : cur)), 5000)
+    const m = { ok, text }
+    setMsg(m)
+    if (ok) setTimeout(() => setMsg(cur => (cur === m ? null : cur)), 5000)
   }, [])
 
   useEffect(() => {
@@ -162,7 +168,7 @@ export default function WarrantyDetailPage() {
           carStatus: h.carStatus || '',
           naturalCode: h.naturalCode || '',
           causeCode: h.causeCode || '',
-          userPhone: h.userPhone || '0901234567',
+          userPhone: h.userPhone || '',
           note: h.note || ''
         })
         if (h.roID) {
@@ -174,10 +180,10 @@ export default function WarrantyDetailPage() {
       }
       setSvcItems((d?.lst_Ser_ROWarrantyReportServiceItems || []).map(s => ({
         itemID: s.itemID,
-        serID: s.serID || 'SV01',
+        serID: s.serID || '',
         serCode: s.serCode || '',
         serName: s.serName || '',
-        rowSerType: s.rowSerType || 'CVC',
+        rowSerType: s.rowSerType === "CVP" ? "CVPSN" : (s.rowSerType || "CVC"),
         stdManHour: Number(s.stdManHour ?? 1),
         actManHour: Number(s.actManHour ?? 1),
         factor: Number(s.factor ?? 1),
@@ -211,6 +217,37 @@ export default function WarrantyDetailPage() {
     }
   }, [isNew, rowId, loadExisting])
 
+  // Chọn lệnh xong thì lấy đúng các dòng bảo hành trên lệnh; hãng chỉ nhận những dòng này.
+  const pickRo = useCallback(async (roID) => {
+    setForm(f => ({ ...f, roID }))
+    if (!roID) return
+    try {
+      const ro = await api.roGet(roID)
+      const st = String(ro?.header?.status || ro?.ser_RO?.status || '').toUpperCase()
+      const isWarranty = x => String(x.expenseType || '').toUpperCase() === 'ROWARRANTY'
+      const svcs = (ro?.lst_Ser_ROServiceItems || []).filter(isWarranty)
+      const parts = (ro?.lst_Ser_ROPartItems || []).filter(isWarranty)
+      if (st && !['CEND', 'PAID', 'FNS'].includes(st)) flash(false, 'Lệnh này chưa qua kiểm tra cuối nên chưa lập được báo cáo bảo hành.')
+      else if (svcs.length + parts.length === 0) flash(false, 'Lệnh này không có dòng nào thuộc diện bảo hành hãng.')
+      setSvcItems(svcs.map((s, i) => ({
+        itemID: null, serID: String(s.serID || s.serCode || s.itemID || ''), serCode: s.serCode || '', serName: s.serName || '',
+        rowSerType: i === 0 ? 'CVC' : 'CVPSN', stdManHour: Number(s.stdManHour ?? 1), actManHour: Number(s.actManHour ?? 1),
+        factor: Number(s.factor ?? 1), price: Number(s.price ?? 0), vat: Number(s.vat ?? 0)
+      })))
+      setPartItems(parts.map((p, i) => ({
+        itemID: null, partID: p.partID || '', partCode: p.partCode || '', vieName: p.vieName || p.partName || '',
+        rowPartType: i === 0 ? 'PTC' : 'PTTT', need: Number(p.need ?? p.quantity ?? 1), quantity: Number(p.quantity ?? 1),
+        factor: Number(p.factor ?? 1), price: Number(p.price ?? 0), vat: Number(p.vat ?? 0), partOrderType: 'OTHER', partOrderNo: ''
+      })))
+    } catch (e) {
+      flash(false, e?.message || 'Không đọc được lệnh sửa chữa.')
+    }
+  }, [flash])
+
+  // Mở từ tab Bảo hành của lệnh (?roId=): nạp dòng bảo hành như khi chọn lệnh bằng tay.
+  const roIdParam = searchParams.get('roId')
+  useEffect(() => { if (isNew && roIdParam) pickRo(roIdParam) }, [isNew, roIdParam, pickRo])
+
   const h = detail?.header || detail?.ser_ROWarrantyReport
   const wst = String(h?.warrantyStatus || (isNew ? 'PEND' : '')).toUpperCase()
   const canEdit = isNew || ['PEND', 'REVERT', ''].includes(wst)
@@ -240,14 +277,14 @@ export default function WarrantyDetailPage() {
         CauseCode: form.causeCode.trim() || null,
         StartDate: h?.startDate || nowIso,
         FinishedDate: h?.finishedDate || nowIso,
-        UserPhone: form.userPhone.trim() || '0901234567',
+        UserPhone: form.userPhone.trim(),
         Note: form.note.trim() || null
       },
       Lst_Ser_ROWarrantyReportServiceItems: svcItems.map(s => ({
         ItemID: s.itemID || undefined,
-        SerID: s.serID || 'SV01',
-        SerCode: s.serCode || 'BH01',
-        SerName: s.serName || 'Công việc bảo hành',
+        SerID: s.serID,
+        SerCode: s.serCode,
+        SerName: s.serName,
         StdManHour: Number(s.stdManHour) || 1,
         ActManHour: Number(s.actManHour) || 1,
         Factor: Number(s.factor) || 1,
@@ -345,29 +382,25 @@ export default function WarrantyDetailPage() {
     }
   }
 
-  const handlePickPhotoFile = async (e) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    try {
-      const dataUrl = await readImageFileAsDataUrl(file, 1080)
-      setNewPhotoDataUrl(dataUrl)
-      if (!newPhotoName.trim()) setNewPhotoName(file.name)
-    } catch (err) {
-      flash(false, err.message)
-    }
+  const handlePickPhotoFile = (e) => {
+    const file = e.target.files?.[0] || null
+    setNewPhotoFile(file)
+    if (file && !newPhotoName.trim()) setNewPhotoName(file.name)
   }
 
   const addEvidencePhoto = async () => {
     const targetRoId = h?.roID || Number(form.roID)
     if (!targetRoId) return flash(false, 'Cần gắn Lệnh RO hợp lệ trước khi tải ảnh chứng từ bảo hành.')
-    const finalName = newPhotoName.trim() || `bh_chung_tu_${Date.now()}.jpg`
+    if (!newPhotoFile) return flash(false, 'Hãy chọn tệp ảnh trước.')
+    const finalName = newPhotoName.trim() || newPhotoFile.name
     setUploadingPhoto(true)
     try {
+      const saved = await uploadMediaFile(newPhotoFile, finalName, setPhotoProgress)
       await api.roUploadAttachments({
         ROID: targetRoId,
         Lst_Ser_ROAttachment: [{
           ImageName: finalName,
-          ImagePath: newPhotoDataUrl || undefined,
+          ImagePath: saved.url,
           AttachmentType: newPhotoType,
           ROWPTCode: form.errorCodePN || 'BH',
           FlagHMC: '1',
@@ -376,7 +409,7 @@ export default function WarrantyDetailPage() {
       })
       setNewPhotoName('')
       setNewPhotoRemark('')
-      setNewPhotoDataUrl('')
+      setNewPhotoFile(null)
       if (photoInputRef.current) photoInputRef.current.value = ''
       flash(true, `Đã tải ảnh chứng từ "${finalName}" vào hồ sơ bảo hành!`)
       const atts = await api.roAttachments(targetRoId).catch(() => [])
@@ -385,6 +418,7 @@ export default function WarrantyDetailPage() {
       flash(false, e.message)
     } finally {
       setUploadingPhoto(false)
+      setPhotoProgress(0)
     }
   }
 
@@ -494,7 +528,7 @@ export default function WarrantyDetailPage() {
         </div>
 
         <div style={{ marginTop: 12 }}>
-          <WorkflowStepper steps={WARRANTY_STEPS} currentIdx={warrantyStepIdx(wst, h?.hmcApiStatus === 'A')} />
+          <WorkflowStepper steps={WARRANTY_STEPS} currentIdx={warrantyStepIdx(wst, h?.hmcApiStatus === '1')} />
         </div>
 
         {!isNew && h && (
@@ -504,23 +538,24 @@ export default function WarrantyDetailPage() {
               {(wst === 'PEND' || wst === 'REVERT' || !wst) && (
                 <button type="button" className="btn sm" disabled={busy} onClick={sendNpp}>📤 Gửi NPP thẩm định</button>
               )}
-              {wst === 'SENT' && (
+              {isHq && wst === 'SENT' && (
                 <>
                   <button type="button" className="btn sm" disabled={busy} onClick={() => nppAct('confirm')}>✓ NPP xác nhận tiếp nhận</button>
-                  <button type="button" className="btn danger sm" disabled={busy} onClick={() => { setReasonText(''); setReasonDlg('reject') }}>× NPP từ chối</button>
+                  <button type="button" className="btn warning sm" disabled={busy} onClick={() => { setMsg(null); setReasonText(''); setReasonDlg('REVERT') }}>↺ Yêu cầu bổ sung</button>
+                  <button type="button" className="btn danger sm" disabled={busy} onClick={() => { setMsg(null); setReasonText(''); setReasonDlg('reject') }}>× NPP từ chối</button>
                 </>
               )}
-              {wst === 'CONF' && (
+              {!isHq && (wst === 'SENT' || wst === 'CONF') && <span className="badge info">Đang chờ nhà phân phối thẩm định</span>}
+              {isHq && wst === 'CONF' && (
                 <>
                   <button type="button" className="btn success sm" disabled={busy} onClick={() => nppAct('ACCE')}>★ Chấp nhận bồi thường</button>
-                  <button type="button" className="btn warning sm" disabled={busy} onClick={() => { setReasonText(''); setReasonDlg('REVERT') }}>↺ Yêu cầu bổ sung</button>
-                  <button type="button" className="btn danger sm" disabled={busy} onClick={() => { setReasonText(''); setReasonDlg('reject') }}>× NPP từ chối</button>
+                  <button type="button" className="btn danger sm" disabled={busy} onClick={() => { setMsg(null); setReasonText(''); setReasonDlg('reject') }}>× NPP từ chối</button>
                 </>
               )}
-              {(wst === 'CONF' || wst === 'ACCE') && h.hmcApiStatus !== 'A' && (
+              {isHq && wst === 'ACCE' && h.hmcApiStatus !== '1' && h.hmcApiStatus !== 'SENDING' && (
                 <button type="button" className="btn sm" disabled={busy} onClick={sendHmc}>🏭 Đồng bộ Hãng (HMC)</button>
               )}
-              {h.hmcApiStatus === 'A' && <span className="badge info">🏭 Đã đồng bộ HMC ({h.clmRcptNo || 'Thành công'})</span>}
+              {h.hmcApiStatus === '1' && <span className="badge info">🏭 Đã đồng bộ HMC ({h.clmRcptNo || 'Thành công'})</span>}
               {wst === 'ACCE' && <span className="badge success">★ Đã chấp nhận bồi thường</span>}
               {wst === 'REJ' && <span className="badge danger">× Đã từ chối bảo hành</span>}
             </div>
@@ -554,7 +589,7 @@ export default function WarrantyDetailPage() {
         </div>
         <div className="kpi" onClick={() => setActiveTab(4)}>
           <div className="kpi-top"><span className="kpi-label">Chứng từ &amp; Đồng bộ HMC</span><span className="kpi-icon"><Icon name="shield" size={16} /></span></div>
-          <div className="kpi-val" style={{ fontSize: 18 }}>{h?.hmcApiStatus === 'A' ? 'Đã gửi HMC' : warStatusLabel(wst)}</div>
+          <div className="kpi-val" style={{ fontSize: 18 }}>{h?.hmcApiStatus === '1' ? 'Đã gửi HMC' : warStatusLabel(wst)}</div>
           <div className="kpi-sub"><span>{attachments.length} ảnh chứng từ</span><span>{h?.clmRcptNo || 'Chờ cấp số'}</span></div>
         </div>
       </div>
@@ -599,7 +634,7 @@ export default function WarrantyDetailPage() {
                     required
                     readOnly={!isNew}
                     value={form.roID}
-                    onChange={v => setForm({ ...form, roID: v })}
+                    onChange={v => pickRo(v)}
                   />
                   <div>
                     <label>Loại Bảo hành</label>
@@ -723,7 +758,7 @@ export default function WarrantyDetailPage() {
                               {canEdit ? (
                                 <select value={s.rowSerType} onChange={e => setSvcItems(prev => prev.map((x, j) => j === i ? { ...x, rowSerType: e.target.value } : x))}>
                                   <option value="CVC">CV Chính</option>
-                                  <option value="CVP">CV Phụ</option>
+                                  <option value="CVPSN">CV phát sinh</option>
                                 </select>
                               ) : s.rowSerType}
                             </td>
@@ -764,7 +799,7 @@ export default function WarrantyDetailPage() {
             {activeTab === 3 && (
               <div className="msv-tab-pane">
                 <div className="section-h" style={{ marginTop: 4 }}>
-                  <span>Phụ tùng Bảo hành &amp; Theo dõi RMA / Hoàn trả vật tư lỗi ({partItems.length} dòng)</span>
+                  <span>Phụ tùng bảo hành ({partItems.length} dòng)</span>
                   {canEdit && (
                     <div className="row">
                       <button type="button" className="btn ghost sm" onClick={() => setPicker({ kind: 'part', multi: true })}>+ Chọn Phụ tùng</button>
@@ -780,8 +815,8 @@ export default function WarrantyDetailPage() {
                         <th style={{ width: 130 }}>Mã PT</th>
                         <th>Tên phụ tùng BH</th>
                         <th style={{ width: 95 }}>Loại PT</th>
-                        <th style={{ width: 120 }}>Nguồn đặt / RMA</th>
-                        <th style={{ width: 130 }}>Số phiếu RMA/ĐH</th>
+                        <th style={{ width: 120 }}>Nguồn gốc</th>
+                        <th style={{ width: 130 }}>Số đơn hàng</th>
                         <th style={{ width: 70 }}>SL</th>
                         <th style={{ width: 115 }}>Đơn giá</th>
                         <th className="right" style={{ width: 125 }}>Thành tiền</th>
@@ -813,22 +848,22 @@ export default function WarrantyDetailPage() {
                               {canEdit ? (
                                 <select value={p.rowPartType} onChange={e => setPartItems(prev => prev.map((x, j) => j === i ? { ...x, rowPartType: e.target.value } : x))}>
                                   <option value="PTTT">PT Thay thế</option>
-                                  <option value="PTL">PT Lỗi chính</option>
+                                  <option value="PTC">PT chính</option>
+                                  <option value="VTP">Vật tư phụ</option>
                                 </select>
                               ) : p.rowPartType}
                             </td>
                             <td>
                               {canEdit ? (
                                 <select value={p.partOrderType} onChange={e => setPartItems(prev => prev.map((x, j) => j === i ? { ...x, partOrderType: e.target.value } : x))}>
-                                  <option value="OTHER">Kho đại lý</option>
-                                  <option value="RMA">Hoàn trả RMA</option>
-                                  <option value="VOR">Đặt khẩn VOR</option>
+                                  <option value="OTHER">Nguồn khác</option>
+                                  <option value="TST">Đơn hàng TST</option>
                                 </select>
                               ) : (p.partOrderType || 'OTHER')}
                             </td>
                             <td>
                               {canEdit ? (
-                                <input value={p.partOrderNo || ''} onChange={e => setPartItems(prev => prev.map((x, j) => j === i ? { ...x, partOrderNo: e.target.value } : x))} placeholder="RMA-2026-..." />
+                                <input value={p.partOrderNo || ''} onChange={e => setPartItems(prev => prev.map((x, j) => j === i ? { ...x, partOrderNo: e.target.value } : x))} placeholder={p.partOrderType === 'TST' ? 'Số đơn hàng TST *' : ''} />
                               ) : <span className="mono">{p.partOrderNo || '—'}</span>}
                             </td>
                             <td>
@@ -876,7 +911,7 @@ export default function WarrantyDetailPage() {
                 <div className="filter-bar">
                   <div className="f-item" style={{ minWidth: 180 }}>
                     <label>Chọn tệp ảnh từ máy (JPG/PNG)</label>
-                    <input ref={photoInputRef} type="file" accept="image/*" onChange={handlePickPhotoFile} />
+                    <input ref={photoInputRef} type="file" accept={IMAGE_ACCEPT} onChange={handlePickPhotoFile} />
                   </div>
                   <div className="f-item">
                     <label>Tên tệp ảnh *</label>
@@ -896,7 +931,7 @@ export default function WarrantyDetailPage() {
                     <input value={newPhotoRemark} onChange={e => setNewPhotoRemark(e.target.value)} placeholder="Mô tả chi tiết lỗi..." />
                   </div>
                   <button type="button" className="btn sm" disabled={uploadingPhoto} onClick={addEvidencePhoto}>
-                    {uploadingPhoto ? 'Đang tải lên...' : '+ Thêm ảnh chứng từ'}
+                    {uploadingPhoto ? `Đang tải ${photoProgress}%` : '+ Thêm ảnh chứng từ'}
                   </button>
                 </div>
 
@@ -912,7 +947,8 @@ export default function WarrantyDetailPage() {
                       return (
                         <div key={att.id} className="msv-photo-card">
                           <div className="msv-photo-thumb">
-                            <img
+                            <MediaThumb
+                              fill
                               src={src}
                               alt={att.imageName || typeLabel}
                               data-zoomable="1"
@@ -950,7 +986,7 @@ export default function WarrantyDetailPage() {
                 <div className="dl">
                   <div className="dl-item"><span className="k">Trạng thái hiện tại</span><span className="v"><StatusBadge value={wst} text={warStatusLabel(wst)} /></span></div>
                   <div className="dl-item"><span className="k">Số tiếp nhận HMC (ClmRcptNo)</span><span className="v mono">{h?.clmRcptNo || 'Chưa cấp số'}</span></div>
-                  <div className="dl-item"><span className="k">Trạng thái API HMC</span><span className="v">{h?.hmcApiStatus === 'A' ? 'Đã đồng bộ thành công (A)' : 'Chưa đồng bộ'}</span></div>
+                  <div className="dl-item"><span className="k">Trạng thái API HMC</span><span className="v">{h?.hmcApiStatus === '1' ? 'Đã gửi thành công' : ({ '2': 'Gửi lỗi, cần gửi lại', SENDING: 'Đang gửi', PENDING_HMC: 'Chờ gửi (chưa cấu hình kết nối hãng)' }[h?.hmcApiStatus] || 'Chưa gửi')}</span></div>
                   <div className="dl-item"><span className="k">Thời điểm đồng bộ HMC</span><span className="v mono">{fmtDateTime(h?.syncHMCDateTime)}</span></div>
                 </div>
 
@@ -996,14 +1032,14 @@ export default function WarrantyDetailPage() {
             if (picker.kind === 'svc') {
               const mapped = arr.map(r => ({
                 itemID: null,
-                serID: String(getPropCI(r, 'serID') || 'SV01'),
-                serCode: getPropCI(r, 'serCode') || 'BH01',
+                serID: String(getPropCI(r, 'serID') || ''),
+                serCode: getPropCI(r, 'serCode') || '',
                 serName: getPropCI(r, 'serName') || '',
                 rowSerType: 'CVC',
                 stdManHour: Number(getPropCI(r, 'stdManHour') ?? 1),
                 actManHour: Number(getPropCI(r, 'stdManHour') ?? 1),
                 factor: 1,
-                price: Number(getPropCI(r, 'price') ?? 250000),
+                price: Number(getPropCI(r, 'price') ?? 0),
                 vat: Number(getPropCI(r, 'vat') ?? 10)
               }))
               setSvcItems(prev => [...prev, ...mapped])
@@ -1019,7 +1055,7 @@ export default function WarrantyDetailPage() {
                 factor: 1,
                 price: Number(getPropCI(r, 'price') ?? 0),
                 vat: Number(getPropCI(r, 'vat') ?? 10),
-                partOrderType: 'RMA',
+                partOrderType: 'OTHER',
                 partOrderNo: ''
               }))
               if (picker.multi) setPartItems(prev => [...prev, ...mapped])

@@ -73,6 +73,10 @@ public class SerInvStockOutApiController(ISerInvStockOutService svc) : Controlle
     public async Task<IActionResult> GetByQuoteIDForCreateDL(int quoteId)
         => ToActionResult(await svc.GetByQuoteIdForCreateAsync(quoteId, Actor));
 
+    [HttpGet("for-create/request/{requestId:int}")]
+    public async Task<IActionResult> GetByRequestIDForCreateDL(int requestId)
+        => ToActionResult(await svc.GetByRequestIdForCreateAsync(requestId, Actor));
+
     [HttpGet("for-create/service-order/{stockOutOrderId:int}")]
     public async Task<IActionResult> GetByStockOutOrderIDForCreateServiceDL(int stockOutOrderId)
         => ToActionResult(await svc.GetByStockOutOrderIdForCreateAsync(stockOutOrderId, serviceMode: true));

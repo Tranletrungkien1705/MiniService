@@ -48,6 +48,7 @@ public interface ISerCampaignMarketingService
     Task<SerApiResult<object>> CreateHQAsync(SerCampaignMarketingRqDto? rq, string actor);
     Task<SerApiResult<object>> UpdateHQAsync(SerCampaignMarketingRqDto? rq, string actor);
     Task<SerApiResult<object>> ApproveHQAsync(string camMarketingNo, string actor);
+    Task<SerApiResult<object>> StopHQAsync(string camMarketingNo, string actor);
     Task<SerApiResult<object>> DeleteHQAsync(string camMarketingNo);
     SerApiResult<object> ValidateImportVin(List<string>? vins);
     SerApiResult<object> ValidateImportPart(List<SerCampaignMarketingPartDto>? parts);
@@ -263,6 +264,8 @@ public class SerCampaignMarketingService(AppDbContext db) : ISerCampaignMarketin
         if (entity == null) return Fail(404, "ErrCarSv.Ser_CampaignMarketing_Check_CamMarketingNoNotFound", "Không tìm thấy chiến dịch.");
         if (entity.CamMarketingStatus != SerCamMarketingStatusCode.Pending)
             return Fail(400, "ErrCarSv.Ser_CampaignMarketing_Check_CamMarketingSatusNotMatched", "Chiến dịch đã được duyệt trước đó.");
+        if (!string.IsNullOrWhiteSpace(entity.CreateBy) && string.Equals(entity.CreateBy, actor, StringComparison.OrdinalIgnoreCase))
+            return Fail(400, "ErrCarSv.Ser_CampaignMarketing_Approve_SelfApprove", "Người tạo chiến dịch không được tự duyệt.");
 
         entity.CamMarketingStatus = SerCamMarketingStatusCode.Approve;
         entity.ApprDTime = DateTime.Now;
@@ -277,6 +280,20 @@ public class SerCampaignMarketingService(AppDbContext db) : ISerCampaignMarketin
 
         await db.SaveChangesAsync();
         return Ok(ProjectHeader(entity, true), "Đã duyệt chiến dịch Marketing.");
+    }
+
+    public async Task<SerApiResult<object>> StopHQAsync(string camMarketingNo, string actor)
+    {
+        var no = (camMarketingNo ?? "").Trim();
+        var entity = await db.SerCampaignMarketings.FirstOrDefaultAsync(x => x.CamMarketingNo == no);
+        if (entity == null) return Fail(404, "ErrCarSv.Ser_CampaignMarketing_Check_CamMarketingNoNotFound", "Không tìm thấy chiến dịch.");
+        if (entity.CamMarketingStatus != SerCamMarketingStatusCode.Approve)
+            return Fail(400, "ErrCarSv.Ser_CampaignMarketing_Check_CamMarketingSatusNotMatched", "Chỉ ngừng được chiến dịch đang áp dụng.");
+        entity.CamMarketingStatus = SerCamMarketingStatusCode.Stopped;
+        entity.LogLUDateTime = DateTime.Now;
+        entity.LogLUBy = actor;
+        await db.SaveChangesAsync();
+        return Ok(ProjectHeader(entity, true), "Đã ngừng chiến dịch Marketing.");
     }
 
     public async Task<SerApiResult<object>> DeleteHQAsync(string camMarketingNo)
