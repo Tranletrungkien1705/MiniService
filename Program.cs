@@ -332,6 +332,7 @@ app.UseSwaggerUI(c => { c.SwaggerEndpoint("/swagger/v1/swagger.json", "MiniServi
 app.UseVinaSsoSilentRefresh();
 app.UseAuthentication();
 app.UseAuthorization();
+app.Use(MiniService.Services.AccountGate.InvokeAsync);
 app.Use((ctx, next) =>
 {
     // Một trang tối đa 5000 dòng (mức xuất file), để một lần gọi không kéo cả bảng.
