@@ -38,6 +38,7 @@ import CustomersCarsPage from './pages/CustomersCarsPage'
 import WarrantyPage from './pages/WarrantyPage'
 import WarrantyDetailPage from './pages/WarrantyDetailPage'
 import GenericModulePage from './pages/GenericModulePage'
+import { statusBoardView, statusBoardCurrent } from './pages/ServiceStatusBoard'
 import ReportsHubPage from './pages/ReportsHubPage'
 import WorkshopBiPage from './pages/WorkshopBiPage'
 import WorkshopTabletStockPage from './pages/WorkshopTabletStockPage'
@@ -309,17 +310,20 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
   const detailOwnerReady = detailOwner || previousDetailExport
     ? Boolean(detailOwner?.valid && exportConfig?.screenKey === 'msv-detail:' + detailOwner.identity + ':' + loc.key)
     : true
-  const hasExport = detailOwnerReady && loc.pathname !== '/' && !!(exportConfig?.onExportExcel || exportConfig?.onExportPdf)
+  const statusBoard = statusBoardView(loc.pathname, loc.search, loc.hash)
+  useEffect(() => { if (statusBoard) setConsentOpen(false) }, [statusBoard])
+  const hasExport = !statusBoard && detailOwnerReady && loc.pathname !== '/' && !!(exportConfig?.onExportExcel || exportConfig?.onExportPdf)
   const activeExportTitle = (detailOwnerReady && exportConfig?.title) || breadcrumb.title
   const tabletWorkspace = loc.pathname === '/workshop-tablet-stock' && new URLSearchParams(loc.search).get('section') === 'tablet'
   const tabletOwnerReady = !tabletWorkspace || exportConfig?.screenKey === 'msv-tablet:' + loc.pathname + loc.search
 
   const handleExport = async (kind) => {
     const fn = kind === 'xlsx' ? exportConfig?.onExportExcel : exportConfig?.onExportPdf
-    if (exportBusy || !fn || !tabletOwnerReady || !detailOwnerReady) return
+    if (statusBoard || statusBoardCurrent() || exportBusy || !fn || !tabletOwnerReady || !detailOwnerReady) return
     setExportBusy(kind)
     try {
       const complete = await fn()
+      if (statusBoardCurrent()) return
       if (detailOwner && complete === false) return
       if (tabletWorkspace && complete !== true) throw new Error('Danh sách RO đã thay đổi; chưa xuất dữ liệu.')
       flash(true, `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'} cho màn hình: ${exportConfig?.title || breadcrumb.title}.`)
@@ -334,7 +338,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
 
   return (
     <div className={'vsky-shell msv-shell'+(tabletWorkspace?' msv-tablet-shell':'')}>
-      <VinaRowDetailHost />
+      {!statusBoard && <VinaRowDetailHost />}
       <VinaSkyTopbar
         brandName="VinaCore"
         brandSub="Service Pro"
@@ -344,7 +348,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
         groups={topbarGroups}
         onNavigate={(item) => { if (item?.to) navigate(item.to) }}
         showAppSwitcher={true}
-        showMediaHub
+        showMediaHub={!statusBoard}
         rightSlot={
           <>
             <button
@@ -424,9 +428,9 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
             <NavLink to="/inventory-stock" className="btn ghost xs">
               <NavIcon name="warehouse" size={14} /> Kho PT
             </NavLink>
-            <button type="button" className="btn ghost xs" onClick={() => { setConsentMsg(null); setConsentOpen(true) }}>
+            {!statusBoard && <button type="button" className="btn ghost xs" onClick={() => { setConsentMsg(null); setConsentOpen(true) }}>
               Quyền riêng tư (NĐ 13)
-            </button>
+            </button>}
           </div>
         </div>
 
@@ -457,14 +461,14 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
             <div className="dl-item"><span className="k">Vai trò</span><span className="v mono">{(session?.roles || []).join(', ') || 'Cố vấn dịch vụ'}</span></div>
           </div>
           <div className="row" style={{ marginTop: 10 }}>
-            <button type="button" className="btn ghost sm" onClick={() => { setSessionModalOpen(false); setConsentMsg(null); setConsentOpen(true) }}>
+            {!statusBoard && <button type="button" className="btn ghost sm" onClick={() => { setSessionModalOpen(false); setConsentMsg(null); setConsentOpen(true) }}>
               Cài đặt Quyền riêng tư (NĐ 13)
-            </button>
+            </button>}
           </div>
         </Modal>
       )}
 
-      {consentOpen && (
+      {!statusBoard && consentOpen && (
         <Modal
           title="Cài đặt Quyền riêng tư & Đồng thuận NĐ 13/2023"
           top
@@ -518,7 +522,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
         </Modal>
       )}
 
-      <VinaCopilotDrawer
+      {!statusBoard && <VinaCopilotDrawer
         botName="WorkshopCopilot"
         providerLabel="Gemini 3.5 Flash"
         roleLabel={(session?.roles && session.roles[0]) || 'Cố vấn dịch vụ'}
@@ -530,7 +534,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
           'Lập nháp lệnh sửa chữa mới cho xe 51G-678.90 bảo dưỡng 40.000km',
           'Tạm dừng lệnh sửa chữa ROSEED-001'
         ]}
-      />
+      />}
 
       <CommandPalette
         open={cmdOpen}

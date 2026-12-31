@@ -1,0 +1,31 @@
+/* Optional status board only. Default catalog table and suite theme remain unchanged. */
+.msv-status-board { --sb-line: var(--border, #cbd5e1); --sb-panel: var(--surface, #fff); --sb-text: var(--text, #172536); --sb-muted: var(--text-secondary, #526174); color:var(--sb-text); background:var(--sb-panel); border:1px solid var(--sb-line); border-radius:16px; overflow:hidden; min-width:0; }
+.msv-status-board__head { padding:clamp(16px,2.2vw,28px); display:flex; gap:18px; align-items:flex-start; justify-content:space-between; border-bottom:1px solid var(--sb-line); }
+.msv-status-board__eyebrow { color:var(--sb-muted); font-size:.77rem; font-weight:700; letter-spacing:.035em; margin:0 0 5px; }
+.msv-status-board__head h2 { font-size:clamp(1.48rem,3vw,2.08rem); line-height:1.18; font-weight:720; margin:0 0 8px; }
+.msv-status-board__head p:not(.msv-status-board__eyebrow) { line-height:1.5; max-width:68ch; color:var(--sb-muted); margin:0; }
+.msv-status-board__actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; flex-shrink:0; }
+.msv-status-board__actions .btn,.msv-status-board-entry.btn { min-height:44px!important; min-width:44px!important; white-space:normal; transition:background-color .16s ease, border-color .16s ease, color .16s ease; }
+.msv-status-board__actions .btn:focus-visible,.msv-status-board-entry.btn:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
+.msv-status-board__scope { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; padding:14px clamp(16px,2.2vw,28px); border-bottom:1px solid var(--sb-line); font-size:.87rem; color:var(--sb-muted); overflow-wrap:anywhere; }
+.msv-status-board__scope strong { margin-left:auto; color:var(--sb-text); font-variant-numeric:tabular-nums; }
+.msv-status-board__note { padding:12px clamp(16px,2.2vw,28px); margin:0; font-size:.85rem; line-height:1.6; color:var(--sb-muted); }
+.msv-status-board__lanes { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding:0 clamp(12px,1.7vw,22px) 22px; gap:8px; }
+.msv-status-board__lane { --sb-lane:#667085; min-width:0; min-height:180px; border:1px solid var(--sb-line); border-top:3px solid var(--sb-lane); border-radius:9px; overflow:hidden; }
+.msv-status-board__lane--repair { --sb-lane:#1376a1; }
+.msv-status-board__lane--waiting { --sb-lane:#13836a; }
+.msv-status-board__lane--paused { --sb-lane:#b36524; }
+.msv-status-board__lane-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:14px 12px; min-height:52px; border-bottom:1px solid var(--sb-line); font-weight:650; overflow-wrap:anywhere; }
+.msv-status-board__lane-head b { border:1px solid var(--sb-line); min-width:25px; border-radius:6px; padding:2px 5px; text-align:center; font-variant-numeric:tabular-nums; }
+.msv-status-board__lane ul { list-style:none; padding:0; margin:0; }
+.msv-status-board__lane li { display:grid; gap:5px; padding:13px 12px; border-bottom:1px solid var(--sb-line); min-height:91px; overflow-wrap:anywhere; }
+.msv-status-board__lane li:last-child { border-bottom:0; }
+.msv-status-board__lane li span,.msv-status-board__lane li time,.msv-status-board__lane-empty { color:var(--sb-muted); font-size:.82rem; line-height:1.45; }
+.msv-status-board__lane li time { font-variant-numeric:tabular-nums; }
+.msv-status-board__lane-empty { margin:0; padding:15px 12px; }
+.msv-status-board__message { display:grid; gap:6px; min-height:170px; padding:30px clamp(16px,2.2vw,28px); align-content:center; text-align:center; border-top:1px solid var(--sb-line); }
+.msv-status-board__message span,.msv-status-board__empty { color:var(--sb-muted); line-height:1.5; }
+.msv-status-board__empty { margin:0; padding:6px 16px 16px; }
+@media(max-width:1000px){.msv-status-board__lanes{grid-template-columns:repeat(2,minmax(0,1fr))}.msv-status-board__head{flex-direction:column}.msv-status-board__actions{justify-content:flex-start}}
+@media(max-width:560px){.msv-status-board__lanes{grid-template-columns:minmax(0,1fr)}.msv-status-board__scope strong{margin-left:0; width:100%}.msv-status-board__actions{width:100%}.msv-status-board__actions .btn{flex:1 1 120px}.msv-status-board__lane{min-height:110px}}
+@media(prefers-reduced-motion:reduce){.msv-status-board__actions .btn,.msv-status-board-entry.btn{transition:none}}

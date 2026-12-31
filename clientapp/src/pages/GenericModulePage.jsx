@@ -1,8 +1,9 @@
 /**
  * GenericModulePage.jsx — Trang quản trị động chuẩn hóa cho 110 phân hệ danh mục & nghiệp vụ mở rộng.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import ServiceStatusBoard, { SERVICE_STATUS_PATH, SERVICE_STATUS_VIEW, statusBoardView, statusListOwner, statusListCurrent, statusBoardCurrent, statusBoardSnapshot, statusLocalMarker, sameStatusMarker, statusSafeDealer } from './ServiceStatusBoard'
 import { api, exportTablePdf, exportTableXlsx, todayIso } from '../api'
 import { CATALOG_REGISTRY } from '../data/catalogRegistry'
 import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge, getPropCI } from '../components/UiKit'
@@ -93,7 +94,10 @@ function detectPickerType(fieldName = '') {
 
 export default function GenericModulePage() {
   const { moduleId } = useParams()
+  const loc = useLocation()
   const navigate = useNavigate()
+  const statusOwner = moduleId === 'status-service-admin' && statusListOwner(loc.pathname, loc.search, loc.hash)
+  const boardView = statusOwner && statusBoardView(loc.pathname, loc.search, loc.hash)
   const [pickFor, setPickFor] = useState(null)
   const mod = useMemo(() => CATALOG_REGISTRY.find(x => x.id === moduleId) || CATALOG_REGISTRY[0], [moduleId])
 
@@ -122,19 +126,93 @@ export default function GenericModulePage() {
   const prevModIdRef = useRef(null)
   const mountedPagerRef = useRef(false)
   const skipNextPageLoadRef = useRef(false)
+  const boardEpoch = useRef(0)
+  const boardReceipt = useRef(null)
+  const boardRequest = useRef(null)
+  const [boardState, setBoardState] = useState(null)
+  const statusExport = useRef(false)
+  const [statusExportBusy, setStatusExportBusy] = useState(false)
+  const invalidateBoard = () => {
+    boardEpoch.current += 1
+    boardReceipt.current = null
+    setBoardState(prev => prev ? { request: prev.request, phase: 'held' } : null)
+  }
+  useLayoutEffect(() => {
+    boardEpoch.current += 1
+    boardReceipt.current = null
+    boardRequest.current = null
+    setBoardState(null)
+    if (loc.pathname !== SERVICE_STATUS_PATH) return
+    const storage = event => { if (event.key === 'miniservice_session_v1' || event.key === null) invalidateBoard() }
+    const visibility = () => { if (document.hidden) invalidateBoard() }
+    window.addEventListener('storage', storage)
+    window.addEventListener('vina:auth-changed', invalidateBoard)
+    window.addEventListener('pagehide', invalidateBoard)
+    document.addEventListener('visibilitychange', visibility)
+    return () => {
+      boardEpoch.current += 1
+      boardReceipt.current = null
+      boardRequest.current = null
+      window.removeEventListener('storage', storage)
+      window.removeEventListener('vina:auth-changed', invalidateBoard)
+      window.removeEventListener('pagehide', invalidateBoard)
+      document.removeEventListener('visibilitychange', visibility)
+    }
+  }, [loc.pathname])
+  useLayoutEffect(() => {
+    if (!boardView) return
+    setDetailRow(null); setEditModal(null); setConfirm(null); setPickFor(null)
+  }, [boardView])
+  useLayoutEffect(() => {
+    if (loc.pathname === SERVICE_STATUS_PATH && !statusOwner) invalidateBoard()
+  }, [statusOwner])
+  const boardCurrent = () => {
+    const receipt = boardReceipt.current
+    return Boolean(receipt && receipt.epoch === boardEpoch.current && receipt.id === reqRef.current &&
+      boardState?.request?.page === page && boardState.request.size === pageSize &&
+      boardState.request.dealer === String(applied.dealerCode ?? '').trim() &&
+      statusListCurrent() && !document.hidden && sameStatusMarker(receipt.marker, statusLocalMarker()))
+  }
+  useEffect(() => {
+    if (!boardView) return
+    const tick = () => { if (boardReceipt.current && !boardCurrent()) invalidateBoard() }
+    tick()
+    const timer = window.setInterval(tick, 500)
+    return () => window.clearInterval(timer)
+  }, [boardView, boardState, page, pageSize, applied])
 
   const load = async (p = page, f = filters, ps = pageSize) => {
     if (!mod || !mod.listPath) return
     if (missingFilter(mod, f)) { setRows([]); setTotal(0); return }
     const id = ++reqRef.current
     setLoading(true)
+    const merged = { ...defaultFiltersFor(mod), ...f }
+    // Board is a local projection of the same list request, never an extra native call or a new authority.
+    const dealer = merged.dealerCode ?? ''
+    const statusRequest = statusOwner && statusListCurrent() ? { page: p, size: ps, dealer: typeof dealer === 'string' ? dealer.trim() : null } : null
+    const localOwner = statusRequest ? { id, epoch: boardEpoch.current, marker: statusLocalMarker() } : null
+    if (statusRequest) {
+      boardRequest.current = statusRequest
+      boardReceipt.current = null
+      setBoardState({ request: statusRequest, phase: 'loading' })
+    }
+    const currentStatusRead = () => localOwner && localOwner.id === reqRef.current && localOwner.epoch === boardEpoch.current &&
+      statusListCurrent() && !document.hidden && sameStatusMarker(localOwner.marker, statusLocalMarker())
     try {
-      const merged = { ...defaultFiltersFor(mod), ...f }
       const r = await api.listUrl(mod.listPath, { ...merged, ft_PageIndex: p - 1, ft_PageSize: ps })
       if (id !== reqRef.current) return
       setRows(r.items); setTotal(r.total); setApplied(merged)
-    } catch (e) { if (id === reqRef.current) { flash(false, e.message); setRows([]); setTotal(0) } }
-    finally { if (id === reqRef.current) setLoading(false) }
+      if (statusRequest && currentStatusRead()) {
+        const snapshot = statusBoardSnapshot(r.raw, statusRequest)
+        if (snapshot) boardReceipt.current = localOwner
+        setBoardState(snapshot ? { request: statusRequest, phase: 'ready', snapshot } : { request: statusRequest, phase: 'held' })
+      } else if (statusRequest && localOwner.epoch === boardEpoch.current) setBoardState({ request: statusRequest, phase: 'held' })
+    } catch (e) {
+      if (id === reqRef.current) {
+        flash(false, e.message); setRows([]); setTotal(0)
+        if (statusRequest && localOwner.epoch === boardEpoch.current) setBoardState({ request: statusRequest, phase: 'error' })
+      }
+    } finally { if (id === reqRef.current) setLoading(false) }
   }
 
   useEffect(() => {
@@ -190,22 +268,29 @@ export default function GenericModulePage() {
 
   // Xuất đúng bộ lọc đang xem nhưng lấy mọi trang, không chỉ trang hiện tại.
   const exportAll = async (send, cell) => {
+    const statusExportCall = mod?.id === 'status-service-admin'
+    const blockedByBoard = () => statusExportCall && statusBoardCurrent()
+    if (blockedByBoard() || (statusExportCall && statusExport.current)) return false
+    if (statusExportCall) { statusExport.current = true; setStatusExportBusy(true) }
     const MAX = 10000
     try {
       const f = { ...defaultFiltersFor(mod), ...applied }   // bộ lọc đã bấm Tìm, đúng với bảng đang xem
       let size = 500, all = [], want = Infinity
       for (let p = 0; all.length < Math.min(want, MAX); p++) {
+        if (blockedByBoard()) return false
         const r = await api.listUrl(mod.listPath, { ...f, ft_PageIndex: p, ft_PageSize: size })
         if (!r.items.length) break
         if (p === 0) { want = r.total; size = Math.min(size, r.items.length) }   // máy chủ có thể giới hạn cỡ trang nhỏ hơn
         all = all.concat(r.items)
       }
       if (want > MAX) flash(false, `Danh sách có ${want.toLocaleString('vi-VN')} dòng, tệp chỉ gồm ${MAX.toLocaleString('vi-VN')} dòng đầu. Lọc bớt rồi xuất tiếp.`)
+      if (blockedByBoard()) return false
       await send({
         title: mod?.title || 'Danh mục', sheetName: mod?.code || 'DanhMuc', fileName: mod?.code || 'DanhMuc',
         columns: cols.map(getColLabel), rows: all.slice(0, MAX).map(r => cols.map(c => cell(c, r[c])))
       })
     } catch (e) { flash(false, e.message || 'Không xuất được tệp.') }
+    finally { if (statusExportCall) { statusExport.current = false; setStatusExportBusy(false) } }
   }
 
   const modExport = useMemo(() => ({
@@ -214,7 +299,7 @@ export default function GenericModulePage() {
     onExportExcel: () => exportAll(exportTableXlsx, exportCell),
     onExportPdf: () => exportAll(exportTablePdf, formatCell)
   }), [mod, cols, rows, applied])
-  useVinaPageExport(modExport, [modExport])
+  useVinaPageExport(boardView ? null : modExport, [modExport, boardView])
 
   if (!mod) return <div className="card">Không tìm thấy phân hệ.</div>
 
@@ -271,6 +356,14 @@ export default function GenericModulePage() {
   const canEdit = Boolean(mod.updatePath && mod.fields.length > 0)
   const canDelete = Boolean(mod.deletePath)
 
+  if (boardView) return <ServiceStatusBoard state={boardState} current={boardCurrent()} busy={loading || statusExportBusy}
+    onBack={() => navigate(SERVICE_STATUS_PATH)}
+    onReload={() => {
+      const target = boardRequest.current
+      if (!statusBoardCurrent() || loading || statusExport.current || !target || statusSafeDealer(target.dealer) === null) return
+      load(target.page, { dealerCode: target.dealer }, target.size)
+    }} />
+
   return (
     <div className="card">
       <div className="card-header">
@@ -279,6 +372,9 @@ export default function GenericModulePage() {
           <div className="muted">Phân hệ: {mod.group} · Nhấp đúp vào dòng để xem đầy đủ</div>
         </div>
         <div className="row">
+          {statusOwner && loc.search === '' && <button type="button" className="msv-status-board-entry btn gray sm"
+            disabled={statusExportBusy || String(filters.dealerCode ?? '').trim() !== String(applied.dealerCode ?? '').trim()}
+            onClick={() => { if (statusListCurrent() && !statusExport.current) navigate(SERVICE_STATUS_PATH + SERVICE_STATUS_VIEW) }}>Xem tiến độ xưởng</button>}
           {canCreate && (
             <button className="btn sm" onClick={() => {
               if (CREATE_AT[mod.id]) return navigate(CREATE_AT[mod.id])
