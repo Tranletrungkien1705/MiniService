@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -8,6 +9,8 @@ namespace MiniService.Controllers;
 
 public class TabletPauseFlagReq
 {
+    // Optional identity assertion for clients using the canonical RO number.
+    public int? ExpectedRoId { get; set; }
     public string? FlagPause { get; set; }
     public bool? IsPaused { get; set; }
     public string? DealerCode { get; set; }
@@ -16,6 +19,8 @@ public class TabletPauseFlagReq
 
 public class TabletStockRequisitionReq
 {
+    // Optional identity assertion for clients using the canonical RO number.
+    public int? ExpectedRoId { get; set; }
     public string? Action { get; set; }
     public bool Finish { get; set; }
     public int? StockRequisitionID { get; set; }
@@ -25,6 +30,8 @@ public class TabletStockRequisitionReq
 
 public class TabletRoStatusReq
 {
+    // Optional identity assertion for clients using the canonical RO number.
+    public int? ExpectedRoId { get; set; }
     public string? Status { get; set; }
     public string? DealerCode { get; set; }
     public string? Note { get; set; }
@@ -81,7 +88,8 @@ public class WsParityAndTabletRoController(IServiceWsParityService svc, AppDbCon
     [HttpPut("/api/v1/tablet-ro/{roNo}/pause-flag")]
     public async Task<IActionResult> UpdatePauseFlag(string roNo, [FromBody] TabletPauseFlagReq? rq = null)
     {
-        var ro = await ResolveRoAsync(roNo);
+        var ro = await ResolveRoAsync(roNo, rq?.ExpectedRoId, rq?.DealerCode);
+        if (ro == null && rq?.ExpectedRoId.HasValue == true) return IdentityMismatch();
         if (ro == null)
             return NotFound(new { ok = false, errorCode = "ErrCarSv.RO_NotFound", message = $"Không tìm thấy Lệnh sửa chữa '{roNo}'." });
 
@@ -105,7 +113,8 @@ public class WsParityAndTabletRoController(IServiceWsParityService svc, AppDbCon
     [HttpPost("/api/v1/tablet-ro/{roNo}/stock-requisition")]
     public async Task<IActionResult> StockRequisition(string roNo, [FromBody] TabletStockRequisitionReq? rq = null)
     {
-        var ro = await ResolveRoAsync(roNo);
+        var ro = await ResolveRoAsync(roNo, rq?.ExpectedRoId, rq?.DealerCode);
+        if (ro == null && rq?.ExpectedRoId.HasValue == true) return IdentityMismatch();
         if (ro == null)
             return NotFound(new { ok = false, errorCode = "ErrCarSv.RO_NotFound", message = $"Không tìm thấy Lệnh sửa chữa '{roNo}'." });
 
@@ -122,6 +131,7 @@ public class WsParityAndTabletRoController(IServiceWsParityService svc, AppDbCon
                 .Select(o => (int?)o.Id)
                 .FirstOrDefaultAsync() ?? 0;
 
+            if (rq!.ExpectedRoId.HasValue && !await RequisitionMatchesRoAsync(reqId, ro.Id, scopedDealer)) return IdentityMismatch();
             return ToActionResult(await svc.SerRoStockRequisitionFinishAsync(new WsRoStockRequisitionFinishRqDto
             {
                 StockRequisitionID = reqId,
@@ -140,7 +150,8 @@ public class WsParityAndTabletRoController(IServiceWsParityService svc, AppDbCon
     [HttpPost("/api/v1/tablet-ro/{roNo}/stock-requisition/finish")]
     public async Task<IActionResult> FinishStockRequisition(string roNo, [FromBody] TabletStockRequisitionReq? rq = null)
     {
-        var ro = await ResolveRoAsync(roNo);
+        var ro = await ResolveRoAsync(roNo, rq?.ExpectedRoId, rq?.DealerCode);
+        if (ro == null && rq?.ExpectedRoId.HasValue == true) return IdentityMismatch();
         if (ro == null)
             return NotFound(new { ok = false, errorCode = "ErrCarSv.RO_NotFound", message = $"Không tìm thấy Lệnh sửa chữa '{roNo}'." });
 
@@ -151,6 +162,7 @@ public class WsParityAndTabletRoController(IServiceWsParityService svc, AppDbCon
             .Select(o => (int?)o.Id)
             .FirstOrDefaultAsync() ?? 0;
 
+        if (rq?.ExpectedRoId.HasValue == true && !await RequisitionMatchesRoAsync(reqId, ro.Id, scopedDealer)) return IdentityMismatch();
         return ToActionResult(await svc.SerRoStockRequisitionFinishAsync(new WsRoStockRequisitionFinishRqDto
         {
             StockRequisitionID = reqId,
@@ -187,7 +199,22 @@ public class WsParityAndTabletRoController(IServiceWsParityService svc, AppDbCon
     public async Task<IActionResult> GetQueue(
         [FromQuery] string? dealerCode, [FromQuery] string? keyword, [FromQuery] string? status,
         [FromQuery] int ft_PageIndex = 0, [FromQuery] int ft_PageSize = 15)
-        => ToActionResult(await svc.GetTabRoQueueAsync(ResolveDealerScope(dealerCode), keyword, status, ft_PageIndex, ft_PageSize));
+    {
+        var dealer = ResolveDealerScope(dealerCode);
+        var result = await svc.GetTabRoQueueAsync(dealer, keyword, status, ft_PageIndex, ft_PageSize);
+        if (result.HttpStatus != 200) return ToActionResult(result);
+        // Additive metadata: the UI must not infer the signed dealer from a tenant display slug.
+        var effective = SerDebitPaymentCore.NormalizeDealer(db.ScopeDealer ?? dealer);
+        return Ok(new {
+            ok = result.Ok, errorCode = result.ErrorCode, message = result.Message, data = result.Data,
+            scope = new {
+                dealerCode = effective is "" or "ALL" ? null : effective,
+                userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value ?? "",
+                tenant = User.FindFirst("tenant")?.Value,
+                orgId = db.OrgId.ToString()
+            }
+        });
+    }
 
     [HttpGet("/api/v1/tablet-ro/exp-tp-ro-tp-by-cvdv")]
     public async Task<IActionResult> ExpTpRoTpByCvdv([FromQuery] string? dealerCode, [FromQuery] string? reportDateFrom, [FromQuery] string? reportDateTo)
@@ -225,7 +252,8 @@ public class WsParityAndTabletRoController(IServiceWsParityService svc, AppDbCon
     [HttpPut("/api/v1/tablet-ro/{roNo}/status")]
     public async Task<IActionResult> UpdateStatus(string roNo, [FromBody] TabletRoStatusReq? rq = null)
     {
-        var ro = await ResolveRoAsync(roNo);
+        var ro = await ResolveRoAsync(roNo, rq?.ExpectedRoId, rq?.DealerCode);
+        if (ro == null && rq?.ExpectedRoId.HasValue == true) return IdentityMismatch();
         if (ro == null)
             return NotFound(new { ok = false, errorCode = "ErrCarSv.RO_NotFound", message = $"Không tìm thấy Lệnh sửa chữa '{roNo}'." });
 
@@ -239,10 +267,34 @@ public class WsParityAndTabletRoController(IServiceWsParityService svc, AppDbCon
         }, scopedDealer, Actor));
     }
 
-    private async Task<MiniService.Models.RepairOrder?> ResolveRoAsync(string roNo)
+    private Task<bool> RequisitionMatchesRoAsync(int reqId, int roId, string? dealer)
+    {
+        var dc = SerDebitPaymentCore.NormalizeDealer(dealer);
+        return db.SerInvStockOutOrders.AsNoTracking().AnyAsync(o => o.Id == reqId && o.ROID == roId && o.DealerCode == dc);
+    }
+
+    private IActionResult IdentityMismatch() => Conflict(new
+    {
+        ok = false,
+        errorCode = "ErrCarSv.RO_IdentityMismatch",
+        message = "Lệnh sửa chữa hoặc đại lý không còn khớp. Hãy tải lại danh sách trước khi thực hiện."
+    });
+
+    private async Task<MiniService.Models.RepairOrder?> ResolveRoAsync(string roNo, int? expectedRoId, string? requestDealer)
     {
         var key = (roNo ?? "").Trim();
         if (string.IsNullOrWhiteSpace(key)) return null;
+        if (expectedRoId.HasValue)
+        {
+            // Fail closed: the path is an exact canonical code, never a numeric-ID fallback.
+            // The organization query filter remains active. Dealer scope still comes from the authenticated claim.
+            var dealer = SerDebitPaymentCore.NormalizeDealer(requestDealer);
+            var scopedDealer = SerDebitPaymentCore.NormalizeDealer(ResolveDealerScope(requestDealer));
+            if (key != roNo || expectedRoId.Value <= 0 || string.IsNullOrWhiteSpace(dealer) || dealer == "ALL" ||
+                dealer != scopedDealer) return null;
+            return await db.ROs.AsNoTracking().FirstOrDefaultAsync(r =>
+                r.Code == key && r.Id == expectedRoId.Value && r.DealerCode == dealer);
+        }
         // Số RO có thể toàn chữ số: tìm theo số RO trước, mã nội bộ sau.
         return await db.ROs.AsNoTracking().FirstOrDefaultAsync(r => r.Code == key)
             ?? (int.TryParse(key, out var numId) ? await db.ROs.AsNoTracking().FirstOrDefaultAsync(r => r.Id == numId) : null);

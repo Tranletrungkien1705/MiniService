@@ -1,11 +1,14 @@
 /**
  * WorkshopTabletStockPage.jsx — Điều hành Workshop Tablet & Cân đối Tồn kho Phụ tùng (SerInvStockBalance + WSCarSvTab).
  */
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api, downloadExportFile, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, getSession } from '../api'
 import { useConfirm, Flash, Modal, Pager, StatusBadge } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui'
+import WorkshopTabletWorkspace from './WorkshopTabletWorkspace'
+import './workshop-tablet-workspace.css'
+import { tabletSessionKey, tabletQueueParams, tabletQueueScope, sameTabletScope, validTabletQueue, canonicalRoIdentity, sameRo, makeTabletCommand, commandMatchesRow, rememberUncertain, uncertainFor, clearUncertain, reconciliationOrders } from '../tabletRoSafety.js'
 
 const TAB_REPORTS = [
   { key: 'rpt-ro-revenue-by-report-type', label: 'Doanh thu theo kỳ / Loại' },
@@ -18,16 +21,16 @@ const TAB_REPORTS = [
 
 export default function WorkshopTabletStockPage() {
   const sess = getSession()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const qSection = searchParams.get('section')
-  const [section, setSection] = useState(() => (['stock', 'tablet', 'tab-reports'].includes(qSection) ? qSection : 'stock')) // 'stock' | 'tablet' | 'tab-reports'
+  const section = ['stock', 'tablet', 'tab-reports'].includes(qSection) ? qSection : 'stock'
+  const setSection = next => {
+    const params = new URLSearchParams(searchParams)
+    params.set('section', next)
+    setSearchParams(params)
+  }
   const [msg, setMsg] = useState(null)
 
-  useEffect(() => {
-    if (qSection && ['stock', 'tablet', 'tab-reports'].includes(qSection)) {
-      setSection(qSection)
-    }
-  }, [qSection])
   const flash = (ok, text) => { const m = { ok, text }; setMsg(m); if (ok) setTimeout(() => setMsg(cur => (cur === m ? null : cur)), 4500) }
 
   // === 1. Stock Balance State ===
@@ -42,16 +45,42 @@ export default function WorkshopTabletStockPage() {
   const [ask, confirmUi] = useConfirm()
   const [sbModal, setSbModal] = useState(null) // { mode: 'create'|'edit', row }
 
-  // === 2. Workshop Tablet RO Queue State ===
-  const [roRows, setRoRows] = useState([])
-  const [roTotal, setRoTotal] = useState(0)
-  const [roPage, setRoPage] = useState(1)
-  const [roPageSize, setRoPageSize] = useState(15)
-  const [roFilters, setRoFilters] = useState({ keyword: '', status: '' })
-  const [roLoading, setRoLoading] = useState(false)
-  const [pauseModal, setPauseModal] = useState(null)
-  const [roDetail, setRoDetail] = useState(null)
+  // === 2. Workshop Tablet RO Queue: applied filters, exact request scope, explicit commands ===
+  const [roQuery, setRoQuery] = useState({keyword:'', status:'', page:1, pageSize:15})
+  const [roFilters, setRoFilters] = useState({keyword:'', status:''})  // draft only
+  const [roRevision, refreshRo] = useState(0)
+  const [roSnapshot, setRoSnapshot] = useState(null)
+  const [roRequest, setRoRequest] = useState({key:'', phase:'pending'})
+  const [roCommand, setRoCommand] = useState(null)
+  const [roStageDraft, setRoStageDraft] = useState({})
+  const [roPosting, setRoPosting] = useState(false)
+  const [roReview, setRoReview] = useState(null)
   const [rptDetail, setRptDetail] = useState(null)
+  const roLock = useRef(false), roMounted = useRef(true), roLive = useRef(null)
+  const sessionKey = tabletSessionKey(sess)
+  const roParams = tabletQueueParams(sess, roQuery)
+  const roScope = JSON.stringify([section, sessionKey, roParams])
+  const roKey = roScope + '|' + roRevision
+  const pageLocation = window.location.pathname + window.location.search
+  const roData = section === 'tablet' && roSnapshot?.scope === roScope ? roSnapshot.data : null
+  const roPhase = roRequest.key === roKey ? roRequest.phase : 'pending'
+  const roReady = !!roData && roPhase === 'ready'
+  const canonicalScope = tabletQueueScope(roData,sess)
+  const roDraftMatches = roFilters.keyword.trim() === roQuery.keyword && roFilters.status === roQuery.status
+  const roEnabled = roReady && roDraftMatches && sess?.authenticated === true && !roPosting
+  const roRows = roData?.items || [], roTotal = roData?.total || 0
+  const roPage = roQuery.page, roPageSize = roQuery.pageSize
+  roLive.current = {key:roKey, data:roData, where:pageLocation, sessionKey, ready:roReady, draftMatches:roDraftMatches, command:roCommand}
+  const atTablet = () => window.location.pathname === '/workshop-tablet-stock' &&
+    (window.location.pathname + window.location.search) === pageLocation &&
+    tabletSessionKey(getSession()) === sessionKey && section === 'tablet'
+  const applyRoFilters = (filters = roFilters) => {
+    setRoCommand(null)
+    setRoQuery(q => ({...q, keyword:filters.keyword.trim(), status:filters.status, page:1}))
+    refreshRo(n => n + 1)
+  }
+  const setRoPage = page => { setRoCommand(null); setRoQuery(q => ({...q,page})) }
+  const setRoPageSize = pageSize => { setRoCommand(null); setRoQuery(q => ({...q,pageSize,page:1})) }
 
   // === 3. Tablet Reports & Checklist State ===
   const [rptSlug, setRptSlug] = useState(TAB_REPORTS[0].key)
@@ -78,26 +107,6 @@ export default function WorkshopTabletStockPage() {
       setSbTotal(0)
     } finally {
       setSbLoading(false)
-    }
-  }
-
-  const loadRoQueue = async (p = roPage, ps = roPageSize, f = roFilters) => {
-    setRoLoading(true)
-    try {
-      const r = await api.tabRoQueue({
-        dealerCode: sess?.dealerCode === 'HTC' ? '' : sess?.dealerCode,
-        ...f,
-        ft_PageIndex: p - 1,
-        ft_PageSize: ps
-      })
-      setRoRows(r.items || [])
-      setRoTotal(r.total || 0)
-    } catch (e) {
-      flash(false, e.message)
-      setRoRows([])
-      setRoTotal(0)
-    } finally {
-      setRoLoading(false)
     }
   }
 
@@ -140,8 +149,22 @@ export default function WorkshopTabletStockPage() {
   }, [sbPage, sbPageSize])
 
   useEffect(() => {
-    loadRoQueue(roPage, roPageSize, roFilters)
-  }, [roPage, roPageSize])
+    roMounted.current = true
+    return () => { roMounted.current = false }
+  }, [])
+  useEffect(() => {
+    let current = true
+    setRoRequest({key:roKey, phase:'pending'})
+    if (section !== 'tablet') return
+    api.tabRoQueue(roParams).then(result => {
+      if(!current) return
+      if(!validTabletQueue(result,roParams,sess)) throw new Error('Dữ liệu RO không khớp bộ lọc.')
+      setRoSnapshot({scope:roScope, data:result})
+      setRoRequest({key:roKey, phase:'ready'})
+    }).catch(e => {if(current)setRoRequest({key:roKey,phase:'error',reason:e.message})})
+    return () => {current=false}
+  }, [roKey])
+  useEffect(() => { setRoCommand(null);setRoStageDraft({});setRoReview(null) }, [roKey])
 
   useEffect(() => {
     if (section === 'tab-reports') {
@@ -150,50 +173,80 @@ export default function WorkshopTabletStockPage() {
     }
   }, [section, rptSlug, rptType])
 
-  const handleTogglePause = async (row, note = '') => {
-    const nextFlag = row.flagPause === '1' ? '0' : '1'
+  const matchesView = (key, data) => {
+    const live = roLive.current
+    return roMounted.current && atTablet() && live?.where === pageLocation && live.sessionKey === sessionKey &&
+      live.key === key && live.data === data && live.ready && live.draftMatches
+  }
+  const openRoCommand = (row, kind, target) => {
+    if(!roEnabled || roLock.current || !matchesView(roKey,roData)) return
+    const identity = canonicalRoIdentity(row)
+    const command = makeTabletCommand(row,kind,target)
+    if(!identity || !command || !canonicalScope || uncertainFor(row,canonicalScope) || (canonicalScope.dealerCode!==null && identity.dealerCode !== canonicalScope.dealerCode)) {
+      flash(false,'Lệnh hoặc bước không còn hợp lệ. Hãy tải lại danh sách.');return
+    }
+    setRoCommand({...command,key:roKey,data:roData,note:kind==='pause'&&command.target==='0'?'Tiếp tục từ Workshop Tablet':''})
+  }
+  const runRoCommand = async () => {
+    const cmd = roCommand
+    if(!cmd || !roEnabled || roLock.current || !matchesView(cmd.key,cmd.data) || uncertainFor(cmd.identity,canonicalScope)) return
+    roLock.current=true; setRoPosting(true)
+    let posted=false
     try {
-      const res = await api.tabUpdateFlagPause({
-        roID: row.roID,
-        flagPause: nextFlag,
-        dealerCode: row.dealerCode,
-        note
-      })
-      flash(true, res?.message || (nextFlag === '1' ? 'Đã tạm dừng RO.' : 'Đã tiếp tục RO.'))
-      setPauseModal(null)
-      loadRoQueue(roPage, roPageSize, roFilters)
-    } catch (e) {
-      flash(false, e.message)
+      // A confirmation may have been open for a long time. Refresh the exact scope before any write.
+      const fresh = await api.tabRoQueue(roParams)
+      const row = fresh?.items?.find(r => sameRo(r,cmd.identity))
+      if(!matchesView(cmd.key,cmd.data) || roLive.current.command !== cmd || !validTabletQueue(fresh,roParams,sess) ||
+          !sameTabletScope(fresh,cmd.data,sess) || !commandMatchesRow(cmd,row)) throw new Error('Lệnh, trạng thái hoặc phạm vi đã thay đổi. Hãy chọn lại từ danh sách mới.')
+      posted=true
+      let result
+      if(cmd.kind==='pause') result=await api.tabUpdateFlagPause({...cmd.identity,flagPause:cmd.target,note:cmd.note})
+      else if(cmd.kind==='stage') result=await api.tabUpdateStatus({...cmd.identity,status:cmd.target})
+      else result=await api.tabRequisitionCreate({...cmd.identity,description:`Yêu cầu xuất kho Tablet cho RO ${cmd.identity.roNo}`})
+      if(result?.ok!==true) throw Object.assign(new Error('Chưa nhận được xác nhận kết quả.'),{uncertain:true})
+      if(roMounted.current && atTablet()) flash(true,result.message || 'Máy chủ đã xác nhận. Đang tải lại danh sách RO.')
+    } catch(e) {
+      if(posted && e.uncertain)rememberUncertain(cmd,tabletQueueScope(cmd.data,sess))
+      if(roMounted.current && atTablet()) flash(false,posted && e.uncertain ?
+        'Chưa rõ kết quả. Đã khóa thao tác trên đúng RO này; chọn Kiểm tra kết quả. Không tự gửi lại.' : e.message)
+    } finally {
+      if(roMounted.current){
+        if(roLive.current) roLive.current.ready=false
+        setRoCommand(null);setRoPosting(false);refreshRo(n=>n+1)
+      }
+      roLock.current=false
     }
   }
-
-  const handleStageChange = async (row, nextStatus) => {
-    if (!nextStatus) return
+  const inspectUncertain = async row => {
+    const unresolved=uncertainFor(row,canonicalScope), key=roKey, data=roData
+    if(!unresolved || !roEnabled || roLock.current || !matchesView(key,data))return
+    roLock.current=true;setRoPosting(true)
     try {
-      const res = await api.tabUpdateStatus({
-        roID: row.roID,
-        status: nextStatus,
-        dealerCode: row.dealerCode
-      })
-      flash(true, res?.message || 'Đã cập nhật trạng thái RO trên Tablet.')
-      loadRoQueue(roPage, roPageSize, roFilters)
-    } catch (e) {
-      flash(false, e.message)
-    }
+      const fresh=await api.tabRoQueue(roParams)
+      const current=fresh?.items?.find(x=>sameRo(x,unresolved.identity))
+      if(!matchesView(key,data) || !validTabletQueue(fresh,roParams,sess) ||
+          !sameTabletScope(fresh,data,sess) || !current) throw new Error('Chưa đối chiếu được đúng RO. Hãy tìm lại mã RO trong bộ lọc hiện tại.')
+      let canAcknowledge=true, result='Trạng thái hiện tại: '+current.status+'; tạm dừng: '+(current.flagPause==='1'?'Có':current.flagPause==='0'?'Không':'Chưa rõ')+'. Đây là dữ liệu hiện tại, không khẳng định tác vụ trước đã thực hiện.'
+      if(unresolved.kind==='requisition'){
+        const observed=await api.tabRoRequisitions(unresolved.identity)
+        if(!matchesView(key,data))throw new Error('Phạm vi đã thay đổi trong lúc kiểm tra.')
+        const lookup=reconciliationOrders(observed,unresolved.identity)
+        if(!lookup)throw new Error('Không xác minh được dữ liệu lệnh xuất kho của đúng RO; vẫn giữ khóa.')
+        canAcknowledge=lookup.open.length>0
+        result=canAcknowledge?'Đã xác minh lệnh xuất kho đang mở của đúng RO: '+lookup.open.map(o=>o.number).join(', ')+'. Không gửi lại; chưa xác định lệnh nào phát sinh từ lần gửi bị gián đoạn.':
+          'Chưa thấy lệnh xuất kho đang mở của đúng RO. Không đủ căn cứ kết luận lần gửi trước; giữ khóa và đối chiếu với kho.'
+      } else if(!['0','1'].includes(current.flagPause)) canAcknowledge=false
+      setRoReview({key,data,identity:unresolved.identity,scope:canonicalScope,canAcknowledge,result,settled:false})
+    } catch(e){if(roMounted.current&&atTablet())flash(false,e.message)}
+    finally{if(roMounted.current)setRoPosting(false);roLock.current=false}
   }
-
-  const handleCreateRequisition = async (row) => {
-    try {
-      const res = await api.tabRequisitionCreate({
-        roID: row.roID,
-        dealerCode: row.dealerCode,
-        description: `Yêu cầu xuất kho Tablet cho RO ${row.roNo}`
-      })
-      flash(true, res?.message || `Đã tạo phiếu yêu cầu xuất kho ${res?.data?.stockOutOrderNo || ''} cho RO ${row.roNo}!`)
-    } catch (e) {
-      flash(false, e.message)
-    }
+  const acknowledgeReview = () => {
+    const x=roReview
+    if(!x?.canAcknowledge || !x.settled || roLock.current || !matchesView(x.key,x.data) || !uncertainFor(x.identity,x.scope))return
+    clearUncertain(x.identity,x.scope);setRoReview(null)
+    refreshRo(n=>n+1)
   }
+  const allowRoExport = () => roEnabled && !roLock.current && matchesView(roKey,roData)
 
   const handleRecalcStock = async () => {
     setSbRecalcing(true)
@@ -222,6 +275,7 @@ export default function WorkshopTabletStockPage() {
   }
 
   const handleExportActiveXlsx = async () => {
+    if(window.location.pathname+window.location.search!==pageLocation) throw new Error('Màn hình đã thay đổi. Hãy xuất lại từ màn hình hiện tại.')
     try {
       if (section === 'stock') {
         await downloadExportFile('/ser-inv-stock-balance/export-xlsx', {
@@ -231,6 +285,7 @@ export default function WorkshopTabletStockPage() {
         return
       }
       if (section === 'tablet') {
+        if(!allowRoExport()) throw new Error('Danh sách RO chưa sẵn sàng. Hãy tải lại trước khi xuất.')
         await exportTableXlsx({
           title: 'Bảng Điều Hành Xưởng trên Tablet',
           sheetName: 'WorkshopTabletRO',
@@ -242,7 +297,7 @@ export default function WorkshopTabletStockPage() {
             r.totalAfterVat ?? 0
           ])
         })
-        return
+        return true
       }
       const cols = rptRows.length > 0 ? Object.keys(rptRows[0]) : ['Thông báo']
       await exportTableXlsx({
@@ -253,11 +308,13 @@ export default function WorkshopTabletStockPage() {
         rows: rptRows.length > 0 ? rptRows.map(r => cols.map(c => r[c])) : [['Không có dữ liệu']]
       })
     } catch (e) {
+      if(section==='tablet')throw e
       flash(false, e.message)
     }
   }
 
   const handleExportActivePdf = async () => {
+    if(window.location.pathname+window.location.search!==pageLocation) throw new Error('Màn hình đã thay đổi. Hãy xuất lại từ màn hình hiện tại.')
     try {
       if (section === 'stock') {
         await downloadExportFile('/ser-inv-stock-balance/export-pdf', {
@@ -267,6 +324,7 @@ export default function WorkshopTabletStockPage() {
         return
       }
       if (section === 'tablet') {
+        if(!allowRoExport()) throw new Error('Danh sách RO chưa sẵn sàng. Hãy tải lại trước khi xuất.')
         await exportTablePdf({
           title: 'Bảng Điều Hành Xưởng trên Tablet',
           sheetName: 'WorkshopTabletRO',
@@ -278,7 +336,7 @@ export default function WorkshopTabletStockPage() {
             fmtMoney(r.totalAfterVat ?? 0)
           ])
         })
-        return
+        return true
       }
       const cols = rptRows.length > 0 ? Object.keys(rptRows[0]) : ['Thông báo']
       await exportTablePdf({
@@ -289,35 +347,38 @@ export default function WorkshopTabletStockPage() {
         rows: rptRows.length > 0 ? rptRows.map(r => cols.map(c => r[c])) : [['Không có dữ liệu']]
       })
     } catch (e) {
+      if(section==='tablet')throw e
       flash(false, e.message)
     }
   }
 
   const wtsExport = useMemo(() => {
+    if(section==='tablet' && !roEnabled) return null
     const labelMap = {
       stock: 'Tồn Kho Khả Dụng',
       tablet: 'Điều hành Xưởng trên Tablet',
       'tab-reports': `Báo cáo Workshop Tablet (${rptSlug})`
     }
     return {
+      screenKey: section==='tablet' ? 'msv-tablet:'+pageLocation : '',
       title: labelMap[section] || 'Workshop Tablet & Tồn kho',
       fileNameBase: section === 'stock' ? 'TonKhoKhaDung-StockBalance' : section === 'tablet' ? 'WorkshopTablet-RO' : `Tablet-${rptSlug}`,
       onExportExcel: handleExportActiveXlsx,
       onExportPdf: handleExportActivePdf
     }
-  }, [section, sbFilters, roRows, rptSlug, rptRows])
+  }, [section, sbFilters, roRows, rptSlug, rptRows, roEnabled, roKey, roData, pageLocation])
   useVinaPageExport(wtsExport, [wtsExport])
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div className="card">
+      <div className={section==='tablet' ? 'card msv-tablet-route' : 'card'}>
         <div className="card-header">
           <div>
             <h2 className="card-title">
-              Điều hành Xưởng &amp; Tồn Kho Khả Dụng
+              {section==='tablet' ? 'Điều hành xưởng' : 'Điều hành Xưởng & Tồn Kho Khả Dụng'}
             </h2>
             <div className="muted">
-              Điều hành tạm dừng/tiếp tục Lệnh sửa chữa trên Tablet, báo cáo doanh thu chi nhánh/cố vấn dịch vụ và cân đối tồn kho phụ tùng khả dụng.
+              {section==='tablet' ? 'Theo dõi lệnh sửa chữa và xác nhận thao tác trên từng RO.' : 'Điều hành tạm dừng/tiếp tục Lệnh sửa chữa trên Tablet, báo cáo doanh thu chi nhánh/cố vấn dịch vụ và cân đối tồn kho phụ tùng khả dụng.'}
             </div>
           </div>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
@@ -348,17 +409,17 @@ export default function WorkshopTabletStockPage() {
 
         <div className="tabs" style={{ marginBottom: 8 }}>
           <button type="button" className={`tab-btn ${section === 'stock' ? 'active' : ''}`} onClick={() => setSection('stock')}>
-            1. Tồn kho &amp; Khả dụng
+            {section==='tablet' ? '1. Tồn kho' : '1. Tồn kho & Khả dụng'}
           </button>
           <button type="button" className={`tab-btn ${section === 'tablet' ? 'active' : ''}`} onClick={() => setSection('tablet')}>
-            2. Điều hành Xưởng (Tạm dừng / Chuyển bước Lệnh sửa chữa)
+            {section==='tablet' ? '2. Điều hành Xưởng' : '2. Điều hành Xưởng (Tạm dừng / Chuyển bước Lệnh sửa chữa)'}
           </button>
           <button type="button" className={`tab-btn ${section === 'tab-reports' ? 'active' : ''}`} onClick={() => setSection('tab-reports')}>
-            3. Báo cáo &amp; Dữ liệu Xưởng
+            {section==='tablet' ? '3. Báo cáo' : '3. Báo cáo & Dữ liệu Xưởng'}
           </button>
         </div>
 
-        <Flash msg={msg} onClose={() => setMsg(null)} />
+        {section!=='tablet' && <Flash msg={msg} onClose={() => setMsg(null)} />}
 
         {/* TAB 1: SER INV STOCK BALANCE */}
         {section === 'stock' && (
@@ -492,120 +553,17 @@ export default function WorkshopTabletStockPage() {
 
         {/* TAB 2: WORKSHOP TABLET RO CONTROLS */}
         {section === 'tablet' && (
-          <>
-            <div className="filter-bar">
-              <div className="f-item">
-                <label>Tìm RO / Biển số / VIN / KH</label>
-                <input
-                  value={roFilters.keyword}
-                  onChange={e => setRoFilters(p => ({ ...p, keyword: e.target.value }))}
-                  onKeyDown={e => e.key === 'Enter' && (setRoPage(1), loadRoQueue(1, roPageSize, roFilters))}
-                  placeholder="Số RO, biển số..."
-                />
-              </div>
-              <div className="f-item">
-                <label>Trạng thái RO</label>
-                <select value={roFilters.status} onChange={e => setRoFilters(p => ({ ...p, status: e.target.value }))}>
-                  <option value="">Tất cả trạng thái</option>
-                  <option value="CRE">Mới tạo (CRE)</option>
-                  <option value="HRO">Lệnh SC (HRO)</option>
-                  <option value="INGA">Đang sửa (INGA)</option>
-                  <option value="RPRD">Sửa xong (RPRD)</option>
-                  <option value="CEND">KCS xong (CEND)</option>
-                  <option value="PAID">Đã thanh toán (PAID)</option>
-                  <option value="FNS">Hoàn tất (FNS)</option>
-                </select>
-              </div>
-              <button type="button" className="btn sm" onClick={() => { setRoPage(1); loadRoQueue(1, roPageSize, roFilters) }}>
-                Lọc RO Tablet
-              </button>
-              <button type="button" className="btn gray sm" onClick={() => {
-                const empty = { keyword: '', status: '' }
-                setRoFilters(empty); setRoPage(1); loadRoQueue(1, roPageSize, empty)
-              }}>
-                Làm mới
-              </button>
-            </div>
-
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Số RO</th>
-                    <th>Biển số / Model</th>
-                    <th>Khách hàng</th>
-                    <th>CVDV / KTV</th>
-                    <th>Vào xưởng</th>
-                    <th>Trạng thái</th>
-                    <th>Tạm dừng Tablet</th>
-                    <th className="right">Tổng tiền</th>
-                    <th>Điều khiển Tablet</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {roLoading && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Đang tải danh sách RO...</td></tr>}
-                  {!roLoading && roRows.length === 0 && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Không có lệnh sửa chữa nào.</td></tr>}
-                  {!roLoading && roRows.map(r => {
-                    const isPaused = r.flagPause === '1'
-                    const locked = r.status === 'FNS' || r.status === 'REJ'
-                    return (
-                      <tr key={r.roID} className="clickable" data-no-row-detail="true" onDoubleClick={() => setRoDetail(r)} title="Nhấp đúp để xem chi tiết">
-                        <td className="mono"><b>{r.roNo}</b><div className="muted" style={{ fontSize: 11 }}>{r.dealerCode}</div></td>
-                        <td><b>{r.plateNo || '—'}</b><div className="muted" style={{ fontSize: 11 }}>{r.modelName || r.frameNo || ''}</div></td>
-                        <td>{r.cusName || '—'}</td>
-                        <td>{r.serviceAdvisor || '—'}<div className="muted" style={{ fontSize: 11 }}>{r.technician || 'Chưa gán KTV'}</div></td>
-                        <td>{fmtDate(r.intakeAt)}</td>
-                        <td><StatusBadge value={r.status} text={r.statusName} /></td>
-                        <td>
-                          <span className={`badge ${isPaused ? 'warning' : 'success'}`}>
-                            {isPaused ? 'Đang tạm dừng (1)' : 'Đang vận hành (0)'}
-                          </span>
-                        </td>
-                        <td className="right"><b>{fmtMoney(r.totalAfterVat ?? 0)}</b></td>
-                        <td>
-                          <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
-                            <button
-                              type="button"
-                              disabled={locked}
-                              className={`btn xs ${isPaused ? 'success' : 'warning'}`}
-                              onClick={() => isPaused ? handleTogglePause(r, 'Tiếp tục từ Workshop Tablet') : setPauseModal({ row: r, note: '' })}
-                            >
-                              {isPaused ? '▶ Tiếp tục RO' : '⏸ Tạm dừng RO'}
-                            </button>
-                            <select
-                              aria-label={`Chuyển trạng thái ${r.roNo}`}
-                              value=""
-                              disabled={!r.nextStatus?.length}
-                              onChange={e => handleStageChange(r, e.target.value)}
-                              style={{ width: 'auto', padding: '2px 6px', fontSize: 11 }}
-                            >
-                              <option value="">Chuyển bước...</option>
-                              {(r.nextStatus || []).map(s => <option key={s.code} value={s.code}>→ {s.name}</option>)}
-                            </select>
-                            <button
-                              type="button"
-                              disabled={locked}
-                              className="btn ghost xs"
-                              onClick={() => handleCreateRequisition(r)}
-                            >
-                              + YC Xuất kho
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <Pager
-              page={roPage}
-              pageSize={roPageSize}
-              total={roTotal}
-              onPage={setRoPage}
-              onPageSize={s => { setRoPageSize(s); setRoPage(1) }}
-            />
-          </>
+          <WorkshopTabletWorkspace
+            scopeKey={roScope} canonicalScope={canonicalScope} phase={roPhase} error={roRequest.reason}
+            rows={roRows} total={roTotal} page={roPage} pageSize={roPageSize}
+            filters={roFilters} onFilters={setRoFilters} onApply={applyRoFilters}
+            onRetry={()=>refreshRo(n=>n+1)} onPage={setRoPage} onPageSize={setRoPageSize}
+            ready={roReady} draftMatches={roDraftMatches} enabled={roEnabled} posting={roPosting}
+            allowSelect={()=>matchesView(roKey,roData) && !roPosting}
+            stageDraft={roStageDraft} onStage={(id,value)=>setRoStageDraft(d=>({...d,[id]:value}))}
+            onCommand={openRoCommand} onInspectUncertain={inspectUncertain}
+            commandActive={!!roCommand || !!roReview} message={msg} onDismissMessage={()=>setMsg(null)}
+          />
         )}
 
         {/* TAB 3: TABLET BI REPORTS & MASTER LISTS */}
@@ -682,35 +640,36 @@ export default function WorkshopTabletStockPage() {
         )}
       </div>
 
-      {pauseModal && (
-        <Modal
-          title={`Tạm dừng lệnh sửa chữa — ${pauseModal.row.roNo}`}
-          onClose={() => setPauseModal(null)}
-          footer={
-            <>
-              <button type="button" className="btn gray" onClick={() => setPauseModal(null)}>Hủy</button>
-              <button type="button" className="btn warning" onClick={() => handleTogglePause(pauseModal.row, pauseModal.note)}>Xác nhận Tạm dừng</button>
-            </>
-          }
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div className="muted">Biển số: <b>{pauseModal.row.plateNo}</b> · Khách hàng: <b>{pauseModal.row.cusName}</b></div>
-            <div>
-              <label>Lý do tạm dừng trên Tablet</label>
-              <input
-                value={pauseModal.note}
-                onChange={e => setPauseModal(p => ({ ...p, note: e.target.value }))}
-                placeholder="VD: Chờ phụ tùng phát sinh / Chờ KH xác nhận báo giá..."
-              />
-            </div>
+      {roCommand && section==='tablet' && roCommand.key===roKey && (
+        <Modal size="msw-confirm" title={roCommand.label+' — '+roCommand.identity.roNo}
+          onClose={()=>{if(!roLock.current)setRoCommand(null)}}
+          footer={<>
+            <button type="button" className="btn gray" disabled={roPosting} onClick={()=>setRoCommand(null)}>Hủy</button>
+            <button type="button" className="btn warning" disabled={roPosting || !roEnabled || roLock.current} onClick={runRoCommand}>
+              {roPosting?'Đang kiểm tra / xử lý…':'Xác nhận '+roCommand.label}
+            </button>
+          </>}>
+          <div className="form-grid">
+            <div><label>Số RO / ID</label><b>{roCommand.identity.roNo} / {roCommand.identity.roID}</b></div>
+            <div><label>Đại lý</label><b>{roCommand.identity.dealerCode}</b></div>
+            <div><label>Trạng thái hiện tại</label><b>{roCommand.status}</b></div>
+            <div><label>Tạm dừng hiện tại</label><b>{roCommand.flagPause==='1'?'Có':'Không'}</b></div>
+            {roCommand.kind==='stage' && <div><label>Bước mới</label><b>{roCommand.label} ({roCommand.target})</b></div>}
+            {roCommand.kind==='pause' && <div><label>Lý do / ghi chú</label><input value={roCommand.note} disabled={roPosting} onChange={e=>setRoCommand(c=>({...c,note:e.target.value}))}/></div>}
+            {roCommand.kind==='requisition' && <p>Tạo yêu cầu xuất kho cho đúng lệnh này; chưa đồng nghĩa đã xuất hàng.</p>}
           </div>
         </Modal>
       )}
-
-      {roDetail && (
-        <Modal title={`Chi tiết RO — ${roDetail.roNo}`} onClose={() => setRoDetail(null)}
-          footer={<button type="button" className="btn gray" onClick={() => setRoDetail(null)}>Đóng</button>}>
-          <KvList data={roDetail} />
+      {roReview && section==='tablet' && roReview.key===roKey && (
+        <Modal size="msw-confirm" title={'Đối chiếu kết quả — '+roReview.identity.roNo} onClose={()=>setRoReview(null)}
+          footer={<><button type="button" className="btn gray" onClick={()=>setRoReview(null)}>Đóng</button>
+            <button type="button" className="btn" disabled={!roReview.canAcknowledge || !roReview.settled || !roEnabled} onClick={acknowledgeReview}>Đã kiểm tra, bỏ khóa</button></>}>
+          <p>{roReview.result}</p>
+          <p className="muted">Chỉ đối chiếu dữ liệu, không thực hiện lại thao tác. Nếu lần gửi trước còn đang xử lý hoặc chưa được người phụ trách xác minh, hãy giữ khóa.</p>
+          {roReview.canAcknowledge && <label style={{display:'flex',alignItems:'center',gap:8}}>
+            <input type="checkbox" checked={roReview.settled} onChange={e=>setRoReview(r=>({...r,settled:e.target.checked}))}/>
+            Tôi đã xác minh lần gửi trước không còn đang xử lý.
+          </label>}
         </Modal>
       )}
       {rptDetail && (

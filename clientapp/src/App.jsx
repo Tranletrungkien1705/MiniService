@@ -282,13 +282,16 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
 
   // Chỉ hiển thị xuất tệp khi màn hình hiện tại thật sự đăng ký export (không fallback toàn cục)
   const hasExport = loc.pathname !== '/' && !!(exportConfig?.onExportExcel || exportConfig?.onExportPdf)
+  const tabletWorkspace = loc.pathname === '/workshop-tablet-stock' && new URLSearchParams(loc.search).get('section') === 'tablet'
+  const tabletOwnerReady = !tabletWorkspace || exportConfig?.screenKey === 'msv-tablet:' + loc.pathname + loc.search
 
   const handleExport = async (kind) => {
     const fn = kind === 'xlsx' ? exportConfig?.onExportExcel : exportConfig?.onExportPdf
-    if (exportBusy || !fn) return
+    if (exportBusy || !fn || !tabletOwnerReady) return
     setExportBusy(kind)
     try {
-      await fn()
+      const complete = await fn()
+      if (tabletWorkspace && complete !== true) throw new Error('Danh sách RO đã thay đổi; chưa xuất dữ liệu.')
       flash(true, `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'} cho màn hình: ${exportConfig?.title || breadcrumb.title}.`)
     } catch (e) {
       flash(false, e?.message || 'Xuất tệp thất bại.')
@@ -300,7 +303,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
   const ssoPortalUrl = session?.ssoPortalUrl || '#'
 
   return (
-    <div className="vsky-shell msv-shell">
+    <div className={'vsky-shell msv-shell'+(tabletWorkspace?' msv-tablet-shell':'')}>
       <VinaRowDetailHost />
       <VinaSkyTopbar
         brandName="VinaCore"
@@ -357,27 +360,27 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
           <div className="breadcrumb">
             <span>{breadcrumb.group}</span>
             <span>/</span>
-            <strong>{exportConfig?.title || breadcrumb.title}</strong>
+            <strong>{tabletWorkspace ? 'Điều hành xưởng' : (exportConfig?.title || breadcrumb.title)}</strong>
           </div>
           <div className="row">
-            {hasExport && exportConfig?.onExportExcel && (
+            {(tabletWorkspace || (hasExport && exportConfig?.onExportExcel)) && (
               <button
                 type="button"
                 className="btn ghost xs no-print"
-                disabled={!!exportBusy}
+                disabled={!!exportBusy || !tabletOwnerReady || !exportConfig?.onExportExcel}
                 onClick={() => handleExport('xlsx')}
-                title={`Xuất Excel (.xlsx) · ${exportConfig?.title || breadcrumb.title}`}
+                title={`Xuất Excel (.xlsx) · ${tabletWorkspace ? 'Điều hành xưởng' : (exportConfig?.title || breadcrumb.title)}`}
               >
                 <NavIcon name="file" size={14} /> {exportBusy === 'xlsx' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}
               </button>
             )}
-            {hasExport && exportConfig?.onExportPdf && (
+            {(tabletWorkspace || (hasExport && exportConfig?.onExportPdf)) && (
               <button
                 type="button"
                 className="btn ghost xs no-print"
-                disabled={!!exportBusy}
+                disabled={!!exportBusy || !tabletOwnerReady || !exportConfig?.onExportPdf}
                 onClick={() => handleExport('pdf')}
-                title={`In / Tải PDF · ${exportConfig?.title || breadcrumb.title}`}
+                title={`In / Tải PDF · ${tabletWorkspace ? 'Điều hành xưởng' : (exportConfig?.title || breadcrumb.title)}`}
               >
                 <NavIcon name="printer" size={14} /> {exportBusy === 'pdf' ? 'Đang tạo...' : 'In / Tải PDF'}
               </button>

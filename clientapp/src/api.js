@@ -2,6 +2,8 @@
  * api.js — Tầng giao tiếp REST API chuẩn hóa cho Hyundai Service Workshop Pro.
  * Tự động gắn Bearer token và chuẩn hóa danh sách phân trang.
  */
+import { tabletRoMutationRequest, canonicalRoIdentity } from './tabletRoSafety.js'
+
 const BASE = '/api/v1'
 const SESSION_KEY = 'miniservice_session_v1'
 
@@ -33,7 +35,8 @@ export function qs(params = {}) {
 export let lastApi = { path: '—' }
 
 // Mất mạng: trình duyệt ném lỗi tiếng Anh, đổi sang câu người dùng hiểu và biết làm gì tiếp.
-const netFetch = (url, opts) => fetch(url, opts).catch(() => { throw new Error('Mất kết nối tới máy chủ, thao tác chưa thực hiện. Kiểm tra mạng rồi bấm lại.') })
+const uncertainTabletError = () => Object.assign(new Error('Không nhận được xác nhận từ máy chủ. Chưa rõ thao tác đã thực hiện hay chưa; không gửi lại tự động.'), {uncertain:true})
+const netFetch = (url, opts) => fetch(url, opts).catch(() => { if(opts?._tabletRoWrite)throw uncertainTabletError(); throw new Error('Mất kết nối tới máy chủ, thao tác chưa thực hiện. Kiểm tra mạng rồi bấm lại.') })
 
 export async function apiFetch(path, opts = {}) {
   const url = path.startsWith('/api/') ? path : BASE + path
@@ -47,15 +50,22 @@ export async function apiFetch(path, opts = {}) {
     headers,
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
   })
-  const text = await res.text()
+  const text = await res.text().catch(e=>{if(opts._tabletRoWrite)throw uncertainTabletError();throw e})
   let data = null
   try { data = text ? JSON.parse(text) : null } catch { data = text }
   if (!res.ok || (data && typeof data === 'object' && data.ok === false)) {
     const vi = [data?.error, data?.message, data?.msg].find(x => x && !/^[A-Z][A-Z0-9_]+$/.test(x))   // bỏ mã như HQ_ONLY
     const msg = vi || data?.error || data?.message || data?.msg || data?.title || (typeof data === 'string' && data) || `Lỗi HTTP ${res.status}`
-    throw Object.assign(new Error(msg), { code: data?.errorCode || '' })   // mã lỗi chỉ dành cho lập trình, không hiện cho người dùng
+    throw Object.assign(new Error(msg), { code: data?.errorCode || '', status:res.status, uncertain:opts._tabletRoWrite===true&&(res.status===408||res.status>=500) })   // mã lỗi chỉ dành cho lập trình, không hiện cho người dùng
   }
   return data
+}
+
+function tabletRoPost(suffix, body) {
+  try {
+    const req = tabletRoMutationRequest(suffix, body)
+    return apiFetch(req.path, { method: 'POST', body: req.body, _vcRefreshRetried: true, _tabletRoWrite:true, redirect: 'error' })
+  } catch (e) { return Promise.reject(e) }
 }
 
 export function extractList(data) {
@@ -409,11 +419,16 @@ export const api = {
   wsVehicleServiceFrequency: (f = {}) => apiFetch('/ws-parity/vehicle-service-frequency' + qs(f)),
   wsWarrantyAutoApprove: (b = {}) => apiFetch('/ws-parity/warranty-report-htc-auto-approve', { method: 'POST', body: b }),
   wsCleanExpiredSessions: () => apiFetch('/ws-parity/clean-expired-sessions', { method: 'POST', body: {} }),
-  tabRoQueue: (f) => apiFetch('/tablet-ro/queue' + qs(f)).then(extractList),
-  tabUpdateFlagPause: (b) => apiFetch(`/tablet-ro/${encodeURIComponent(b.roNo || b.roID)}/pause-flag`, { method: 'POST', body: b }),
-  tabUpdateStatus: (b) => apiFetch(`/tablet-ro/${encodeURIComponent(b.roNo || b.roID)}/status`, { method: 'POST', body: b }),
+  tabRoQueue: (f) => apiFetch('/tablet-ro/queue' + qs(f), { cache: 'no-store' }).then(extractList),
+  tabUpdateFlagPause: (b) => tabletRoPost('pause-flag', b),
+  tabUpdateStatus: (b) => tabletRoPost('status', b),
   tabReport: (slug, f) => apiFetch(`/service-ws-parity/tab/${slug}` + qs(f)),
-  tabRequisitionCreate: (b) => apiFetch(`/tablet-ro/${encodeURIComponent(b.roNo || b.roID)}/stock-requisition`, { method: 'POST', body: b }),
+  tabRequisitionCreate: (b) => tabletRoPost('stock-requisition', b),
+  tabRoRequisitions: row => {
+    const id=canonicalRoIdentity(row)
+    if(!id)return Promise.reject(new Error('Thiếu định danh RO để kiểm tra lệnh xuất kho.'))
+    return apiFetch('/service-ws-parity/ser-stock-out-order-get-01'+qs({roId:id.roID,dealerCode:id.dealerCode}), {cache:'no-store'})
+  },
   tabRequisitionFinish: (roNoOrId, b = {}) => apiFetch(`/tablet-ro/${encodeURIComponent(roNoOrId)}/stock-requisition/finish`, { method: 'POST', body: b }),
   tabWarrantyReportV2: (b) => apiFetch('/tablet-ro/warranty-report-v2', { method: 'POST', body: b }),
   tabExchangeUnits: (f = {}) => apiFetch('/tablet-ro/exchange-units' + qs(f)),
