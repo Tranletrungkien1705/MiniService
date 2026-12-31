@@ -2,11 +2,10 @@
  * RepairOrderDetailPage.jsx — Không gian làm việc Toàn trang 6-Tab cho Lệnh Sửa chữa & Báo giá xưởng (Ser_RO).
  * Route: /repair-orders/new và /repair-orders/:roId
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   api,
-  downloadExportFile,
   fetchExportBlob,
   fmtDate,
   fmtDateTime,
@@ -181,7 +180,16 @@ function buildPrefillFromCar(row, defaultDealer = 'VNN054') {
   }
 }
 
-export default function RepairOrderDetailPage() {
+// Record owners require an independent request even when the same ID is selected again.
+const FRESH_DETAIL = { cache: 'no-store' }
+
+// Native IDs in these routes are positive Int32; never coerce a malformed lookup to another record.
+const exactNativeId = value => {
+  const raw = String(value ?? '')
+  return /^[1-9]\d*$/.test(raw) && Number.isSafeInteger(Number(raw)) && Number(raw) <= 2147483647 ? raw : ''
+}
+
+export default function RepairOrderDetailPage({ exportScreenKey }) {
   const { roId: roIdParam } = useParams()
   const isNew = !roIdParam || roIdParam === 'new'
   const roId = isNew ? null : Number(roIdParam)
@@ -193,6 +201,19 @@ export default function RepairOrderDetailPage() {
 
   const [activeTab, setActiveTab] = useState(1)
   const [loading, setLoading] = useState(!isNew)
+  const [prefillStatus, setPrefillStatus] = useState('settled')
+  const prefillSequence = useRef(0)
+  const prefillSource = useRef('')
+  const mounted = useRef(true)
+  const loadSequence = useRef(0)
+  const exportReady = useRef(false)
+  const exportScreen = useRef(exportScreenKey)
+  exportScreen.current = exportScreenKey
+  const draftRevision = useRef({ value: '', version: 0 })
+  useLayoutEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false; loadSequence.current++; exportReady.current = false }
+  }, [])
   const [saving, setSaving] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
@@ -287,12 +308,13 @@ export default function RepairOrderDetailPage() {
     if (ok) setTimeout(() => setMsg(cur => (cur === m ? null : cur)), 5000)
   }, [])
 
-  const loadWorkResources = useCallback(async (dc = defaultDealer) => {
+  const loadWorkResources = useCallback(async (dc = defaultDealer, current = () => mounted.current) => {
     const [cavRes, engRes, stockRes] = await Promise.all([
-      api.cavitiesAssignment(dc).catch(() => ({ items: [] })),
-      api.engineersAssignment(dc).catch(() => ({ items: [] })),
-      api.stockBalanceList({ dealerCode: dc, ft_PageIndex: 0, ft_PageSize: 100 }).catch(() => ({ items: [] }))
+      api.cavitiesAssignment(dc, FRESH_DETAIL).catch(() => ({ items: [] })),
+      api.engineersAssignment(dc, FRESH_DETAIL).catch(() => ({ items: [] })),
+      api.stockBalanceList({ dealerCode: dc, ft_PageIndex: 0, ft_PageSize: 100 }, FRESH_DETAIL).catch(() => ({ items: [] }))
     ])
+    if (!current()) return
     setCavities(cavRes.items || [])
     setEngineers(engRes.items || [])
     const sMap = {}
@@ -309,29 +331,35 @@ export default function RepairOrderDetailPage() {
   }, [defaultDealer])
 
   const loadExistingRo = useCallback(async (id) => {
-    if (!id) return
+    if (!mounted.current || id !== roId || !id) return
+    const sequence = ++loadSequence.current
+    const current = () => mounted.current && loadSequence.current === sequence
+    exportReady.current = false
     setLoading(true)
     setLoadError('')
     try {
       const [d, tl, atts, insAtts] = await Promise.all([
-        api.roGet(id),
-        api.roTimeline(id).catch(e => { flash(false, `Không tải được nhật ký: ${e.message}`); return null }),
-        api.roAttachments(id).catch(e => { flash(false, `Không tải được ảnh: ${e.message}`); return [] }),
-        api.roInsuranceAttachments(id).catch(e => { flash(false, `Không tải được hồ sơ bảo hiểm: ${e.message}`); return { items: [] } })
+        api.roGet(id, FRESH_DETAIL),
+        api.roTimeline(id, FRESH_DETAIL).catch(e => { flash(false, `Không tải được nhật ký: ${e.message}`); return null }),
+        api.roAttachments(id, FRESH_DETAIL).catch(e => { flash(false, `Không tải được ảnh: ${e.message}`); return [] }),
+        api.roInsuranceAttachments(id, FRESH_DETAIL).catch(e => { flash(false, `Không tải được hồ sơ bảo hiểm: ${e.message}`); return { items: [] } })
       ])
+      if (!current()) return
+      const h = d?.ser_RO
+      if (String(h?.roID) !== String(id)) throw new Error('record mismatch')
       setRo(d)
       setTimeline(tl)
       setAttachments(Array.isArray(atts) ? atts : [])
       setInsAttachments(insAtts || { items: [] })
 
-      const h = d?.ser_RO
       if (h?.plateNo || h?.frameNo) {
         const warList = await api.warSearch({
           plateNo: h.plateNo || undefined,
           frameNo: h.frameNo || undefined,
           ft_PageIndex: 0,
           ft_PageSize: 20
-        }).catch(() => ({ items: [] }))
+        }, FRESH_DETAIL).catch(() => ({ items: [] }))
+        if (!current()) return
         const matchedWar = (warList.items || []).find(w => Number(w.roID) === Number(id)) || null
         setLinkedWarranty(matchedWar ? { header: matchedWar } : null)
       } else {
@@ -377,14 +405,16 @@ export default function RepairOrderDetailPage() {
 
         const statusUpper = String(h.status || '').toUpperCase()
         if (['CEND', 'PAID', 'FNS'].includes(statusUpper)) {
-          const deb = await api.roDebit(id).catch(() => null)
+          const deb = await api.roDebit(id, FRESH_DETAIL).catch(() => null)
+          if (!current()) return
           setDebitData(deb)
           setDebitAmount('')
         } else {
           setDebitData(null)
         }
 
-        await loadWorkResources(h.dealerCode || defaultDealer)
+        await loadWorkResources(h.dealerCode || defaultDealer, current)
+        if (!current()) return
         const assignedCav = tl?.assignment?.sccCavityID
         const assignedEng = tl?.assignment?.engineers?.[0]?.engineerID
         if (assignedCav) setSelCavityId(String(assignedCav))
@@ -422,66 +452,103 @@ export default function RepairOrderDetailPage() {
         flagPTC: p.flagPTC || '0'
       })))
     } catch (e) {
+      if (!current()) return
       setRo(null)
-      setLoadError(e.message || 'Không tải được chi tiết Lệnh sửa chữa.')
+      setLoadError('Không xác nhận được hồ sơ Lệnh sửa chữa yêu cầu. Vui lòng tải lại.')
     } finally {
-      setLoading(false)
+      if (current()) setLoading(false)
     }
-  }, [defaultDealer, flash, loadWorkResources, sess?.name])
+  }, [roId, defaultDealer, flash, loadWorkResources, sess?.name])
 
   useEffect(() => {
-    if (!isNew) {
-      if (roId > 0) loadExistingRo(roId)
-      else setLoadError('Đường dẫn lệnh sửa chữa không hợp lệ.')
-      return
+    if (!isNew && roId > 0) loadExistingRo(roId)
+  }, [isNew, roId, loadExistingRo])
+
+  const fromAppointment = location.state?.fromAppointment
+  const fromCustomerCar = location.state?.fromCustomerCar
+  const qFromApp = searchParams.get('fromApp')
+  const sourceKey = fromAppointment || fromCustomerCar || qFromApp !== null
+    ? JSON.stringify([fromAppointment || null, fromCustomerCar || null, qFromApp]) : ''
+  useLayoutEffect(() => {
+    if (!isNew) return
+    const sequence = ++prefillSequence.current
+    let active = true
+    const current = () => active && mounted.current && prefillSequence.current === sequence
+    // Only a changed native prefill source replaces its vehicle, appointment and line draft.
+    loadWorkResources(defaultDealer, () => active && mounted.current)
+    const hadSource = prefillSource.current
+    prefillSource.current = sourceKey
+    if (hadSource || sourceKey) {
+      const blank = buildPrefillFromCar({}, defaultDealer)
+      setForm(f => ({ ...f, ...blank }))
+      setSvcs(blank.svcs)
+      setParts(blank.parts)
+      setPicker(null)
     }
-    // New mode: load cavities/engineers + check prefill from Appointment / Car
-    loadWorkResources(defaultDealer)
-    const st = location.state
-    const qFromApp = searchParams.get('fromApp')
-    if (st?.fromAppointment) {
-      const pre = buildPrefillFromApp(st.fromAppointment, defaultDealer)
+    const publish = pre => {
+      if (!current()) return
       setForm(f => ({ ...f, ...pre }))
       setSvcs(pre.svcs)
       setParts(pre.parts)
-    } else if (st?.fromCustomerCar) {
-      const pre = buildPrefillFromCar(st.fromCustomerCar, defaultDealer)
-      setForm(f => ({ ...f, ...pre }))
-      setSvcs(pre.svcs)
-      setParts(pre.parts)
-    } else if (qFromApp) {
-      api.appGet(Number(qFromApp)).then(d => {
-        if (d?.ser_App) {
-          const pre = buildPrefillFromApp({
+      setPrefillStatus('settled')
+    }
+    const fail = () => {
+      if (!current()) return
+      setPrefillStatus('selection')
+      flash(false, 'Không xác nhận được nguồn hồ sơ. Vui lòng chọn Khách hàng & Xe trước khi lưu.')
+    }
+    if (fromAppointment) {
+      const appId = exactNativeId(fromAppointment.appId)
+      if (!appId || (qFromApp !== null && exactNativeId(qFromApp) !== appId)) fail()
+      else publish(buildPrefillFromApp(fromAppointment, defaultDealer))
+    } else if (fromCustomerCar) {
+      if (!exactNativeId(fromCustomerCar.carID) || !exactNativeId(fromCustomerCar.cusID)) fail()
+      else publish(buildPrefillFromCar(fromCustomerCar, defaultDealer))
+    } else if (qFromApp !== null) {
+      const appId = exactNativeId(qFromApp)
+      if (!appId) fail()
+      else {
+        setPrefillStatus('loading')
+        api.appGet(Number(appId), FRESH_DETAIL).then(d => {
+          if (!current()) return
+          if (exactNativeId(d?.ser_App?.appId) !== appId) return fail()
+          publish(buildPrefillFromApp({
             ...d.ser_App,
             serviceItems: d.lst_Ser_AppServiceItems || [],
             partItems: d.lst_Ser_AppPartItems || []
-          }, defaultDealer)
-          setForm(f => ({ ...f, ...pre }))
-          setSvcs(pre.svcs)
-          setParts(pre.parts)
-        }
-      }).catch(e => flash(false, e.message))
-    }
-  }, [isNew, roId, defaultDealer, loadExistingRo, loadWorkResources, location.state, searchParams, flash])
+          }, defaultDealer))
+        }).catch(fail)
+      }
+    } else setPrefillStatus('settled')
+    return () => { active = false; if (prefillSequence.current === sequence) prefillSequence.current++ }
+  }, [isNew, defaultDealer, loadWorkResources, sourceKey, flash])
 
-  // Auto-fill VIN when creating from appointment/car without frameNo
+  // Auto-fill VIN only from the current exact selected car; never use the first search result.
   useEffect(() => {
-    if (!isNew || !form.carID || form.frameNo?.trim()) return
-    api.customerCarsSearch({ plateNo: form.plateNo, ft_PageIndex: 0, ft_PageSize: 20 })
+    const carId = exactNativeId(form.carID)
+    if (!isNew || prefillStatus !== 'settled' || !carId || form.frameNo?.trim()) return
+    const plateNo = form.plateNo
+    const sequence = prefillSequence.current
+    let current = true
+    api.customerCarsSearch({ plateNo, ft_PageIndex: 0, ft_PageSize: 20 }, FRESH_DETAIL)
       .then(r => {
-        const match = (r.items || []).find(c => String(c.carID) === String(form.carID)) || r.items?.[0]
-        if (match) {
-          setForm(f => ({
+        if (!current || !mounted.current || prefillSequence.current !== sequence) return
+        const matches = (r.items || []).filter(c => exactNativeId(c.carID) === carId)
+        if (matches.length !== 1) return
+        const match = matches[0]
+        setForm(f => {
+          if (exactNativeId(f.carID) !== carId || f.plateNo !== plateNo || f.frameNo?.trim()) return f
+          return {
             ...f,
             frameNo: f.frameNo || match.frameNo || '',
             modelID: f.modelID || match.modelID || match.modelName || '',
             modelName: f.modelName || match.modelName || '',
-            km: f.km || match.currentKm || ''
-          }))
-        }
+            km: f.km === '' || f.km == null ? (match.currentKm ?? '') : f.km
+          }
+        })
       }).catch(() => {})
-  }, [isNew, form.carID, form.frameNo, form.plateNo])
+    return () => { current = false }
+  }, [isNew, prefillStatus, form.carID, form.frameNo, form.plateNo])
 
   const h = ro?.ser_RO
   const s = ro?.summary
@@ -489,7 +556,14 @@ export default function RepairOrderDetailPage() {
   const isQuotePhase = ['CRE', 'PRT', 'W4P', 'HPA', 'NORE'].includes(st)
   const isRejected = st === 'REJ' || st === 'RJCT'
   const isFinished = st === 'FNS'
-  const canEdit = isNew || !['PAID', 'FNS', 'REJ', 'RJCT'].includes(st)
+  const recordReady = !loading && !loadError && String(h?.roID) === String(roId)
+  exportReady.current = recordReady
+  const draftReady = !isNew || prefillStatus === 'settled'
+  const canEdit = isNew ? prefillStatus !== 'loading' : (recordReady && !['PAID', 'FNS', 'REJ', 'RJCT'].includes(st))
+  const editSnap = JSON.stringify([form, svcs, parts, fuelLevel, checklist])
+  useLayoutEffect(() => {
+    if (draftRevision.current.value !== editSnap) draftRevision.current = { value: editSnap, version: draftRevision.current.version + 1 }
+  }, [editSnap])
   const canCancel = !isNew && ['CRE', 'PRT', 'W4P', 'HPA', 'NORE', 'HRO', 'INGA', 'RPR'].includes(st)
   const canConfirmItems = !isNew && ['HRO', 'INGA', 'RPR'].includes(st)
   const hasParts = parts.length > 0
@@ -555,46 +629,77 @@ export default function RepairOrderDetailPage() {
     [ro?.lst_Ser_ROServiceItems]
   )
 
+  const beginExport = useCallback(() => {
+    const sequence = loadSequence.current
+    const screen = exportScreenKey
+    return () => mounted.current && exportReady.current && loadSequence.current === sequence && exportScreen.current === screen
+  }, [exportScreenKey])
+
   const handleOpenPdfA4 = useCallback(async () => {
+    const current = beginExport()
+    if (!current()) return false
     if (!roId) return flash(false, 'Vui lòng lưu Lệnh sửa chữa trước khi in Phiếu A4.')
     try {
       const { blob, fileName } = await fetchExportBlob(`/export/ro/${roId}/slip.pdf`)
+      if (!current()) return false
       openVinaPdfPreview(blob, `Phiếu Lệnh Sửa Chữa ${h?.roNo || `#${roId}`} (A4)`, fileName || `Phieu_RO_${h?.roNo || roId}.pdf`)
+      return true
     } catch (e) {
-      flash(false, e.message || 'Không thể tải Phiếu Lệnh SC A4.')
+      if (current()) flash(false, e.message || 'Không thể tải Phiếu Lệnh SC A4.')
+      return false
     }
-  }, [roId, h?.roNo, flash])
+  }, [roId, h?.roNo, flash, beginExport])
 
   // 14 phiếu xưởng và chứng từ của lệnh, danh sách lấy từ máy chủ.
   const [printForms, setPrintForms] = useState([])
   useEffect(() => { if (roId) apiFetch('/export/ro/forms').then(r => setPrintForms(r?.data || [])).catch(() => setPrintForms([])) }, [roId])
   const handlePrintForm = useCallback(async (key) => {
-    if (!key) return
+    const current = beginExport()
+    if (!key || !current()) return false
     try {
       const { blob, fileName } = await fetchExportBlob(`/export/ro/${roId}/form/${key}`)
+      if (!current()) return false
       openVinaPdfPreview(blob, printForms.find(f => f.key === key)?.title || 'Phiếu in', fileName)
-    } catch (e) { flash(false, e.message || 'Không in được phiếu.') }
-  }, [roId, printForms, flash])
+      return true
+    } catch (e) { if (current()) flash(false, e.message || 'Không in được phiếu.'); return false }
+  }, [roId, printForms, flash, beginExport])
 
   const handleExportExcel = useCallback(async () => {
-    if (!roId) return flash(false, 'Vui lòng lưu Lệnh sửa chữa trước khi xuất Excel.')
+    const current = beginExport()
+    if (!current() || !roId) return false
     try {
-      await downloadExportFile(`/ser-ro/${roId}/export`, `LenhSuaChua_${h?.roNo || roId}.xlsx`)
+      const { blob, fileName } = await fetchExportBlob(`/ser-ro/${roId}/export`)
+      if (!current()) return false
+      const magic = new Uint8Array(await blob.slice(0, 4).arrayBuffer())
+      if (!current()) return false
+      if (magic.join(',') !== '80,75,3,4') throw new Error('Máy chủ chưa trả tệp Excel hợp lệ.')
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = /\.xlsx$/i.test(fileName || '') ? fileName : `LenhSuaChua_${h?.roNo || roId}.xlsx`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      return true
     } catch (e) {
-      flash(false, e.message || 'Xuất Excel thất bại.')
+      if (current()) flash(false, e.message || 'Xuất Excel thất bại.')
+      return false
     }
-  }, [roId, h?.roNo, flash])
+  }, [roId, h?.roNo, flash, beginExport])
 
   const pageExport = useMemo(() => ({
+    screenKey: exportScreenKey,
     title: isNew ? 'Lập Lệnh Sửa chữa mới' : `Lệnh Sửa chữa ${h?.roNo || `#${roId}`}`,
     fileNameBase: `MiniService-RO-${h?.roNo || roId || 'new'}`,
     onExportExcel: roId ? handleExportExcel : null,
     onExportPdf: roId ? handleOpenPdfA4 : null
-  }), [isNew, h?.roNo, roId, handleExportExcel, handleOpenPdfA4])
-  useVinaPageExport(pageExport, [pageExport])
+  }), [exportScreenKey, isNew, h?.roNo, roId, handleExportExcel, handleOpenPdfA4])
+  useVinaPageExport(recordReady ? pageExport : null, [pageExport])
 
   const handleSaveRo = async (e) => {
     if (e?.preventDefault) e.preventDefault()
+    if (!mounted.current || !draftReady || (!isNew && !recordReady)) return
     if (!form.carID || !form.cusID) {
       setActiveTab(1)
       return flash(false, 'Vui lòng chọn Khách hàng & Xe ở Tab 1.')
@@ -614,6 +719,9 @@ export default function RepairOrderDetailPage() {
       return flash(false, 'Cần ít nhất 1 dòng Công việc.')
     }
 
+    const revision = draftRevision.current.version
+    const source = prefillSequence.current
+    const current = () => mounted.current && (!isNew || (draftRevision.current.version === revision && prefillSequence.current === source))
     setSaving(true)
     try {
       const payload = {
@@ -677,7 +785,12 @@ export default function RepairOrderDetailPage() {
         }))
       }
       const res = isNew ? await api.roCreate(payload) : await api.roUpdate(payload)
+      if (!current()) {
+        if (mounted.current) flash(false, 'Hồ sơ đã thay đổi trong khi chờ phản hồi. Kiểm tra danh sách trước khi lưu tiếp.')
+        return
+      }
       const savedRo = res?.data?.ser_RO
+      if (isNew && !exactNativeId(savedRo?.roID)) return flash(false, 'Chưa nhận được mã hồ sơ đã lưu. Kiểm tra danh sách trước khi tiếp tục.')
       flash(true, res?.message || `Đã lưu Lệnh sửa chữa ${savedRo?.roNo || ''} thành công!`)
       if (isNew && savedRo?.roID) {
         navigate(`/repair-orders/${savedRo.roID}`, { replace: true })
@@ -685,14 +798,13 @@ export default function RepairOrderDetailPage() {
         await loadExistingRo(roId)
       }
     } catch (ex) {
-      flash(false, ex.message || 'Lưu Lệnh sửa chữa thất bại.')
+      if (current()) flash(false, ex.message || 'Lưu Lệnh sửa chữa thất bại.')
     } finally {
-      setSaving(false)
+      if (mounted.current) setSaving(false)
     }
   }
 
   // Mọi thao tác chuyển bước đều tải lại lệnh, nên chỉ chạy khi không còn sửa đổi chưa lưu.
-  const editSnap = JSON.stringify([form, svcs, parts, fuelLevel, checklist])
   const savedSnap = useRef('')
   useEffect(() => { if (!loading) savedSnap.current = editSnap }, [loading])
 
@@ -786,7 +898,7 @@ export default function RepairOrderDetailPage() {
       setPhotoFlagHmc(false)
       if (photoInputRef.current) photoInputRef.current.value = ''
       flash(true, `Đã lưu ảnh giám định "${finalName}" vào hồ sơ RO!`)
-      const atts = await api.roAttachments(roId).catch(() => [])
+      const atts = await api.roAttachments(roId, FRESH_DETAIL).catch(() => [])
       setAttachments(Array.isArray(atts) ? atts : [])
     } catch (e) {
       flash(false, e.message || 'Tải ảnh giám định thất bại.')
@@ -896,11 +1008,23 @@ export default function RepairOrderDetailPage() {
     { id: 6, label: `6. Bảo hành & Nhật ký RO (${timeline?.histories?.length || 0})` }
   ]
 
-  if (loadError) {
+  if (isNew && prefillStatus === 'loading') return (
+    <div className="card center" role="status" aria-live="polite" style={{ padding: 32 }}>
+      <h2 className="card-title">Đang xác nhận lịch hẹn của Lệnh sửa chữa...</h2>
+      <button type="button" className="btn gray" onClick={() => navigate('/repair-orders')}>Về danh sách</button>
+    </div>
+  )
+  if (!isNew && loading) return (
+    <div className="card center" role="status" aria-live="polite" style={{ padding: 32 }}>
+      <h2 className="card-title">Đang tải hồ sơ Lệnh sửa chữa...</h2>
+      <button type="button" className="btn gray" onClick={() => navigate('/repair-orders')}>Về danh sách</button>
+    </div>
+  )
+  if (!isNew && !recordReady) {
     return (
       <div className="card center" style={{ padding: 32 }}>
         <h2 className="card-title">Không mở được lệnh sửa chữa</h2>
-        <p className="muted">{loadError}</p>
+        <p className="muted" role="alert">{loadError || 'Chưa xác nhận được hồ sơ yêu cầu.'}</p>
         <div className="row" style={{ justifyContent: 'center' }}>
           <button type="button" className="btn gray" onClick={() => navigate('/repair-orders')}>Về danh sách</button>
           <button type="button" className="btn" onClick={() => loadExistingRo(roId)}>Tải lại</button>
@@ -949,7 +1073,7 @@ export default function RepairOrderDetailPage() {
 
           <div className="row no-print" style={{ gap: 6 }}>
             {canEdit && (
-              <button type="button" className="btn sm" disabled={saving} onClick={handleSaveRo}>
+              <button type="button" className="btn sm" disabled={saving || !draftReady} onClick={handleSaveRo}>
                 {saving ? 'Đang lưu...' : (isNew ? '✓ Lưu & Tạo Lệnh SC' : '✓ Lưu thay đổi')}
               </button>
             )}
@@ -1185,7 +1309,7 @@ export default function RepairOrderDetailPage() {
                 <div className="section-h" style={{ marginTop: 4 }}>
                   <span>Thông tin Khách hàng, Xe &amp; Thời gian tiếp nhận</span>
                   {canEdit && (
-                    <button type="button" className="btn sm" disabled={saving} onClick={handleSaveRo}>
+                    <button type="button" className="btn sm" disabled={saving || !draftReady} onClick={handleSaveRo}>
                       {saving ? 'Đang lưu...' : '✓ Lưu thông tin RO'}
                     </button>
                   )}
@@ -1198,19 +1322,36 @@ export default function RepairOrderDetailPage() {
                     required
                     value={form.carID}
                     readOnly={!canEdit}
-                    onChange={v => setForm({ ...form, carID: v })}
-                    onPickRow={row => { setMsg(null); setForm(f => ({
-                      ...f,
-                      carID: String(getPropCI(row, 'carID') ?? f.carID),
-                      cusID: String(getPropCI(row, 'cusID') ?? f.cusID),
-                      cusName: getPropCI(row, 'cusName') || f.cusName,
-                      plateNo: getPropCI(row, 'plateNo') || '',
-                      frameNo: getPropCI(row, 'frameNo') || '',
-                      modelID: getPropCI(row, 'modelID') || getPropCI(row, 'modelName') || '',
-                      modelName: getPropCI(row, 'modelName') || '',
-                      dealerCode: getPropCI(row, 'dealerCode') || f.dealerCode,
-                      km: getPropCI(row, 'currentKm') || ''
-                    })) }}
+                    onChange={v => {
+                      if (!isNew || String(v) === String(form.carID)) return setForm(f => ({ ...f, carID: v }))
+                      prefillSequence.current++
+                      const blank = buildPrefillFromCar({}, defaultDealer)
+                      setForm(f => ({ ...f, ...blank, carID: v }))
+                      setSvcs(blank.svcs)
+                      setParts(blank.parts)
+                      setPrefillStatus('selection')
+                    }}
+                    onPickRow={row => {
+                      if (isNew) {
+                        const carID = exactNativeId(getPropCI(row, 'carID'))
+                        const cusID = exactNativeId(getPropCI(row, 'cusID'))
+                        if (!carID || !cusID) return flash(false, 'Không xác nhận được xe và khách hàng. Vui lòng chọn lại.')
+                        prefillSequence.current++
+                        setPrefillStatus('settled')
+                      }
+                      setMsg(null); setForm(f => ({
+                        ...f,
+                        carID: String(getPropCI(row, 'carID') ?? f.carID),
+                        cusID: String(getPropCI(row, 'cusID') ?? f.cusID),
+                        cusName: getPropCI(row, 'cusName') || (isNew ? '' : f.cusName),
+                        plateNo: getPropCI(row, 'plateNo') || '',
+                        frameNo: getPropCI(row, 'frameNo') || '',
+                        modelID: getPropCI(row, 'modelID') || getPropCI(row, 'modelName') || '',
+                        modelName: getPropCI(row, 'modelName') || '',
+                        dealerCode: getPropCI(row, 'dealerCode') || f.dealerCode,
+                        km: isNew ? (getPropCI(row, 'currentKm') ?? '') : (getPropCI(row, 'currentKm') || '')
+                      }))
+                    }}
                   />
                   <div>
                     <label>Biển số / Chủ xe</label>
@@ -1376,7 +1517,7 @@ export default function RepairOrderDetailPage() {
                       <>
                         <button type="button" className="btn ghost sm" onClick={() => setPicker({ kind: 'svc', multi: true })}>+ Chọn từ Danh mục Công việc</button>
                         <button type="button" className="btn gray sm" onClick={() => setSvcs([...svcs, emptySvcLine()])}>+ Thêm dòng công việc</button>
-                        <button type="button" className="btn sm" disabled={saving} onClick={handleSaveRo}>{saving ? 'Đang lưu...' : '✓ Lưu danh sách công việc'}</button>
+                        <button type="button" className="btn sm" disabled={saving || !draftReady} onClick={handleSaveRo}>{saving ? 'Đang lưu...' : '✓ Lưu danh sách công việc'}</button>
                       </>
                     )}
                   </div>
@@ -1561,7 +1702,7 @@ export default function RepairOrderDetailPage() {
                       <>
                         <button type="button" className="btn ghost sm" onClick={() => setPicker({ kind: 'part', multi: true })}>+ Chọn nhiều Phụ tùng</button>
                         <button type="button" className="btn gray sm" onClick={() => setParts([...parts, emptyPartLine()])}>+ Thêm dòng PT</button>
-                        <button type="button" className="btn sm" disabled={saving} onClick={handleSaveRo}>{saving ? 'Đang lưu...' : '✓ Lưu danh sách PT'}</button>
+                        <button type="button" className="btn sm" disabled={saving || !draftReady} onClick={handleSaveRo}>{saving ? 'Đang lưu...' : '✓ Lưu danh sách PT'}</button>
                       </>
                     )}
                   </div>

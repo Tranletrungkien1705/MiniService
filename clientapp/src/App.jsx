@@ -136,6 +136,29 @@ function matchLinkActive(loc, to) {
   return loc.pathname === p && (!loc.search || !OVERVIEW_TIERS.some(t => t.items.some(i => i.to === `${loc.pathname}${loc.search}`)))
 }
 
+// Distinguish the native create and detail owners; do not remount a draft for an unrelated query.
+function serviceDetailOwner(pathname) {
+  const match = /^\/(repair-orders|warranty)\/([^/]+)\/?$/i.exec(pathname)
+  if (!match) return null
+  const family = match[1].toLowerCase()
+  const value = match[2]
+  const isNew = value.toLowerCase() === 'new'
+  const valid = isNew || (/^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) <= 2147483647)
+  return { family, valid, identity: family + ':' + (isNew ? 'new' : value) }
+}
+
+function ServiceDetailRoute({ Page, family }) {
+  const loc = useLocation()
+  const owner = serviceDetailOwner(loc.pathname)
+  if (!owner?.valid || owner.family !== family) return (
+    <div className="card center" style={{ padding: 32 }} role="alert">
+      <h2 className="card-title">Đường dẫn hồ sơ không hợp lệ</h2>
+      <NavLink className="btn gray" to={'/' + family}>Về danh sách</NavLink>
+    </div>
+  )
+  return <Page key={owner.identity} exportScreenKey={'msv-detail:' + owner.identity + ':' + loc.key} />
+}
+
 function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, flash }) {
   const loc = useLocation()
   const navigate = useNavigate()
@@ -281,16 +304,23 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
   }, [loc, sortedCatalogItems, currentRptId])
 
   // Chỉ hiển thị xuất tệp khi màn hình hiện tại thật sự đăng ký export (không fallback toàn cục)
-  const hasExport = loc.pathname !== '/' && !!(exportConfig?.onExportExcel || exportConfig?.onExportPdf)
+  const detailOwner = serviceDetailOwner(loc.pathname)
+  const previousDetailExport = exportConfig?.screenKey?.startsWith('msv-detail:')
+  const detailOwnerReady = detailOwner || previousDetailExport
+    ? Boolean(detailOwner?.valid && exportConfig?.screenKey === 'msv-detail:' + detailOwner.identity + ':' + loc.key)
+    : true
+  const hasExport = detailOwnerReady && loc.pathname !== '/' && !!(exportConfig?.onExportExcel || exportConfig?.onExportPdf)
+  const activeExportTitle = (detailOwnerReady && exportConfig?.title) || breadcrumb.title
   const tabletWorkspace = loc.pathname === '/workshop-tablet-stock' && new URLSearchParams(loc.search).get('section') === 'tablet'
   const tabletOwnerReady = !tabletWorkspace || exportConfig?.screenKey === 'msv-tablet:' + loc.pathname + loc.search
 
   const handleExport = async (kind) => {
     const fn = kind === 'xlsx' ? exportConfig?.onExportExcel : exportConfig?.onExportPdf
-    if (exportBusy || !fn || !tabletOwnerReady) return
+    if (exportBusy || !fn || !tabletOwnerReady || !detailOwnerReady) return
     setExportBusy(kind)
     try {
       const complete = await fn()
+      if (detailOwner && complete === false) return
       if (tabletWorkspace && complete !== true) throw new Error('Danh sách RO đã thay đổi; chưa xuất dữ liệu.')
       flash(true, `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'} cho màn hình: ${exportConfig?.title || breadcrumb.title}.`)
     } catch (e) {
@@ -360,16 +390,16 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
           <div className="breadcrumb">
             <span>{breadcrumb.group}</span>
             <span>/</span>
-            <strong>{tabletWorkspace ? 'Điều hành xưởng' : (exportConfig?.title || breadcrumb.title)}</strong>
+            <strong>{tabletWorkspace ? 'Điều hành xưởng' : activeExportTitle}</strong>
           </div>
           <div className="row">
             {(tabletWorkspace || (hasExport && exportConfig?.onExportExcel)) && (
               <button
                 type="button"
                 className="btn ghost xs no-print"
-                disabled={!!exportBusy || !tabletOwnerReady || !exportConfig?.onExportExcel}
+                disabled={!!exportBusy || !tabletOwnerReady || !detailOwnerReady || !exportConfig?.onExportExcel}
                 onClick={() => handleExport('xlsx')}
-                title={`Xuất Excel (.xlsx) · ${tabletWorkspace ? 'Điều hành xưởng' : (exportConfig?.title || breadcrumb.title)}`}
+                title={`Xuất Excel (.xlsx) · ${tabletWorkspace ? 'Điều hành xưởng' : activeExportTitle}`}
               >
                 <NavIcon name="file" size={14} /> {exportBusy === 'xlsx' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}
               </button>
@@ -378,9 +408,9 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
               <button
                 type="button"
                 className="btn ghost xs no-print"
-                disabled={!!exportBusy || !tabletOwnerReady || !exportConfig?.onExportPdf}
+                disabled={!!exportBusy || !tabletOwnerReady || !detailOwnerReady || !exportConfig?.onExportPdf}
                 onClick={() => handleExport('pdf')}
-                title={`In / Tải PDF · ${tabletWorkspace ? 'Điều hành xưởng' : (exportConfig?.title || breadcrumb.title)}`}
+                title={`In / Tải PDF · ${tabletWorkspace ? 'Điều hành xưởng' : activeExportTitle}`}
               >
                 <NavIcon name="printer" size={14} /> {exportBusy === 'pdf' ? 'Đang tạo...' : 'In / Tải PDF'}
               </button>
@@ -673,15 +703,15 @@ export default function App() {
         >
           <Route path="/" element={<DashboardPage />} />
           <Route path="/repair-orders" element={<RepairOrdersPage />} />
-          <Route path="/repair-orders/new" element={<RepairOrderDetailPage />} />
-          <Route path="/repair-orders/:roId" element={<RepairOrderDetailPage />} />
+          <Route path="/repair-orders/new" element={<ServiceDetailRoute Page={RepairOrderDetailPage} family="repair-orders" />} />
+          <Route path="/repair-orders/:roId" element={<ServiceDetailRoute Page={RepairOrderDetailPage} family="repair-orders" />} />
           <Route path="/inventory-stock" element={<InventoryStockPage />} />
           <Route path="/workshop-tablet-stock" element={<WorkshopTabletStockPage />} />
           <Route path="/appointments" element={<AppointmentsPage />} />
           <Route path="/customers-cars" element={<CustomersCarsPage />} />
           <Route path="/warranty" element={<WarrantyPage />} />
-          <Route path="/warranty/new" element={<WarrantyDetailPage />} />
-          <Route path="/warranty/:rowId" element={<WarrantyDetailPage />} />
+          <Route path="/warranty/new" element={<ServiceDetailRoute Page={WarrantyDetailPage} family="warranty" />} />
+          <Route path="/warranty/:rowId" element={<ServiceDetailRoute Page={WarrantyDetailPage} family="warranty" />} />
           <Route path="/recalls" element={<RecallCampaignPage />} />
           <Route path="/bay-warranty" element={<BayGanttWarrantyPage />} />
           <Route path="/workshop-bi" element={<WorkshopBiPage />} />

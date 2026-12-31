@@ -2,12 +2,11 @@
  * WarrantyDetailPage.jsx — Không gian làm việc Toàn trang 5-Tab cho Báo cáo Bảo hành Đại lý & NPP/HMC (Ser_ROWarrantyReport).
  * Route: /warranty/new và /warranty/:rowId
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   api,
-  downloadExportFile,
-  exportTablePdf,
+  lastApi,
   fmtDateTime,
   fmtMoney,
   getSession,
@@ -15,7 +14,7 @@ import {
 } from '../api'
 import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
 import { Flash, Modal, PickerField, PopupPickerModal, StatusBadge, getPropCI } from '../components/UiKit'
-import { useVinaPageExport } from '../vinacore-ui'
+import { openVinaPdfPreview, useVinaPageExport } from '../vinacore-ui'
 import {
   ATTACHMENT_TYPE_LABELS,
   resolveAttachmentImageSrc,
@@ -77,7 +76,16 @@ const PHOTO_CATEGORIES = [
   { key: 'AFTER_REPAIR', label: 'Sau sửa chữa' }
 ]
 
-export default function WarrantyDetailPage() {
+// Record owners require an independent request even when the same ID is selected again.
+const FRESH_DETAIL = { cache: 'no-store' }
+
+// Native IDs in these routes are positive Int32; never coerce a malformed lookup to another record.
+const exactNativeId = value => {
+  const raw = String(value ?? '')
+  return /^[1-9]\d*$/.test(raw) && Number.isSafeInteger(Number(raw)) && Number(raw) <= 2147483647 ? raw : ''
+}
+
+export default function WarrantyDetailPage({ exportScreenKey }) {
   const { rowId: rowIdParam } = useParams()
   const isNew = !rowIdParam || rowIdParam === 'new'
   const rowId = isNew ? null : Number(rowIdParam)
@@ -86,6 +94,21 @@ export default function WarrantyDetailPage() {
 
   const [activeTab, setActiveTab] = useState(1)
   const [loading, setLoading] = useState(!isNew)
+  const selectionSequence = useRef(0)
+  const [selection, setSelection] = useState({ id: '', status: 'idle' })
+  const selectionRef = useRef(selection)
+  const querySource = useRef(null)
+  const mounted = useRef(true)
+  const loadSequence = useRef(0)
+  const exportReady = useRef(false)
+  const exportScreen = useRef(exportScreenKey)
+  exportScreen.current = exportScreenKey
+  const draftRevision = useRef({ value: '', version: 0 })
+  useLayoutEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false; loadSequence.current++; exportReady.current = false }
+  }, [])
+  const [loadError, setLoadError] = useState('')
   const [saving, setSaving] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
@@ -150,12 +173,18 @@ export default function WarrantyDetailPage() {
   }, [isNew, flash])
 
   const loadExisting = useCallback(async (id) => {
-    if (!id) return
+    if (!mounted.current || id !== rowId || !id) return
+    const sequence = ++loadSequence.current
+    const current = () => mounted.current && loadSequence.current === sequence
+    exportReady.current = false
     setLoading(true)
+    setLoadError('')
     try {
-      const d = await api.warGet(id)
-      setDetail(d)
+      const d = await api.warGet(id, FRESH_DETAIL)
+      if (!current()) return
       const h = d?.header || d?.ser_ROWarrantyReport
+      if (String(h?.rowID) !== String(id)) throw new Error('record mismatch')
+      setDetail(d)
       if (h) {
         setForm({
           rowID: h.rowID,
@@ -172,7 +201,8 @@ export default function WarrantyDetailPage() {
           note: h.note || ''
         })
         if (h.roID) {
-          const atts = await api.roAttachments(h.roID).catch(() => [])
+          const atts = await api.roAttachments(h.roID, FRESH_DETAIL).catch(() => [])
+          if (!current()) return
           setAttachments(Array.isArray(atts) ? atts : [])
         } else {
           setAttachments([])
@@ -205,11 +235,13 @@ export default function WarrantyDetailPage() {
         partOrderNo: p.partOrderNo || ''
       })))
     } catch (e) {
-      flash(false, e.message || 'Không tải được chi tiết Báo cáo Bảo hành.')
+      if (!current()) return
+      setDetail(null)
+      setLoadError('Không xác nhận được hồ sơ Báo cáo Bảo hành yêu cầu. Vui lòng tải lại.')
     } finally {
-      setLoading(false)
+      if (current()) setLoading(false)
     }
-  }, [flash])
+  }, [rowId])
 
   useEffect(() => {
     if (!isNew && rowId) {
@@ -219,16 +251,43 @@ export default function WarrantyDetailPage() {
 
   // Chọn lệnh xong thì lấy đúng các dòng bảo hành trên lệnh; hãng chỉ nhận những dòng này.
   const pickRo = useCallback(async (roID) => {
-    setForm(f => ({ ...f, roID }))
-    if (!roID) return
+    if (!isNew || !mounted.current) return
+    const id = exactNativeId(roID)
+    const sequence = ++selectionSequence.current
+    const current = () => mounted.current && selectionSequence.current === sequence
+    const updateSelection = status => {
+      if (!current()) return
+      const next = { id, status }
+      selectionRef.current = next
+      setSelection(next)
+    }
+    // Source change clears old RO-bound lines immediately, not unrelated diagnostic input.
+    exportReady.current = false
+    setMsg(null)
+    setPicker(null)
+    setForm(f => ({ ...f, roID: id || '', partIDError: '' }))
+    setSvcItems([])
+    setPartItems([])
+    updateSelection(id ? 'loading' : 'idle')
+    if (!id) {
+      if (roID) { updateSelection('error'); flash(false, 'Mã Lệnh sửa chữa không hợp lệ. Vui lòng chọn lại.') }
+      return
+    }
     try {
-      const ro = await api.roGet(roID)
-      const st = String(ro?.header?.status || ro?.ser_RO?.status || '').toUpperCase()
+      const ro = await api.roGet(Number(id), FRESH_DETAIL)
+      if (!current()) return
+      const header = ro?.ser_RO || ro?.header
+      if (exactNativeId(header?.roID) !== id) throw new Error('record mismatch')
+      const st = String(header?.status || '').toUpperCase()
       const isWarranty = x => String(x.expenseType || '').toUpperCase() === 'ROWARRANTY'
       const svcs = (ro?.lst_Ser_ROServiceItems || []).filter(isWarranty)
       const parts = (ro?.lst_Ser_ROPartItems || []).filter(isWarranty)
-      if (st && !['CEND', 'PAID', 'FNS'].includes(st)) flash(false, 'Lệnh này chưa qua kiểm tra cuối nên chưa lập được báo cáo bảo hành.')
-      else if (svcs.length + parts.length === 0) flash(false, 'Lệnh này không có dòng nào thuộc diện bảo hành hãng.')
+      if (!['CEND', 'PAID', 'FNS'].includes(st)) {
+        updateSelection('error'); return flash(false, 'Lệnh này chưa qua kiểm tra cuối nên chưa lập được báo cáo bảo hành.')
+      }
+      if (svcs.length + parts.length === 0) {
+        updateSelection('error'); return flash(false, 'Lệnh này không có dòng nào thuộc diện bảo hành hãng.')
+      }
       setSvcItems(svcs.map((s, i) => ({
         itemID: null, serID: String(s.serID || s.serCode || s.itemID || ''), serCode: s.serCode || '', serName: s.serName || '',
         rowSerType: i === 0 ? 'CVC' : 'CVPSN', stdManHour: Number(s.stdManHour ?? 1), actManHour: Number(s.actManHour ?? 1),
@@ -239,18 +298,34 @@ export default function WarrantyDetailPage() {
         rowPartType: i === 0 ? 'PTC' : 'PTTT', need: Number(p.need ?? p.quantity ?? 1), quantity: Number(p.quantity ?? 1),
         factor: Number(p.factor ?? 1), price: Number(p.price ?? 0), vat: Number(p.vat ?? 0), partOrderType: 'OTHER', partOrderNo: ''
       })))
+      updateSelection('ready')
     } catch (e) {
-      flash(false, e?.message || 'Không đọc được lệnh sửa chữa.')
+      if (!current()) return
+      updateSelection('error')
+      flash(false, 'Không xác nhận được Lệnh sửa chữa yêu cầu. Vui lòng chọn lại.')
     }
-  }, [flash])
+  }, [isNew, flash])
 
-  // Mở từ tab Bảo hành của lệnh (?roId=): nạp dòng bảo hành như khi chọn lệnh bằng tay.
+  // A removed or changed native RO query invalidates only the previous query source.
   const roIdParam = searchParams.get('roId')
-  useEffect(() => { if (isNew && roIdParam) pickRo(roIdParam) }, [isNew, roIdParam, pickRo])
+  useLayoutEffect(() => {
+    if (!isNew) return
+    const previous = querySource.current
+    querySource.current = roIdParam
+    if (roIdParam !== null || previous !== null) pickRo(roIdParam)
+  }, [isNew, roIdParam, pickRo])
 
   const h = detail?.header || detail?.ser_ROWarrantyReport
   const wst = String(h?.warrantyStatus || (isNew ? 'PEND' : '')).toUpperCase()
-  const canEdit = isNew || ['PEND', 'REVERT', ''].includes(wst)
+  const recordReady = !loading && !loadError && String(h?.rowID) === String(rowId)
+  const selectionReady = selection.status === 'ready' && selection.id === exactNativeId(form.roID)
+  const canExport = isNew ? selectionReady : recordReady
+  exportReady.current = canExport
+  const canEdit = isNew ? selectionReady : (recordReady && ['PEND', 'REVERT', ''].includes(wst))
+  const draftSnap = JSON.stringify([form, svcItems, partItems])
+  useLayoutEffect(() => {
+    if (draftRevision.current.value !== draftSnap) draftRevision.current = { value: draftSnap, version: draftRevision.current.version + 1 }
+  }, [draftSnap])
 
   const calc = useMemo(() => {
     const svcTotal = svcItems.reduce((sum, s) => sum + (Number(s.price) || 0) * (Number(s.factor) || 1) * (1 + (Number(s.vat) || 0) / 100), 0)
@@ -310,15 +385,24 @@ export default function WarrantyDetailPage() {
   }
 
   const handleSave = async () => {
+    if (!mounted.current || (isNew ? selectionRef.current.status !== 'ready' || selectionRef.current.id !== exactNativeId(form.roID) : !recordReady)) return
     if (!form.roID) {
       setActiveTab(1)
       return flash(false, 'Vui lòng chọn Lệnh sửa chữa (RO ở trạng thái RPRD/CEND/PAID/FNS).')
     }
+    const revision = draftRevision.current.version
+    const source = selectionSequence.current
+    const current = () => mounted.current && (!isNew || (draftRevision.current.version === revision && selectionSequence.current === source))
     setSaving(true)
     try {
       const payload = buildRequestPayload()
       const res = isNew ? await api.warCreate(payload) : await api.warUpdate(payload)
+      if (!current()) {
+        if (mounted.current) flash(false, 'Hồ sơ đã thay đổi trong khi chờ phản hồi. Kiểm tra danh sách trước khi lưu tiếp.')
+        return
+      }
       const saved = res?.data?.header || res?.data?.ser_ROWarrantyReport
+      if (isNew && !exactNativeId(saved?.rowID)) return flash(false, 'Chưa nhận được mã hồ sơ đã lưu. Kiểm tra danh sách trước khi tiếp tục.')
       flash(true, res?.message || 'Đã lưu Báo cáo Bảo hành thành công!')
       if (isNew && saved?.rowID) {
         navigate(`/warranty/${saved.rowID}`, { replace: true })
@@ -326,9 +410,9 @@ export default function WarrantyDetailPage() {
         await loadExisting(rowId)
       }
     } catch (e) {
-      flash(false, e.message || 'Lưu Báo cáo Bảo hành thất bại.')
+      if (current()) flash(false, e.message || 'Lưu Báo cáo Bảo hành thất bại.')
     } finally {
-      setSaving(false)
+      if (mounted.current) setSaving(false)
     }
   }
 
@@ -412,7 +496,7 @@ export default function WarrantyDetailPage() {
       setNewPhotoFile(null)
       if (photoInputRef.current) photoInputRef.current.value = ''
       flash(true, `Đã tải ảnh chứng từ "${finalName}" vào hồ sơ bảo hành!`)
-      const atts = await api.roAttachments(targetRoId).catch(() => [])
+      const atts = await api.roAttachments(targetRoId, FRESH_DETAIL).catch(() => [])
       setAttachments(Array.isArray(atts) ? atts : [])
     } catch (e) {
       flash(false, e.message)
@@ -434,8 +518,14 @@ export default function WarrantyDetailPage() {
     }
   }
 
-  const handleExportPdf = useCallback(() => {
-    return exportTablePdf({
+  const handleExportPdf = useCallback(async () => {
+    const revision = draftRevision.current.version
+    const load = loadSequence.current
+    const selected = selectionSequence.current
+    const screen = exportScreenKey
+    const current = () => mounted.current && exportReady.current && exportScreen.current === screen && loadSequence.current === load && selectionSequence.current === selected && draftRevision.current.version === revision
+    if (!current()) return false
+    const payload = {
       title: `Báo cáo Bảo hành ${h?.rowNo || 'Mới'} — RO ${h?.roNo || form.roID}`,
       sheetName: 'BaoCaoBaoHanh',
       fileName: `BCBH_${h?.rowNo || rowId || 'new'}`,
@@ -444,24 +534,41 @@ export default function WarrantyDetailPage() {
         ...svcItems.map(s => ['Công việc BH', s.serCode, s.serName, s.rowSerType, s.stdManHour, fmtMoney(s.price), fmtMoney((Number(s.price) || 0) * (Number(s.factor) || 1) * (1 + (Number(s.vat) || 0) / 100))]),
         ...partItems.map(p => ['Phụ tùng BH', p.partCode, p.vieName, p.rowPartType, p.quantity, fmtMoney(p.price), fmtMoney((Number(p.quantity) || 0) * (Number(p.price) || 0) * (1 + (Number(p.vat) || 0) / 100))])
       ]
-    })
-  }, [h?.rowNo, h?.roNo, form.roID, rowId, svcItems, partItems])
-
-  const handleExportExcel = useCallback(() => {
-    return downloadExportFile('/export/warranty.xlsx', {
-      dealerCode: h?.dealerCode || '',
-      plateNo: h?.plateNo || '',
-      frameNo: h?.frameNo || ''
-    }, `BaoCaoBaoHanh_${h?.rowNo || rowId || 'new'}.xlsx`)
-  }, [h?.dealerCode, h?.plateNo, h?.frameNo, h?.rowNo, rowId])
+    }
+    // Same native table-render request as exportTablePdf, but never open a result for an obsolete owner.
+    try {
+      const url = '/api/v1/export/table.pdf'
+      lastApi.path = 'POST ' + url
+      const headers = { 'Content-Type': 'application/json' }
+      const token = getSession()?.token
+      if (token) headers.Authorization = 'Bearer ' + token
+      const res = await fetch(url, { method: 'POST', credentials: 'same-origin', headers, body: JSON.stringify({
+        title: payload.title, sheetName: payload.sheetName, columns: payload.columns, rows: payload.rows
+      }), _vcRefreshRetried: true, redirect: 'error' })
+      if (!current()) return false
+      if (!res.ok) throw new Error('Không thể tạo tệp PDF từ hồ sơ hiện tại.')
+      const blob = await res.blob()
+      const magic = await blob.slice(0, 5).text()
+      if (!current()) return false
+      if (magic !== '%PDF-') throw new Error('Máy chủ chưa trả tệp PDF hợp lệ.')
+      const disposition = res.headers.get('Content-Disposition')
+      const name = /filename="?([^";]+)"?/i.exec(disposition || '')?.[1]?.trim()
+      openVinaPdfPreview(blob, payload.title, /\.pdf$/i.test(name || '') ? name : payload.fileName + '.pdf')
+      return true
+    } catch (e) {
+      if (current()) flash(false, 'Không thể tạo tệp PDF từ hồ sơ hiện tại.')
+      return false
+    }
+  }, [exportScreenKey, h?.rowNo, h?.roNo, form.roID, rowId, svcItems, partItems, flash])
 
   const warExport = useMemo(() => ({
+    screenKey: exportScreenKey,
     title: isNew ? 'Lập Báo cáo Bảo hành mới' : `Báo cáo Bảo hành ${h?.rowNo || `#${rowId}`}`,
     fileNameBase: `MiniService-BCBH-${h?.rowNo || rowId || 'new'}`,
-    onExportExcel: handleExportExcel,
+    onExportExcel: null,
     onExportPdf: handleExportPdf
-  }), [isNew, h?.rowNo, rowId, handleExportExcel, handleExportPdf])
-  useVinaPageExport(warExport, [warExport])
+  }), [exportScreenKey, isNew, h?.rowNo, rowId, handleExportPdf])
+  useVinaPageExport(canExport ? warExport : null, [warExport])
 
   const filteredAttachments = useMemo(() => {
     if (photoFilter === 'ALL') return attachments
@@ -475,6 +582,23 @@ export default function WarrantyDetailPage() {
     { id: 4, label: `4. Ảnh chứng từ theo loại (${attachments.length})` },
     { id: 5, label: `5. Lịch sử thẩm định NPP/HMC (${detail?.lst_Ser_ROWarrantyReportTransaction?.length || 0})` }
   ]
+
+  if (!isNew && loading) return (
+    <div className="card center" role="status" aria-live="polite" style={{ padding: 32 }}>
+      <h2 className="card-title">Đang tải hồ sơ Báo cáo Bảo hành...</h2>
+      <button type="button" className="btn gray" onClick={() => navigate('/warranty')}>Về danh sách</button>
+    </div>
+  )
+  if (!isNew && !recordReady) return (
+    <div className="card center" style={{ padding: 32 }}>
+      <h2 className="card-title">Không mở được Báo cáo Bảo hành</h2>
+      <p className="muted" role="alert">{loadError || 'Chưa xác nhận được hồ sơ yêu cầu.'}</p>
+      <div className="row" style={{ justifyContent: 'center' }}>
+        <button type="button" className="btn gray" onClick={() => navigate('/warranty')}>Về danh sách</button>
+        <button type="button" className="btn" onClick={() => loadExisting(rowId)}>Tải lại</button>
+      </div>
+    </div>
+  )
 
   return (
     <div className="msv-fullpage">
@@ -518,12 +642,10 @@ export default function WarrantyDetailPage() {
                 {saving ? 'Đang lưu...' : (isNew ? '✓ Tạo Báo cáo BH' : '✓ Lưu thay đổi')}
               </button>
             )}
-            <button type="button" className="btn ghost sm" onClick={handleExportPdf}>
+            <button type="button" className="btn ghost sm" disabled={!canExport} onClick={handleExportPdf}>
               <Icon name="printer" size={14} /> In BCBH PDF A4
             </button>
-            <button type="button" className="btn ghost sm" onClick={handleExportExcel}>
-              <Icon name="order" size={14} /> Xuất Excel
-            </button>
+            <Link className="btn ghost sm" to="/warranty">Excel danh sách BCBH</Link>
           </div>
         </div>
 
@@ -636,6 +758,11 @@ export default function WarrantyDetailPage() {
                     value={form.roID}
                     onChange={v => pickRo(v)}
                   />
+                  {isNew && !selectionReady && (
+                    <p className="muted" role="status" style={{ gridColumn: '1 / -1' }}>
+                      {selection.status === 'loading' ? 'Đang xác nhận Lệnh sửa chữa và các dòng bảo hành...' : 'Chọn Lệnh sửa chữa hợp lệ để nạp các dòng bảo hành trước khi lưu.'}
+                    </p>
+                  )}
                   <div>
                     <label>Loại Bảo hành</label>
                     <select disabled={!canEdit} value={form.rowType} onChange={e => setForm({ ...form, rowType: e.target.value })}>

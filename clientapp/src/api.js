@@ -68,6 +68,9 @@ function tabletRoPost(suffix, body) {
   } catch (e) { return Promise.reject(e) }
 }
 
+// Scoped detail reads can opt out of VinaSmooth SWR/in-flight sharing. Other callers retain the native default.
+const detailReadOptions = options => options?.cache === 'no-store' ? { cache: 'no-store' } : undefined
+
 export function extractList(data) {
   if (!data) return { items: [], total: 0, page: 1, pageSize: 20 }
   if (Array.isArray(data)) return { items: data, total: data.length, page: 1, pageSize: data.length || 20 }
@@ -292,7 +295,7 @@ export const api = {
 
   // Lệnh sửa chữa (Ser_RO)
   roSearch: (f) => apiFetch('/ser-ro/search-stockout-dl' + qs(f)).then(extractList),
-  roGet: (id) => apiFetch(`/ser-ro/${id}`).then(r => r.data),
+  roGet: (id, options) => apiFetch(`/ser-ro/${id}`, detailReadOptions(options)).then(r => r.data),
   roCreate: (b) => apiFetch('/ser-ro/create', { method: 'POST', body: b }),
   roUpdate: (b) => apiFetch('/ser-ro/update', { method: 'PUT', body: b }),
   roDelete: (id) => apiFetch(`/ser-ro/${id}`, { method: 'DELETE' }),
@@ -310,15 +313,15 @@ export const api = {
   roUpdateMaintance: (b) => apiFetch('/ser-ro/update-maintance', { method: 'POST', body: b }),
   roUpdatePlanedDelivery: (b) => apiFetch('/ser-ro/update-planed-delivery', { method: 'POST', body: b }),
   roUpdateRoMeta: (b) => apiFetch('/ser-ro/update-ro', { method: 'POST', body: b }),
-  roTimeline: (id) => apiFetch(`/ser-ro/${id}/workflow-timeline`).then(r => r.data),
+  roTimeline: (id, options) => apiFetch(`/ser-ro/${id}/workflow-timeline`, detailReadOptions(options)).then(r => r.data),
   roIssueEInvoice: (id, confirmResend = false) => apiFetch(`/ros/${id}/einvoice${confirmResend ? '?confirmResend=true' : ''}`, { method: 'POST', body: {} }),
-  roAttachments: (id) => apiFetch(`/ser-ro/${id}/attachments`).then(r => r.data || []),
+  roAttachments: (id, options) => apiFetch(`/ser-ro/${id}/attachments`, detailReadOptions(options)).then(r => r.data || []),
   roUploadAttachments: (b) => apiFetch('/ser-ro/attachments/upload', { method: 'POST', body: b }),
   roRemoveAttachment: (fileId) => apiFetch(`/ser-ro/attachments/${fileId}`, { method: 'DELETE' }),
-  roInsuranceAttachments: (id) => apiFetch(`/ser-ro/${id}/insurance-attachments`).then(r => r.data),
+  roInsuranceAttachments: (id, options) => apiFetch(`/ser-ro/${id}/insurance-attachments`, detailReadOptions(options)).then(r => r.data),
   roCreateInsuranceAttachments: (b) => apiFetch('/ser-ro/insurance-attachments/create', { method: 'POST', body: b }),
   roInvoice: (id) => apiFetch(`/ser-ro/${id}/invoice`).then(r => r.data),
-  roDebit: (id) => apiFetch(`/ser-ro/${id}/debit`).then(r => r.data),
+  roDebit: (id, options) => apiFetch(`/ser-ro/${id}/debit`, detailReadOptions(options)).then(r => r.data),
   roDebitCreate: (b) => apiFetch('/ser-ro/debit/create', { method: 'POST', body: b }),
   roDebitUpdate: (b) => apiFetch('/ser-ro/debit/update', { method: 'PUT', body: b }),
   roDebitDelete: (cusDebitId) => apiFetch(`/ser-ro/debit/${cusDebitId}`, { method: 'DELETE' }),
@@ -327,8 +330,8 @@ export const api = {
   roForWarranty: (id) => apiFetch(`/ser-ro/${id}/warranty`).then(r => r.data),
 
   // Điều phối Khoang & Kỹ thuật viên (Ser_Cavity, Ser_Engineer, Ser_AssignmentWork)
-  cavitiesAssignment: (dealerCode = '') => apiFetch('/ser-cavity/for-assignment-dl' + qs({ dealerCode })).then(extractList),
-  engineersAssignment: (dealerCode = '') => apiFetch('/ser-engineer/for-assignment-dl' + qs({ dealerCode })).then(extractList),
+  cavitiesAssignment: (dealerCode = '', options) => apiFetch('/ser-cavity/for-assignment-dl' + qs({ dealerCode }), detailReadOptions(options)).then(extractList),
+  engineersAssignment: (dealerCode = '', options) => apiFetch('/ser-engineer/for-assignment-dl' + qs({ dealerCode }), detailReadOptions(options)).then(extractList),
   assignmentGetByRo: (roId) => apiFetch(`/ser-assignment-work/by-ro-dl/${roId}`).then(r => r.data),
   assignmentCreate: (b) => apiFetch('/ser-assignment-work/create-dl', { method: 'POST', body: b }),
   assignmentUpdate: (b) => apiFetch('/ser-assignment-work/update-dl', { method: 'PUT', body: b }),
@@ -369,7 +372,7 @@ export const api = {
   invIssue: (b) => apiFetch('/inventory/issue', { method: 'POST', body: b }),
 
   // Khách hàng & Xe (Ser_CustomerCar)
-  customerCarsSearch: (f) => apiFetch('/ser-customer/customer-car/search-all-dl' + qs(f)).then(extractList),
+  customerCarsSearch: (f, options) => apiFetch('/ser-customer/customer-car/search-all-dl' + qs(f), detailReadOptions(options)).then(extractList),
   customersSearch: (f) => apiFetch('/ser-customer/search-dl' + qs(f)).then(extractList),
   customerCreate: (b) => apiFetch('/ser-customer/create', { method: 'POST', body: b }),
   customerUpdate: (b) => apiFetch('/ser-customer/update', { method: 'PUT', body: b }),
@@ -383,7 +386,7 @@ export const api = {
   // Lịch hẹn (Ser_App)
   appMeta: () => apiFetch('/ser-app/meta').then(r => r.data),
   appSearch: (f) => apiFetch('/ser-app/search-dl' + qs(f)).then(extractList),
-  appGet: (id) => apiFetch(`/ser-app/${id}`).then(r => r.data),
+  appGet: (id, options) => apiFetch(`/ser-app/${id}`, detailReadOptions(options)).then(r => r.data),
   appCreate: (b) => apiFetch('/ser-app/create', { method: 'POST', body: b }),
   appUpdate: (b) => apiFetch('/ser-app/update', { method: 'PUT', body: b }),
   appConfirm: (id) => apiFetch(`/ser-app/${id}/confirm`, { method: 'POST' }),
@@ -391,8 +394,8 @@ export const api = {
 
   // Bảo hành (Ser_ROWarrantyReport)
   warMeta: () => apiFetch('/ser-ro-warranty-report/meta').then(r => r.data),
-  warSearch: (f) => apiFetch('/ser-ro-warranty-report/search-dl' + qs(f)).then(extractList),
-  warGet: (id) => apiFetch(`/ser-ro-warranty-report/${id}`).then(r => r.data),
+  warSearch: (f, options) => apiFetch('/ser-ro-warranty-report/search-dl' + qs(f), detailReadOptions(options)).then(extractList),
+  warGet: (id, options) => apiFetch(`/ser-ro-warranty-report/${id}`, detailReadOptions(options)).then(r => r.data),
   warGetByRo: (roId) => apiFetch(`/ser-ro-warranty-report/by-ro/${roId}`).then(r => r.data),
   warCreate: (b) => apiFetch('/ser-ro-warranty-report/create', { method: 'POST', body: b }),
   warUpdate: (b) => apiFetch('/ser-ro-warranty-report/update', { method: 'PUT', body: b }),
@@ -409,7 +412,7 @@ export const api = {
   workshopBi: (dealerCode = '') => apiFetch('/reports/workshop-bi' + qs({ dealerCode })).then(r => r.data),
 
   // Workshop Tablet & Tồn kho khả dụng (SerInvStockBalance + ServiceWsParity + Canonical /ws-parity & /tablet-ro)
-  stockBalanceList: (f) => apiFetch('/ser-inv-stock-balance' + qs(f)).then(extractList),
+  stockBalanceList: (f, options) => apiFetch('/ser-inv-stock-balance' + qs(f), detailReadOptions(options)).then(extractList),
   stockBalanceRecalculate: (b = {}) => apiFetch('/ser-inv-stock-balance/recalculate', { method: 'POST', body: b }),
   stockBalanceSearch: (f) => apiFetch('/ser-inv-stock-balance' + qs(f)).then(extractList),
   stockBalanceByPartId: (partId, dealerCode = '') => apiFetch('/ser-inv-stock-balance/by-part-id' + qs({ partId, dealerCode })).then(r => r.data),
