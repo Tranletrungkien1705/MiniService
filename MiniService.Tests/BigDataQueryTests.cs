@@ -94,7 +94,7 @@ public class BigDataQueryTests
         Assert.NotEmpty(ros);
         Assert.Equal(ros.Count(r => r.Status is not (ROStatus.Paid or ROStatus.Finished or ROStatus.Rejected or ROStatus.NotResponding)), d.OpenRO);
         Assert.Equal(ros.Count(r => r.FinishedAt?.Date == DateTime.Today), d.DoneToday);
-        Assert.Equal(Math.Round(ros.Where(r => RoService.RevenueDate(r) >= month).Sum(r => RoService.Revenue(r)), 4), Math.Round(d.RevenueMonth, 4));
+        Assert.Equal(Math.Round(ros.Where(r => RoService.RevenueDate(r) >= month && RoService.RevenueDate(r) < month.AddMonths(1)).Sum(r => RoService.Revenue(r)), 4), Math.Round(d.RevenueMonth, 4));
         Assert.Equal(ros.GroupBy(r => r.Status).OrderBy(g => (int)g.Key).Select(g => new StatusCount(g.Key, g.Count())), d.ByStatus);
         // Cache Redis lưu bằng JSON: đọc lại không được mất số.
         Assert.Equal(d.ByStatus, JsonSerializer.Deserialize<SvcDash>(JsonSerializer.Serialize(d))!.ByStatus);

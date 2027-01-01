@@ -464,7 +464,7 @@ public class RoService(AppDbContext db, IIntegrationService integ) : IRoService
         var byStatus = (await ros.GroupBy(r => r.Status).Select(g => new { g.Key, Count = g.Count() }).ToListAsync())
             .Select(x => new StatusCount(x.Key, x.Count)).OrderBy(x => (int)x.Status).ToList();
         int Count(params ROStatus[] st) => byStatus.Where(x => st.Contains(x.Status)).Sum(x => x.Count);
-        var month = await ros.RevenueByDayAsync(monthStart, DateTime.MaxValue);
+        var month = await ros.RevenueByDayAsync(monthStart, monthStart.AddMonths(1));
         return new SvcDash(
             Count(ROStatus.Created, ROStatus.Printed, ROStatus.Wait4Part, ROStatus.HasPart, ROStatus.HasRO, ROStatus.InGarage, ROStatus.Repaired, ROStatus.CheckEnd),
             Count(ROStatus.InGarage),
