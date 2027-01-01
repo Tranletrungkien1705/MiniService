@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
@@ -31,8 +32,9 @@ public class TurboBWave1ReportTests
         }
     }
 
-    private static TestEnv CreateEnv()
+    private static TestEnv CreateEnv(DateTime? capturedNow = null)
     {
+        var now = capturedNow ?? DateTime.Now;
         var cn = new SqliteConnection("DataSource=:memory:");
         cn.Open();
         var opts = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(cn).Options;
@@ -56,8 +58,8 @@ public class TurboBWave1ReportTests
             Plate = "29A-999.01", Model = "Hyundai SantaFe 2024", ModelCode = "SANTAFE24",
             TradeMarkCode = "HYUNDAI", TradeMarkName = "Hyundai", Year = 2024, Vin = "KMHSF240001",
             DealerCode = "VNN001", CustomerId = cus01.Id,
-            WarrantyRegistrationDate = DateTime.Today.AddMonths(-6),
-            WarrantyExpiresDate = DateTime.Today.AddYears(2),
+            WarrantyRegistrationDate = now.Date.AddMonths(-6),
+            WarrantyExpiresDate = now.Date.AddYears(2),
             IsActive = "1", CreatedBy = "test"
         };
         db.Cars.Add(car01);
@@ -67,8 +69,8 @@ public class TurboBWave1ReportTests
         {
             Code = "RO-TB1-REPAIR-54", DealerCode = "VNN054", CarId = car54.Id, CustomerId = cus54.Id,
             Status = ROStatus.Finished, Odometer = 32000, IsReRepair = "1", ROType = "SCC",
-            ServiceAdvisor = "CVDV Nam", CreatedBy = "test", IntakeAt = DateTime.Now.AddDays(-2),
-            FinishedAt = DateTime.Now.AddDays(-1), CusName = cus54.Name, PlateNo = car54.Plate,
+            ServiceAdvisor = "CVDV Nam", CreatedBy = "test", IntakeAt = now.AddDays(-2),
+            FinishedAt = now.AddDays(-1), CusName = cus54.Name, PlateNo = car54.Plate,
             FrameNo = car54.Vin, ModelName = car54.Model, TradeMarkName = car54.TradeMarkName,
             CustomerRequest = "Kiểm tra lại điều hòa",
             Lines =
@@ -81,8 +83,8 @@ public class TurboBWave1ReportTests
         {
             Code = "RO-TB1-001", DealerCode = "VNN001", CarId = car01.Id, CustomerId = cus01.Id,
             Status = ROStatus.Finished, Odometer = 10000, IsReRepair = "0", ROType = "BDD",
-            ServiceAdvisor = "CVDV Tuấn", CreatedBy = "test", IntakeAt = DateTime.Now.AddDays(-1),
-            FinishedAt = DateTime.Now, CusName = cus01.Name, PlateNo = car01.Plate,
+            ServiceAdvisor = "CVDV Tuấn", CreatedBy = "test", IntakeAt = now.AddDays(-1),
+            FinishedAt = now, CusName = cus01.Name, PlateNo = car01.Plate,
             FrameNo = car01.Vin, ModelName = car01.Model, TradeMarkName = car01.TradeMarkName,
             CustomerRequest = "Bảo dưỡng 10.000km",
             Lines =
@@ -97,7 +99,7 @@ public class TurboBWave1ReportTests
         // Lệnh xuất kho + phiếu xuất kho hoàn tất cho VNN001
         var soo01 = new SerInvStockOutOrder
         {
-            DealerCode = "VNN001", StockOutOrderNo = "LXK-VNN001-TB1", StockOutOrderTime = DateTime.Now,
+            DealerCode = "VNN001", StockOutOrderNo = "LXK-VNN001-TB1", StockOutOrderTime = now,
             ROID = ro01.Id, RONo = ro01.Code, PlateNo = car01.Plate, Status = "3", CreatedBy = "test",
             Details =
             [
@@ -114,8 +116,8 @@ public class TurboBWave1ReportTests
         {
             DealerCode = "VNN001", StockOutNo = "XK-VNN001-TB1", StockOutOrderID = soo01.Id,
             StockOutOrderNo = soo01.StockOutOrderNo, ROId = ro01.Id, RONo = ro01.Code,
-            PlateNo = car01.Plate, StockOutType = "1", Status = "3", StockOutTime = DateTime.Now,
-            TotalAmount = part1.Price * 3 * 1.1m, CreatedDate = DateTime.Now,
+            PlateNo = car01.Plate, StockOutType = "1", Status = "3", StockOutTime = now,
+            TotalAmount = part1.Price * 3 * 1.1m, CreatedDate = now,
             Details =
             [
                 new SerInvStockOutDetail
@@ -128,8 +130,8 @@ public class TurboBWave1ReportTests
 
         // Tham số đơn giá KPI cho VNN054
         db.MstParams.AddRange(
-            new MstParam { ParamCode = "UnitPriceBDN", DealerCode = "VNN054", ParamValue = "250000", ParamType = "KPI", LogLUBy = "test", LogLUDateTime = DateTime.Now },
-            new MstParam { ParamCode = "SerProfitRate", DealerCode = "VNN054", ParamValue = "60", ParamType = "KPI", LogLUBy = "test", LogLUDateTime = DateTime.Now });
+            new MstParam { ParamCode = "UnitPriceBDN", DealerCode = "VNN054", ParamValue = "250000", ParamType = "KPI", LogLUBy = "test", LogLUDateTime = now },
+            new MstParam { ParamCode = "SerProfitRate", DealerCode = "VNN054", ParamValue = "60", ParamType = "KPI", LogLUBy = "test", LogLUDateTime = now });
 
         // Báo cáo bảo hành (WarrantyStatus = ACCE) cho cả VNN054 và VNN001
         if (!db.SerROWarrantyReports.Any(w => w.ROWNo == "BCBH-54-001"))
@@ -140,7 +142,7 @@ public class TurboBWave1ReportTests
                     ROWNo = "BCBH-54-001", DealerCode = "VNN054", ROId = ro54.Id, RONo = ro54.Code,
                     CarId = car54.Id, CusId = cus54.Id, FrameNo = car54.Vin, PlateNo = car54.Plate,
                     ModelName = car54.Model, WarrantyStatus = SerWarrantyStatusCode.Accepted,
-                    CreatedDate = DateTime.Now.AddDays(-5), TotalAmount = 1500000m,
+                    CreatedDate = now.AddDays(-5), TotalAmount = 1500000m,
                     ServiceItems = [new SerROWarrantyReportServiceItem { SerId = "SV01", SerCode = "SCBH01", SerName = "Công BH", Price = 500000m, VAT = 10m, Amount = 550000m }],
                     PartItems = [new SerROWarrantyReportPartItem { PartId = part1.Id, PartCode = part1.Code, VieName = part1.Name, Quantity = 1, Need = 1, Price = 863636m, VAT = 10m, Amount = 950000m }]
                 },
@@ -149,7 +151,7 @@ public class TurboBWave1ReportTests
                     ROWNo = "BCBH-01-001", DealerCode = "VNN001", ROId = ro01.Id, RONo = ro01.Code,
                     CarId = car01.Id, CusId = cus01.Id, FrameNo = car01.Vin, PlateNo = car01.Plate,
                     ModelName = car01.Model, WarrantyStatus = SerWarrantyStatusCode.Accepted,
-                    CreatedDate = DateTime.Now.AddDays(-3), TotalAmount = 2200000m,
+                    CreatedDate = now.AddDays(-3), TotalAmount = 2200000m,
                     ServiceItems = [new SerROWarrantyReportServiceItem { SerId = "SV01", SerCode = "SCBH01", SerName = "Công BH", Price = 700000m, VAT = 10m, Amount = 770000m }],
                     PartItems = [new SerROWarrantyReportPartItem { PartId = part1.Id, PartCode = part1.Code, VieName = part1.Name, Quantity = 1, Need = 1, Price = 1300000m, VAT = 10m, Amount = 1430000m }]
                 });
@@ -164,7 +166,7 @@ public class TurboBWave1ReportTests
                 OrderPartType = "TST", FlagTST = "1", SupplierStatus = "2",
                 DealerCode = "VNN054", SupplierID = "SUP02", PartGroupID = "PG01",
                 DeliveryFormCode = "2", DeliveryLocationCode = "DL_VNN054_01",
-                CreateDTime = DateTime.Now.AddDays(-2), ApprDTime = DateTime.Now.AddDays(-1),
+                CreateDTime = now.AddDays(-2), ApprDTime = now.AddDays(-1),
                 OrderPartStatus = "A",
                 Details =
                 [
@@ -376,9 +378,10 @@ public class TurboBWave1ReportTests
     [Fact]
     public async Task C06_To_C09_Charts_ByArea_ByDealer_ByModelB_ByMonth_HQ_And_Guards()
     {
-        using var env = CreateEnv();
-        var from = DateTime.Today.AddDays(-30).ToString("yyyy-MM-dd");
-        var to = DateTime.Today.ToString("yyyy-MM-dd");
+        var now = DateTime.Now;
+        using var env = CreateEnv(now);
+        var from = now.Date.AddDays(-30).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var to = now.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
         // C06 ByArea
         var areaSvc = new TurboBWave1RptChartBaoHanhByAreaService(env.Db);
@@ -417,7 +420,64 @@ public class TurboBWave1ReportTests
         AssertError(await monHq.SearchHQ(to, from, null), 400, "ErrCarSv.Rpt_DMSSer_Chart_ThongKeBaoHanh_ByMonth_SearchHQ_InvalidPaymentDate");
         AssertError(await monHq.SearchHQ("2024-01-01", "2026-06-01", null), 400, "ErrCarSv.Rpt_DMSSer_Chart_ThongKeBaoHanh_ByMonth_SearchHQ_InvalidTotalDays");
         AssertError(await monHq.ExportHQ("2024-01-01", "2026-06-01", null), 400, "ErrCarSv.Rpt_DMSSer_Chart_ThongKeBaoHanh_ByMonth_ExportSearchHQ_InvalidTotalDays");
-        Assert.Contains(DateTime.Now.Year.ToString(), ReadCsv(await monHq.ExportHQ(from, to, null)));
+        // Actual accepted warranty months, not a synthetic current-year placeholder.
+        // Independently sum the existing seeded records; require exact JSON and CSV values.
+        async Task AssertMonthRows(string lo, string hi, (string Month, decimal Part, decimal Service, decimal Total)[] expected)
+        {
+            using var doc = AsDoc(await monHq.SearchHQ(lo, hi, null));
+            var actual = doc.RootElement.GetProperty("data").GetProperty("lst_Rpt_DMSSer_Chart_ThongKeBaoHanh_ByMonth")
+                .EnumerateArray().Select(row => (Month: row.GetProperty("createdMonth").GetString()!,
+                    Part: row.GetProperty("totalAmount_Part").GetDecimal(), Service: row.GetProperty("totalAmount_Service").GetDecimal(),
+                    Total: row.GetProperty("totalAmount").GetDecimal())).ToArray();
+            Assert.Equal(expected, actual);
+
+            var lines = ReadCsv(await monHq.ExportHQ(lo, hi, null)).Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .Select(line => line.TrimEnd('\r')).ToArray();
+            Assert.Equal("Tháng,Tổng tiền phụ tùng,Tổng tiền nhân công,Tổng tiền BCBH", lines[0]);
+            Assert.Equal(expected.Length + 1, lines.Length);
+            var csv = lines.Skip(1).Select(line =>
+            {
+                var cells = line.Split(',');
+                Assert.Equal(4, cells.Length);
+                return (Month: cells[0], Part: decimal.Parse(cells[1], CultureInfo.InvariantCulture),
+                    Service: decimal.Parse(cells[2], CultureInfo.InvariantCulture), Total: decimal.Parse(cells[3], CultureInfo.InvariantCulture));
+            }).ToArray();
+            Assert.Equal(expected, csv);
+        }
+
+        var dealers = (await env.Db.MstDealers.AsNoTracking().ToListAsync()).Where(d => d.FlagDealerHTC == "1")
+            .Select(d => d.DealerCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var accepted = await env.Db.SerROWarrantyReports.AsNoTracking().Include(r => r.ServiceItems).Include(r => r.PartItems).ToListAsync();
+        var observed = accepted.Where(r => r.WarrantyStatus == SerWarrantyStatusCode.Accepted
+                && r.CreatedDate >= now.Date.AddDays(-30) && r.CreatedDate < now.Date.AddDays(1)
+                && !string.IsNullOrEmpty(r.DealerCode) && dealers.Contains(r.DealerCode))
+            .GroupBy(r => r.CreatedDate.ToString("yyyy-MM", CultureInfo.InvariantCulture))
+            .OrderBy(g => g.Key).Select(g =>
+            {
+                var part = Math.Round(g.Sum(r => r.PartItems.Sum(i => i.Amount)), 2);
+                var service = Math.Round(g.Sum(r => r.ServiceItems.Sum(i => i.Amount)), 2);
+                var total = Math.Round(g.Sum(r => r.TotalAmount > 0m ? r.TotalAmount :
+                    r.PartItems.Sum(i => i.Amount) + r.ServiceItems.Sum(i => i.Amount)), 2);
+                return (Month: g.Key, Part: part, Service: service, Total: total > 0m ? total : part + service);
+            }).ToArray();
+        Assert.NotEmpty(observed);
+        await AssertMonthRows(from, to, observed);
+
+        // Fixed Dec31/Jan1 boundary; only the two known fixture reports occupy these dates.
+        var dec31 = new DateTime(2001, 12, 31);
+        var jan1 = dec31.AddDays(1);
+        Assert.False(await env.Db.SerROWarrantyReports.AnyAsync(r => r.CreatedDate >= dec31 && r.CreatedDate < jan1.AddDays(2)));
+        var decReport = await env.Db.SerROWarrantyReports.SingleAsync(r => r.ROWNo == "BCBH-54-001");
+        var janReport = await env.Db.SerROWarrantyReports.SingleAsync(r => r.ROWNo == "BCBH-01-001");
+        decReport.CreatedDate = jan1.AddTicks(-1);
+        janReport.CreatedDate = jan1;
+        await env.Db.SaveChangesAsync();
+        var december = ("2001-12", 950000m, 550000m, 1500000m);
+        var january = ("2002-01", 1430000m, 770000m, 2200000m);
+        await AssertMonthRows("2001-12-31", "2002-01-01", [december, january]);
+        await AssertMonthRows("2001-12-31", "2001-12-31", [december]);
+        await AssertMonthRows("2002-01-01", "2002-01-01", [january]);
+        await AssertMonthRows("2002-01-02", "2002-01-02", []);
     }
 
     [Fact]

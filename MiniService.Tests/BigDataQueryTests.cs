@@ -24,27 +24,42 @@ public class BigDataQueryTests
         return new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(cn).Options, new TenantContext(new HttpContextAccessor { HttpContext = http }));
     }
 
-    private static async Task<SqliteConnection> SeedAsync()
+    private static async Task<SqliteConnection> SeedAsync(DateTime? capturedNow = null)
     {
         var cn = new SqliteConnection("DataSource=:memory:");
         await cn.OpenAsync();
         await using var db = Open(cn);
         await db.Database.EnsureCreatedAsync();
+        var now = capturedNow ?? DateTime.Now;
         var rnd = new Random(7);
         string Dealer() => rnd.Next(3) == 0 ? "VNN001" : "VNN054";
         for (var i = 0; i < 30; i++)
-            db.Parts.Add(new Part { Code = $"P{i:00}", Name = $"Phụ tùng {i % 7}", Price = 1000 + i, OnHand = rnd.Next(12), MinStock = 5, InStockQuantity = rnd.Next(12), IsActive = "1", DealerCode = Dealer(), CreatedDate = DateTime.Today.AddDays(-i) });
+            db.Parts.Add(new Part { Code = $"P{i:00}", Name = $"Phụ tùng {i % 7}", Price = 1000 + i, OnHand = rnd.Next(12), MinStock = 5, InStockQuantity = rnd.Next(12), IsActive = "1", DealerCode = Dealer(), CreatedDate = now.Date.AddDays(-i) });
         await db.SaveChangesAsync();
         for (var i = 0; i < 160; i++)
         {
-            var created = DateTime.Now.AddDays(-rnd.Next(420)).AddMinutes(-rnd.Next(900));
+            var created = now.AddDays(-rnd.Next(420)).AddMinutes(-rnd.Next(900));
             var status = (ROStatus)(i % 12);
             var dealer = Dealer();
+            // Preserve the RNG draws and original 160 IDs/statuses. Give both dealers
+            // an explicit paid and delivered record in the current local calendar period.
+            var finished = status == ROStatus.Finished ? created.AddHours(rnd.Next(48)) : (DateTime?)null;
+            var paid = status is ROStatus.Paid or ROStatus.Finished ? created.AddHours(50) : (DateTime?)null;
+            if (finished > now) finished = now;
+            if (paid > now) paid = now;
+            var periodAnchor = i is 8 or 9 or 20 or 21;
+            if (periodAnchor)
+            {
+                dealer = i < 12 ? "VNN001" : "VNN054";
+                created = now.Date;
+                paid = created;
+                finished = status == ROStatus.Finished ? created : null;
+            }
             var owner = new Customer { Code = $"C{i}", Name = $"Chủ xe {i}", DealerCode = dealer };
             db.ROs.Add(new RepairOrder
             {
-                Code = $"R{i:000}", Status = status, DealerCode = dealer, CreatedAt = created, IntakeAt = i % 5 == 0 ? null : created.AddHours(1), PlateNo = i % 4 == 0 ? null : $"30A-{i % 20:000}.11",
-                FinishedAt = status == ROStatus.Finished ? created.AddHours(rnd.Next(48)) : null, PaidCreatedDate = status is ROStatus.Paid or ROStatus.Finished ? created.AddHours(50) : null,
+                Code = $"R{i:000}", Status = status, DealerCode = dealer, CreatedAt = created, IntakeAt = i % 5 == 0 ? null : periodAnchor ? created : created.AddHours(1), PlateNo = i % 4 == 0 ? null : $"30A-{i % 20:000}.11",
+                FinishedAt = finished, PaidCreatedDate = paid,
                 ExpectedDelivery = created.AddHours(24), AmountDiscountOther = i % 7 == 0 ? 50_000m : 0m,
                 Customer = new Customer { Code = $"K{i}", Name = $"Khách {i}", DealerCode = dealer }, Car = new Car { Plate = $"29B-{i:000}.22", DealerCode = dealer, Customer = owner },
                 Lines = Enumerable.Range(0, 3).Select(k => new RepairLine
@@ -56,8 +71,8 @@ public class BigDataQueryTests
         }
         for (var i = 0; i < 40; i++)
         {
-            db.SerInvStockIns.Add(new SerInvStockIn { StockInNo = $"N{i}", StockInDate = DateTime.Today.AddDays(-rnd.Next(300)), Status = (1 + i % 3).ToString(), DealerCode = Dealer(), Details = [new SerInvStockInDetail { PartID = rnd.Next(1, 31), Quantity = i + 0.5m }] });
-            db.SerInvStockOuts.Add(new SerInvStockOut { StockOutNo = $"X{i}", StockOutTime = DateTime.Today.AddDays(-rnd.Next(300)), Status = (1 + i % 3).ToString(), DealerCode = Dealer(), Details = [new SerInvStockOutDetail { PartId = rnd.Next(1, 31), Quantity = i + 0.5m }] });
+            db.SerInvStockIns.Add(new SerInvStockIn { StockInNo = $"N{i}", StockInDate = now.Date.AddDays(-rnd.Next(300)), Status = (1 + i % 3).ToString(), DealerCode = Dealer(), Details = [new SerInvStockInDetail { PartID = rnd.Next(1, 31), Quantity = i + 0.5m }] });
+            db.SerInvStockOuts.Add(new SerInvStockOut { StockOutNo = $"X{i}", StockOutTime = now.Date.AddDays(-rnd.Next(300)), Status = (1 + i % 3).ToString(), DealerCode = Dealer(), Details = [new SerInvStockOutDetail { PartId = rnd.Next(1, 31), Quantity = i + 0.5m }] });
         }
         await db.SaveChangesAsync();
         return cn;
@@ -91,21 +106,25 @@ public class BigDataQueryTests
     [InlineData("Demo", null)]
     public async Task Bang_theo_ky_cung_so_voi_cach_cu(string? tenant, string? dealer)
     {
-        await using var cn = await SeedAsync();
+        var now = DateTime.Now;
+        await using var cn = await SeedAsync(now);
         await using var db = Open(cn, tenant);
         var all = (await db.ROs.AsNoTracking().Include(r => r.Lines).ToListAsync()).Where(r => dealer == null || r.DealerCode == dealer)
             .Where(r => r.Status is not (ROStatus.Wait4Part or ROStatus.HasPart or ROStatus.NotResponding or ROStatus.Rejected)).ToList();
-        var year = DateTime.Now.Year;
+        var year = now.Year;
         decimal After(IEnumerable<RepairOrder> x, LineType t) => x.Sum(r => RoService.Revenue(r, l => l.Type == t));
 
         var res = Json((await new DashboardCanonicalService(db).GetDLAsync(dealer)).Data);
         var y = res.GetProperty("List_Dashboard").EnumerateArray().Single(x => x.GetProperty("Type").GetString() == "YEAR");
         var done = all.Where(r => RoService.IsPaid(r.Status) && RoService.RevenueDate(r).Year == year).ToList();
         Assert.NotEmpty(done);
+        var anchorCodes = tenant != null || dealer == "VNN001" ? new[] { "R008", "R009" } : dealer == "VNN054" ? new[] { "R020", "R021" } : new[] { "R008", "R009", "R020", "R021" };
+        Assert.All(anchorCodes, code => Assert.Contains(done, r => r.Code == code));
         Assert.Equal(all.Count(r => r.CreatedAt.Year == year), y.GetProperty("QtyROCreated").GetInt32());
         // Lượt hoàn thành là xe đã giao, tính theo ngày giao; lệnh mới thu tiền chưa tính.
         var given = all.Where(r => r.Status == ROStatus.Finished && r.FinishedAt!.Value.Year == year).ToList();
         Assert.NotEmpty(given);
+        Assert.All(anchorCodes.Where(code => code is "R009" or "R021"), code => Assert.Contains(given, r => r.Code == code));
         Assert.Equal(given.Count, y.GetProperty("QtyROFinished").GetInt32());
         Assert.Equal(Math.Round(After(done, LineType.Labor), 2), Math.Round(y.GetProperty("TotalAmountServiceVAT").GetDecimal(), 2));
         Assert.Equal(Math.Round(After(done, LineType.Part), 2), Math.Round(y.GetProperty("TotalAmountPartVAT").GetDecimal(), 2));
@@ -168,7 +187,8 @@ public class BigDataQueryTests
     [InlineData("Demo", "VNN001")]
     public async Task Doanh_thu_bang_dieu_hanh_bao_cao_va_BI_la_mot_con_so(string? tenant, string dealer)
     {
-        await using var cn = await SeedAsync();
+        var now = DateTime.Now;
+        await using var cn = await SeedAsync(now);
         await using var db = Open(cn, tenant);
         static void Same(decimal a, decimal b) => Assert.InRange(a - b, -0.05m, 0.05m); // chỉ lệch do làm tròn 2 số lẻ
         var mine = (await db.ROs.AsNoTracking().Include(r => r.Lines).ToListAsync()).Where(r => r.DealerCode == dealer).ToList();
@@ -183,9 +203,12 @@ public class BigDataQueryTests
         }
         static decimal Money(JsonElement row) => row.GetProperty("TotalAmountServiceVAT").GetDecimal() + row.GetProperty("TotalAmountPartVAT").GetDecimal();
 
-        var year = new DateTime(DateTime.Today.Year, 1, 1);
+        var year = new DateTime(now.Year, 1, 1);
         var expected = mine.Where(r => RoService.IsPaid(r.Status) && RoService.RevenueDate(r).Year == year.Year).Sum(r => RoService.Revenue(r));
         Assert.True(expected > 0);
+        var currentPaid = mine.Where(r => RoService.IsPaid(r.Status) && RoService.RevenueDate(r).Year == year.Year).ToList();
+        var anchor = dealer == "VNN001" ? "R008" : "R020";
+        Assert.Contains(currentPaid, r => r.Code == anchor && RoService.Revenue(r) > 0);
         Same(expected, await Report(year, year.AddYears(1).AddDays(-1)));
         foreach (var res in new[] { Json((await new DashboardCanonicalService(db).GetDLAsync(dealer)).Data), Json((await new TurboBWave1DashboardService(db).GetDLAsync(dealer)).Data) })
             Same(expected, Money(res.GetProperty("List_Dashboard").EnumerateArray().Single(x => x.GetProperty("Type").GetString() == "YEAR")));
@@ -196,7 +219,7 @@ public class BigDataQueryTests
         Same(all, ((await db.ROs.AsNoTracking().Where(r => r.DealerCode == dealer).RevenueByDayAsync(DateTime.MinValue, DateTime.MaxValue)).Sum(d => d.After)));
         if (tenant != null)
         {
-            var month = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+            var month = new DateTime(now.Year, now.Month, 1);
             Same(await Report(month, month.AddMonths(1).AddDays(-1)), ((await new RoService(db, null!).DashboardAsync()).RevenueMonth));
         }
     }
