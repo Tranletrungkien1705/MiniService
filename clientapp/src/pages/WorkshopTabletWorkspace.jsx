@@ -1,3 +1,4 @@
+import { ServicePending } from '../components/serviceMotion.jsx'
 import React, { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Building2, ChevronRight, ClipboardList, PackageCheck, Pause, Play, RefreshCw, Search, ShieldCheck, Wrench, X } from 'lucide-react'
 import { fmtDateTime, fmtMoney } from '../api'
@@ -77,8 +78,8 @@ export default function WorkshopTabletWorkspace({scopeKey,canonicalScope,phase,e
     <div className="msw-toolbar">
       <label className="msw-search"><span>Tìm lệnh</span><span className="msw-search-field"><Search size={17} aria-hidden="true"/><input aria-label="Tìm RO / Biển số / VIN / KH" value={filters.keyword} placeholder="Số RO, biển số, VIN, khách hàng…" onChange={e=>onFilters(f=>({...f,keyword:e.target.value}))} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();onApply()}}}/></span></label>
       <label className="msw-filter"><span>Trạng thái RO</span><select aria-label="Trạng thái RO" value={filters.status} onChange={e=>onFilters(f=>({...f,status:e.target.value}))}>{stageOptions.map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label>
-      <button type="button" className="msw-btn msw-primary" onClick={()=>onApply()}>Lọc RO Tablet <ArrowRight size={16} aria-hidden="true"/></button>
-      <button type="button" className="msw-btn msw-clear" onClick={()=>{onFilters(empty);onApply(empty)}}><RefreshCw size={17} aria-hidden="true"/> Làm mới</button>
+      <button type="button" className="msw-btn msw-primary" data-suite-action="read" onClick={()=>onApply()}>Lọc RO Tablet <ArrowRight size={16} aria-hidden="true"/></button>
+      <button type="button" className="msw-btn msw-clear" data-suite-action="read" onClick={()=>{onFilters(empty);onApply(empty)}}><RefreshCw size={17} aria-hidden="true"/> Làm mới</button>
     </div>
     <div className="msw-readout">
       <div className="msw-scope"><Building2 size={18} aria-hidden="true"/><span><strong>{scopeLabel}</strong>{ready&&canonicalScope&&<small>{canonicalScope.tenant}</small>}</span></div>
@@ -92,9 +93,9 @@ export default function WorkshopTabletWorkspace({scopeKey,canonicalScope,phase,e
       <div className="msw-queue">
         <div className="msw-list-head"><span><ClipboardList size={17} aria-hidden="true"/> Lệnh sửa chữa</span><small>Chọn để xem và điều khiển</small></div>
         <ul className="msw-list" ref={listRef} onKeyDown={listKey} aria-label="Danh sách RO" aria-busy={phase==='pending'}>
-          {!rows.length&&<li className="msw-list-empty">{phase==='pending'?'Đang tải danh sách…':phase==='error'?'Danh sách chưa sẵn sàng.':'Không có lệnh sửa chữa nào.'}</li>}
+          {!rows.length&&<li className="msw-list-empty">{phase==='pending'?<ServicePending compact announce={false} label="Đang tải danh sách…" />:phase==='error'?'Danh sách chưa sẵn sàng.':'Không có lệnh sửa chữa nào.'}</li>}
           {rows.map(row=>{const active=!!scopedSelection&&exactRow(row,scopedSelection);return <li key={row.roID} data-ro-id={row.roID}>
-            <button type="button" className="msw-row" aria-label={'Chi tiết RO '+row.roNo} aria-pressed={active} aria-controls={!compact?'msw-inspector':undefined} disabled={!canSelect} onClick={e=>select(row,e)}>
+            <button type="button" className="msw-row" data-suite-action="inspect" aria-label={'Chi tiết RO '+row.roNo} aria-pressed={active} aria-controls={!compact?'msw-inspector':undefined} disabled={!canSelect} onClick={e=>select(row,e)}>
               <span className="msw-row-key"><strong>{row.roNo}</strong><small>{shown(row.dealerCode)} · {shown(row.plateNo)}</small></span>
               <span className="msw-row-person"><strong>{shown(row.cusName)}</strong><small>{row.serviceAdvisor||'Chưa có CVDV'}</small></span>
               <span className="msw-row-state"><RowStatus row={row}/>{row.flagPause==='1'&&<small>Tạm dừng</small>}{uncertainFor(row,canonicalScope)&&<small className="msw-review-flag">Cần đối chiếu</small>}</span>

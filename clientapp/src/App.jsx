@@ -1,3 +1,5 @@
+import { ServicePending } from './components/serviceMotion.jsx'
+import { useSuiteChrome } from './components/suiteMotion.jsx'
 /**
  * App.jsx — Khung ứng dụng VinaCore Service Pro — SkyCS Horizontal Priority+ Topbar (VinaSkyTopbar) + Full-Width 100% & MiniSSO.
  */
@@ -161,6 +163,7 @@ function ServiceDetailRoute({ Page, family }) {
 }
 
 function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, flash }) {
+  const serviceChrome = useSuiteChrome()
   const loc = useLocation()
   const navigate = useNavigate()
   const { exportConfig } = useVinaPageExportContext()
@@ -337,7 +340,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
   const ssoPortalUrl = session?.ssoPortalUrl || '#'
 
   return (
-    <div className={'vsky-shell msv-shell'+(tabletWorkspace?' msv-tablet-shell':'')}>
+    <div className={'vsky-shell msv-shell'+(tabletWorkspace?' msv-tablet-shell':'')} data-service-motion-root="" data-suite-motion-root={tabletWorkspace?undefined:''} ref={serviceChrome}>
       {!statusBoard && <VinaRowDetailHost />}
       <VinaSkyTopbar
         brandName="VinaCore"
@@ -353,7 +356,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
           <>
             <button
               type="button"
-              className="msv-top-btn msv-search-trigger"
+              className="msv-top-btn msv-search-trigger" data-suite-action="search"
               onClick={() => setCmdOpen(true)}
               title="Tìm nhanh phân hệ & báo cáo (Ctrl+K)"
               aria-label="Tìm nhanh phân hệ & báo cáo"
@@ -369,7 +372,7 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
               <div className="msv-sso-pill">
                 <button
                   type="button"
-                  className="msv-sso-user-btn"
+                  className="msv-sso-user-btn" data-suite-action="account"
                   onClick={() => setSessionModalOpen(true)}
                   title={session.email || session.name || 'Tài khoản'}
                 >
@@ -536,12 +539,12 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
         ]}
       />}
 
-      <CommandPalette
+      {cmdOpen && <CommandPalette
         open={cmdOpen}
         onClose={() => setCmdOpen(false)}
         items={paletteItems}
         onNavigate={(path) => navigate(path)}
-      />
+      />}
     </div>
   )
 }
@@ -669,11 +672,7 @@ export default function App() {
   }, [session.checked, session.authenticated, ssoError, startSsoLogin])
 
   if (!session.checked || (!session.authenticated && (!ssoError || ssoRetrying))) {
-    return (
-      <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0f172a', color: '#e2e8f0', padding: 20, textAlign: 'center', fontSize: 15, fontWeight: 600 }}>
-        Đang đồng bộ phiên đăng nhập tập trung MiniSSO...
-      </div>
-    )
+    return <ServicePending full scene="session" label="Đang đồng bộ phiên đăng nhập tập trung MiniSSO..." />
   }
 
   if (!session.authenticated) {

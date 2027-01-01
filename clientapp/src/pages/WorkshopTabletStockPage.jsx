@@ -1,3 +1,4 @@
+import { ServicePending } from '../components/serviceMotion.jsx'
 /**
  * WorkshopTabletStockPage.jsx — Điều hành Workshop Tablet & Cân đối Tồn kho Phụ tùng (SerInvStockBalance + WSCarSvTab).
  */
@@ -477,7 +478,7 @@ export default function WorkshopTabletStockPage() {
                   placeholder="Tên PT hoặc vị trí..."
                 />
               </div>
-              <button type="button" className="btn sm" onClick={() => { setSbPage(1); loadStockBalance(1, sbPageSize, sbFilters) }}>
+              <button type="button" className="btn sm" data-suite-action="read" onClick={() => { setSbPage(1); loadStockBalance(1, sbPageSize, sbFilters) }}>
                 Tìm kiếm
               </button>
               <button type="button" className="btn gray sm" onClick={() => {
@@ -510,7 +511,7 @@ export default function WorkshopTabletStockPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {sbLoading && <tr><td colSpan={15} className="center muted" style={{ padding: 20 }}>Đang tải dữ liệu tồn kho...</td></tr>}
+                  {sbLoading && <tr><td colSpan={15} className="service-pending-cell"><ServicePending compact label="Đang tải dữ liệu tồn kho..." /></td></tr>}
                   {!sbLoading && sbRows.length === 0 && <tr><td colSpan={15} className="center muted" style={{ padding: 20 }}>Chưa có bản ghi tồn kho phù hợp.</td></tr>}
                   {!sbLoading && sbRows.map(r => (
                     <tr key={r.partID} className="clickable" data-no-row-detail="true" onDoubleClick={() => setSbModal({ mode: 'edit', row: r })} title="Nhấp đúp để xem chi tiết">
@@ -587,7 +588,7 @@ export default function WorkshopTabletStockPage() {
                   </select>
                 </div>
               )}
-              <button type="button" className="btn sm" onClick={() => loadTabReport(rptSlug, rptType)}>Tải báo cáo Tablet</button>
+              <button type="button" className="btn sm" data-suite-action="read" onClick={() => loadTabReport(rptSlug, rptType)}>Tải báo cáo Tablet</button>
             </div>
 
             <div className="table-wrap" style={{ marginBottom: 14 }}>
@@ -598,7 +599,7 @@ export default function WorkshopTabletStockPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rptLoading && <tr><td colSpan={6} className="center muted" style={{ padding: 16 }}>Đang tổng hợp báo cáo Tablet...</td></tr>}
+                  {rptLoading && <tr><td colSpan={6} className="service-pending-cell"><ServicePending compact label="Đang tổng hợp báo cáo Tablet..." /></td></tr>}
                   {!rptLoading && rptRows.length === 0 && <tr><td colSpan={6} className="center muted" style={{ padding: 16 }}>Chưa có dữ liệu phát sinh trong kỳ báo cáo.</td></tr>}
                   {!rptLoading && rptRows.map((row, idx) => (
                     <tr key={idx} className="clickable" data-no-row-detail="true" onDoubleClick={() => setRptDetail(row)} title="Nhấp đúp để xem chi tiết">

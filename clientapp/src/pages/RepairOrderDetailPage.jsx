@@ -1,3 +1,4 @@
+import { ServicePending } from '../components/serviceMotion.jsx'
 /**
  * RepairOrderDetailPage.jsx — Không gian làm việc Toàn trang 6-Tab cho Lệnh Sửa chữa & Báo giá xưởng (Ser_RO).
  * Route: /repair-orders/new và /repair-orders/:roId
@@ -1010,13 +1011,13 @@ export default function RepairOrderDetailPage({ exportScreenKey }) {
 
   if (isNew && prefillStatus === 'loading') return (
     <div className="card center" role="status" aria-live="polite" style={{ padding: 32 }}>
-      <h2 className="card-title">Đang xác nhận lịch hẹn của Lệnh sửa chữa...</h2>
+      <ServicePending compact announce={false} label="Đang xác nhận lịch hẹn của Lệnh sửa chữa..." />
       <button type="button" className="btn gray" onClick={() => navigate('/repair-orders')}>Về danh sách</button>
     </div>
   )
   if (!isNew && loading) return (
     <div className="card center" role="status" aria-live="polite" style={{ padding: 32 }}>
-      <h2 className="card-title">Đang tải hồ sơ Lệnh sửa chữa...</h2>
+      <ServicePending compact announce={false} label="Đang tải hồ sơ Lệnh sửa chữa..." />
       <button type="button" className="btn gray" onClick={() => navigate('/repair-orders')}>Về danh sách</button>
     </div>
   )
@@ -1294,7 +1295,7 @@ export default function RepairOrderDetailPage({ exportScreenKey }) {
         </div>
 
         {loading ? (
-          <div className="muted center" style={{ padding: 32 }}>Đang tải toàn bộ hồ sơ Lệnh sửa chữa...</div>
+          <ServicePending label="Đang tải toàn bộ hồ sơ Lệnh sửa chữa..." />
         ) : (
           <>
             {/* TAB 1: TIẾP NHẬN & CHECKLIST */}

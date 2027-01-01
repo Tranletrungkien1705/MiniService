@@ -1,3 +1,4 @@
+import { ServicePending } from '../components/serviceMotion.jsx'
 /**
  * WarrantyDetailPage.jsx — Không gian làm việc Toàn trang 5-Tab cho Báo cáo Bảo hành Đại lý & NPP/HMC (Ser_ROWarrantyReport).
  * Route: /warranty/new và /warranty/:rowId
@@ -585,7 +586,7 @@ export default function WarrantyDetailPage({ exportScreenKey }) {
 
   if (!isNew && loading) return (
     <div className="card center" role="status" aria-live="polite" style={{ padding: 32 }}>
-      <h2 className="card-title">Đang tải hồ sơ Báo cáo Bảo hành...</h2>
+      <ServicePending compact announce={false} label="Đang tải hồ sơ Báo cáo Bảo hành..." />
       <button type="button" className="btn gray" onClick={() => navigate('/warranty')}>Về danh sách</button>
     </div>
   )
@@ -734,7 +735,7 @@ export default function WarrantyDetailPage({ exportScreenKey }) {
         </div>
 
         {loading ? (
-          <div className="muted center" style={{ padding: 32 }}>Đang tải hồ sơ Báo cáo Bảo hành...</div>
+          <ServicePending label="Đang tải hồ sơ Báo cáo Bảo hành..." />
         ) : (
           <>
             {/* TAB 1: THÔNG TIN LỖI & RO */}
