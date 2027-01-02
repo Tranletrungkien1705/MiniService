@@ -1,0 +1,69 @@
+/* Service reception appointment workspace only: a continuous agenda, not a stack of cards. */
+.msv-appointments { --ap-line: var(--border-strong, #cbd5e1); --ap-muted: var(--text-secondary, #475569); min-width: 0; color:var(--text); }
+.msv-appointments .msv-appointment-panel { min-width: 0; overflow: visible; }
+.msv-appointment-panel .card-header { gap:14px; flex-wrap:wrap; }
+.msv-appointment-panel .card-header .muted { line-height:1.5; max-width:78ch; }
+.msv-appointments .msv-appointment-panel .btn,
+.msv-appointments .msv-appointment-panel input,
+.msv-appointments .msv-appointment-panel select,
+.msv-appointments .msv-appointment-detail .btn { min-height:44px!important; min-width:44px!important; }
+.msv-appointments .msv-appointment-panel .btn,
+.msv-appointments .msv-appointment-detail .btn { transition:background-color .16s ease,color .16s ease,border-color .16s ease; }
+.msv-appointments .msv-appointment-panel :is(button,input,select):focus-visible,
+.msv-appointments .msv-appointment-detail button:focus-visible { outline:2px solid currentColor;outline-offset:3px; }
+.msv-appointments .msv-appointment-filters { display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:8px;align-items:end; }
+.msv-appointment-filters .f-item { display:grid;gap:5px;margin:0;min-width:0; }
+.msv-appointment-filters .f-item input,.msv-appointment-filters .f-item select { width:100%;min-width:0!important; }
+.msv-appointment-results { min-width:0; }
+.msv-appointment-result-head { display:flex;justify-content:space-between;align-items:baseline;gap:8px 16px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--ap-line);margin-bottom:8px; }
+.msv-appointment-result-head strong { font-size:1rem; }
+.msv-appointment-result-head strong [data-private] { font-size:inherit;line-height:inherit;color:inherit; }
+.msv-appointment-result-head span,.msv-appointment-state span { color:var(--ap-muted);font-size:.85rem;line-height:1.5; }
+.msv-appointment-state { min-height:176px;display:grid;justify-items:center;align-content:center;gap:7px;padding:20px 12px;text-align:center;background:var(--surface-subtle);border-radius:9px;overflow-wrap:anywhere; }
+.msv-appointment-state .btn { margin-top:5px; }
+.msv-appointment-state .suite-wait { width:100%; margin:0; }
+.msv-appointment-agenda { display:none;list-style:none;margin:0;padding:0; }
+.msv-appointment-panel .pager { flex-wrap:wrap;gap:12px; }
+.msv-appointment-panel .pager .row { flex-wrap:wrap; }
+.msv-appointment-detail .modal-body { overflow-wrap:anywhere; }
+.msv-appointment-detail .modal-head { gap:10px; }
+.msv-appointment-detail .modal-head h2 { min-width:0;overflow-wrap:anywhere; }
+.msv-appointment-detail .modal-foot { flex-wrap:wrap; }
+@media(max-width:1050px) {
+ .msv-appointments .msv-appointment-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .msv-appointments .msv-appointment-filters > button { grid-column:1/-1; }
+}
+@media(max-width:1050px) {
+ .msv-appointments .msv-appointment-desktop { display:none; }
+ .msv-appointment-agenda { display:block;border-top:1px solid var(--ap-line); }
+ .msv-appointment-entry { display:grid;grid-template-columns:minmax(65px,.7fr) minmax(0,3fr);gap:12px;padding:14px 0;border-bottom:1px solid var(--ap-line); }
+ .msv-appointment-time { min-width:0;display:grid;align-content:start;gap:4px;font-variant-numeric:tabular-nums;border-right:1px solid var(--ap-line);padding-right:8px;overflow-wrap:anywhere; }
+ .msv-appointment-time strong { font-size:1.12rem;color:var(--brand,#036279); }
+ .msv-appointment-time span { font-size:.73rem;color:var(--ap-muted); }
+ .msv-appointment-entry-body { min-width:0;display:grid;gap:8px;overflow-wrap:anywhere; }
+ .msv-appointment-entry-heading { display:flex;align-items:flex-start;gap:6px 8px;justify-content:space-between;flex-wrap:wrap; }
+ .msv-appointment-entry-heading strong { font-size:.96rem;line-height:1.3; }
+ .msv-appointment-entry-heading .badge { white-space:normal; }
+ .msv-appointment-entry-body p { margin:0;line-height:1.4;font-size:.86rem; }
+ .msv-appointment-entry-body dl { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;gap:8px; }
+ .msv-appointment-entry-body dt { font-size:.72rem;color:var(--ap-muted); }
+ .msv-appointment-entry-body dd { margin:2px 0 0;font-size:.86rem;line-height:1.4; }
+ .msv-appointment-entry-foot { display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap; }
+ .msv-appointment-entry-foot>span { color:var(--ap-muted);font-size:.76rem;font-variant-numeric:tabular-nums; }
+ .msv-appointment-detail .table-wrap > table { min-width:0;width:100%;table-layout:fixed; }
+ .msv-appointment-detail .table-wrap :is(td,th) { overflow-wrap:anywhere;white-space:normal; }
+}
+@media(max-width:400px) {
+ .msv-appointment-panel .card-header .row { width:100%; }
+ .msv-appointment-panel .card-header .btn { width:100%; }
+ .msv-appointment-entry { grid-template-columns:minmax(58px,.65fr) minmax(0,2.5fr);gap:9px; }
+ .msv-appointment-entry-body dl { grid-template-columns:minmax(0,1fr);gap:5px; }
+ .msv-appointment-panel .pager .row { width:100%; }
+ .msv-appointment-panel .pager .row select { flex:1 0 100%; }
+ .msv-appointment-detail .modal-head,.msv-appointment-detail .modal-body,.msv-appointment-detail .modal-foot { padding-inline:12px; }
+}
+@media(prefers-reduced-motion:reduce) {
+ .msv-appointments .msv-appointment-panel .btn,.msv-appointments .msv-appointment-detail .btn { transition:none; }
+}
+html[data-vm="off"] .msv-appointments .btn,html[data-vm-lite] .msv-appointments .btn,
+html[data-vc-micro="off"] .msv-appointments .btn { transition:none; }

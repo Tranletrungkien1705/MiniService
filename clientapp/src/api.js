@@ -70,6 +70,10 @@ function tabletRoPost(suffix, body) {
 
 // Scoped detail reads can opt out of VinaSmooth SWR/in-flight sharing. Other callers retain the native default.
 const detailReadOptions = options => options?.cache === 'no-store' ? { cache: 'no-store' } : undefined
+// Opt-in for the appointment workspace only. Existing detail and other API callers retain their defaults.
+const appointmentReadOptions = options => options?.signal
+  ? { signal: options.signal, cache: 'no-store', redirect: 'error', _vcRefreshRetried: true }
+  : detailReadOptions(options)
 
 export function extractList(data) {
   if (!data) return { items: [], total: 0, page: 1, pageSize: 20 }
@@ -167,7 +171,11 @@ export async function downloadExportFile(path, paramsOrFallback = 'export', fall
   triggerBlobDownload(blob, fileName)
 }
 
-async function postTableExport(endpoint, payload, ext) {
+async function postTableExport(endpoint, payload, ext, options) {
+  // Appointment page opts in; every existing one-argument caller keeps the native default.
+  const boundary = options ?? null
+  if (boundary !== null && (!boundary.signal || typeof boundary.beforeDownload !== 'function')) throw new Error('Chưa xác minh được yêu cầu xuất dữ liệu.')
+  boundary?.beforeDownload()
   const url = BASE + endpoint
   lastApi.path = `POST ${url}`
   const body = {
@@ -180,24 +188,28 @@ async function postTableExport(endpoint, payload, ext) {
     method: 'POST',
     credentials: 'same-origin',
     headers: buildExportHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
+    ...(boundary ? { signal: boundary.signal, cache: 'no-store', redirect: 'error', _vcRefreshRetried: true } : {})
   })
+  boundary?.beforeDownload()
   if (!res.ok) {
+    if (boundary) throw new Error('Máy chủ chưa trả tệp xuất dữ liệu.')
     const text = await res.text()
     throw exportError(text, `Lỗi xuất file ${ext} (${res.status})`)
   }
   const blob = await res.blob()
   const fallback = `${String(payload?.fileName || body.sheetName || 'export').replace(/\s+/g, '_')}.${ext}`
   const fileName = parseFileNameFromDisposition(res.headers.get('Content-Disposition'), fallback)
+  boundary?.beforeDownload()
   triggerBlobDownload(blob, fileName, body.title)
 }
 
-export function exportTableXlsx(payload) {
-  return postTableExport('/export/table.xlsx', payload, 'xlsx')
+export function exportTableXlsx(payload, options) {
+  return postTableExport('/export/table.xlsx', payload, 'xlsx', options)
 }
 
-export function exportTablePdf(payload) {
-  return postTableExport('/export/table.pdf', payload, 'pdf')
+export function exportTablePdf(payload, options) {
+  return postTableExport('/export/table.pdf', payload, 'pdf', options)
 }
 
 /** Nhãn tiếng Việt cho mã trạng thái Lệnh sửa chữa (RO). */
@@ -384,9 +396,9 @@ export const api = {
   carDelete: (carId, cusID) => apiFetch(`/ser-customer/cars/${carId}` + qs({ cusID }), { method: 'DELETE' }),
 
   // Lịch hẹn (Ser_App)
-  appMeta: () => apiFetch('/ser-app/meta').then(r => r.data),
-  appSearch: (f) => apiFetch('/ser-app/search-dl' + qs(f)).then(extractList),
-  appGet: (id, options) => apiFetch(`/ser-app/${id}`, detailReadOptions(options)).then(r => r.data),
+  appMeta: (options) => apiFetch('/ser-app/meta', appointmentReadOptions(options)).then(r => r.data),
+  appSearch: (f, options) => apiFetch('/ser-app/search-dl' + qs(f), appointmentReadOptions(options)).then(extractList),
+  appGet: (id, options) => apiFetch(`/ser-app/${id}`, appointmentReadOptions(options)).then(r => r.data),
   appCreate: (b) => apiFetch('/ser-app/create', { method: 'POST', body: b }),
   appUpdate: (b) => apiFetch('/ser-app/update', { method: 'PUT', body: b }),
   appConfirm: (id) => apiFetch(`/ser-app/${id}/confirm`, { method: 'POST' }),

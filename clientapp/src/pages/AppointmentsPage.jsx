@@ -1,12 +1,15 @@
 /**
  * AppointmentsPage.jsx — Quản lý Lịch hẹn Dịch vụ & Phân bổ Khoang sửa chữa.
  */
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, exportTablePdf, exportTableXlsx, fmtDate, getSession, addDaysIso } from '../api'
 import { Flash, Modal, Pager, PickerField, PopupPickerModal, getPropCI } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui'
 import { ConfirmModal } from './GenericModulePage'
+import { SuitePendingStage } from '../components/suiteMotion'
+import { appointmentFilters, appointmentQuery, appointmentSessionIdentity, appointmentStorageInvalidates, appointmentId, appointmentDetailMatches, appointmentPageResult } from './appointmentReadModel.mjs'
+import './appointments-desk.css'
 
 const APP_STATUS_META = {
   '1': { css: 'warning', label: 'Chờ xác nhận' },
@@ -17,7 +20,9 @@ const APP_STATUS_META = {
 }
 
 function AppStatusBadge({ value }) {
-  const m = APP_STATUS_META[String(value ?? '')] || { css: 'secondary', label: value || '—' }
+  const key = String(value ?? '')
+  const m = Object.hasOwn(APP_STATUS_META, key) ? APP_STATUS_META[key] : null
+  if (!m) return <span className="badge secondary" data-private data-no-translate>{value || '—'}</span>
   return <span className={`badge ${m.css}`}>{m.label}</span>
 }
 
@@ -25,103 +30,240 @@ export default function AppointmentsPage() {
   const sess = getSession()
   const navigate = useNavigate()
   const [meta, setMeta] = useState({ appTypes: [], cavities: [], services: [] })
-  const [rows, setRows] = useState([])
-  const [total, setTotal] = useState(0)
-  const [filter, setFilter] = useState({ appNo: '', plateNo: '', cusName: '', appStatus: '', ft_PageIndex: 0, ft_PageSize: 15 })
-  const [loading, setLoading] = useState(false)
+  const [draft, setDraft] = useState(appointmentFilters)
+  const applied = useRef(appointmentQuery(draft))
+  const [list, setList] = useState({ phase: 'loading', query: applied.current })
+  const listRead = useRef(null)
+  const detailRead = useRef(null)
+  const exportRead = useRef(null)
   const [msg, setMsg] = useState(null)
   const [showCreate, setShowCreate] = useState(false)
-  const [detail, setDetail] = useState(null)
-
-  const flash = (ok, text) => { const m = { ok, text }; setMsg(m); if (ok) setTimeout(() => setMsg(cur => (cur === m ? null : cur)), 4000) }
-
-  useEffect(() => { api.appMeta().then(d => d && setMeta(d)).catch(e => flash(false, e?.message || 'Không tải được metadata lịch hẹn')) }, [])
-
-  const load = async (f = filter) => {
-    setLoading(true)
-    try {
-      const r = await api.appSearch(f)
-      setRows(r.items); setTotal(r.total)
-    } catch (e) { flash(false, e.message) }
-    finally { setLoading(false) }
-  }
-
-  useEffect(() => { load(filter) }, [filter.ft_PageIndex, filter.ft_PageSize])
-
-  const openDetail = async (id) => {
-    try { setDetail(await api.appGet(id)) }
-    catch (e) { flash(false, e.message) }
-  }
-
+  const [detailState, setDetailState] = useState(null)
   const [cancelId, setCancelId] = useState(null)
-  const doAction = async (id, fn, okMsg) => {
+  const alive = useRef(false)
+  const owner = useRef(appointmentSessionIdentity(sess))
+  const ownerInvalid = useRef(false)
+  const [ownerChanged, setOwnerChanged] = useState(false)
+
+  const sameOwner = () => !ownerInvalid.current && owner.current !== null && owner.current === appointmentSessionIdentity(getSession())
+  const usable = () => alive.current && sameOwner() && window.location.pathname.replace(/\/+$/, '') === '/appointments'
+  const ownerStale = ownerChanged || !sameOwner()
+  const ownsList = snapshot => usable() && listRead.current === snapshot && snapshot.phase === 'ready'
+  const abortExport = () => { exportRead.current?.abort(); exportRead.current = null }
+  const exportCurrent = async (snapshot, run) => {
+    const stale = () => new Error('Danh sách hoặc phiên đã thay đổi; chưa tải tệp xuất dữ liệu.')
+    if (!ownsList(snapshot)) throw stale()
+    abortExport()
+    const controller = new AbortController()
+    exportRead.current = controller
+    const beforeDownload = () => {
+      if (!ownsList(snapshot) || exportRead.current !== controller || controller.signal.aborted) throw stale()
+    }
+    try {
+      return await run({ signal: controller.signal, beforeDownload })
+    } catch (e) {
+      beforeDownload()
+      throw new Error('Chưa tải được tệp xuất dữ liệu.')
+    } finally {
+      if (exportRead.current === controller) exportRead.current = null
+    }
+  }
+
+  const flash = (ok, text) => { if (!usable()) return; const m = { ok, text }; setMsg(m); if (ok) setTimeout(() => { if (usable()) setMsg(cur => (cur === m ? null : cur)) }, 4000) }
+  const publishList = value => { abortExport(); listRead.current = value; setList(value) }
+  const publishDetail = value => { detailRead.current = value; setDetailState(value) }
+
+  const closeDetail = () => {
+    detailRead.current?.controller?.abort()
+    publishDetail(null)
+    setCancelId(null)
+  }
+
+  const startList = async (query) => {
+    if (!usable()) return
+    listRead.current?.controller?.abort()
+    const controller = new AbortController()
+    const pending = { phase: 'loading', query, controller }
+    applied.current = query
+    publishList(pending)
+    const current = () => usable() && listRead.current === pending && !controller.signal.aborted
+    try {
+      const r = await api.appSearch(query, { signal: controller.signal })
+      if (!current()) return
+      const result = appointmentPageResult(r, query)
+      publishList({ phase: 'ready', query, ...result })
+    } catch (e) {
+      if (current()) publishList({ phase: 'error', query, message: e?.message || 'Không tải được lịch hẹn.' })
+    }
+  }
+
+  const editFilter = (key, value) => {
+    if (!usable()) return
+    setDraft(prev => ({ ...prev, [key]: value }))
+    listRead.current?.controller?.abort()
+    publishList({ phase: 'dirty', query: applied.current })
+    closeDetail()
+  }
+  const search = e => { e.preventDefault(); if (usable()) startList(appointmentQuery(draft, 0, applied.current.ft_PageSize)) }
+  const changePage = (page, size = applied.current.ft_PageSize) => {
+    if (ownsList(list)) startList(appointmentQuery(draft, page, size))
+  }
+  const refreshApplied = () => { if (usable() && listRead.current?.phase !== 'dirty') startList(applied.current) }
+
+  const openDetail = async (value) => {
+    const id = appointmentId(value)
+    if (!usable() || id === null) return
+    detailRead.current?.controller?.abort()
+    setCancelId(null)
+    const controller = new AbortController()
+    const pending = { phase: 'loading', id, controller }
+    publishDetail(pending)
+    const current = () => usable() && detailRead.current === pending && !controller.signal.aborted
+    try {
+      const data = await api.appGet(id, { signal: controller.signal })
+      if (!current()) return
+      if (!appointmentDetailMatches(data, id)) throw new Error('Chi tiết lịch hẹn chưa đủ hoặc không khớp dữ liệu đã chọn.')
+      publishDetail({ phase: 'ready', id, data })
+    } catch (e) {
+      if (current()) publishDetail({ phase: 'error', id, message: e?.message || 'Không tải được chi tiết lịch hẹn.' })
+    }
+  }
+  const openRow = (row, snapshot) => { if (ownsList(snapshot)) openDetail(row.appId) }
+  const readyDetail = (id, data) => {
+    const current = detailRead.current
+    return usable() && current?.phase === 'ready' && current.id === appointmentId(id) &&
+      (data === undefined || current.data === data) && appointmentDetailMatches(current.data, current.id)
+      ? current : null
+  }
+
+  useEffect(() => {
+    alive.current = true
+    const controller = new AbortController()
+    const invalidateOwner = () => {
+      if (ownerInvalid.current) return
+      ownerInvalid.current = true
+      controller.abort()
+      listRead.current?.controller?.abort()
+      detailRead.current?.controller?.abort()
+      abortExport()
+      listRead.current = null
+      detailRead.current = null
+      setOwnerChanged(true)
+    }
+    const detectOwner = () => { if (!sameOwner()) invalidateOwner() }
+    const storageChange = e => {
+      if (e.key === null || (e.key === 'miniservice_session_v1' && appointmentStorageInvalidates(owner.current, e.newValue))) invalidateOwner()
+      else if (e.key === 'miniservice_session_v1') detectOwner()
+    }
+    const restoredPage = e => { if (e.persisted) invalidateOwner() }
+    window.addEventListener('storage', storageChange)
+    window.addEventListener('focus', detectOwner)
+    window.addEventListener('vina:auth-changed', invalidateOwner)
+    window.addEventListener('pagehide', invalidateOwner)
+    window.addEventListener('pageshow', restoredPage)
+    if (sameOwner()) {
+      startList(applied.current)
+      api.appMeta({ signal: controller.signal }).then(d => {
+        if (usable() && !controller.signal.aborted && d) setMeta(d)
+      }).catch(e => { if (!controller.signal.aborted) flash(false, e?.message || 'Không tải được metadata lịch hẹn') })
+    } else detectOwner()
+    return () => {
+      alive.current = false
+      controller.abort()
+      listRead.current?.controller?.abort()
+      detailRead.current?.controller?.abort()
+      abortExport()
+      listRead.current = null
+      detailRead.current = null
+      window.removeEventListener('storage', storageChange)
+      window.removeEventListener('focus', detectOwner)
+      window.removeEventListener('vina:auth-changed', invalidateOwner)
+      window.removeEventListener('pagehide', invalidateOwner)
+      window.removeEventListener('pageshow', restoredPage)
+    }
+  }, [])
+
+  const doAction = async (id, fn, okMsg, expectedDetail) => {
+    const selected = readyDetail(id, expectedDetail)
+    if (!selected) return
     try {
       await fn(id)
+      if (!usable()) return
       flash(true, okMsg)
-      load(filter)
-      if (detail) openDetail(id)
+      refreshApplied()
+      if (detailRead.current === selected) openDetail(id)
     } catch (e) { flash(false, e.message) }
   }
 
   const convertToRo = (appDetail) => {
     const s = appDetail?.ser_App
-    if (!s) return
-    setDetail(null)
+    if (!s || !readyDetail(s.appId, appDetail)) return
+    closeDetail()
     navigate(`/repair-orders?fromApp=${s.appId}`, {
       state: {
         fromAppointment: {
           ...s,
-          serviceItems: appDetail.lst_Ser_AppServiceItems || [],
-          partItems: appDetail.lst_Ser_AppPartItems || [],
+          serviceItems: appDetail.lst_Ser_AppServiceItems,
+          partItems: appDetail.lst_Ser_AppPartItems,
         }
       }
     })
   }
 
+  const rows = list.phase === 'ready' && !ownerStale ? list.rows : []
+  const total = list.phase === 'ready' && !ownerStale ? list.total : 0
+  const detail = detailState?.phase === 'ready' && !ownerStale ? detailState.data : null
   const st = String(detail?.ser_App?.appStatus ?? '')
 
-  const appExport = useMemo(() => ({
+
+
+  const appExport = useMemo(() => list.phase === 'ready' && !ownerStale && rows.length > 0 ? ({
     title: 'Đặt hẹn Dịch vụ & Phân bổ Khoang',
     fileNameBase: 'MiniService-LichHenDichVu',
-    onExportExcel: () => exportTableXlsx({
+    onExportExcel: () => exportCurrent(list, options => exportTableXlsx({
       title: 'Danh sách Lịch hẹn Dịch vụ',
       sheetName: 'LichHenDichVu',
       fileName: 'MiniService-LichHenDichVu',
       columns: ['ID', 'Số hẹn', 'Biển số', 'Khách hàng', 'Ngày hẹn', 'Giờ hẹn', 'Khoang', 'Loại hẹn', 'Trạng thái'],
       rows: rows.map(r => [r.appId, r.appNo || '', r.plateNo || '', r.cusName || '', fmtDate(r.appDateTimeFrom), r.appTimeFrom || '', r.cavityName || r.cavityID || '', r.appTypeName || r.appTypeCode || '', APP_STATUS_META[String(r.appStatus ?? '')]?.label || r.appStatus || ''])
-    }),
-    onExportPdf: () => exportTablePdf({
+    }, options)),
+    onExportPdf: () => exportCurrent(list, options => exportTablePdf({
       title: 'Danh sách Đặt hẹn Dịch vụ & Phân bổ Khoang',
       sheetName: 'LichHenDichVu',
       fileName: 'MiniService-LichHenDichVu',
       columns: ['Số hẹn', 'Biển số', 'Khách hàng', 'Thời gian hẹn', 'Khoang', 'Loại', 'Trạng thái'],
       rows: rows.map(r => [r.appNo || '', r.plateNo || '', r.cusName || '', `${fmtDate(r.appDateTimeFrom)} ${r.appTimeFrom || ''}`, r.cavityName || r.cavityID || '—', r.appTypeName || r.appTypeCode || '—', APP_STATUS_META[String(r.appStatus ?? '')]?.label || r.appStatus || ''])
-    })
-  }), [rows])
-  useVinaPageExport(appExport, [appExport])
+    }, options))
+  }) : null, [list, ownerStale])
+  useVinaPageExport(appExport)
+
+  if (ownerStale) return (
+    <section className="msv-appointments card" role="alert">
+      <h2>{owner.current === null ? 'Chưa xác minh được phiên làm việc' : 'Phiên làm việc đã thay đổi'}</h2><p>Hãy tải lại trang trước khi xem hoặc thao tác lịch hẹn.</p>
+    </section>
+  )
 
   return (
-    <div>
-      <div className="card">
+    <div className="msv-appointments">
+      <div className="card msv-appointment-panel">
         <div className="card-header">
           <div>
             <h2 className="card-title">Đặt hẹn Dịch vụ &amp; Phân bổ Khoang</h2>
             <div className="muted">Tiếp nhận lịch hẹn · Chọn Khách hàng, Xe, Khoang sửa chữa, Công việc &amp; Phụ tùng dự kiến · Chuyển thẳng sang Lệnh RO</div>
           </div>
           <div className="row">
-            <button className="btn sm" onClick={() => setShowCreate(true)}>+ Tạo lịch hẹn mới</button>
+            <button className="btn sm" onClick={() => { if (usable()) setShowCreate(true) }}>+ Tạo lịch hẹn mới</button>
           </div>
         </div>
 
         <Flash msg={msg} onClose={() => setMsg(null)} />
 
-        <div className="filter-bar">
-          <div className="f-item"><label>Số hẹn</label><input value={filter.appNo} onChange={e => setFilter({ ...filter, appNo: e.target.value })} placeholder="HEN-..." /></div>
-          <div className="f-item"><label>Biển số</label><input value={filter.plateNo} onChange={e => setFilter({ ...filter, plateNo: e.target.value })} placeholder="30A-..." /></div>
-          <div className="f-item"><label>Khách hàng</label><input value={filter.cusName} onChange={e => setFilter({ ...filter, cusName: e.target.value })} /></div>
-          <div className="f-item">
-            <label>Trạng thái</label>
-            <select value={filter.appStatus} onChange={e => setFilter({ ...filter, appStatus: e.target.value })}>
+        <form className="filter-bar msv-appointment-filters" onSubmit={search} aria-label="Tìm kiếm lịch hẹn">
+          <label className="f-item" htmlFor="ap-no"><span>Số hẹn</span><input id="ap-no" value={draft.appNo} onChange={e => editFilter('appNo', e.target.value)} placeholder="HEN-..." /></label>
+          <label className="f-item" htmlFor="ap-plate"><span>Biển số</span><input id="ap-plate" value={draft.plateNo} onChange={e => editFilter('plateNo', e.target.value)} placeholder="30A-..." /></label>
+          <label className="f-item" htmlFor="ap-customer"><span>Khách hàng</span><input id="ap-customer" value={draft.cusName} onChange={e => editFilter('cusName', e.target.value)} /></label>
+          <label className="f-item" htmlFor="ap-status"><span>Trạng thái</span>
+            <select id="ap-status" value={draft.appStatus} onChange={e => editFilter('appStatus', e.target.value)}>
               <option value="">Tất cả</option>
               <option value="1">Chờ xác nhận</option>
               <option value="2">Đã xác nhận</option>
@@ -129,76 +271,96 @@ export default function AppointmentsPage() {
               <option value="5">Đã liên hệ</option>
               <option value="4">Đã hủy</option>
             </select>
-          </div>
-          <button className="btn sm" onClick={() => { const nf = { ...filter, ft_PageIndex: 0 }; setFilter(nf); load(nf) }}>Tìm kiếm</button>
-        </div>
+          </label>
+          <button type="submit" className="btn sm">Tìm kiếm</button>
+        </form>
 
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr><th>ID</th><th>Số hẹn</th><th>Biển số</th><th>Khách hàng</th><th>Ngày giờ hẹn</th><th>Khoang</th><th>Loại</th><th>Trạng thái</th><th>Thao tác</th></tr>
-            </thead>
-            <tbody>
-              {loading && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Đang tải...</td></tr>}
-              {!loading && rows.length === 0 && <tr><td colSpan={9} className="center muted" style={{ padding: 20 }}>Chưa có lịch hẹn nào.</td></tr>}
-              {!loading && rows.map(r => (
-                <tr key={r.appId} className="clickable" data-no-row-detail="true" onDoubleClick={() => openDetail(r.appId)} title="Nhấp đúp để xem chi tiết">
-                  <td className="mono">{r.appId}</td>
-                  <td className="mono"><b>{r.appNo}</b></td>
-                  <td className="mono">{r.plateNo}</td>
-                  <td>{r.cusName}</td>
-                  <td className="mono">{fmtDate(r.appDateTimeFrom)} {r.appTimeFrom}</td>
-                  <td>{r.cavityName || r.cavityID || '—'}</td>
-                  <td>{r.appTypeName || r.appTypeCode || '—'}</td>
-                  <td><AppStatusBadge value={r.appStatus} /></td>
-                  <td><button className="btn ghost xs" onClick={e => { e.stopPropagation(); openDetail(r.appId) }}>Chi tiết</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <Pager
-          page={filter.ft_PageIndex + 1}
-          pageSize={filter.ft_PageSize}
-          total={total}
-          onPage={p => setFilter({ ...filter, ft_PageIndex: p - 1 })}
-          onPageSize={s => setFilter({ ...filter, ft_PageIndex: 0, ft_PageSize: s })}
-        />
+        <section className="msv-appointment-results" aria-busy={list.phase === 'loading'} aria-label="Kết quả lịch hẹn">
+          {list.phase !== 'ready' ? (
+            <div className="msv-appointment-state" role={list.phase === 'error' ? 'alert' : 'status'}>
+              {list.phase === 'loading' && <><SuitePendingStage label="Đang tải lịch hẹn…" compact announce={false} /><span>Chờ phản hồi từ máy chủ.</span></>}
+              {list.phase === 'dirty' && <><strong>Bộ lọc đã đổi</strong><span>Nhấn Tìm kiếm để xem kết quả mới.</span></>}
+              {list.phase === 'error' && <><strong>Chưa tải được lịch hẹn</strong><span data-private>{list.message}</span><button type="button" className="btn ghost" onClick={refreshApplied}>Thử lại</button></>}
+            </div>
+          ) : (
+            <>
+              <div className="msv-appointment-result-head"><strong><span data-private>{total}</span> lịch hẹn theo bộ lọc</strong><span><span data-private>{rows.length}</span> trên trang này · thứ tự từ máy chủ</span></div>
+              {rows.length === 0 ? <div className="msv-appointment-state" role="status">
+                {total > 0 ? <><strong>Trang này không còn lịch hẹn</strong><span>Máy chủ báo tổng vẫn lớn hơn 0; trang hiện tại không có dòng trả về.</span><button type="button" className="btn ghost" onClick={() => changePage(0)}>Về trang đầu</button></> : <><strong>Không có lịch hẹn phù hợp</strong><span>Thử thay đổi bộ lọc hoặc tìm kiếm khác.</span></>}
+              </div> : (
+                <>
+                  <div className="table-wrap msv-appointment-desktop">
+                    <table>
+                      <thead><tr><th>ID</th><th>Số hẹn</th><th>Biển số</th><th>Khách hàng</th><th>Ngày giờ hẹn</th><th>Khoang</th><th>Loại</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                      <tbody>{rows.map(r => (
+                        <tr key={r.appId} className="clickable" data-no-row-detail="true" onDoubleClick={e => { if (!e.target.closest('button')) openRow(r, list) }} title="Nhấp đúp để xem chi tiết">
+                          <td className="mono">{r.appId}</td><td className="mono"><b>{r.appNo}</b></td><td className="mono">{r.plateNo}</td><td>{r.cusName}</td>
+                          <td className="mono">{fmtDate(r.appDateTimeFrom)} {r.appTimeFrom}</td><td>{r.cavityName || r.cavityID || '—'}</td><td>{r.appTypeName || r.appTypeCode || '—'}</td>
+                          <td><AppStatusBadge value={r.appStatus} /></td>
+                          <td><button type="button" className="btn ghost xs" onClick={e => { e.stopPropagation(); openRow(r, list) }}>Chi tiết</button></td>
+                        </tr>
+                      ))}</tbody>
+                    </table>
+                  </div>
+                  <ul className="msv-appointment-agenda" aria-label="Danh sách lịch hẹn">
+                    {rows.map(r => (
+                      <li key={r.appId} className="msv-appointment-entry">
+                        <div className="msv-appointment-time" data-private><strong>{r.appTimeFrom || '—'}</strong><span>{fmtDate(r.appDateTimeFrom) || '—'}</span></div>
+                        <div className="msv-appointment-entry-body">
+                          <div className="msv-appointment-entry-heading"><strong data-private>{r.appNo || '—'}</strong><AppStatusBadge value={r.appStatus} /></div>
+                          <p data-private>{r.plateNo || '—'} · {r.cusName || '—'}</p>
+                          <dl><div><dt>Khoang</dt><dd data-private>{r.cavityName || r.cavityID || '—'}</dd></div><div><dt>Loại hẹn</dt><dd data-private>{r.appTypeName || r.appTypeCode || '—'}</dd></div></dl>
+                          <div className="msv-appointment-entry-foot"><span data-private>#{r.appId}</span><button type="button" className="btn ghost" onClick={() => openRow(r, list)}>Chi tiết <span aria-hidden="true">→</span></button></div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              <Pager page={list.query.ft_PageIndex + 1} pageSize={list.query.ft_PageSize} total={total}
+                onPage={p => changePage(p - 1)} onPageSize={size => changePage(0, size)} />
+            </>
+          )}
+        </section>
       </div>
+
+
 
       {showCreate && (
         <AppointmentCreateModal
           meta={meta}
           defaultDealer={sess?.dealerCode || 'VNN054'}
           onClose={() => setShowCreate(false)}
-          onSaved={(r) => { setShowCreate(false); flash(true, 'Đã tạo lịch hẹn thành công!'); load(filter); const id = r?.ser_App?.appId ?? r?.appId; if (id) openDetail(id) }}
+          onSaved={(r) => { if (!usable()) return; setShowCreate(false); flash(true, 'Đã tạo lịch hẹn thành công!'); refreshApplied(); const id = r?.ser_App?.appId ?? r?.appId; if (id) openDetail(id) }}
         />
       )}
 
-      {detail && (
-        <Modal title={`Lịch hẹn ${detail.ser_App?.appNo || ''} (#${detail.ser_App?.appId})`} size="wide" onClose={() => setDetail(null)}
-          footer={
+      {detailState && (
+        <div className="msv-appointment-detail">
+        <Modal title={detail ? `Lịch hẹn ${detail.ser_App?.appNo || ''} (#${detail.ser_App?.appId})` : `Chi tiết lịch hẹn (#${detailState.id})`} size="wide" onClose={closeDetail}
+          footer={detail ? (
             <>
               {(st === '1' || st === '5') && (
                 <>
-                  <button className="btn success sm" onClick={() => doAction(detail.ser_App.appId, api.appConfirm, 'Đã xác nhận lịch hẹn!')}>✓ Xác nhận hẹn</button>
-                  <button className="btn danger sm" onClick={() => setCancelId(detail.ser_App.appId)}>× Hủy hẹn</button>
+                  <button className="btn success sm" onClick={() => doAction(detail.ser_App.appId, api.appConfirm, 'Đã xác nhận lịch hẹn!', detail)}>✓ Xác nhận hẹn</button>
+                  <button className="btn danger sm" onClick={() => setCancelId({ id: detail.ser_App.appId, data: detail })}>× Hủy hẹn</button>
                 </>
               )}
               {st === '2' && (
                 <>
-                  <button className="btn danger sm" onClick={() => setCancelId(detail.ser_App.appId)}>× Hủy hẹn</button>
+                  <button className="btn danger sm" onClick={() => setCancelId({ id: detail.ser_App.appId, data: detail })}>× Hủy hẹn</button>
                   <button className="btn success sm" onClick={() => convertToRo(detail)}>Tiếp nhận &amp; Lập Lệnh RO →</button>
                 </>
               )}
               {st === '3' && detail.ser_App?.roID && (
-                <button className="btn sm" onClick={() => { setDetail(null); navigate(`/repair-orders?roId=${detail.ser_App.roID}`) }}>
+                <button className="btn sm" onClick={() => { if (!readyDetail(detail.ser_App.appId, detail)) return; closeDetail(); navigate(`/repair-orders?roId=${detail.ser_App.roID}`) }}>
                   Xem Lệnh RO {detail.ser_App.roNo || `#${detail.ser_App.roID}`} →
                 </button>
               )}
               {st === '4' && <span className="muted">Lịch hẹn đã bị hủy</span>}
             </>
-          }>
+          ) : null}>
+          {detail ? <>
           <div className="dl">
             <div className="dl-item"><span className="k">Số hẹn</span><span className="v mono">{detail.ser_App?.appNo}</span></div>
             <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><AppStatusBadge value={detail.ser_App?.appStatus} /></span></div>
@@ -208,27 +370,36 @@ export default function AppointmentsPage() {
             <div className="dl-item"><span className="k">Khoang / CVDV</span><span className="v">{detail.ser_App?.cavityName || '—'} · {detail.ser_App?.cvdvCode || '—'}</span></div>
             <div className="dl-item" style={{ gridColumn: '1 / -1' }}><span className="k">Yêu cầu khách hàng</span><span className="v">{detail.ser_App?.cusRequest || '—'}</span></div>
           </div>
-          <div className="section-h">Công việc dự kiến ({detail.lst_Ser_AppServiceItems?.length || 0})</div>
+          <div className="section-h">Công việc dự kiến ({detail.lst_Ser_AppServiceItems.length})</div>
           <div className="table-wrap" style={{ marginBottom: 10 }}>
             <table><thead><tr><th>Mã CV</th><th>Tên công việc</th><th className="right">Giờ TC</th></tr></thead>
               <tbody>
-                {(detail.lst_Ser_AppServiceItems || []).length === 0 && <tr><td colSpan={3} className="center muted">Chưa có công việc dự kiến.</td></tr>}
-                {(detail.lst_Ser_AppServiceItems || []).map((s, i) => <tr key={i}><td className="mono">{s.serCode}</td><td>{s.serName}</td><td className="right">{s.stdManHour ?? 1}</td></tr>)}
+                {detail.lst_Ser_AppServiceItems.length === 0 && <tr><td colSpan={3} className="center muted">Chưa có công việc dự kiến.</td></tr>}
+                {detail.lst_Ser_AppServiceItems.map((s, i) => <tr key={i}><td className="mono">{s.serCode}</td><td>{s.serName}</td><td className="right">{s.stdManHour}</td></tr>)}
               </tbody>
             </table>
           </div>
-          <div className="section-h">Phụ tùng dự kiến ({detail.lst_Ser_AppPartItems?.length || 0})</div>
+          <div className="section-h">Phụ tùng dự kiến ({detail.lst_Ser_AppPartItems.length})</div>
           <div className="table-wrap">
             <table><thead><tr><th>Mã PT</th><th>Tên phụ tùng</th><th className="right">SL</th></tr></thead>
               <tbody>
-                {(detail.lst_Ser_AppPartItems || []).length === 0 && <tr><td colSpan={3} className="center muted">Chưa có phụ tùng dự kiến.</td></tr>}
-                {(detail.lst_Ser_AppPartItems || []).map((p, i) => <tr key={i}><td className="mono">{p.partCode}</td><td>{p.vieName}</td><td className="right">{p.quantity}</td></tr>)}
+                {detail.lst_Ser_AppPartItems.length === 0 && <tr><td colSpan={3} className="center muted">Chưa có phụ tùng dự kiến.</td></tr>}
+                {detail.lst_Ser_AppPartItems.map((p, i) => <tr key={i}><td className="mono">{p.partCode}</td><td>{p.vieName}</td><td className="right">{p.quantity}</td></tr>)}
               </tbody>
             </table>
           </div>
+          </> : (
+            <div className="msv-appointment-state" role={detailState.phase === 'error' ? 'alert' : 'status'}>
+              {detailState.phase === 'loading' ? <SuitePendingStage label="Đang tải chi tiết lịch hẹn…" compact announce={false} /> : <>
+                <strong>Chưa mở được lịch hẹn</strong><span data-private>{detailState.message}</span>
+                <button type="button" className="btn ghost" onClick={() => { if (detailRead.current === detailState) openDetail(detailState.id) }}>Thử lại</button>
+              </>}
+            </div>
+          )}
         </Modal>
+        </div>
       )}
-      {cancelId && <ConfirmModal title="Hủy lịch hẹn" danger okLabel="Hủy hẹn" target="Lịch đã hủy không mở lại được." onClose={() => setCancelId(null)} onOk={() => { doAction(cancelId, api.appCancel, 'Đã hủy lịch hẹn!'); setCancelId(null) }} />}
+      {cancelId && <ConfirmModal title="Hủy lịch hẹn" danger okLabel="Hủy hẹn" target="Lịch đã hủy không mở lại được." onClose={() => setCancelId(null)} onOk={() => { doAction(cancelId.id, api.appCancel, 'Đã hủy lịch hẹn!', cancelId.data); setCancelId(null) }} />}
     </div>
   )
 }
