@@ -55,3 +55,26 @@ html:is([data-vm="off"],[data-vc-micro="off"],[data-vm-lite]) .msv-tablet-shell[
   html body .msv-shell[data-suite-motion-root] .vsky-topbar .msv-sso-pill{position:absolute;inset-block-start:4px;inset-inline-end:max(10px,env(safe-area-inset-right));width:98px;box-sizing:border-box;justify-content:center;}
   html body .msv-shell[data-suite-motion-root] .vsky-topbar .msv-sso-pill :is(.msv-sso-user-btn,.msv-sso-logout){width:44px;height:44px;padding:0;flex:0 0 44px;}
 }
+
+/* App-local compact WorkshopCopilot: reserve native tool-row space instead of covering appointment rows. */
+.msv-shell[data-service-motion-root] .vsky-topbar .msv-mobile-copilot { display:none!important; }
+@media(max-width:640px) {
+  html body .msv-shell[data-service-motion-root] .vsky-topbar .msv-mobile-copilot {
+    display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 44px;
+    width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border-radius:10px;
+    touch-action:manipulation;white-space:nowrap;
+  }
+  html body .msv-shell[data-service-motion-root] .vsky-topbar .msv-mobile-copilot:focus-visible { outline:2px solid currentColor;outline-offset:2px; }
+  html body .msv-shell[data-service-motion-root] .vsky-topbar .msv-mobile-copilot:disabled { opacity:.52;cursor:not-allowed; }
+  html body .msv-shell[data-service-motion-root] .vsky-topbar-right:has(.msv-mobile-copilot) {
+    flex-wrap:wrap;overflow:visible;min-width:0;max-width:100%;justify-content:flex-start;
+  }
+  /* Workshop's established tablet shelf remains untouched above the phone breakpoint. */
+  html body .msv-tablet-shell[data-service-motion-root]>.vsky-topbar:has(.msv-mobile-copilot) {
+    display:grid;grid-template-columns:minmax(0,1fr);height:auto;gap:4px;
+  }
+  html body .msv-tablet-shell[data-service-motion-root] .vsky-topbar-right:has(.msv-mobile-copilot) { width:100%; }
+  html body .msv-shell[data-service-motion-root]:has(.msv-mobile-copilot)>.vrbac-403-overlay {
+    top:var(--suite-chrome-height,56px);
+  }
+}

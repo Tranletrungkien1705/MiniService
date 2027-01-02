@@ -3,7 +3,7 @@ import { useSuiteChrome } from './components/suiteMotion.jsx'
 /**
  * App.jsx — Khung ứng dụng VinaCore Service Pro — SkyCS Horizontal Priority+ Topbar (VinaSkyTopbar) + Full-Width 100% & MiniSSO.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import {
   BarChart3,
@@ -162,8 +162,23 @@ function ServiceDetailRoute({ Page, family }) {
   return <Page key={owner.identity} exportScreenKey={'msv-detail:' + owner.identity + ':' + loc.key} />
 }
 
+const SERVICE_MOBILE_COPILOT_CSS = '@media (max-width:640px) { .vc-copilot-fab { display:none; } }';
+
 function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, flash }) {
   const serviceChrome = useSuiteChrome()
+  const mobileCopilotRef = useRef(null)
+  const copilotLauncherControl = useRef(null)
+  const [mobileCopilotBlocked, setMobileCopilotBlocked] = useState(false)
+  useLayoutEffect(() => {
+    const shell = serviceChrome.current
+    if (!shell) return undefined
+    // Observe actual native denial presentation, not a second permission policy.
+    const sync = () => setMobileCopilotBlocked(Boolean(shell.querySelector(':scope > .vrbac-403-overlay')))
+    sync()
+    const denialObserver = typeof MutationObserver === 'function' ? new MutationObserver(sync) : null
+    denialObserver?.observe(shell, { childList: true })
+    return () => denialObserver?.disconnect()
+  }, [serviceChrome])
   const loc = useLocation()
   const navigate = useNavigate()
   const { exportConfig } = useVinaPageExportContext()
@@ -354,6 +369,16 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
         showMediaHub={!statusBoard}
         rightSlot={
           <>
+            {!statusBoard && <button type="button" ref={mobileCopilotRef} className="msv-top-btn msv-mobile-copilot"
+              data-suite-action="copilot" aria-label="Mở WorkshopCopilot (Alt+C)" aria-haspopup="dialog"
+              title="Trợ lý AI Hành động (Alt+C)" disabled={mobileCopilotBlocked}
+              onClick={event => {
+                // Same native closed-shadow drawer; never open through the native denial overlay.
+                if (!serviceChrome.current || serviceChrome.current.querySelector(':scope > .vrbac-403-overlay')) return
+                copilotLauncherControl.current?.openFrom(event.currentTarget)
+              }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z" /></svg>
+            </button>}
             <button
               type="button"
               className="msv-top-btn msv-search-trigger" data-suite-action="search"
@@ -527,6 +552,9 @@ function Shell({ session, onStartSsoLogin, onLogout, flashMsg, onClearFlash, fla
 
       {!statusBoard && <VinaCopilotDrawer
         botName="WorkshopCopilot"
+        launcherCss={SERVICE_MOBILE_COPILOT_CSS}
+        launcherControlRef={copilotLauncherControl}
+        mobileLauncherRef={mobileCopilotRef}
         providerLabel="Gemini 3.5 Flash"
         roleLabel={(session?.roles && session.roles[0]) || 'Cố vấn dịch vụ'}
         ssoLoginUrl="/api/auth/sso/login"
